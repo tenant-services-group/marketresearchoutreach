@@ -1,0 +1,13 @@
+{
+  "name": "outreach-tests",
+  "private": true,
+  "description": "Checks for the Market Research Outreach tool, run against a local copy of it. Not deployed.",
+  "scripts": {
+    "test": "bash run.sh"
+  },
+  "dependencies": {
+    "mammoth": "1.6.0",
+    "pdfjs-dist": "3.11.174",
+    "xlsx": "0.18.5"
+  }
+}

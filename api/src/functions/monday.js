@@ -8,12 +8,15 @@
  *          rows: [{address, propertyName, leasingCompany, firstName, lastName, email, city}] }
  *        → { ok, boardId, boardUrl, created, failed:[{address, error}] }
  *
+ * Both routes need a signed-in TSG user (shared/auth.js).
  * Boards use the canonical Research Outreach schema (see shared/monday-client.js).
  * Synced items get Email Status "*Email Sent" and Emails Sent = today.
  */
 
 const { app } = require('@azure/functions');
 const { monday, createBoard, ensureColumns, createItem } = require('../shared/monday-client');
+const { requireUser } = require('../shared/auth');
+const { HttpError } = require('../shared/http');
 
 const MAX_ROWS = 500;
 
@@ -35,11 +38,13 @@ app.http('monday', {
   route: 'monday/{action}',
   handler: async (request, context) => {
     try {
+      await requireUser(request);
       const action = (request.params.action || '').toLowerCase();
       if (request.method === 'GET' && action === 'boards') return await listBoards();
       if (request.method === 'POST' && action === 'sync') return await syncRows(request, context);
       return json(404, { ok: false, error: 'Unknown action.' });
     } catch (err) {
+      if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('monday API error:', err.message);
       const status = err.statusCode === 503 ? 503 : (err.statusCode === 404 ? 404 : 500);
       return json(status, {

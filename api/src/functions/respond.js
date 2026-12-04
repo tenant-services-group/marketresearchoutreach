@@ -1,9 +1,15 @@
 'use strict';
 /**
  * /api/respond — process broker reply emails into a Monday board.
- * /api/config  — public config the frontend needs (Entra sign-in ids).
+ * /api/config  — public config the frontend needs (Entra sign-in ids, what is set up,
+ *                and the names of the property fields a record can hold).
  *
- *   GET  /api/config → { ok, entra: { clientId, tenantId } }
+ *   GET  /api/config → { ok, entra: { clientId, tenantId },
+ *                        features: { reader, sheetAi, storage },
+ *                        fields: [{ key, label, type, cat }], categories: [[key, label]] }
+ *
+ * /api/respond needs a signed-in TSG user (shared/auth.js); /api/config is open, since the
+ * page needs it in order to sign in.
  *
  *   POST /api/respond → body:
  *     { target: {type:'existing', boardId} | {type:'new', workspaceId, name},
@@ -29,6 +35,12 @@
 
 const { app } = require('@azure/functions');
 const { createBoard, ensureColumns, listItems, createItem, updateItem, addFileToItem } = require('../shared/monday-client');
+const { requireUser } = require('../shared/auth');
+const { HttpError } = require('../shared/http');
+const docintel = require('../shared/docintel');
+const openai = require('../shared/openai');
+const store = require('../shared/store');
+const { FIELDS, CATEGORIES } = require('../shared/fields');
 
 const MAX_REPLIES = 50;
 const MAX_BODY = 12000;
@@ -57,6 +69,13 @@ app.http('config', {
       clientId: process.env.ENTRA_CLIENT_ID || '',
       tenantId: process.env.ENTRA_TENANT_ID || '',
     },
+    features: {
+      reader: docintel.isConfigured() && openai.isConfigured(),   // PDFs and images
+      sheetAi: openai.isConfigured(),                              // spreadsheets work without it, by rules
+      storage: store.isConfigured(),
+    },
+    fields: FIELDS,
+    categories: CATEGORIES,
   }),
 });
 
@@ -66,8 +85,10 @@ app.http('respond', {
   route: 'respond',
   handler: async (request, context) => {
     try {
+      await requireUser(request);
       return await processReplies(request, context);
     } catch (err) {
+      if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('respond API error:', err.message);
       const status = err.statusCode === 503 ? 503 : 500;
       return json(status, {
