@@ -1,0 +1,263 @@
+'use strict';
+/* Checks of the API on its own, against the local stand-in server:  node tests/api-test.js
+   (the server must be running on PORT, default 4380; run.sh starts it). */
+const fs = require('fs');
+const path = require('path');
+const XLSX = require('xlsx');
+
+const BASE = `http://127.0.0.1:${process.env.PORT || 4380}`;
+let passed = 0, failed = 0;
+const ok = (cond, what, detail) => {
+  if (cond) { passed++; if (process.env.VERBOSE) console.log('  ok   ' + what); }
+  else { failed++; console.log('  FAIL ' + what + (detail !== undefined ? '\n       ' + JSON.stringify(detail).slice(0, 600) : '')); }
+};
+const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), what, { got: a, want: b });
+
+const tok = async (q = '') => (await (await fetch(`${BASE}/mock/token?${q}`)).json()).token;
+let ME;
+async function api(method, url, body, opts = {}) {
+  const headers = Object.assign({}, opts.headers);
+  const token = opts.token === undefined ? ME : opts.token;
+  if (token) headers['X-TSG-Auth'] = token;
+  let payload = body;
+  if (body && !(body instanceof Buffer)) { payload = JSON.stringify(body); headers['Content-Type'] = 'application/json'; }
+  const res = await fetch(BASE + url, { method, headers, body: payload });
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch (e) { data = { raw: text }; }
+  return { status: res.status, data };
+}
+const sheetFile = (rows, name = 'Sheet1') => {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), name);
+  return Buffer.from(XLSX.write(wb, { bookType: 'xlsx', type: 'buffer' })).toString('base64');
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function readDocument(file, name, token) {
+  const start = await api('POST', '/api/extract/start', fs.readFileSync(path.join(__dirname, 'fx', file)), { headers: { 'x-file-name': encodeURIComponent(name || file) }, token });
+  if (start.status !== 202) return { start };
+  let result;
+  for (let i = 0; i < 20; i++) {
+    result = await api('GET', '/api/extract/result/' + start.data.opId, null, { token });
+    if (result.data.status !== 'running') break;
+    await sleep(50);
+  }
+  const rows = [];
+  for (const s of result.data.sections || []) {
+    const m = await api('POST', '/api/extract/map', { text: s.text, fileName: name || file }, { token });
+    if (!m.data.ok) return { start, result, mapError: m };
+    rows.push(...m.data.rows);
+  }
+  return { start, result, rows };
+}
+
+(async () => {
+  await fetch(BASE + '/mock/reset');
+  ME = await tok('email=Dev.User@tsgnational.com&name=Dev%20User');
+  const TEAMMATE = await tok('email=second.user@tsgnational.com&name=Second%20User');
+
+  console.log('sign-in');
+  {
+    for (const [url, method] of [['/api/projects', 'GET'], ['/api/projects', 'POST'], ['/api/monday/boards', 'GET'], ['/api/respond', 'POST'],
+      ['/api/extract/start', 'POST'], ['/api/extract/result/x', 'GET'], ['/api/extract/map', 'POST'], ['/api/extract/sheet', 'POST'],
+      ['/api/projects/9999999999999-abcdef/properties', 'GET'], ['/api/projects/9999999999999-abcdef/properties', 'PUT'],
+      ['/api/projects/9999999999999-abcdef/properties/abcdefgh', 'PATCH'], ['/api/projects/9999999999999-abcdef', 'DELETE']]) {
+      const r = await api(method, url, method === 'GET' || method === 'DELETE' ? null : { x: 1 }, { token: null });
+      ok(r.status === 401 && r.data.code === 'signin', `${method} ${url} needs sign-in`, r);
+    }
+    const cfg = await api('GET', '/api/config', null, { token: null });
+    ok(cfg.status === 200 && cfg.data.entra.clientId && cfg.data.features.reader === true && cfg.data.fields.length > 50, '/api/config is open and lists what is set up', cfg.data.features);
+    const bad = {
+      'signed with another key': await tok('wrongKey=1'),
+      'issued for another app': await tok('aud=someone-else'),
+      'from another tenant': await tok('tid=99999999-2222-3333-4444-555555555555'),
+      'from another issuer': await tok('iss=https://evil.example/v2.0'),
+      'expired': await tok('exp=-4000'),
+      'unknown key id': await tok('kid=nope'),
+      'not a token': 'abc.def.ghi',
+    };
+    for (const [what, t] of Object.entries(bad)) {
+      const r = await api('GET', '/api/projects', null, { token: t });
+      ok(r.status === 401, `a token ${what} is refused`, r);
+    }
+    // "alg: none" with the signature dropped
+    const parts = ME.split('.');
+    const none = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT', kid: 'test-key-1' })).toString('base64url') + '.' + parts[1] + '.';
+    ok((await api('GET', '/api/projects', null, { token: none })).status === 401, 'an unsigned token is refused');
+    // a changed body under a good signature
+    const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString()); claims.preferred_username = 'boss@tsgnational.com';
+    const forged = parts[0] + '.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.' + parts[2];
+    ok((await api('GET', '/api/projects', null, { token: forged })).status === 401, 'a token with a changed body is refused');
+    ok((await api('GET', '/api/projects', null, { token: 'Bearer ' + ME })).status === 200, 'a good token is accepted (with or without "Bearer")');
+    ok((await api('GET', '/api/projects', null, { token: await tok('exp=-120') })).status === 200, 'two minutes past expiry is within the allowed clock difference');
+  }
+
+  console.log('projects');
+  let pid1;
+  {
+    const drafts = [{ email: 'Jane.Smith@cushwake.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'oreyes@stream.example', name: 'Omar', subject: '1 Main St' }];
+    const c = await api('POST', '/api/projects', { name: 'Dallas Office', owner: 'someone.else@evil.example', subjects: ['5700 Granite Pkwy', '1 Main St'], drafts });
+    ok(c.data.ok && c.data.id, 'a project saves', c);
+    pid1 = c.data.id;
+    const list = await api('GET', '/api/projects');
+    eq(list.data.projects.map(p => [p.name, p.owner, p.draftCount, p.propertyCount]), [['Dallas Office', 'dev.user@tsgnational.com', 2, 0]], 'it is saved under the signed-in person, whatever the request says');
+    ok((await api('GET', '/api/projects?owner=second.user@tsgnational.com')).data.projects.length === 0, '?owner= narrows the list');
+    ok((await api('GET', '/api/projects', null, { token: TEAMMATE })).data.projects.length === 1, 'a teammate sees the project');
+    const p = await api('PATCH', '/api/projects/' + pid1, { openedEmails: ['jane.smith@cushwake.example'], notes: { 'a|b': 'call back' } });
+    ok(p.data.ok, 'opened marks and notes still save', p);
+    const put = await api('PUT', '/api/projects/' + pid1, { name: 'Dallas Office', subjects: ['x'], drafts }, { token: TEAMMATE });
+    ok(put.data.ok, 'a regenerate updates the project', put);
+    const got = await api('GET', '/api/projects/' + pid1);
+    ok(got.data.project.owner === 'dev.user@tsgnational.com' && got.data.project.drafts[0].opened === true && got.data.project.notes['a|b'] === 'call back', 'the owner, opened marks and notes survive a regenerate', got.data.project);
+  }
+
+  console.log('property records');
+  {
+    const base = `/api/projects/${pid1}/properties`;
+    ok((await api('GET', '/api/projects/0000000000000-zzzzzz/properties')).status === 404, 'records of a project that does not exist: 404');
+    ok((await api('GET', '/api/projects/not-an-id/properties')).status === 404, 'a malformed project id: 404');
+    const rows = [
+      { pid: 'row-aaaaaa', row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: 'jane.smith@cushwake.example', city: 'Plano', state: 'TX', zip: '75024' },
+        data: { sf: 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', rate: '$38.00 + NNN', yearbuilt: '2001', nonsense: 'dropped', name: 'not from data' },
+        extra: { 'CoStar ID': '12345' }, source: { kind: 'ai-document', file: 'blocks.pdf', page: 1 } },
+      { pid: 'row-bbbbbb', row: { address: '1 Main St', email: 'oreyes@stream.example', firstName: 'Omar', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'layout.pdf' } },
+      { pid: 'row-cccccc', row: { address: '42 Lake Rd', propertyName: 'Lakeside Center', city: 'Frisco', state: 'TX', zip: '75034' } },
+      { row: { city: 'Nowhere' } },
+    ];
+    const put = await api('PUT', base, { properties: rows });
+    eq([put.data.saved, put.data.kept, put.data.removed], [3, 0, 0], 'a list saves; a row with no address or name is left out');
+    let got = (await api('GET', base, null, { token: TEAMMATE })).data;
+    eq(got.properties.map(p => p.pid), ['row-aaaaaa', 'row-bbbbbb', 'row-cccccc'], 'a teammate reads the records, in the order of the list');
+    const a = got.properties[0];
+    eq(a.values, { sf: 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', rate: '$38.00 + NNN', yearbuilt: '2001', name: 'Granite Park Three', address: '5700 Granite Pkwy, Plano, TX 75024', brokerco: 'Cushman & Wakefield', brokername: 'Jane Smith', brokeremail: 'jane.smith@cushwake.example' }, 'values carry the hidden data and the survey fields written from the row');
+    eq([a.extra, a.source.kind, a.source.file, a.source.page, a.source.by, a.createdBy], [{ 'CoStar ID': '12345' }, 'ai-document', 'blocks.pdf', 1, 'dev.user@tsgnational.com', 'dev.user@tsgnational.com'], 'extra columns and the source are kept');
+    ok(got.properties[1].values.name === '1 Main St', 'a property with no name is named by its street for the survey');
+    ok((await api('GET', '/api/projects')).data.projects[0].propertyCount === 3, 'the project shows how many properties it holds');
+
+    // a teammate corrects the record
+    let patch = await api('PATCH', `${base}/row-aaaaaa`, { row: { email: 'jane@cushwake.example' }, data: { rate: '$39.00 SF/Year/NNN', term: '5 years', yearbuilt: '', bogus: 'x' }, status: 'affirmative' }, { token: TEAMMATE });
+    ok(patch.data.ok, 'a teammate can correct a record', patch);
+    const pr = patch.data.property;
+    eq([pr.row.email, pr.data.rate, pr.data.term, pr.data.yearbuilt, pr.data.bogus, pr.status, pr.updatedBy], ['jane@cushwake.example', '$39.00 + NNN', '5 years', undefined, undefined, 'affirmative', 'second.user@tsgnational.com'], 'the change is saved, tidied like an imported value, and signed');
+    eq(Object.keys(pr.meta).sort(), ['email', 'rate', 'status', 'term', 'yearbuilt'], 'each changed value is marked as edited');
+    ok(pr.meta.rate.src === 'edit' && pr.meta.rate.by === 'second.user@tsgnational.com' && pr.values.brokeremail === 'jane@cushwake.example', 'with who changed it; the survey fields follow the row');
+    ok((await api('PATCH', `${base}/row-aaaaaa`, { data: { term: '5 years' } })).data.property.updatedBy === 'second.user@tsgnational.com', 'saving the same value again changes nothing');
+    ok((await api('PATCH', `${base}/row-zzzzzz`, { data: { term: '1' } })).status === 404, 'a record that does not exist: 404');
+    ok((await api('PATCH', `${base}/row-cccccc`, { row: { address: '', propertyName: '' } })).status === 400, 'a record cannot lose both its address and its name');
+
+    // the sender regenerates from the list in their browser, which still has the old email and rate
+    rows[0].data.rate = '$38.00 + NNN'; rows[0].data.parking = '4.5/1,000 SF';
+    rows[1].row.firstName = 'Omar J.';
+    const again = await api('PUT', base, { properties: rows.slice(0, 2) });
+    eq([again.data.saved, again.data.kept, again.data.removed], [2, 0, 1], 'sending the list again: a property dropped from it is removed');
+    got = (await api('GET', base)).data;
+    const a2 = got.properties[0];
+    eq([a2.row.email, a2.data.rate, a2.data.term, a2.data.yearbuilt, a2.data.parking, a2.status, a2.createdBy], ['jane@cushwake.example', '$39.00 + NNN', '5 years', undefined, '4.5/1,000 SF', 'affirmative', 'dev.user@tsgnational.com'], 'what the team changed by hand is kept; new values from the list come in');
+    ok(got.properties[1].row.firstName === 'Omar J.', 'a value nobody edited in the record follows the list');
+
+    // the browser lost its ids (Start over, same report): matched by address, not doubled
+    const lost = await api('PUT', base, { properties: [{ row: Object.assign({}, rows[0].row) }, { pid: 'row-dddddd', row: { address: '1 MAIN ST.', zip: '75201', email: 'x@y.example' } }, { row: { address: '900 Oak Ave', zip: '75038' } }] });
+    eq([lost.data.saved, lost.data.kept, lost.data.removed], [3, 0, 0], 'rows without their ids are matched to their records by address');
+    got = (await api('GET', base)).data;
+    eq(got.properties.map(p => p.pid).slice(0, 2), ['row-aaaaaa', 'row-bbbbbb'], 'so the records keep their ids');
+    ok(got.properties[0].data.term === '5 years', 'and what was collected');
+    // a list that no longer has an edited property: the record stays
+    const drop = await api('PUT', base, { properties: [{ pid: 'row-bbbbbb', row: rows[1].row }] });
+    eq([drop.data.saved, drop.data.kept, drop.data.removed], [1, 1, 1], 'a property the team has worked on is not removed with the list');
+    ok((await api('GET', '/api/projects')).data.projects[0].propertyCount === 2, 'and still counts');
+
+    // two people at once
+    const before = (await api('GET', base)).data.properties.find(p => p.pid === 'row-bbbbbb');
+    const [x, y] = await Promise.all([api('PATCH', `${base}/row-bbbbbb`, { data: { term: '3 years' } }), api('PATCH', `${base}/row-bbbbbb`, { data: { ltype: 'NNN' } }, { token: TEAMMATE })]);
+    ok([x.status, y.status].every(s => s === 200 || s === 409) && (x.status === 200 || y.status === 200), 'two saves at once: at least one lands, and a clash is reported, not lost silently', [x.status, y.status, before.updatedAt]);
+
+    // limits
+    const big = await api('PUT', base, { properties: Array.from({ length: 230 }, (_, i) => ({ row: { address: `${i + 1} Bulk St`, zip: '75001' }, data: { notes: 'n'.repeat(5000), amenities: 'a'.repeat(5000) }, extra: Object.fromEntries(Array.from({ length: 50 }, (_, k) => [`Col ${k}`, 'v'.repeat(250)])) })) });
+    ok(big.data.ok && big.data.saved === 230, 'a long list with long values saves (in batches, each value within what a table row holds)', big.data);
+    const bulk = (await api('GET', base)).data.properties.find(p => p.row.address === '7 Bulk St');
+    ok(bulk.data.notes.length === 2000 && Object.keys(bulk.extra).length === 40 && bulk.extra['Col 0'].length === 200, 'long text and extra columns are cut to their limits', [bulk.data.notes.length, Object.keys(bulk.extra).length]);
+    ok((await api('PUT', base, { properties: [{ row: { address: 'x'.repeat(9 * 1024 * 1024) } }] })).status === 413, 'a request past the size limit is refused');
+
+    // deleting the project takes its records with it
+    const c2 = await api('POST', '/api/projects', { name: 'Throwaway', drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] });
+    await api('PUT', `/api/projects/${c2.data.id}/properties`, { properties: [{ row: { address: '1 Gone St' } }] });
+    ok((await api('DELETE', '/api/projects/' + c2.data.id)).data.ok, 'a project deletes');
+    const dump = await (await fetch(BASE + '/mock/tables')).json();
+    ok(!dump.OutreachProperties.some(e => e.partitionKey === c2.data.id), 'and its property records go with it');
+  }
+
+  console.log('the report reader: documents');
+  {
+    const r = await readDocument('blocks.pdf');
+    ok(r.start.status === 202 && r.result.data.status === 'succeeded' && r.result.data.pageCount === 2, 'a PDF in an unfamiliar layout is read', r.start.data);
+    eq(r.rows.map(x => x.row), [
+      { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: 'jane.smith@cushwake.example', city: 'Plano', state: 'TX', zip: '75024' },
+      { address: '1 Main St', propertyName: 'Main Street Tower', leasingCompany: 'Stream Realty', firstName: 'Omar', lastName: 'Reyes', email: 'oreyes@stream.example', city: 'Dallas', state: 'TX', zip: '75201' },
+      { address: '42 Lake Rd', propertyName: 'Lakeside Center', leasingCompany: '', firstName: '', lastName: '', email: '', city: 'Frisco', state: 'TX', zip: '75034' },
+      { address: '900 Oak Ave', propertyName: 'Oak Business Park', leasingCompany: 'CBRE', firstName: 'Ann', lastName: 'Lee', email: 'ann.lee@cbre.example', city: 'Irving', state: 'TX', zip: '75038' },
+    ], 'its properties come back as the nine columns; one with no leasing contact has none');
+    eq(r.rows[0].data, { brokerphone: '214-555-0101', sf: 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', rate: '$38.00 + NNN', yearbuilt: '2001', propmanager: 'Acme Management', owner: 'Granite Holdings LLC', parking: '4.5/1,000 SF' }, 'the rest is kept as data under the survey keys, with the rate written the survey way');
+    eq([r.rows[1].data.rate, r.rows[3].data.availdate, r.rows.map(x => x.page)], ['$29.50 FS', '2027-03-01', [1, 1, 2, 2]], 'a full-service rate, a date and the page numbers');
+    const log = await (await fetch(BASE + '/mock/log')).json();
+    ok(log.filter(l => l.svc === 'aoai' && l.schema === 'outreach_properties').every(l => l.strict === true), 'the model is held to the schema');
+
+    const img = await api('POST', '/api/extract/start', Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]), { headers: { 'x-file-name': 'scan.png' } });
+    ok(img.status === 202, 'an image (a scan) is accepted', img);
+    ok((await api('POST', '/api/extract/start', fs.readFileSync(path.join(__dirname, 'fx/not-a-pdf.pdf')), { headers: { 'x-file-name': 'not-a-pdf.pdf' } })).status === 415, 'a file that is not what its name says is refused');
+    ok((await api('POST', '/api/extract/start', Buffer.from('x'), { headers: { 'x-file-name': 'notes.docx' } })).status === 415, 'a file type the reader does not take is refused');
+    ok((await api('GET', '/api/extract/result/not-an-id')).status === 400, 'a made-up operation id is refused');
+    eq((await api('POST', '/api/extract/map', { text: '   ', fileName: 'x.pdf' })).data.rows, [], 'an empty section gives no rows');
+    ok((await api('POST', '/api/extract/map', { text: 'x'.repeat(9000), fileName: 'x.pdf' })).status === 413, 'a section too long for one pass is refused');
+    const down = await api('POST', '/api/extract/map', { text: '=== Page 1 ===\nAIDOWN\n1 A St, Dallas, TX 75201', fileName: 'x.pdf' });
+    ok(down.status === 502 && /unavailable/.test(down.data.error), 'the model being down is reported plainly', down);
+    const usage = (await (await fetch(BASE + '/mock/tables')).json()).OutreachUsage;
+    ok(usage.length === 1 && usage[0].pages === 2, 'pages read are counted once per document, per person', usage);
+  }
+
+  console.log('the report reader: spreadsheets');
+  {
+    const sheet = (rows, fileName = 'list.xlsx', token) => api('POST', '/api/extract/sheet', { fileName, data: sheetFile(rows) }, { token });
+    // titles on the third row, a title block above, familiar headers
+    let r = await sheet([
+      ['North Dallas Prospects'], [],
+      ['Property Address', 'City', 'State', 'Zip', 'Property Name', 'Company', 'Contact Name', 'Email Address', 'Phone', 'Asking Rent', 'Avail SF', 'Year Built', 'Internal Ref'],
+      ['5700 Granite Pkwy', 'Plano', 'Texas', '75024', 'Granite Park Three', 'Cushman & Wakefield', 'Jane Smith, CCIM', 'Jane.Smith@cushwake.example', '214-555-0101', '$38.00 NNN', 6167, 2001, 'R-17'],
+      ['1 Main St', 'Dallas', 'TX', 75201, '1 Main St', 'Stream Realty', 'Reyes, Omar', 'oreyes@stream.example', null, 29.5, 12400, null, null],
+      [null, null, null, null, null, null, null, null, null, null, null, null, 'orphan'],
+    ]);
+    ok(r.data.ok && r.data.rows.length === 2 && r.data.skipped === 1, 'a list with its titles on the third row is read; a row with no property is skipped', r.data);
+    eq(r.data.rows[0], { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: 'Jane.Smith@cushwake.example', city: 'Plano', state: 'TX', zip: '75024' },
+      data: { sf: '6,167', rate: '$38.00 + NNN', yearbuilt: '2001', brokerphone: '214-555-0101' }, extra: { 'Internal Ref': 'R-17' }, page: null }, 'each row: the nine columns, the data, and the column that matched nothing');
+    eq([r.data.rows[1].row.propertyName, r.data.rows[1].row.firstName, r.data.rows[1].row.lastName, r.data.rows[1].row.zip, r.data.rows[1].data.rate], ['', 'Omar', 'Reyes', '75201', '$29.50'], 'a name that repeats the street is blank; "Last, First" is split; a bare number is a rate');
+
+    // headers no rule knows: the model places them
+    r = await sheet([
+      ['Called', 'Where', 'Town', 'Who to call', 'Their shop', 'Reach them at', 'What they want per foot', 'How big', 'Remarks from broker'],
+      ['Oak Business Park', '900 Oak Ave, Irving, TX 75038', '', 'Ann Lee', 'CBRE', 'ann.lee@cbre.example', '$22.00/SF/yr NNN', '20,000 SF', 'Dock high'],
+    ], 'odd.xlsx');
+    eq([r.data.method, r.data.rows[0].row, r.data.rows[0].data], ['ai', { address: '900 Oak Ave', propertyName: 'Oak Business Park', leasingCompany: 'CBRE', firstName: 'Ann', lastName: 'Lee', email: 'ann.lee@cbre.example', city: 'Irving', state: 'TX', zip: '75038' }, { sf: '20,000 SF', rate: '$22.00 + NNN', notes: 'Dock high' }],
+      'titles no rule knows are placed by the model; a whole address in one cell is split');
+
+    // a CoStar export goes by the survey tool's fixed rules
+    r = await sheet([
+      ['PropertyID', 'Property Address', 'City', 'State', 'Zip', 'Property Name', 'Total Available Space (SF)', 'Rent/SF/Yr', 'RBA', 'Submarket Name', 'Leasing Company Name', 'Leasing Company Contact', 'Leasing Company Phone', 'Building Class', 'Percent Leased', 'Building Operating Expenses', 'Property Manager Name'],
+      [1, '5700 Granite Pkwy', 'Plano', 'TX', '75024-1234', 'Granite Park Three', 6167, '$38.00/nnn', 250000, 'Legacy', 'Cushman & Wakefield', 'Jane Smith', '2145550101', 'A', 91.5, '$9.10', 'Acme Management'],
+      [2, '1 Main St', 'Dallas', 'TX', '75201', null, 0, '$30.00 (Est.)', 90000, 'CBD', 'Stream Realty', 'Omar Reyes', null, 'B', 80, null, null],
+    ], 'costar.xlsx');
+    eq([r.data.method, r.data.rows.length], ['costar', 2], 'a CoStar export is recognised');
+    eq(r.data.rows[0].row, { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: '', city: 'Plano', state: 'TX', zip: '75024' }, 'its rows carry the leasing contact (CoStar gives no email)');
+    eq([r.data.rows[0].data.rate, r.data.rows[0].data.sf, r.data.rows[0].data.brokerphone, r.data.rows[0].data.expenses, r.data.rows[0].data.propmanager, r.data.rows[0].data.class, r.data.rows[0].data.submarket],
+      ['$38.00 + NNN', '6,167', '214.555.0101', undefined, 'Acme Management', 'A', 'Legacy'], 'read by the survey tool\'s house rules: expenses left blank, the phone written its way');
+    eq([r.data.rows[1].data.rate, r.data.rows[1].row.propertyName, r.data.rows[1].flags], [undefined, '', ['no-availability']], 'an estimated rent is left blank; a property with nothing available is flagged');
+
+    // csv, and the refusals
+    r = await api('POST', '/api/extract/sheet', { fileName: 'list.csv', data: Buffer.from('Address,City,State,Zip,First Name,Last Name,Email\n"12 Elm St, Suite 4",Plano,TX,75024,Bo,Li,bo@li.example\n').toString('base64') });
+    eq(r.data.rows[0].row, { address: '12 Elm St, Suite 4', propertyName: '', leasingCompany: '', firstName: 'Bo', lastName: 'Li', email: 'bo@li.example', city: 'Plano', state: 'TX', zip: '75024' }, 'a CSV is read');
+    ok((await api('POST', '/api/extract/sheet', { fileName: 'old.xls', data: 'AAAA' })).status === 415, 'a legacy .xls is refused with what to do');
+    ok((await api('POST', '/api/extract/sheet', { fileName: 'fake.xlsx', data: Buffer.from('not a zip').toString('base64') })).status === 415, 'a workbook that is not one is refused');
+    ok((await sheet([['Nothing'], ['here']])).status === 422, 'a sheet with no table of properties: 422');
+  }
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

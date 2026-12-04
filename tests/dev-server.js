@@ -1,0 +1,287 @@
+'use strict';
+/* Local copy of the tool for the checks: serves src/, runs the API handlers in-process, and stands in
+   for every outside service (Table Storage, Microsoft sign-in, Document Intelligence, Azure OpenAI).
+   No keys, no cost, no real data.   node tests/dev-server.js   (PORT, default 4380; NO_AI=1 leaves the
+   reader unconfigured) */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+const Module = require('module');
+
+const ROOT = path.join(__dirname, '..');
+const PORT = parseInt(process.env.PORT || '4380', 10);
+const BASE = `http://127.0.0.1:${PORT}`;
+const TENANT = '11111111-2222-3333-4444-555555555555';
+const CLIENT = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+process.env.STORAGE_CONNECTION_STRING = 'UseDevelopmentStorage=true';
+process.env.ENTRA_CLIENT_ID = CLIENT;
+process.env.ENTRA_TENANT_ID = TENANT;
+process.env.ENTRA_AUTHORITY = `${BASE}/mock/entra`;
+process.env.DEBUG_RESPONSE = 'true';
+if (!process.env.NO_AI) {
+  process.env.DOCINTEL_ENDPOINT = `${BASE}/mock/di`;
+  process.env.DOCINTEL_KEY = 'k';
+  process.env.AZURE_OPENAI_ENDPOINT = `${BASE}/mock/aoai`;
+  process.env.AZURE_OPENAI_KEY = 'k';
+  process.env.AZURE_OPENAI_DEPLOYMENT = 'mock-mini';
+}
+if (process.env.PAGE_LIMIT) process.env.DAILY_PAGE_LIMIT_PER_USER = process.env.PAGE_LIMIT;
+
+/* ── Table Storage, in memory, with the real service's limits ── */
+const tables = new Map();
+const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+const keyOf = e => `${e.partitionKey}\u0000${e.rowKey}`;
+function checkEntity(e) {
+  if (typeof e.partitionKey !== 'string' || typeof e.rowKey !== 'string' || !e.rowKey) throw fail(400, 'PropertiesNeedValue');
+  if (/[\/\\#?\u0000-\u001f]/.test(e.partitionKey + e.rowKey)) throw fail(400, 'OutOfRangeInput: key characters');
+  let total = 0;
+  for (const [k, v] of Object.entries(e)) {
+    if (typeof v === 'string') { if (v.length > 32 * 1024) throw fail(400, `PropertyValueTooLarge: ${k} (${v.length} chars)`); total += v.length * 2; }
+    else if (v !== null && typeof v === 'object') throw fail(400, `InvalidInput: ${k} is not a simple value`);
+  }
+  if (total > 1024 * 1024) throw fail(413, 'EntityTooLarge');
+}
+class TableClient {
+  constructor(name) { this.name = name; }
+  static fromConnectionString(conn, name) { return new TableClient(name); }
+  get rows() { const t = tables.get(this.name); if (!t) throw fail(404, 'TableNotFound'); return t; }
+  async createTable() { if (tables.has(this.name)) throw fail(409, 'TableAlreadyExists'); tables.set(this.name, new Map()); }
+  async getEntity(pk, rk) { const e = this.rows.get(`${pk}\u0000${rk}`); if (!e) throw fail(404, 'ResourceNotFound'); return Object.assign({}, e); }
+  write(e, mode, etag) {
+    checkEntity(e);
+    const old = this.rows.get(keyOf(e));
+    if (etag && etag !== '*' && (!old || old.etag !== etag)) throw fail(412, 'UpdateConditionNotSatisfied');
+    const next = Object.assign(mode === 'Merge' && old ? Object.assign({}, old) : {}, e, { etag: crypto.randomUUID(), timestamp: new Date().toISOString() });
+    this.rows.set(keyOf(e), next);
+  }
+  async createEntity(e) { if (this.rows.has(keyOf(e))) throw fail(409, 'EntityAlreadyExists'); this.write(e, 'Replace'); }
+  async updateEntity(e, mode = 'Merge', options = {}) { if (!this.rows.has(keyOf(e))) throw fail(404, 'ResourceNotFound'); this.write(e, mode, options.etag); }
+  async upsertEntity(e, mode = 'Merge') { this.write(e, mode); }
+  async deleteEntity(pk, rk) { if (!this.rows.delete(`${pk}\u0000${rk}`)) throw fail(404, 'ResourceNotFound'); }
+  listEntities(options = {}) {
+    const filter = (options.queryOptions && options.queryOptions.filter) || '';
+    const m = /^PartitionKey eq '((?:[^']|'')*)'$/.exec(filter);
+    if (filter && !m) throw fail(400, `the stand-in does not understand the filter: ${filter}`);
+    const pk = m ? m[1].replace(/''/g, "'") : null;
+    const list = Array.from(this.rows.values()).filter(e => pk === null || e.partitionKey === pk)
+      .sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1)).map(e => Object.assign({}, e));
+    return (async function* () { for (const e of list) yield e; })();
+  }
+  async submitTransaction(actions) {
+    if (!actions.length) throw fail(400, 'InvalidInput: empty transaction');
+    if (actions.length > 100) throw fail(400, 'InvalidInput: more than 100 operations');
+    const pks = new Set(actions.map(a => a[1].partitionKey));
+    if (pks.size !== 1) throw fail(400, 'CommandsInBatchActOnDifferentPartitions');
+    if (new Set(actions.map(a => keyOf(a[1]))).size !== actions.length) throw fail(400, 'InvalidDuplicateRow');
+    const before = new Map(this.rows);
+    try {
+      for (const [op, e, mode] of actions) {
+        if (op === 'upsert') this.write(e, mode || 'Merge');
+        else if (op === 'delete') { if (!this.rows.delete(keyOf(e))) throw fail(404, 'ResourceNotFound'); }
+        else if (op === 'create') { if (this.rows.has(keyOf(e))) throw fail(409, 'EntityAlreadyExists'); this.write(e, 'Replace'); }
+        else if (op === 'update') { if (!this.rows.has(keyOf(e))) throw fail(404, 'ResourceNotFound'); this.write(e, mode || 'Merge'); }
+        else throw fail(400, `unknown operation ${op}`);
+      }
+    } catch (err) { tables.set(this.name, before); throw err; }
+  }
+}
+
+/* ── stub the two Azure packages ── */
+const routes = [];
+const realLoad = Module._load;
+Module._load = function (request) {
+  if (request === '@azure/functions') return { app: { http: (name, opts) => routes.push(Object.assign({ name }, opts, { re: toRe(opts.route) })) } };
+  if (request === '@azure/data-tables') return { TableClient };
+  return realLoad.apply(this, arguments);
+};
+function toRe(route) {
+  const names = [];
+  const src = route.replace(/\/\{(\w+)\?\}/g, (_, n) => { names.push(n); return '(?:/([^/]+))?'; })
+    .replace(/\{(\w+)\}/g, (_, n) => { names.push(n); return '([^/]+)'; });
+  return { re: new RegExp('^/api/' + src + '$'), names };
+}
+for (const f of fs.readdirSync(path.join(ROOT, 'api/src/functions'))) require(path.join(ROOT, 'api/src/functions', f));
+
+/* ── Microsoft sign-in: a signing key of our own, published where the API looks for the tenant's ── */
+const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const other = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });     // a key the API has never heard of
+const KID = 'test-key-1';
+const b64 = v => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
+function token(claims, opts = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = Object.assign({
+    aud: CLIENT, iss: `https://login.microsoftonline.com/${TENANT}/v2.0`, tid: TENANT, iat: now, nbf: now, exp: now + 3600,
+    oid: crypto.createHash('sha1').update(String(claims.preferred_username || 'x')).digest('hex').slice(0, 32), name: 'Dev User',
+  }, claims);
+  const head = b64({ alg: opts.alg || 'RS256', typ: 'JWT', kid: opts.kid || KID });
+  const data = `${head}.${b64(body)}`;
+  const sig = crypto.sign('RSA-SHA256', Buffer.from(data), opts.wrongKey ? other.privateKey : privateKey).toString('base64url');
+  return `${data}.${sig}`;
+}
+
+/* ── Document Intelligence and Azure OpenAI ── */
+const diOps = new Map();
+const mockLog = [];
+function pdfPages(buf) {
+  const tmp = path.join(require('os').tmpdir(), 'mock-' + crypto.randomUUID() + '.pdf');
+  fs.writeFileSync(tmp, buf);
+  try {
+    return execFileSync('pdftotext', ['-layout', tmp, '-'], { encoding: 'utf8' }).split('\f').map(s => s.trim()).filter(Boolean);
+  } catch (e) { return null; } finally { fs.unlinkSync(tmp); }
+}
+function mockDocIntel(req, res, body, url) {
+  const send = (status, obj, headers) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, headers)); res.end(JSON.stringify(obj || {})); };
+  if (req.method === 'POST' && /:analyze$/.test(url.pathname)) {
+    mockLog.push({ svc: 'di', bytes: body.length, q: url.search });
+    if (/output=figures/.test(url.search)) return send(400, { error: { code: 'InvalidArgument', message: 'figures not offered' } });   // as an older service version answers
+    if (body.subarray(0, 60).includes('FAILME')) return send(400, { error: { code: 'InvalidRequest', innererror: { code: 'UnsupportedContent', message: 'bad' } } });
+    const id = crypto.randomUUID();
+    let pages = body.subarray(0, 5).toString() === '%PDF-' ? (pdfPages(body) || [])
+      : ['Scanned Flyer Plaza\n1 Image Way, Dallas, TX 75201\nAvailable: 4,200 SF\nAsking Rate: $31.00/SF NNN\nLeasing Contact: Sam Scan, Scan Realty, sam@scanrealty.com'];
+    const m = /pages=1-(\d+)/.exec(decodeURIComponent(url.search)); if (m) pages = pages.slice(0, +m[1]);
+    diOps.set(id, { pages, polls: 0 });
+    return send(202, {}, { 'operation-location': `${BASE}/mock/di/documentintelligence/documentModels/prebuilt-layout/analyzeResults/${id}?api-version=x` });
+  }
+  const m = /analyzeResults\/([0-9a-f-]+)$/.exec(url.pathname);
+  if (req.method === 'GET' && m) {
+    const op = diOps.get(m[1]);
+    if (!op) return send(404, { error: { code: 'NotFound' } });
+    if (op.polls++ < 1) return send(200, { status: 'running' });
+    let content = '', pages = [];
+    op.pages.forEach((t, i) => { pages.push({ pageNumber: i + 1, spans: [{ offset: content.length, length: t.length }] }); content += t + '\n'; });
+    return send(200, { status: 'succeeded', analyzeResult: { content, pages } });
+  }
+  send(404, {});
+}
+/* The stand-in for the model: reads the plain blocks the fixture reports are written in. */
+function readBlocks(text) {
+  const out = [];
+  let page = null;
+  const blocks = [];
+  let cur = null;
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    const pm = /^=== Page (\d+) ===$/.exec(line);
+    if (pm) { page = +pm[1]; continue; }
+    const am = /^(.+?),\s*([A-Za-z .'-]+),\s*([A-Z]{2})\s+(\d{5})$/.exec(line);
+    if (am) { cur = { page, name: blocks.prevLine || '', street: am[1], city: am[2], state: am[3], zip: am[4], lines: [] }; blocks.push(cur); continue; }
+    if (cur && line) cur.lines.push(line);
+    blocks.prevLine = line;
+  }
+  for (const b of blocks) {
+    const get = re => { for (const l of b.lines) { const m = re.exec(l); if (m) return m[1].trim(); } return null; };
+    const contact = get(/^Leasing Contact:\s*(.+)$/i);
+    let first = null, last = null, company = null, email = null;
+    const data = [];
+    const add = (key, value) => { if (value) data.push({ key, value }); };
+    if (contact) {
+      const parts = contact.split(',').map(s => s.trim());
+      const who = (parts[0] || '').split(/\s+/);
+      first = who[0] || null; last = who.slice(1).join(' ') || null;
+      company = parts[1] || null;
+      email = parts.find(p => /@/.test(p)) || null;
+      add('brokerphone', parts.find(p => /^\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}$/.test(p)));
+    }
+    add('sf', (get(/^Available:\s*(.+)$/i) || '').split(';').map(s => s.trim().replace(/\s+-\s+/, ' | ')).filter(Boolean).join('\n'));
+    add('rate', get(/^Asking Rate:\s*(.+)$/i));
+    add('yearbuilt', get(/^Year Built:\s*(.+)$/i));
+    add('propmanager', get(/^Property Manager:\s*(.+)$/i));
+    add('owner', get(/^Owner:\s*(.+)$/i));
+    add('parking', get(/^Parking:\s*(.+)$/i));
+    add('availdate', get(/^Available Date:\s*(.+)$/i));
+    out.push({ street: b.street, city: b.city, state: b.state, zip: b.zip, name: b.name && !/[:@]/.test(b.name) ? b.name : null, company, first, last, email, data, _page: b.page });
+  }
+  return out;
+}
+function mockOpenAI(req, res, body) {
+  const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+  let p; try { p = JSON.parse(body.toString('utf8')); } catch (e) { return send(400, { error: { code: 'bad', message: 'json' } }); }
+  const user = p.messages[1].content, schema = p.response_format.json_schema;
+  mockLog.push({ svc: 'aoai', schema: schema.name, chars: user.length, strict: schema.strict });
+  if (/AIDOWN/.test(user)) return send(500, { error: { code: 'InternalServerError', message: 'down' } });
+  let out;
+  if (schema.name === 'outreach_properties') {
+    out = { properties: readBlocks(user.slice(user.indexOf('<document>'))) };
+  } else {
+    // column matching: the titles the rules cannot place, placed the way a model would
+    const cols = [...user.matchAll(/^(\d+): "([^"]*)"/gm)].map(m => ({ i: +m[1], h: m[2].toLowerCase() }));
+    const find = re => cols.filter(c => re.test(c.h)).map(c => c.i).slice(0, 1);
+    out = {};
+    for (const key of Object.keys(schema.schema.properties)) out[key] = [];
+    out.x_email = find(/reach them at|e-?mail/);
+    out.x_contact = find(/^who to call$/);
+    out.x_company = find(/^their shop$/);
+    out.x_street = find(/^where$/);
+    out.x_city = find(/^town$/);
+    out.x_name = find(/^called$/);
+    out.notes = find(/^broker notes$|^remarks from/);
+    out.rate = find(/^what they want/);
+    out.sf = find(/^how big/);
+  }
+  send(200, { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(out) } }] });
+}
+
+/* ── the server ── */
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css' };
+const server = http.createServer((req, res) => {
+  const chunks = [];
+  req.on('data', c => chunks.push(c));
+  req.on('end', async () => {
+    const body = Buffer.concat(chunks);
+    const url = new URL(req.url, BASE);
+    try {
+      if (url.pathname === `/mock/entra/${TENANT}/discovery/v2.0/keys`) {
+        const jwk = publicKey.export({ format: 'jwk' });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ keys: [{ kty: 'RSA', use: 'sig', kid: KID, n: jwk.n, e: jwk.e }] }));
+      }
+      if (url.pathname === '/mock/token') {
+        // ?email=…&name=…, and for the sign-in checks: &aud= &tid= &iss= &exp= (seconds from now) &wrongKey=1 &alg= &kid=
+        const q = url.searchParams, claims = { preferred_username: q.get('email') || 'dev.user@tsgnational.com', name: q.get('name') || 'Dev User' };
+        for (const k of ['aud', 'tid', 'iss']) if (q.get(k)) claims[k] = q.get(k);
+        if (q.get('exp')) claims.exp = Math.floor(Date.now() / 1000) + parseInt(q.get('exp'), 10);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ token: token(claims, { wrongKey: !!q.get('wrongKey'), alg: q.get('alg'), kid: q.get('kid') }), username: claims.preferred_username, name: claims.name }));
+      }
+      if (url.pathname.startsWith('/mock/di/')) return mockDocIntel(req, res, body, url);
+      if (url.pathname.startsWith('/mock/aoai/')) return mockOpenAI(req, res, body);
+      if (url.pathname === '/mock/log') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(mockLog)); }
+      if (url.pathname === '/mock/tables') {
+        const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
+        res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(dump));
+      }
+      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); mockLog.length = 0; res.writeHead(200); return res.end('ok'); }
+
+      if (url.pathname.startsWith('/api/')) {
+        const route = routes.find(r => r.re.re.test(url.pathname) && r.methods.includes(req.method));
+        if (!route) { res.writeHead(404, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, error: 'no such route' })); }
+        const m = route.re.re.exec(url.pathname);
+        const params = {}; route.re.names.forEach((n, i) => { if (m[i + 1] !== undefined) params[n] = decodeURIComponent(m[i + 1]); });
+        const request = {
+          method: req.method, url: url.href, params, query: url.searchParams, headers: new Headers(req.headers),
+          arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length),
+          text: async () => body.toString('utf8'),
+          json: async () => JSON.parse(body.toString('utf8')),
+        };
+        const errors = [];
+        const out = await route.handler(request, { error: (...a) => errors.push(a.join(' ')), log() {} });
+        if (errors.length && process.env.VERBOSE) console.error(errors.join('\n'));
+        res.writeHead(out.status || 200, out.headers || {});
+        return res.end(out.body);
+      }
+
+      let file = path.join(ROOT, 'src', decodeURIComponent(url.pathname));
+      if (!file.startsWith(path.join(ROOT, 'src'))) { res.writeHead(403); return res.end(); }
+      if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(ROOT, 'src/index.html');
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+      res.end(fs.readFileSync(file));
+    } catch (err) {
+      res.writeHead(500, { 'content-type': 'text/plain' });
+      res.end(String(err && err.stack));
+    }
+  });
+});
+server.listen(PORT, '127.0.0.1', () => console.log(`outreach dev server on ${BASE}`));

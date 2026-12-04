@@ -1,0 +1,325 @@
+'use strict';
+/**
+ * Property records: what is known about each property of an outreach project.
+ *
+ * One row per property in the OutreachProperties table (PartitionKey = the project's id,
+ * RowKey = the property's id). The records belong to the team, not to the person who ran the
+ * outreach: any signed-in TSG user can read and correct them, and the Market Survey tool reads
+ * them from here so that nothing has to be attached twice.
+ *
+ * A record holds:
+ *
+ *   row     the nine columns Outreach shows: address (street), propertyName, leasingCompany,
+ *           firstName, lastName, email, city, state, zip
+ *   data    everything else read for the property, under the Market Survey tool's field keys
+ *           (sf, rate, expenses, ltype, yearbuilt, brokerphone, owner, …; see fields.js).
+ *           Stored, and not shown in the Outreach steps.
+ *   extra   spreadsheet columns that matched no field, under their own titles
+ *   meta    for a value changed after the import: { key: { src: 'edit' | 'reply', by, at } }
+ *   source  where the record came from: { kind, file, page, by, at }
+ *   status  how the property stands (empty until replies are worked)
+ *
+ * and is handed out with `values`: `data` plus the five survey fields written from the row
+ * (name, address in full, brokerco, brokername, brokeremail), so a reader that knows the survey's
+ * keys needs nothing else. This layout is a contract with the Market Survey tool: add to it,
+ * do not rename what is here.
+ *
+ * Saving a project's properties again (a regenerate) keeps what the team has done since:
+ * a value changed by hand in the record, or collected from a reply, is not overwritten by the
+ * list being sent again, and a property that carries such a value is not removed.
+ */
+const crypto = require('crypto');
+const config = require('./config');
+const store = require('./store');
+const mapping = require('./mapping');
+const { HttpError } = require('./http');
+const { sanitizeText } = require('./validate');
+const { FIELDS, BY_KEY, ROW_KEYS, ROW_LIMITS } = require('./fields');
+
+const TABLE = process.env.PROPERTIES_TABLE || 'OutreachProperties';
+const PID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+const JSON_BUDGET = 30000;          // Table Storage holds about 32,000 characters in one text property
+const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual'];
+const STATUSES = ['', 'affirmative', 'possible', 'non-affirmative'];
+const KEEP = new Set(['edit', 'reply']);     // sources a re-send does not overwrite
+
+const newPid = () => crypto.randomBytes(9).toString('base64url');
+const parse = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (e) { return fallback; } };
+const odata = s => String(s).replace(/'/g, "''");
+
+/* ── shaping what comes in ────────────────────────────────────────────────── */
+function cleanRow(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const row = {};
+  for (const k of ROW_KEYS) row[k] = sanitizeText(r[k], ROW_LIMITS[k]);
+  return row;
+}
+
+/** Only known field keys, each value normalised for its field and capped. */
+function cleanData(raw, { normalize } = {}) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const f of FIELDS) {
+    if (!(f.key in raw)) continue;
+    const text = sanitizeText(raw[f.key], config.survey.maxValueLen);
+    const v = normalize ? mapping.normalizeValue(f, text) : text;
+    if (v) out[f.key] = v.slice(0, 2000);
+  }
+  return fit(out);
+}
+
+function cleanExtra(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  let n = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    const title = sanitizeText(k, 80), text = sanitizeText(v, config.records.maxExtraLen);
+    if (!title || !text || out[title] !== undefined) continue;
+    out[title] = text;
+    if (++n >= config.records.maxExtra) break;
+  }
+  return fit(out);
+}
+
+/** Shorten the longest values until the object fits in one table property. */
+function fit(obj) {
+  let guard = 0;
+  while (JSON.stringify(obj).length > JSON_BUDGET && guard++ < 400) {
+    const longest = Object.keys(obj).sort((a, b) => obj[b].length - obj[a].length)[0];
+    if (!longest || obj[longest].length <= 200) break;
+    obj[longest] = obj[longest].slice(0, Math.max(200, Math.floor(obj[longest].length / 2)));
+  }
+  return obj;
+}
+
+function cleanSource(raw, user, now) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    kind: SOURCE_KINDS.includes(s.kind) ? s.kind : 'manual',
+    file: sanitizeText(s.file, 150),
+    page: Number.isInteger(s.page) && s.page > 0 && s.page < 100000 ? s.page : null,
+    by: user.email,
+    at: now,
+  };
+}
+
+/* ── what goes out ────────────────────────────────────────────────────────── */
+/** "5700 Granite Pkwy, Plano, TX 75024": the whole address in one line, as the survey tool keeps it. */
+function fullAddress(row) {
+  const cityState = [row.city, [row.state, row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [row.address, cityState].filter(Boolean).join(', ');
+}
+
+/** `data` plus the five survey fields that are written from the row. */
+function valuesOf(row, data) {
+  const values = Object.assign({}, data);
+  const set = (k, v) => { if (v) values[k] = v; };
+  set('name', row.propertyName || row.address);
+  set('address', fullAddress(row));
+  set('brokerco', row.leasingCompany);
+  set('brokername', [row.firstName, row.lastName].filter(Boolean).join(' '));
+  set('brokeremail', row.email);
+  return values;
+}
+
+function toRecord(e) {
+  const row = cleanRow(parse(e.rowJson, {}));
+  const data = parse(e.dataJson, {});
+  return {
+    pid: e.rowKey,
+    row,
+    data,
+    values: valuesOf(row, data),
+    extra: parse(e.extraJson, {}),
+    meta: parse(e.metaJson, {}),
+    source: parse(e.sourceJson, {}),
+    status: e.status || '',
+    createdAt: e.createdAt || '',
+    createdBy: e.createdBy || '',
+    updatedAt: e.updatedAt || '',
+    updatedBy: e.updatedBy || '',
+  };
+}
+
+function toEntity(projectId, rec) {
+  return {
+    partitionKey: projectId,
+    rowKey: rec.pid,
+    address: rec.row.address,
+    fullAddress: fullAddress(rec.row),
+    rowJson: JSON.stringify(rec.row),
+    dataJson: JSON.stringify(rec.data),
+    extraJson: JSON.stringify(rec.extra),
+    metaJson: JSON.stringify(rec.meta),
+    sourceJson: JSON.stringify(rec.source),
+    status: rec.status || '',
+    createdAt: rec.createdAt,
+    createdBy: rec.createdBy,
+    updatedAt: rec.updatedAt,
+    updatedBy: rec.updatedBy,
+  };
+}
+
+/** How two spellings of one address are told to be the same: the street, lower-cased, with its zip. */
+const addressKey = row => `${String(row.address || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}|${row.zip || ''}`;
+
+/* ── reading ──────────────────────────────────────────────────────────────── */
+/** A project's records in the order of the list they were saved from. */
+async function listOrdered(projectId) {
+  const client = await store.table(TABLE);
+  const out = [];
+  for await (const e of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${odata(projectId)}'` } })) {
+    out.push(Object.assign(toRecord(e), { order: Number(e.order) || 0 }));
+  }
+  out.sort((a, b) => a.order - b.order || (a.createdAt < b.createdAt ? -1 : 1));
+  return out;
+}
+
+async function count(projectId) {
+  const client = await store.table(TABLE);
+  let n = 0;
+  for await (const e of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${odata(projectId)}'`, select: ['rowKey'] } })) { if (e) n++; }
+  return n;
+}
+
+/* ── saving a project's list ──────────────────────────────────────────────── */
+async function send(client, actions) {
+  for (let i = 0; i < actions.length; i += 50) await client.submitTransaction(actions.slice(i, i + 50));
+}
+
+/**
+ * Save the list a project was sent to. `incoming`: [{ pid?, row, data?, extra?, source? }].
+ * → { saved, kept, removed }: records written, records left in place because the team has
+ * worked on them, and records taken away because they are no longer on the list.
+ */
+async function saveSet(projectId, incoming, user) {
+  const client = await store.table(TABLE);
+  const now = new Date().toISOString();
+  const have = await listOrdered(projectId);
+  const byPid = new Map(have.map(r => [r.pid, r]));
+  const byAddress = new Map();
+  have.forEach(r => { const k = addressKey(r.row); if (k !== '|' && !byAddress.has(k)) byAddress.set(k, r); });
+
+  const seen = new Set();
+  const actions = [];
+  let order = 0;
+  for (const raw of (Array.isArray(incoming) ? incoming : []).slice(0, config.survey.maxProps)) {
+    const row = cleanRow(raw && raw.row);
+    if (!row.address && !row.propertyName) continue;
+    const data = cleanData(raw.data);
+    const extra = cleanExtra(raw.extra);
+    let old = (PID_RE.test(String(raw.pid || '')) && byPid.get(raw.pid)) || byAddress.get(addressKey(row)) || null;
+    if (old && seen.has(old.pid)) old = null;                // two rows at one address are two properties
+    let pid = old ? old.pid : (PID_RE.test(String(raw.pid || '')) && !seen.has(raw.pid) ? raw.pid : newPid());
+    while (seen.has(pid)) pid = newPid();
+    seen.add(pid);
+    order++;
+
+    let rec;
+    if (old) {
+      // What the team changed by hand, or collected from a reply, stays as it is.
+      const meta = old.meta || {};
+      const keep = k => meta[k] && KEEP.has(meta[k].src);
+      const mergedRow = {};
+      for (const k of ROW_KEYS) mergedRow[k] = keep(k) ? old.row[k] : row[k];
+      const mergedData = Object.assign({}, old.data);
+      for (const [k, v] of Object.entries(data)) if (!keep(k)) mergedData[k] = v;
+      rec = {
+        pid, row: mergedRow, data: fit(mergedData),
+        extra: Object.keys(extra).length ? extra : old.extra,
+        meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
+        status: old.status, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        updatedAt: now, updatedBy: user.email,
+      };
+    } else {
+      rec = {
+        pid, row, data, extra, meta: {}, source: cleanSource(raw.source, user, now),
+        status: '', createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
+      };
+    }
+    actions.push(['upsert', Object.assign(toEntity(projectId, rec), { order }), 'Replace']);
+  }
+
+  let kept = 0, removed = 0;
+  for (const r of have) {
+    if (seen.has(r.pid)) continue;
+    if (Object.keys(r.meta || {}).length || r.status) { kept++; continue; }
+    actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
+    removed++;
+  }
+  await send(client, actions);
+  return { saved: seen.size, kept, removed };
+}
+
+/* ── correcting one record ────────────────────────────────────────────────── */
+/**
+ * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status? }.
+ * An empty text clears the value. Every key changed is marked as edited by hand, with who and when.
+ */
+async function patch(projectId, pid, change, user) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  let entity;
+  try {
+    entity = await client.getEntity(projectId, pid);
+  } catch (err) {
+    if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+    throw err;
+  }
+  const rec = toRecord(entity);
+  const now = new Date().toISOString();
+  const mark = { src: 'edit', by: user.email, at: now };
+  let changed = 0;
+
+  const rowIn = change && change.row && typeof change.row === 'object' ? change.row : {};
+  for (const k of ROW_KEYS) {
+    if (!(k in rowIn)) continue;
+    const v = sanitizeText(rowIn[k], ROW_LIMITS[k]);
+    if (v === rec.row[k]) continue;
+    rec.row[k] = v; rec.meta[k] = mark; changed++;
+  }
+  const dataIn = change && change.data && typeof change.data === 'object' ? change.data : {};
+  for (const key of Object.keys(dataIn)) {
+    const f = BY_KEY.get(key);
+    if (!f) continue;
+    const text = sanitizeText(dataIn[key], 2000);
+    // A date or a rate typed by hand is tidied the same way as an imported one; text that does
+    // not fit the field's type is still kept as typed, since it was typed on purpose.
+    const v = text ? (mapping.normalizeValue(f, text) || text) : '';
+    if (v === (rec.data[key] || '')) continue;
+    if (v) rec.data[key] = v; else delete rec.data[key];
+    rec.meta[key] = mark; changed++;
+  }
+  if (change && typeof change.status === 'string' && STATUSES.includes(change.status) && change.status !== rec.status) {
+    rec.status = change.status; rec.meta.status = mark; changed++;
+  }
+  if (!changed) return rec;
+  if (!rec.row.address && !rec.row.propertyName) throw new HttpError(400, 'A property needs an address or a name.');
+  if (JSON.stringify(rec.data).length > JSON_BUDGET) throw new HttpError(413, 'This property holds too much text to save. Shorten a long value and try again.');
+
+  rec.updatedAt = now; rec.updatedBy = user.email;
+  const update = toEntity(projectId, rec);
+  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson;
+  try {
+    // The version read above must still be the one stored: two people saving at once do not undo each other silently.
+    await client.updateEntity(update, 'Merge', { etag: entity.etag });
+  } catch (err) {
+    if (err.statusCode === 412) throw new HttpError(409, 'Someone else changed this property a moment ago. Reload it and make the change again.');
+    throw err;
+  }
+  rec.values = valuesOf(rec.row, rec.data);
+  return rec;
+}
+
+/** Remove every record of a project (when the project is deleted). */
+async function removeAll(projectId) {
+  const client = await store.table(TABLE);
+  const actions = [];
+  for await (const e of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${odata(projectId)}'`, select: ['rowKey'] } })) {
+    actions.push(['delete', { partitionKey: projectId, rowKey: e.rowKey }]);
+  }
+  await send(client, actions);
+  return actions.length;
+}
+
+module.exports = { list: listOrdered, count, saveSet, patch, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

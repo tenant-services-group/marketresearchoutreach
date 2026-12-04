@@ -1,6 +1,6 @@
 # TSG Market Research Outreach
 
-Tool covering the full Market Research outreach process: extract contacts from a property PDF, review and finalize the list, generate one Outlook draft per contact — then come back later to work the replies.
+Tool covering the full Market Research outreach process: get a contact list from a property report (the standard PDF layout, or any other report read with AI), review and finalize the list, generate one Outlook draft per contact — then come back later to work the replies. What is read about each property is kept as a team record for the stages that follow.
 
 ## Pages
 
@@ -10,16 +10,17 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 |---|---|---|
 | `/` | **Home** | Card menu for the two tools |
 | `/#/generate` | **Generate Emails** | Steps 1–5 (contact list → review → template → subject → generate) and the draft list |
-| `/#/followup` | **Project Follow-up** | Saved projects and the response report (check replies, process them, update Monday.com) |
+| `/#/followup` | **Project Follow-up** | Saved projects, each project's property data, and the response report (check replies, process them, update Monday.com) |
 
 "Sign in" appears on both tool pages; "Reset all" only on Generate Emails, where the saved contact list lives.
 
 ## Workflow (Generate Emails)
 
-1. **Get your contact list** — two sources:
+1. **Get your contact list** — three sources:
    - **Extract from a PDF report** (default) — upload a CoStar-style property PDF and the expected property count. The parser pulls Property Address, Property Name, Leasing Company, First Name, Last Name, Contact Email, City, State, and Zip — one contact per property, taken **only from the Primary Leasing Company section**. If that section is blank or absent, the contact fields stay blank and the review table flags them for manual entry (no fallback to Property Manager or True Owner).
+   - **Read any report with AI** — for a report in any other layout: a PDF, a scan or photo, an Excel workbook or a CSV. The same nine columns land in the same review table; everything else the report says about a property (size, rate, building facts, other contacts) is kept with the row, not shown, and saved with the project. See *Reading any report with AI* below. When the PDF extractor finds nothing, or its count is off, it offers to hand the same file to this reader.
    - **Upload an Excel file (.xlsx)** — for lists you already have. Needs email, first name, and property address columns (city optional); column names are matched loosely.
-2. **Review & finalize contacts** (PDF path) — editable table of everything extracted. Missing first names and emails are highlighted; type corrections directly into any cell. "Finalize & load contacts" feeds the list straight into the generator — no file download or re-upload. Rows without an email are left out (with a count). "Download Excel file" exports the table *as edited*; "Start over" clears everything.
+2. **Review & finalize contacts** (PDF and AI paths) — editable table of everything extracted. "Add a property" appends a blank row. Missing first names and emails are highlighted; type corrections directly into any cell. "Finalize & load contacts" feeds the list straight into the generator — no file download or re-upload. Rows without an email are left out (with a count). "Download Excel file" exports the table *as edited*; "Start over" clears everything.
 3. **Choose an email template** — generic industry templates (Office, Office-Medical, Retail, Retail-Medical, Retail-Restaurant, Industrial) with fill-in fields, an uploaded .docx, or pasted text. `NAME` and `ADDRESS` placeholders are replaced per contact (legacy `ADDRESS(ES)` also accepted).
 4. **Choose a subject line** — the contact's property addresses, the same addresses behind a label you type (e.g. `Dallas - 123 Elm St. | 456 Lake Rd.` — a prefix, not a filter), or one custom subject used on every draft.
 5. **Generate** — one draft per unique email address. "Open draft" launches the default mail client (Outlook) via `mailto:`; "Copy body" is the fallback for clients that truncate long `mailto:` bodies.
@@ -28,7 +29,47 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 
 ## Privacy
 
-Everything runs in the browser. PDFs, contact lists, and templates are never uploaded to any server. There is no API. The saved finalized list lives only in that browser's local storage.
+- **Extract from a PDF report**, the Excel option, templates and draft generation run in the browser; those files are not uploaded.
+- **Read any report with AI** sends the chosen file to this tool's API, which passes it to TSG's own Azure services (Document Intelligence to read the pages, Azure OpenAI to pick out the fields). The file is read and not stored.
+- **Generating with a project name** saves the send (contact emails, subject lines) and one record per property to TSG's Azure Table Storage. These records are the team's: any signed-in TSG user can read and correct them.
+- Mailbox access stays with the signed-in person: replies are read in their browser with their own Microsoft sign-in.
+- The finalized list (with the details kept on each row) also lives in that browser's local storage until "Start over" or "Reset all".
+
+## Sign-in
+
+Every API route except `/api/config` needs a signed-in TSG Microsoft account. The page signs in with MSAL (the same app registration as the response report) and sends the Microsoft **ID token** in an `X-TSG-Auth` header — Static Web Apps keeps `Authorization` for itself. The API (`api/src/shared/auth.js`) verifies the token's signature against the tenant's published keys and checks audience (`ENTRA_CLIENT_ID`), tenant (`ENTRA_TENANT_ID`), issuer and expiry; anything else gets `401` with `code: "signin"`. Optional `ALLOWED_EMAIL_DOMAINS` (comma-separated) narrows it further.
+
+For users: the sign-in window opens the first time something needs it (Generate with a project name, Read with AI, Sync to Monday.com, Project Follow-up) and is remembered on that computer afterwards. Drafts still generate without it; only the save is skipped, with a notice. A project's owner is the signed-in person, set on the server.
+
+## Reading any report with AI
+
+The reader is the Market Survey tool's, copied file for file so both tools read a report the same way (`api/src/shared/chunker.js`, `docintel.js`, `openai.js`, `mapping.js`, `sheet.js`, `costar.js`, `xlsx.js` — keep them identical to `cremarket/api/src/shared/`). What is specific to Outreach is in `extractmap.js` (what to ask for and how a row is shaped) and `fields.js` (the field list).
+
+- **Documents** (PDF, JPG, PNG, TIFF, BMP, HEIF): `POST /api/extract/start` hands the file to Document Intelligence → the page polls `GET /api/extract/result/{opId}` → the text comes back in sections → `POST /api/extract/map` once per section returns the properties in it. Each call stays inside the 45-second API limit. Per property the model returns the nine columns and a list of `{key, value}` details; the contact is the **leasing contact only**, never the property manager or owner — same rule as the PDF extractor.
+- **Spreadsheets** (.xlsx, .xlsm, .csv): `POST /api/extract/sheet`. The header row is found wherever it sits; columns are matched by rule, then refined by the model when it is set up; rows are copied as written (no value is generated). A CoStar export is recognised and read by the Market Survey tool's fixed CoStar rules. Columns that match no field are kept under their own titles.
+- **Limits**: 20 MB per file, 150 pages per file, 600 pages per person per day (`MAX_UPLOAD_MB`, `MAX_PAGES_PER_FILE`, `DAILY_PAGE_LIMIT_PER_USER`), 500 properties per project.
+- Without the reader settings (below), the option says it is not set up for documents; spreadsheets with ordinary column titles are still read by rule, and everything else works as before.
+
+## Property records
+
+Generating with a project name also saves one record per property (rows without an email included — they are still properties of the project) to the `OutreachProperties` table: PartitionKey = project id, RowKey = property id.
+
+| Part | Holds |
+|---|---|
+| `row` | the nine columns Outreach shows: `address` (street), `propertyName`, `leasingCompany`, `firstName`, `lastName`, `email`, `city`, `state`, `zip` |
+| `data` | everything else read for the property, under the **Market Survey tool's field keys** (`sf`, `rate`, `expenses`, `ltype`, `yearbuilt`, `brokerphone`, `owner`, `propmanager`, …; the list is `api/src/shared/fields.js`) |
+| `extra` | spreadsheet columns that matched no field, under their own titles |
+| `meta` | per corrected value: `{ src: 'edit' \| 'reply', by, at }` |
+| `source` | `{ kind, file, page, by, at }` — kind is `layout`, `ai-document`, `ai-sheet`, `costar-sheet`, `excel` or `manual` |
+| `status` | empty for now (reserved for affirmative / possible / non-affirmative) |
+
+Records are handed out with `values` as well: `data` plus `name`, `address` (in full), `brokerco`, `brokername`, `brokeremail` written from the row — so a reader that knows the Market Survey field keys needs nothing else. **This layout is the contract for the Market Survey tool to read from; add to it, do not rename what is there.**
+
+Sending the list again (a regenerate) matches records by id, then by street + zip, and **never overwrites a value corrected by hand or collected from a reply**; a property carrying such a value is not removed either. Deleting a project deletes its records.
+
+**Property data** (Project Follow-up → a saved project → "Property data") lists the records with search. Opening one shows the nine columns and the stored details by category; typing over a value saves it when the field is left, marks it as edited with who and when, and "Add a detail" adds a field the report did not have. Two people saving the same property at the same moment get a notice instead of one silently undoing the other.
+
+API routes: `GET` / `PUT /api/projects/{id}/properties`, `PATCH /api/projects/{id}/properties/{pid}` (`{ row?, data?, status? }`).
 
 ## Projects (saved sends)
 
@@ -63,24 +104,42 @@ Board *sharing* is a visibility setting and is unrelated to any of this — maki
 
 The **Sync to Monday.com** button in the review step pushes the extracted properties (as edited) to a board — either a brand-new board in a chosen workspace or an existing board. Columns created/matched by title: Property Name, Leasing Company, Contact, Email, City, State, Zip, Status (set to "Sent"), Date Sent (today). Item name = property address. A link to the board appears when the sync finishes.
 
-The page works fully without the API — if it isn't configured, drafts still generate, project saving shows a soft warning, and the Monday panel explains what's missing.
+The page works without the API — if it isn't reachable or the person isn't signed in, drafts still generate, project saving shows a soft warning, and the Monday panel explains what's missing.
 
 ## Repo layout
 
 ```
 src/
   index.html
+  tutorial.html
   staticwebapp.config.json
 api/
   host.json
   package.json
-  src/functions/projects.js
+  src/functions/projects.js      saved sends
+  src/functions/properties.js    property records of a project
+  src/functions/extract.js       the AI reader (documents and spreadsheets)
   src/functions/monday.js
-  src/functions/respond.js
-  src/shared/store.js
-  src/shared/monday-client.js
+  src/functions/respond.js       response report, /api/config
+  src/shared/auth.js             sign-in check (ID token)
+  src/shared/records.js          property records: shape, merge on re-send, corrections
+  src/shared/fields.js           the field list (Market Survey keys)
+  src/shared/extractmap.js       what the reader is asked for, and how rows are shaped
+  src/shared/usage.js            pages read per person per day
+  src/shared/store.js, http.js, config.js, validate.js, monday-client.js
+  src/shared/chunker.js, docintel.js, openai.js, mapping.js, sheet.js, costar.js, xlsx.js
+                                 copied unchanged from the Market Survey tool
+tests/                           checks, run locally — not deployed
 README.md
 ```
+
+## Tests
+
+```
+bash tests/run.sh
+```
+
+Starts two local copies of the tool (one with the reader set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
 
 ## Deploy to Azure Static Web Apps
 
@@ -94,9 +153,11 @@ README.md
 1. Workflow yml (`.github/workflows/azure-static-web-apps-*.yml`): `api_location: "api"`.
 2. **Storage account** (for projects): Azure Portal → Create → Storage account (Standard, LRS) → Access keys → copy Connection string (key1). SWA → Settings → Environment variables → **Production** → add `STORAGE_CONNECTION_STRING` → **Apply and wait for the confirmation bell**.
 3. **Monday token** (for sync): Monday.com → click your avatar → Developers → My access tokens → copy. Add as `MONDAY_API_TOKEN` in the same Environment variables screen → Apply.
-4. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
+4. **Sign-in**: `ENTRA_CLIENT_ID` and `ENTRA_TENANT_ID` (already there for the response report). The API now needs them for every route.
+5. **AI reader** — the same five values the Market Survey tool uses, added in the same Environment variables screen: `DOCINTEL_ENDPOINT`, `DOCINTEL_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_DEPLOYMENT`. Until they are set, "Read any report with AI" says it is not set up for documents and nothing else changes.
+6. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
 
-The `OutreachProjects` table auto-creates on first save. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
+The `OutreachProjects`, `OutreachProperties` and `OutreachUsage` tables auto-create on first use. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
 
 ## External resources (reflected in the CSP)
 

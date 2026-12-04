@@ -653,6 +653,41 @@
   input[type=search]:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
   .proj-count{ font-size:12.5px; color:var(--text-soft); margin:0 0 10px; }
   .proj-more{ margin-top:2px; }
+  /* ---- AI reader option, stored-data note ---- */
+  .ai-offer{ display:none; margin-top:12px; font-size:13px; line-height:1.5; }
+  .ai-offer.visible{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .setup-note{ display:none; font-size:12.5px; color:var(--warn-t); margin:10px 0 0; }
+  .setup-note.visible{ display:block; }
+  .stored-note{ display:none; font-size:12.5px; color:var(--text-soft); margin:-4px 0 10px; }
+  .stored-note.visible{ display:block; }
+  /* ---- property data (follow-up) ---- */
+  .pd-item{ border:1px solid var(--glass-line); border-radius:var(--r); margin-bottom:8px; background:var(--glass-2); }
+  .pd-item[open]{ border-color:rgba(244,125,72,.55); }
+  .pd-item > summary{ list-style:none; cursor:pointer; padding:12px 14px; display:flex; gap:12px; justify-content:space-between; align-items:baseline; flex-wrap:wrap; }
+  .pd-item > summary::-webkit-details-marker{ display:none; }
+  .pd-item > summary .pd-addr{ font-weight:700; font-size:14px; color:var(--primary); overflow-wrap:anywhere; }
+  .pd-item > summary .pd-sub{ font-size:12.5px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .pd-item > summary .pd-count{ font-size:12px; color:var(--text-soft); white-space:nowrap; }
+  .pd-body{ border-top:1px solid var(--glass-line); padding:14px; }
+  .pd-group{ font-size:11.5px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:.05em; margin:14px 0 8px; }
+  .pd-group:first-child{ margin-top:0; }
+  .pd-grid{ display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:640px){ .pd-grid{ grid-template-columns:1fr 1fr; } }
+  @media (min-width:1100px){ .pd-grid{ grid-template-columns:1fr 1fr 1fr; } }
+  .pd-field label{ display:block; font-size:12px; font-weight:600; color:var(--text-soft); margin-bottom:3px; }
+  .pd-field label .pd-mark{ font-weight:400; color:var(--accent-text); margin-left:6px; }
+  .pd-field textarea{
+    width:100%; min-height:58px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:13px; font-family:inherit; line-height:1.45; resize:vertical; background:var(--glass-3); color:var(--text);
+  }
+  .pd-field textarea:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .pd-field.wide{ grid-column:1 / -1; }
+  .pd-add{ display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  .pd-add select{ width:auto; min-width:220px; max-width:100%; }
+  .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
+  .pd-extra b{ color:var(--text); font-weight:600; }
+  .pd-foot{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-soft); }
+  .pd-foot .note-save{ font-size:12px; }
 
   /* ── phone menu ── */
   .menu-scrim{position:fixed;inset:0;z-index:40;background:rgba(19,78,74,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
@@ -757,7 +792,7 @@
       <p class="hero-sub" id="pageSub">Two tools: build and send the outreach, then follow up on the replies.</p>
     </div>
     <div class="hero-actions">
-      <button type="button" class="link-btn" id="signInBtn" title="Sign in to save projects under your name and read replies" style="display:none;">Sign in</button>
+      <button type="button" class="link-btn" id="signInBtn" title="Sign in to save projects, read reports with AI, and read replies" style="display:none;">Sign in</button>
       <button type="button" class="link-btn" id="resetPageBtn" title="Clear everything and start fresh" style="display:none;">Reset all</button>
     </div>
   </div>
@@ -811,7 +846,7 @@
 
   <div class="card" id="contactCard">
     <h2><span class="step-num">1</span> Get your contact list</h2>
-    <p class="hint">Extract contacts straight from a property PDF report, or upload an Excel file you already have.</p>
+    <p class="hint">Extract contacts straight from a property PDF report, have AI read a report in any other layout, or upload an Excel file you already have.</p>
 
     <label class="option" data-smode="pdf">
       <input type="radio" name="srcMode" value="pdf" checked>
@@ -833,6 +868,32 @@
           <div class="extract-result" id="pdfResult">
             <p class="er-title" id="pdfResultTitle"></p>
             <p class="er-detail" id="pdfResultDetail"></p>
+          </div>
+          <div class="ai-offer" id="pdfAiOffer">
+            <span>If this report isn't in the standard layout, AI can read it instead.</span>
+            <button type="button" class="link-btn" id="pdfAiOfferBtn">Read it with AI instead</button>
+          </div>
+        </div>
+      </div>
+    </label>
+
+    <label class="option" data-smode="ai">
+      <input type="radio" name="srcMode" value="ai">
+      <div class="option-body">
+        <div class="option-title">Read any report with AI</div>
+        <div class="option-desc">For a report in any other layout &mdash; a PDF, a scan or photo, or a spreadsheet. AI reads the properties and leasing contacts for review in step 2, and keeps the other details it finds (size, rate, building facts) with each property for later use. The file is sent to TSG's reader to be read and is not kept. Requires sign-in.</div>
+        <div class="option-extra">
+          <label class="file-drop" id="dropAi">
+            <input type="file" id="aiInput" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.heif,.xlsx,.xlsm,.csv">
+            <span class="drop-icon">&#128209;</span>
+            <span class="drop-text" id="aiText">Click to choose a PDF, image, Excel, or CSV file, or drag one here</span>
+          </label>
+          <p class="setup-note" id="aiSetupNote">The document reader isn't set up on this site yet, so PDFs and images can't be read here. Spreadsheets can.</p>
+          <button type="button" class="primary" id="aiReadBtn" style="margin-top:14px;">Read with AI</button>
+          <div class="status" id="aiStatus"></div>
+          <div class="extract-result" id="aiResult">
+            <p class="er-title" id="aiResultTitle"></p>
+            <p class="er-detail" id="aiResultDetail"></p>
           </div>
         </div>
       </div>
@@ -857,8 +918,9 @@
 
   <div class="card" id="reviewCard" style="display:none;">
     <h2><span class="step-num">2</span> Review &amp; finalize contacts</h2>
-    <p class="hint">Type directly into any cell to fix or fill in what the PDF didn't capture. Missing first names and emails are highlighted. Rows without an email are left out when you finalize.</p>
+    <p class="hint">Type directly into any cell to fix or fill in what the report didn't capture. Missing first names and emails are highlighted. Rows without an email are left out when you finalize.</p>
     <div class="review-summary" id="reviewSummary"></div>
+    <p class="stored-note" id="reviewStored"></p>
     <div class="review-wrap">
       <table class="review-table">
         <thead><tr id="reviewHead"></tr></thead>
@@ -868,6 +930,7 @@
     <div class="btn-row">
       <button type="button" class="primary" id="finalizeBtn" style="width:auto;">Finalize &amp; load contacts</button>
       <button type="button" class="link-btn" id="downloadXlsxBtn">Download Excel file</button>
+      <button type="button" class="link-btn" id="addRowBtn">Add a property</button>
       <button type="button" class="link-btn" id="startOverBtn">Start over</button>
       <button type="button" class="link-btn" id="mondayOpenBtn">Sync to Monday.com</button>
     </div>
@@ -1039,6 +1102,21 @@
     <div class="status" id="projectsStatus"></div>
   </div>
 
+  <div class="card" id="propsCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Property data <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again.</p>
+    <div class="proj-toolbar">
+      <span class="search-wrap">
+        <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
+      </span>
+      <button type="button" class="link-btn" id="propsReloadBtn">Refresh</button>
+      <button type="button" class="link-btn" id="propsCloseBtn">Close</button>
+    </div>
+    <p class="proj-count" id="propsCount" style="display:none;"></p>
+    <div id="propsList"></div>
+    <div class="status" id="propsStatus"></div>
+  </div>
+
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
     <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review.</p>
@@ -1049,7 +1127,7 @@
       </div>
       <div class="field-item">
         <label>&nbsp;</label>
-        <span class="hint" id="respSignInHint" style="display:block; padding-top:9px;">Sign in (top of the page) to search your mailbox.</span>
+        <span class="hint" id="respSignInHint" style="display:block; padding-top:9px;">Sign in (top of the page) to see saved projects and search your mailbox.</span>
       </div>
     </div>
     <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin-top:4px;" disabled>Check for replies</button>
@@ -1120,6 +1198,7 @@ let contacts = [];        // raw rows from excel
 let docxTemplateText = ""; // raw text extracted from an uploaded docx
 let grouped = [];          // [{email, name, addresses:[{address, city}]}]
 let generatedResults = [];
+let contactsFrom = '';     // 'review' (the step 2 table) or 'excel' (the Excel option)
 
 // ================= Phase 1: PDF extraction =================
 // Parser functions below are verbatim from the PDF-to-Excel extractor, with ONE
@@ -1346,6 +1425,7 @@ setupDragDrop('dropPdf', 'pdfInput', handlePdfFile);
 async function runExtraction(){
   setStatus('pdfStatus', '', '');
   document.getElementById('pdfResult').className = 'extract-result';
+  document.getElementById('pdfAiOffer').classList.remove('visible');
   if (!pdfState.file){ setStatus('pdfStatus', 'Upload a PDF first.', 'error'); return; }
   const expectedCount = parseInt(document.getElementById('pdfCount').value, 10);
   if (!expectedCount || expectedCount < 1){ setStatus('pdfStatus', 'Enter how many properties this report should contain.', 'error'); return; }
@@ -1358,6 +1438,8 @@ async function runExtraction(){
     if (records.length === 0){
       throw new Error('No property listings were recognized in this PDF. This parser expects the standard layout (numbered listing, address, "City, State ZIP (County)" line). If this report is formatted differently, it may need a different approach.');
     }
+    // Each row carries a hidden record id and source, saved with the project at generate time.
+    records.forEach(r => { r._h = newHidden({ kind: 'layout', file: pdfState.file.name || '' }); });
     extractedRows = records;
     lastExtract = { expected: expectedCount, sourceName: pdfState.file.name || '' };
     setStatus('pdfStatus', '', '');
@@ -1372,12 +1454,14 @@ async function runExtraction(){
       title.textContent = 'Extracted ' + records.length + ' properties (expected ' + expectedCount + ').';
       detail.textContent = 'The count doesn\'t match what you entered. Since this runs on layout patterns rather than reading comprehension, a mismatch usually means a listing used an unusual format \u2014 check the table below against the source PDF before finalizing.';
       resultEl.className = 'extract-result warn visible';
+      offerAi();
     }
     setStatus('finalizeStatus', '', '');
     renderReviewTable();
     document.getElementById('reviewCard').scrollIntoView({behavior:'smooth'});
   } catch (err){
     setStatus('pdfStatus', err.message || 'Something went wrong while parsing this PDF. Please try again.', 'error');
+    offerAi();
   } finally {
     btn.disabled = false;
   }
@@ -1385,6 +1469,262 @@ async function runExtraction(){
 document.getElementById('extractBtn').addEventListener('click', function(e){
   e.stopPropagation();
   runExtraction();
+});
+
+// ================= Read any report with AI =================
+// The third way to get a contact list. The file goes to the API to be read (documents by the
+// report reader, spreadsheets by column), and what comes back lands in the same review table
+// as the PDF extractor's rows. Everything read beyond the nine columns rides along on each row
+// in `_h` (not shown here) and is saved with the project when the drafts are generated.
+const AI_DOC_EXT = ['pdf','jpg','jpeg','png','tif','tiff','bmp','heif'];
+const AI_SHEET_EXT = ['xlsx','xlsm','csv'];
+const AI_MAX_BYTES = 20 * 1024 * 1024;
+const AI_MAP_PARALLEL = 3;
+const NINE = ['address','propertyName','leasingCompany','firstName','lastName','email','city','state','zip'];
+const aiState = { file: null, busy: false };
+
+function newPid(){
+  const a = new Uint8Array(9);
+  crypto.getRandomValues(a);
+  return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_');
+}
+function newHidden(source){
+  return { pid: newPid(), data: {}, extra: {}, source: source || { kind: 'manual' } };
+}
+function nineOnly(r){
+  const o = {};
+  NINE.forEach(k => { o[k] = r[k] || ''; });
+  return o;
+}
+function fileExt(name){
+  const m = /\.([A-Za-z0-9]+)$/.exec(name || '');
+  return m ? m[1].toLowerCase() : '';
+}
+function addrKey(r){
+  const norm = v => (v || '').toString().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const street = norm(r.address);
+  return street ? street + '|' + (norm(r.zip) || norm(r.city)) : '';
+}
+function sleep(ms){ return new Promise(resolve => setTimeout(resolve, ms)); }
+function pageSpan(pages){
+  if (!pages || !pages.length) return '';
+  const lo = Math.min.apply(null, pages), hi = Math.max.apply(null, pages);
+  return lo === hi ? 'page ' + lo : 'pages ' + lo + '–' + hi;
+}
+
+function handleAiFile(file){
+  if (!file) return;
+  const ext = fileExt(file.name);
+  if (ext === 'xls'){
+    setStatus('aiStatus', 'Older .xls files can’t be read. Open it in Excel, save it as .xlsx, and choose that.', 'error');
+    return;
+  }
+  if (AI_DOC_EXT.indexOf(ext) === -1 && AI_SHEET_EXT.indexOf(ext) === -1){
+    setStatus('aiStatus', 'Choose a PDF, an image, an Excel file (.xlsx), or a CSV file.', 'error');
+    return;
+  }
+  if (file.size > AI_MAX_BYTES){
+    setStatus('aiStatus', 'That file is ' + (file.size / (1024*1024)).toFixed(1) + ' MB — the limit is 20 MB. Split the report and read it in parts.', 'error');
+    return;
+  }
+  aiState.file = file;
+  document.getElementById('aiText').textContent = file.name + ' (' + (file.size / (1024*1024)).toFixed(1) + ' MB)';
+  document.getElementById('dropAi').classList.add('has-file');
+  document.getElementById('aiResult').className = 'extract-result';
+  setStatus('aiStatus', '', '');
+}
+document.getElementById('aiInput').addEventListener('change', e => handleAiFile(e.target.files[0]));
+setupDragDrop('dropAi', 'aiInput', handleAiFile);
+
+function fileToBase64(file){
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => { const t = String(fr.result || ''); resolve(t.slice(t.indexOf(',') + 1)); };
+    fr.onerror = () => reject(new Error('The file could not be read from this computer.'));
+    fr.readAsDataURL(file);
+  });
+}
+
+async function aiJson(url, opts){
+  const res = await apiFetch(url, opts);
+  const data = await readApiJson(res);
+  if (!data.ok) throw new Error(data.error || 'The reader returned an error.');
+  return data;
+}
+
+// One section of a document → its properties. A section that fails is tried once more.
+async function aiMapSection(section, fileName){
+  const body = JSON.stringify({ text: section.text, fileName });
+  for (let attempt = 0; ; attempt++){
+    try {
+      const data = await aiJson('/api/extract/map', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+      return data.rows || [];
+    } catch (err) {
+      if (attempt >= 1) throw err;
+      await sleep(1500);
+    }
+  }
+}
+
+// A property that runs over a page break is read twice, once from each section: the two
+// halves are joined. Rows from the same section are left as the report lists them.
+function mergeAiRows(sectionRows){
+  const out = [];
+  const byKey = new Map();
+  sectionRows.forEach((rows, si) => {
+    rows.forEach(item => {
+      const row = nineOnly(item.row || {});
+      const key = addrKey(row);
+      const prev = key ? byKey.get(key) : null;
+      if (prev && prev.section !== si && (!row.email || !prev.row.email || row.email.toLowerCase() === prev.row.email.toLowerCase())){
+        NINE.forEach(k => { if (!prev.row[k] && row[k]) prev.row[k] = row[k]; });
+        Object.keys(item.data || {}).forEach(k => { if (!prev.data[k]) prev.data[k] = item.data[k]; });
+        return;
+      }
+      const rec = { row, data: Object.assign({}, item.data || {}), extra: Object.assign({}, item.extra || {}), page: item.page || null, section: si };
+      out.push(rec);
+      if (key && !byKey.has(key)) byKey.set(key, rec);
+    });
+  });
+  return out;
+}
+
+async function aiReadDocument(file, say){
+  say('Sending the report to the reader…');
+  const start = await aiJson('/api/extract/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) },
+    body: file
+  });
+  let result = null;
+  const began = Date.now();
+  while (!result){
+    if (Date.now() - began > 6 * 60 * 1000) throw new Error('The reader is taking longer than expected. Try again in a few minutes, or split the report into smaller files.');
+    await sleep(2000);
+    const r = await aiJson('/api/extract/result/' + encodeURIComponent(start.opId));
+    if (r.status === 'failed') throw new Error(r.error || 'The reader could not read this file.');
+    if (r.status === 'succeeded') result = r;
+    else say('Reading the report… ' + Math.round((Date.now() - began) / 1000) + ' s');
+  }
+  const sections = result.sections || [];
+  if (!sections.length) throw new Error('No text was found in this file.');
+  const perSection = sections.map(() => []);
+  const failed = [];
+  let next = 0, done = 0;
+  say('Reading properties… section 0 of ' + sections.length);
+  async function worker(){
+    while (next < sections.length){
+      const i = next++;
+      try {
+        perSection[i] = await aiMapSection(sections[i], file.name);
+      } catch (err) {
+        failed.push({ pages: sections[i].pages || [], error: err.message || '' });
+      }
+      done++;
+      say('Reading properties… section ' + done + ' of ' + sections.length);
+    }
+  }
+  const workers = [];
+  for (let w = 0; w < Math.min(AI_MAP_PARALLEL, sections.length); w++) workers.push(worker());
+  await Promise.all(workers);
+  if (failed.length === sections.length) throw new Error(failed[0].error || 'The reader could not read this file.');
+  return {
+    items: mergeAiRows(perSection),
+    kind: 'ai-document',
+    failed,
+    capped: !!(result.pageCap && result.pageCount >= result.pageCap),
+    pageCap: result.pageCap || 0,
+    skipped: 0, matched: []
+  };
+}
+
+async function aiReadSheet(file, say){
+  say('Reading the spreadsheet…');
+  const data = await aiJson('/api/extract/sheet', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileName: file.name, data: await fileToBase64(file) })
+  });
+  return {
+    items: (data.rows || []).map(item => ({
+      row: nineOnly(item.row || {}), data: Object.assign({}, item.data || {}),
+      extra: Object.assign({}, item.extra || {}), page: item.page || null
+    })),
+    kind: data.method === 'costar' ? 'costar-sheet' : 'ai-sheet',
+    failed: [], capped: false, pageCap: 0,
+    skipped: data.skipped || 0, matched: data.matched || []
+  };
+}
+
+async function runAiRead(){
+  if (aiState.busy) return;
+  const file = aiState.file;
+  setStatus('aiStatus', '', '');
+  document.getElementById('aiResult').className = 'extract-result';
+  if (!file){ setStatus('aiStatus', 'Choose a file first.', 'error'); return; }
+  const isSheet = AI_SHEET_EXT.indexOf(fileExt(file.name)) !== -1;
+  const btn = document.getElementById('aiReadBtn');
+  aiState.busy = true;
+  btn.disabled = true;
+  const say = msg => setStatus('aiStatus', msg, '');
+  try {
+    if (!(await ensureSignedIn())) throw new Error('Sign in with your work Microsoft account to use the AI reader.');
+    const out = isSheet ? await aiReadSheet(file, say) : await aiReadDocument(file, say);
+    if (!out.items.length){
+      throw new Error(isSheet
+        ? 'No properties were found in this spreadsheet. It needs a row per property, with a column for the address.'
+        : 'No properties were found in this file.');
+    }
+    extractedRows = out.items.map(item => {
+      const r = item.row;
+      r._h = { pid: newPid(), data: item.data, extra: item.extra, source: { kind: out.kind, file: file.name, page: item.page || undefined } };
+      return r;
+    });
+    lastExtract = { expected: 0, sourceName: file.name || '' };
+    setStatus('aiStatus', '', '');
+
+    const n = extractedRows.length;
+    const noEmail = extractedRows.filter(r => !(r.email || '').trim()).length;
+    const notes = [];
+    if (noEmail) notes.push(noEmail + ' ha' + (noEmail === 1 ? 's' : 've') + ' no leasing contact email in the report — highlighted below.');
+    if (out.skipped) notes.push(out.skipped + ' row' + (out.skipped === 1 ? '' : 's') + ' without an address ' + (out.skipped === 1 ? 'was' : 'were') + ' left out.');
+    if (out.failed.length){
+      notes.push('Part of the report could not be read (' + out.failed.map(f => pageSpan(f.pages)).filter(Boolean).join(', ') + '). Add those properties by hand, or read the file again.');
+    }
+    if (out.capped) notes.push('Only the first ' + out.pageCap + ' pages of a file are read — split a longer report into parts.');
+    notes.push('AI reads by comprehension rather than by layout, so check the table against the report before finalizing.');
+    document.getElementById('aiResultTitle').textContent = 'Done — ' + n + ' propert' + (n === 1 ? 'y' : 'ies') + ' read.';
+    document.getElementById('aiResultDetail').textContent = notes.join(' ');
+    document.getElementById('aiResult').className = 'extract-result visible' + (out.failed.length || out.capped ? ' warn' : '');
+    setStatus('finalizeStatus', '', '');
+    renderReviewTable();
+    document.getElementById('reviewCard').scrollIntoView({behavior:'smooth'});
+  } catch (err) {
+    setStatus('aiStatus', err.message || 'Something went wrong while reading this file. Please try again.', 'error');
+  } finally {
+    aiState.busy = false;
+    btn.disabled = false;
+  }
+}
+document.getElementById('aiReadBtn').addEventListener('click', function(e){
+  e.stopPropagation();
+  runAiRead();
+});
+
+// Offered under the PDF extractor when the layout reader found nothing or the count is off.
+function offerAi(){
+  if (appConfig && appConfig.features && appConfig.features.reader) document.getElementById('pdfAiOffer').classList.add('visible');
+}
+document.getElementById('pdfAiOfferBtn').addEventListener('click', function(e){
+  e.stopPropagation();
+  e.preventDefault();
+  if (!pdfState.file) return;
+  const opt = document.querySelector('#contactCard .option[data-smode="ai"]');
+  document.querySelectorAll('#contactCard .option').forEach(o => o.classList.remove('active'));
+  opt.classList.add('active');
+  opt.querySelector('input[type=radio]').checked = true;
+  handleAiFile(pdfState.file);
+  if (aiState.file === pdfState.file) runAiRead();
 });
 
 // ================= Review & finalize =================
@@ -1433,6 +1773,14 @@ function updateReviewSummary(){
   document.getElementById('reviewSummary').innerHTML =
     '<b>' + total + '</b> contact' + (total === 1 ? '' : 's') + ' extracted \u2014 <b>' +
     noEmail + '</b> missing email, <b>' + noName + '</b> missing first name.';
+  let stored = 0;
+  extractedRows.forEach(r => { if (r._h) stored += Object.keys(r._h.data || {}).length + Object.keys(r._h.extra || {}).length; });
+  const note = document.getElementById('reviewStored');
+  note.textContent = stored
+    ? stored + ' other detail' + (stored === 1 ? '' : 's') + ' from the report ' + (stored === 1 ? 'is' : 'are') +
+      ' kept with these properties (size, rate, building facts). They aren\u2019t shown here \u2014 they\u2019re saved with the project when you generate the drafts, and can be viewed under Project Follow-up.'
+    : '';
+  note.classList.toggle('visible', !!stored);
 }
 
 function finalizeContacts(silentRestore){
@@ -1447,10 +1795,16 @@ function finalizeContacts(silentRestore){
     address: (r.address || '').trim(),
     city: (r.city || '').trim()
   }));
+  contactsFrom = 'review';
   clearDrafts();
   const uniq = new Set(contacts.map(c => c.email.toLowerCase())).size;
   const skipped = extractedRows.length - usable.length;
-  try { localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), rows: extractedRows})); } catch (err) {}
+  try {
+    localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), rows: extractedRows}));
+  } catch (err) {
+    // Too large for this browser's storage with the kept details: keep the nine columns at least.
+    try { localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), rows: extractedRows.map(nineOnly)})); } catch (err2) {}
+  }
   if (!silentRestore){
     setStatus('finalizeStatus',
       'Finalized ' + contacts.length + ' contact' + (contacts.length === 1 ? '' : 's') + ' across ' + uniq + ' unique email address' + (uniq === 1 ? '' : 'es') + '.' +
@@ -1477,14 +1831,24 @@ document.getElementById('downloadXlsxBtn').addEventListener('click', function(){
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = (lastExtract.sourceName ? lastExtract.sourceName.replace(/\.pdf$/i, '') : 'properties') + '_extracted.xlsx';
+  a.download = (lastExtract.sourceName ? lastExtract.sourceName.replace(/\.[A-Za-z0-9]+$/, '') : 'properties') + '_extracted.xlsx';
   a.click();
   URL.revokeObjectURL(url);
+});
+
+document.getElementById('addRowBtn').addEventListener('click', function(){
+  const row = nineOnly({});
+  row._h = newHidden({ kind: 'manual' });
+  extractedRows.push(row);
+  renderReviewTable();
+  const last = document.querySelector('#reviewBody tr:last-child input');
+  if (last) last.focus();
 });
 
 document.getElementById('startOverBtn').addEventListener('click', function(){
   extractedRows = [];
   contacts = [];
+  contactsFrom = '';
   clearDrafts();
   try { localStorage.removeItem('tsg_outreach_finalized'); } catch (err) {}
   document.getElementById('reviewCard').style.display = 'none';
@@ -1494,6 +1858,13 @@ document.getElementById('startOverBtn').addEventListener('click', function(){
   document.getElementById('pdfText').textContent = 'Click to choose a PDF, or drag one here';
   document.getElementById('dropPdf').classList.remove('has-file');
   document.getElementById('pdfCount').value = '';
+  document.getElementById('pdfAiOffer').classList.remove('visible');
+  aiState.file = null;
+  document.getElementById('aiInput').value = '';
+  document.getElementById('aiText').textContent = 'Click to choose a PDF, image, Excel, or CSV file, or drag one here';
+  document.getElementById('dropAi').classList.remove('has-file');
+  document.getElementById('aiResult').className = 'extract-result';
+  setStatus('aiStatus', '', '');
   setStatus('pdfStatus', '', '');
   setStatus('finalizeStatus', '', '');
   checkReady();
@@ -1561,7 +1932,7 @@ function fillGroupSelect(){
 }
 
 async function loadMondayLists(){
-  const res = await fetch('/api/monday/boards');
+  const res = await apiFetch('/api/monday/boards');
   const data = await readApiJson(res);
   if (!data.ok) throw new Error(data.error || 'Failed to load boards.');
   const ws = document.getElementById('mondayWorkspace');
@@ -1588,6 +1959,7 @@ document.getElementById('mondayOpenBtn').addEventListener('click', async functio
   if (!panel.classList.contains('open') || mondayLoaded) return;
   setStatus('mondayStatus', 'Loading workspaces and boards\u2026', '');
   try {
+    if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to sync with Monday.com.');
     await loadMondayLists();
     setStatus('mondayStatus', '', '');
   } catch (err) {
@@ -1623,10 +1995,10 @@ document.getElementById('mondayGoBtn').addEventListener('click', async function(
   btn.disabled = true;
   setStatus('mondayStatus', 'Syncing ' + extractedRows.length + ' properties\u2026 this can take a moment.', '');
   try {
-    const res = await fetch('/api/monday/sync', {
+    const res = await apiFetch('/api/monday/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ target, rows: extractedRows })
+      body: JSON.stringify({ target, rows: extractedRows.map(nineOnly) })
     });
     const data = await readApiJson(res);
     if (!data.ok) throw new Error(data.error || 'Sync failed.');
@@ -1887,10 +2259,12 @@ function handleExcelFile(file){
         });
       }
       if (!contacts.length) throw new Error("No rows with an email address were found.");
+      contactsFrom = 'excel';
       clearDrafts();
       setStatus('excelStatus', `Loaded ${contacts.length} rows across ${new Set(contacts.map(c=>c.email.toLowerCase())).size} unique email addresses.`, 'ok');
     } catch(err){
       contacts = [];
+      contactsFrom = '';
       setStatus('excelStatus', 'Error: ' + err.message, 'error');
     }
     checkReady();
@@ -2043,16 +2417,24 @@ async function saveProject(){
     return;
   }
 
+  // The owner is the signed-in person, set on the server.
   const payload = {
     name,
-    owner: currentUser(),
     subjects: Array.from(new Set(generatedResults.map(r => r.subject))).slice(0, 50),
     drafts: generatedResults.map(r => ({ email: r.email, name: r.name, subject: r.subject }))
   };
   const reusing = !!currentProjectId && currentProjectName === name;
 
+  // Saving needs the sign-in; the drafts above are ready either way.
+  if (!(await ensureSignedIn())){
+    setStatus('genStatus', appConfig
+      ? 'Drafts are ready, but the project isn’t saved yet — sign in (top of the page), then click Generate again to save it for Project Follow-up.'
+      : 'Drafts are ready, but the project didn’t save — the projects API isn’t reachable yet.', 'warn');
+    return;
+  }
+
   try {
-    let res = await fetch(reusing ? '/api/projects/' + encodeURIComponent(currentProjectId) : '/api/projects', {
+    let res = await apiFetch(reusing ? '/api/projects/' + encodeURIComponent(currentProjectId) : '/api/projects', {
       method: reusing ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -2061,7 +2443,7 @@ async function saveProject(){
     if (reusing && res.status === 404){
       currentProjectId = null;
       currentProjectName = '';
-      res = await fetch('/api/projects', {
+      res = await apiFetch('/api/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -2073,19 +2455,70 @@ async function saveProject(){
       currentProjectId = data.id;
       currentProjectName = name;
       persistSession();   // keep the project id with the restorable drafts
-      setStatus('genStatus', 'Project "' + name + '" ' + (updated ? 'updated' : 'saved') +
-        ' with ' + generatedResults.length + ' drafts.', 'ok');
+      const base = 'Project "' + name + '" ' + (updated ? 'updated' : 'saved') +
+        ' with ' + generatedResults.length + ' drafts';
+      setStatus('genStatus', base + '.', 'ok');
+      await saveProperties(data.id, base);
     } else {
-      setStatus('genStatus', 'Drafts are ready, but the project didn\u2019t save: ' + (data.error || 'unknown error'), 'warn');
+      setStatus('genStatus', 'Drafts are ready, but the project didn’t save: ' + (data.error || 'unknown error'), 'warn');
     }
   } catch (err) {
-    setStatus('genStatus', 'Drafts are ready, but the project didn\u2019t save \u2014 the projects API isn\u2019t reachable yet.', 'warn');
+    setStatus('genStatus', 'Drafts are ready, but the project didn’t save — the projects API isn’t reachable yet.', 'warn');
+  }
+}
+
+// The properties behind this send, as records: the nine columns, plus whatever else was read
+// for each one. Rows without an email are included — they are still properties of the project.
+const PROPS_MAX = 500;
+function propertyRecords(){
+  if (contactsFrom === 'review'){
+    return extractedRows
+      .filter(r => (r.address || '').trim() || (r.propertyName || '').trim())
+      .map(r => {
+        const h = r._h || {};
+        return {
+          pid: h.pid || undefined,
+          row: nineOnly(r),
+          data: h.data || {},
+          extra: h.extra || {},
+          source: h.source || { kind: 'layout', file: lastExtract.sourceName || '' }
+        };
+      });
+  }
+  if (contactsFrom === 'excel'){
+    return contacts.filter(c => c.address).map(c => ({
+      row: { address: c.address, firstName: c.name, email: c.email, city: c.city },
+      source: { kind: 'excel' }
+    }));
+  }
+  return [];
+}
+
+// Stored with the project so nobody has to attach the report again later. A failure here
+// never touches the drafts or the saved project — it is reported as a warning.
+async function saveProperties(projectId, base){
+  const recs = propertyRecords();
+  if (!recs.length) return;
+  try {
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ properties: recs.slice(0, PROPS_MAX) })
+    });
+    const data = await readApiJson(res);
+    if (!data.ok) throw new Error(data.error || 'unknown error');
+    const n = data.saved;
+    const over = recs.length > PROPS_MAX;
+    setStatus('genStatus', base + ' and ' + n + ' propert' + (n === 1 ? 'y' : 'ies') + '.' +
+      (over ? ' Only the first ' + PROPS_MAX + ' properties are kept on file.' : ''), over ? 'warn' : 'ok');
+  } catch (err) {
+    setStatus('genStatus', base + '. The property records didn’t save: ' + err.message, 'warn');
   }
 }
 
 function reportOpened(email){
   if (!currentProjectId) return;
-  fetch('/api/projects/' + encodeURIComponent(currentProjectId), {
+  apiFetch('/api/projects/' + encodeURIComponent(currentProjectId), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ openedEmails: [email] })
@@ -2136,10 +2569,20 @@ function renderProjects(){
     row.innerHTML = '<div class="result-meta">' +
       '<div class="name">' + escapeHtml(pr.name) + '</div>' +
       '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
-      '<div class="subj">' + pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened</div>' +
+      '<div class="subj">' + pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened' +
+        (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') + '</div>' +
       '</div>' +
-      '<div class="result-actions"><button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '">Delete</button></div>';
+      '<div class="result-actions">' +
+        '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '">Property data</button>' +
+        '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '">Delete</button></div>';
     list.appendChild(row);
+  });
+
+  list.querySelectorAll('.proj-data').forEach(btn => {
+    btn.addEventListener('click', function(){
+      const pr = allProjects.find(p => p.id === this.dataset.id);
+      if (pr) openProps(pr.id, pr.name);
+    });
   });
 
   list.querySelectorAll('.proj-del').forEach(btn => {
@@ -2158,7 +2601,7 @@ function renderProjects(){
         this.textContent = 'Deleting…';
         const id = this.dataset.id;
         try {
-          const dres = await fetch('/api/projects/' + encodeURIComponent(id), { method: 'DELETE' });
+          const dres = await apiFetch('/api/projects/' + encodeURIComponent(id), { method: 'DELETE' });
           let ddata = {};
           try { ddata = await dres.json(); } catch (err) {}
           // A project already gone from storage (404) counts as deleted.
@@ -2169,6 +2612,7 @@ function renderProjects(){
             currentProjectId = null;
             currentProjectName = '';
           }
+          if (propsProject && propsProject.id === id) closeProps();
           loadProjects();
         } catch (err) {
           setStatus('projectsStatus', 'Couldn’t delete that project — ' + err.message, 'error');
@@ -2183,12 +2627,23 @@ function renderProjects(){
 async function loadProjects(){
   setStatus('projectsStatus', 'Loading\u2026', '');
   try {
+    // The list is the team's, and reading it needs the sign-in.
+    if ((await ensureEntra()) && !msalAccount){
+      allProjects = [];
+      renderProjects();
+      setStatus('projectsStatus', 'Sign in (top of the page) to see saved projects.', '');
+      return;
+    }
     const showAll = document.getElementById('showAllProjects').checked;
     const me = currentUser();
     const qs = (!showAll && me) ? ('?owner=' + encodeURIComponent(me)) : '';
-    const res = await fetch('/api/projects' + qs);
+    const res = await apiFetch('/api/projects' + qs);
     const data = await res.json();
-    if (!data.ok) throw new Error(data.error || 'Failed to load projects.');
+    if (!data.ok){
+      const e = new Error(data.error || 'Failed to load projects.');
+      e.fromApi = true;
+      throw e;
+    }
     projectsLoaded = true;
     allProjects = data.projects;
     // The project picker below always offers every project, search or not.
@@ -2205,7 +2660,7 @@ async function loadProjects(){
     }
     setStatus('projectsStatus', '', '');
   } catch (err) {
-    setStatus('projectsStatus', 'Couldn\u2019t load projects \u2014 the projects API isn\u2019t deployed or configured yet.', 'error');
+    setStatus('projectsStatus', err.fromApi ? err.message : 'Couldn\u2019t load projects \u2014 the projects API isn\u2019t deployed or configured yet.', 'error');
   }
 }
 document.getElementById('loadProjectsBtn').addEventListener('click', loadProjects);
@@ -2362,42 +2817,126 @@ let respProjectDetail = null;
 let respReplies = [];
 let respResults = [];
 
-async function ensureEntra(){
-  if (msalApp) return true;
-  const res = await fetch('/api/config');
-  const data = await res.json();
-  if (!data.ok || !data.entra.clientId || !data.entra.tenantId){
-    setStatus('respStatus', 'Microsoft sign-in isn\u2019t configured yet \u2014 add ENTRA_CLIENT_ID and ENTRA_TENANT_ID in the Static Web App settings (see README).', 'error');
+// Site settings (/api/config): the sign-in ids, which features are set up, and the names of
+// the property fields. Read once; a failure leaves appConfig empty and is retried on demand.
+let appConfig = null;
+let configPromise = null;
+function loadConfig(){
+  if (!configPromise){
+    configPromise = fetch('/api/config')
+      .then(res => res.json())
+      .then(data => {
+        if (!data || !data.ok) throw new Error('config');
+        appConfig = data;
+        return data;
+      })
+      .catch(() => { configPromise = null; return null; });
+  }
+  return configPromise;
+}
+
+// Sets up Microsoft sign-in and picks up an earlier sign-in on this computer, so the
+// person is asked once rather than on every visit.
+let entraPromise = null;
+function ensureEntra(){
+  if (msalApp) return Promise.resolve(true);
+  if (!entraPromise){
+    entraPromise = initEntra().then(
+      ok => { entraPromise = null; return ok; },
+      err => { entraPromise = null; throw err; });
+  }
+  return entraPromise;
+}
+async function initEntra(){
+  const data = await loadConfig();
+  if (!data) throw new Error('The API isn’t reachable.');
+  if (!data.entra || !data.entra.clientId || !data.entra.tenantId){
+    setStatus('respStatus', 'Microsoft sign-in isn’t configured yet — add ENTRA_CLIENT_ID and ENTRA_TENANT_ID in the Static Web App settings (see README).', 'error');
     return false;
   }
-  msalApp = new msal.PublicClientApplication({
+  const app = new msal.PublicClientApplication({
     auth: {
       clientId: data.entra.clientId,
       authority: 'https://login.microsoftonline.com/' + data.entra.tenantId,
       redirectUri: window.location.origin
     },
-    cache: { cacheLocation: 'sessionStorage' }
+    cache: { cacheLocation: 'localStorage' }
   });
-  if (typeof msalApp.initialize === 'function') await msalApp.initialize();
+  if (typeof app.initialize === 'function') await app.initialize();
+  msalApp = app;
+  const known = app.getAllAccounts ? app.getAllAccounts() : [];
+  if (known.length) setAccount(known[0], true);
   return true;
+}
+
+function setAccount(account, quiet){
+  msalAccount = account || null;
+  if (!msalAccount) return;
+  const who = msalAccount.username || '';
+  const btn = document.getElementById('signInBtn');
+  btn.textContent = (who || 'Signed in').split('@')[0];
+  btn.title = 'Signed in as ' + who;
+  document.getElementById('respSignInHint').textContent = 'Signed in as ' + who + '.';
+  updateRespReady();
+  if (quiet) return;
+  // Signing in is what makes the saved projects readable, so (re)load what's shown.
+  if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
 }
 
 document.getElementById('signInBtn').addEventListener('click', async function(){
   try {
     if (!(await ensureEntra())) return;
     const result = await msalApp.loginPopup({ scopes: ['Mail.Read'] });
-    msalAccount = result.account;
-    this.textContent = (msalAccount.username || 'Signed in').split('@')[0];
-    this.title = 'Signed in as ' + (msalAccount.username || '');
-    document.getElementById('respSignInHint').textContent = 'Signed in as ' + (msalAccount.username || '') + '.';
+    setAccount(result.account);
     setStatus('respStatus', '', '');
-    updateRespReady();
-    // Signing in narrows "Saved projects" to this user, so reload what's shown.
-    if (projectsLoaded) loadProjects();
   } catch (err) {
     setStatus('respStatus', 'Sign-in failed: ' + err.message, 'error');
   }
 });
+
+// For actions that need the sign-in (saving a project, reading a report with AI, Monday):
+// already signed in → true at once; otherwise the Microsoft sign-in window opens.
+async function ensureSignedIn(){
+  try {
+    if (!(await ensureEntra())) return false;
+    if (msalAccount) return true;
+    const result = await msalApp.loginPopup({ scopes: ['Mail.Read'] });
+    setAccount(result.account);
+    return !!msalAccount;
+  } catch (err) {
+    return false;
+  }
+}
+
+// The API checks who is calling from the Microsoft ID token, sent in X-TSG-Auth (Static Web
+// Apps keeps the Authorization header for itself). The token is refreshed when close to expiry.
+function tokenExpiry(jwt){
+  try {
+    const part = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return (JSON.parse(atob(part)).exp || 0) * 1000;
+  } catch (err) { return 0; }
+}
+async function idToken(){
+  if (!msalApp || !msalAccount) return '';
+  const req = { scopes: ['Mail.Read'], account: msalAccount };
+  try {
+    let r = await msalApp.acquireTokenSilent(req);
+    if (tokenExpiry(r.idToken || '') - Date.now() < 2 * 60 * 1000){
+      r = await msalApp.acquireTokenSilent(Object.assign({ forceRefresh: true }, req));
+    }
+    return r.idToken || '';
+  } catch (err) {
+    return '';
+  }
+}
+async function apiFetch(url, opts){
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({}, o.headers || {});
+  try { await ensureEntra(); } catch (err) { /* the request below reports what is wrong */ }
+  const token = await idToken();
+  if (token) o.headers['X-TSG-Auth'] = token;
+  return fetch(url, o);
+}
 
 function currentUser(){
   return msalAccount && msalAccount.username ? msalAccount.username.toLowerCase() : '';
@@ -2439,7 +2978,7 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
   btn.disabled = true;
   setStatus('respStatus', 'Loading project and searching your mailbox\u2026', '');
   try {
-    const pres = await fetch('/api/projects/' + encodeURIComponent(projectId));
+    const pres = await apiFetch('/api/projects/' + encodeURIComponent(projectId));
     const pdata = await readApiJson(pres);
     if (!pdata.ok) throw new Error(pdata.error || 'Failed to load the project.');
     respProjectDetail = pdata.project;
@@ -2564,7 +3103,7 @@ async function flushNoteSave(idx){
   const value = r.note;
   setNoteInd(idx, 'Saving\u2026', '');
   try {
-    const res = await fetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notes: { [r.key]: value } })
@@ -2615,7 +3154,7 @@ function renderRespList(){
       r.completed = marking;
       renderRespList();
       try {
-        await fetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+        await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(marking ? { addCompleted: [r.key] } : { removeCompleted: [r.key] })
@@ -2641,7 +3180,7 @@ document.getElementById('respAllDoneBtn').addEventListener('click', async functi
   respReplies.forEach(r => { r.completed = true; });
   renderRespList();
   try {
-    await fetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ addCompleted: keys })
@@ -2701,7 +3240,7 @@ document.getElementById('respGoBtn').addEventListener('click', async function(){
       setStatus('respGoStatus', 'Claude is reading ' + pendingReplies.length + ' repl' + (pendingReplies.length === 1 ? 'y' : 'ies') +
         ' and updating Monday\u2026 this can take a minute' +
         (batches.length > 1 ? ' (batch ' + (b + 1) + ' of ' + batches.length + ')' : '') + '.', '');
-      const res = await fetch('/api/respond', {
+      const res = await apiFetch('/api/respond', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target: curTarget, replies: batch })
@@ -2725,7 +3264,7 @@ document.getElementById('respGoBtn').addEventListener('click', async function(){
       if (uploadedKeys.length && respProjectDetail){
         batch.forEach(r => { if (r.addresses.length) r.completed = true; });
         renderRespList();
-        fetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+        apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ addCompleted: uploadedKeys })
@@ -2762,6 +3301,278 @@ document.getElementById('respExcelBtn').addEventListener('click', function(){
   XLSX.writeFile(wb, 'response-report.xlsx');
 });
 
+// ================= Property data (a project's stored records) =================
+// What is on file for each property of a saved project: the nine outreach columns plus the
+// details kept from the report. The records are the team's — anyone signed in can read and
+// correct them. A corrected value is marked as edited and survives the list being sent again.
+let propsProject = null;   // { id, name }
+let propsRecords = [];
+const SOURCE_LABELS = {
+  'layout': 'PDF report (standard layout)',
+  'ai-document': 'Report read with AI',
+  'ai-sheet': 'Spreadsheet',
+  'costar-sheet': 'CoStar export',
+  'excel': 'Excel upload',
+  'manual': 'Added by hand'
+};
+
+function shortDate(iso){
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d) ? d.toLocaleDateString() : '';
+}
+function propAddress(rec){
+  const r = rec.row || {};
+  const tail = [r.city, [r.state, r.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [r.address, tail].filter(Boolean).join(', ') || r.propertyName || '(no address)';
+}
+function propSearchText(rec){
+  const r = rec.row || {};
+  return [r.address, r.propertyName, r.leasingCompany, r.firstName, r.lastName, r.email, r.city, r.state, r.zip].join(' ').toLowerCase();
+}
+function propDetailCount(rec){
+  return Object.keys(rec.data || {}).length + Object.keys(rec.extra || {}).length;
+}
+
+function fillPropSummary(rec, summary){
+  const r = rec.row || {};
+  const who = [r.firstName, r.lastName].filter(Boolean).join(' ');
+  const sub = [r.address ? r.propertyName : '', r.leasingCompany, who, r.email].filter(Boolean).join(' — ');
+  const n = propDetailCount(rec);
+  summary.innerHTML = '<div><div class="pd-addr">' + escapeHtml(propAddress(rec)) + '</div>' +
+    (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') + '</div>' +
+    '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') + '</span>';
+}
+function propFootText(rec){
+  const src = rec.source || {};
+  let t = (SOURCE_LABELS[src.kind] || 'Imported') + (src.file ? ' — ' + src.file : '') + (src.page ? ', page ' + src.page : '') + '.';
+  const added = shortDate(rec.createdAt);
+  if (added) t += ' Added ' + added + (rec.createdBy ? ' by ' + rec.createdBy : '') + '.';
+  const edits = Object.keys(rec.meta || {}).map(k => rec.meta[k]).filter(m => m && m.at).sort((a, b) => a.at < b.at ? 1 : -1);
+  if (edits.length) t += ' Last corrected ' + shortDate(edits[0].at) + (edits[0].by ? ' by ' + edits[0].by : '') + '.';
+  return t;
+}
+function setPropMark(rec, key, mark){
+  const m = (rec.meta || {})[key];
+  mark.textContent = m ? (m.src === 'reply' ? 'from a reply' : 'edited') : '';
+  mark.title = m ? ((m.src === 'reply' ? 'Collected from a reply' : 'Edited') + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '')) : '';
+}
+
+// One labelled value that saves itself when the field is left.
+function propField(rec, part, key, label, value, type, item){
+  const text = value === undefined || value === null ? '' : String(value);
+  const wide = type === 'textarea' || text.length > 80 || text.indexOf('\n') !== -1;   // several suites sit on separate lines
+  const wrap = document.createElement('div');
+  wrap.className = 'pd-field' + (wide ? ' wide' : '');
+  const lab = document.createElement('label');
+  lab.textContent = label;
+  const mark = document.createElement('span');
+  mark.className = 'pd-mark';
+  setPropMark(rec, key, mark);
+  lab.appendChild(mark);
+  const input = document.createElement(wide ? 'textarea' : 'input');
+  if (!wide) input.type = 'text';
+  input.value = text;
+  input.maxLength = part === 'row' ? 255 : 2000;
+  input.setAttribute('aria-label', label);
+  input.dataset.part = part;
+  input.dataset.key = key;
+  input.addEventListener('change', function(){ queuePropSave(rec, part, key, input, mark, item); });
+  wrap.appendChild(lab);
+  wrap.appendChild(input);
+  return wrap;
+}
+
+// Saves run one after another per property, so quick edits to two fields never collide.
+function queuePropSave(rec, part, key, input, mark, item){
+  const run = () => savePropValue(rec, part, key, input, mark, item);
+  rec._queue = (rec._queue || Promise.resolve()).then(run, run);
+}
+async function savePropValue(rec, part, key, input, mark, item){
+  const ind = item.querySelector('.note-save');
+  ind.textContent = 'Saving…';
+  ind.className = 'note-save';
+  try {
+    const change = {};
+    change[part] = {};
+    change[part][key] = input.value;
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties/' + encodeURIComponent(rec.pid), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change)
+    });
+    const data = await readApiJson(res);
+    if (!data.ok) throw new Error(data.error || 'The change was not saved.');
+    Object.assign(rec, data.property);
+    // Show the value as it was stored (a rate or a date is tidied on the way in).
+    const stored = (part === 'row' ? rec.row[key] : rec.data[key]) || '';
+    if (document.activeElement !== input) input.value = stored;
+    setPropMark(rec, key, mark);
+    fillPropSummary(rec, item.querySelector('summary'));
+    item.querySelector('.pd-source').textContent = propFootText(rec);
+    ind.textContent = 'Saved ✓';
+    ind.className = 'note-save ok';
+  } catch (err) {
+    ind.textContent = 'Not saved — ' + err.message;
+    ind.className = 'note-save error';
+  }
+}
+
+function buildPropBody(rec, item){
+  const body = item.querySelector('.pd-body');
+  body.innerHTML = '';
+  const fields = (appConfig && appConfig.fields) || [];
+  const cats = (appConfig && appConfig.categories) || [];
+  const group = title => {
+    const h = document.createElement('div');
+    h.className = 'pd-group';
+    h.textContent = title;
+    const g = document.createElement('div');
+    g.className = 'pd-grid';
+    body.appendChild(h);
+    body.appendChild(g);
+    return g;
+  };
+
+  const g0 = group('Outreach columns');
+  REVIEW_COLS.forEach(c => g0.appendChild(propField(rec, 'row', c.key, c.label, (rec.row || {})[c.key], 'text', item)));
+
+  const data = rec.data || {};
+  const shown = {};
+  cats.forEach(c => {
+    const here = fields.filter(f => f.cat === c[0] && data[f.key] !== undefined);
+    if (!here.length) return;
+    const g = group(c[1]);
+    here.forEach(f => { shown[f.key] = true; g.appendChild(propField(rec, 'data', f.key, f.label, data[f.key], f.type, item)); });
+  });
+  const rest = Object.keys(data).filter(k => !shown[k]);
+  if (rest.length){
+    const g = group('Other details');
+    rest.forEach(k => {
+      const f = fields.find(x => x.key === k);
+      g.appendChild(propField(rec, 'data', k, f ? f.label : k, data[k], f ? f.type : 'text', item));
+    });
+  }
+
+  // A detail the report didn't have can be added from the same list of fields.
+  const open = fields.filter(f => data[f.key] === undefined);
+  if (open.length){
+    const add = document.createElement('div');
+    add.className = 'pd-add';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', 'Add a detail');
+    sel.innerHTML = '<option value="">Add a detail…</option>' + cats.map(c => {
+      const opts = open.filter(f => f.cat === c[0]);
+      return opts.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' +
+        opts.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.label) + '</option>').join('') + '</optgroup>' : '';
+    }).join('');
+    let addGrid = null;
+    sel.addEventListener('change', function(){
+      const f = fields.find(x => x.key === this.value);
+      if (!f) return;
+      if (!addGrid){
+        const h = document.createElement('div');
+        h.className = 'pd-group';
+        h.textContent = 'Added';
+        addGrid = document.createElement('div');
+        addGrid.className = 'pd-grid';
+        body.insertBefore(h, add);
+        body.insertBefore(addGrid, add);
+      }
+      const field = propField(rec, 'data', f.key, f.label, '', f.type, item);
+      addGrid.appendChild(field);
+      this.querySelector('option[value="' + f.key + '"]').remove();
+      this.value = '';
+      field.querySelector('input, textarea').focus();
+    });
+    add.appendChild(sel);
+    body.appendChild(add);
+  }
+
+  const extra = rec.extra || {};
+  if (Object.keys(extra).length){
+    const h = document.createElement('div');
+    h.className = 'pd-group';
+    h.textContent = 'Other columns from the file';
+    const p = document.createElement('p');
+    p.className = 'pd-extra';
+    p.innerHTML = Object.keys(extra).map(k => '<b>' + escapeHtml(k) + ':</b> ' + escapeHtml(extra[k])).join(' &middot; ');
+    body.appendChild(h);
+    body.appendChild(p);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'pd-foot';
+  foot.innerHTML = '<span class="pd-source"></span><span class="note-save"></span>';
+  foot.querySelector('.pd-source').textContent = propFootText(rec);
+  body.appendChild(foot);
+}
+
+function renderProps(){
+  const list = document.getElementById('propsList');
+  const q = document.getElementById('propsSearch').value.trim().toLowerCase();
+  const matches = q ? propsRecords.filter(rec => propSearchText(rec).indexOf(q) !== -1) : propsRecords;
+  const countEl = document.getElementById('propsCount');
+  countEl.style.display = propsRecords.length ? '' : 'none';
+  countEl.textContent = !matches.length
+    ? 'No properties match "' + q + '".'
+    : (q ? matches.length + ' of ' + propsRecords.length + ' properties match.' :
+       propsRecords.length + ' propert' + (propsRecords.length === 1 ? 'y' : 'ies') + ' on file. Open one to see or correct its details.');
+  list.innerHTML = '';
+  matches.forEach(rec => {
+    const item = document.createElement('details');
+    item.className = 'pd-item';
+    const summary = document.createElement('summary');
+    fillPropSummary(rec, summary);
+    const body = document.createElement('div');
+    body.className = 'pd-body';
+    item.appendChild(summary);
+    item.appendChild(body);
+    item.addEventListener('toggle', function(){
+      if (item.open && !body.firstChild) buildPropBody(rec, item);
+    });
+    list.appendChild(item);
+  });
+}
+
+async function loadProps(){
+  if (!propsProject) return;
+  document.getElementById('propsList').innerHTML = '';
+  document.getElementById('propsCount').style.display = 'none';
+  setStatus('propsStatus', 'Loading…', '');
+  try {
+    await loadConfig();
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties');
+    const data = await readApiJson(res);
+    if (!data.ok) throw new Error(data.error || 'The properties could not be loaded.');
+    propsRecords = data.properties || [];
+    renderProps();
+    setStatus('propsStatus', propsRecords.length ? '' :
+      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again.', '');
+  } catch (err) {
+    propsRecords = [];
+    setStatus('propsStatus', err.message, 'error');
+  }
+}
+
+function openProps(id, name){
+  propsProject = { id, name };
+  document.getElementById('propsProjectName').textContent = '— ' + name;
+  document.getElementById('propsSearch').value = '';
+  const card = document.getElementById('propsCard');
+  card.style.display = 'block';
+  card.scrollIntoView({behavior:'smooth'});
+  loadProps();
+}
+function closeProps(){
+  propsProject = null;
+  propsRecords = [];
+  document.getElementById('propsCard').style.display = 'none';
+  document.getElementById('propsList').innerHTML = '';
+}
+document.getElementById('propsSearch').addEventListener('input', renderProps);
+document.getElementById('propsReloadBtn').addEventListener('click', loadProps);
+document.getElementById('propsCloseBtn').addEventListener('click', closeProps);
+
 // ================= Restore a previously finalized list =================
 // The session blob must be read BEFORE the list restore: the silent
 // re-finalize below runs clearDrafts, which deletes it from localStorage.
@@ -2772,11 +3583,23 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('tsg_outreach_finalized') || 'null'); } catch (err) {}
   if (!saved || !Array.isArray(saved.rows) || !saved.rows.length) return;
-  extractedRows = saved.rows.map(r => ({
-    address: r.address || '', propertyName: r.propertyName || '', leasingCompany: r.leasingCompany || '',
-    firstName: r.firstName || '', lastName: r.lastName || '', email: r.email || '',
-    city: r.city || '', state: r.state || '', zip: r.zip || ''
-  }));
+  extractedRows = saved.rows.map(r => {
+    const row = {
+      address: r.address || '', propertyName: r.propertyName || '', leasingCompany: r.leasingCompany || '',
+      firstName: r.firstName || '', lastName: r.lastName || '', email: r.email || '',
+      city: r.city || '', state: r.state || '', zip: r.zip || ''
+    };
+    const h = r._h;
+    if (h && typeof h === 'object'){
+      row._h = {
+        pid: typeof h.pid === 'string' ? h.pid : newPid(),
+        data: h.data && typeof h.data === 'object' ? h.data : {},
+        extra: h.extra && typeof h.extra === 'object' ? h.extra : {},
+        source: h.source && typeof h.source === 'object' ? h.source : { kind: 'layout' }
+      };
+    }
+    return row;
+  });
   renderReviewTable();
   if (finalizeContacts(true)){
     const when = new Date(saved.at);
@@ -2857,6 +3680,17 @@ function showPage(){
 }
 window.addEventListener('hashchange', showPage);
 showPage();
+
+// Site settings and an earlier sign-in are picked up as the page opens, so the sign-in
+// window (when one is needed) opens straight from the click that asked for it. Skipped in
+// the sign-in window itself, which only hands its answer back to the page that opened it.
+if (!(window.opener && /[#&?](code|error)=/.test(location.hash))){
+  loadConfig().then(function(){
+    const f = appConfig && appConfig.features;
+    document.getElementById('aiSetupNote').classList.toggle('visible', !!f && !f.reader);
+  });
+  ensureEntra().catch(function(){});
+}
 
 // ================= TSG Hub shell (sidebar, theme, phone menu) =================
 const store = {

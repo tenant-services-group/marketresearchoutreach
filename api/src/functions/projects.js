@@ -19,11 +19,18 @@
  *                                     merged in, an empty string removes the note
  *   DELETE /api/projects/{id}   → delete a project
  *
+ * Every route needs a signed-in TSG user (shared/auth.js). A project is saved under the
+ * signed-in person's email; the list is the whole team's unless ?owner= narrows it.
+ * Deleting a project also removes its property records (shared/records.js).
+ *
  * Debug: set DEBUG_RESPONSE=true on the SWA to include error detail in responses.
  */
 
 const { app } = require('@azure/functions');
 const { getClient, ensureTable, newId, PARTITION } = require('../shared/store');
+const records = require('../shared/records');
+const { requireUser } = require('../shared/auth');
+const { HttpError } = require('../shared/http');
 
 const LIMITS = {
   name: 120,
@@ -58,17 +65,20 @@ app.http('projects', {
   route: 'projects/{id?}',
   handler: async (request, context) => {
     try {
+      const user = await requireUser(request);
       await ensureTable();
       const id = request.params.id || '';
 
       if (request.method === 'GET' && !id) return await listProjects(request);
       if (request.method === 'GET') return await getProject(id);
-      if (request.method === 'POST') return await createProject(request);
-      if (request.method === 'PUT') return await replaceProject(request, id);
+      if (request.method === 'POST') return await createProject(request, user);
+      if (request.method === 'PUT') return await replaceProject(request, id, user);
       if (request.method === 'PATCH') return await patchProject(request, id);
       if (request.method === 'DELETE') return await deleteProject(id);
       return json(405, { ok: false, error: 'Method not allowed.' });
     } catch (err) {
+      // Signed out, or sign-in not set up: say so plainly so the page can ask for it.
+      if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('projects API error:', err.message);
       const status = err.statusCode === 503 ? 503 : 500;
       return json(status, {
@@ -99,6 +109,7 @@ async function listProjects(request) {
       createdAt: e.createdAt || '',
       draftCount: e.draftCount || 0,
       openedCount: opened,
+      propertyCount: e.propertyCount || 0,
     });
     if (items.length >= LIMITS.listTop) break;
   }
@@ -130,7 +141,7 @@ async function getProject(id) {
 
 // Shared body parsing for POST (create) and PUT (replace).
 // Returns { error } on a validation failure, otherwise { name, drafts, subjects }.
-async function readProjectBody(request) {
+async function readProjectBody(request, user) {
   let body = {};
   try { body = await request.json(); } catch (err) {}
 
@@ -154,13 +165,14 @@ async function readProjectBody(request) {
     .map(s => clean(s, LIMITS.subject))
     .filter(Boolean);
 
-  const owner = clean(body.owner, LIMITS.email).toLowerCase();
+  // Whose project it is comes from the sign-in, never from the request.
+  const owner = user.email;
 
   return { name, drafts, subjects, owner };
 }
 
-async function createProject(request) {
-  const parsed = await readProjectBody(request);
+async function createProject(request, user) {
+  const parsed = await readProjectBody(request, user);
   if (parsed.error) return json(400, { ok: false, error: parsed.error });
 
   const id = newId();
@@ -180,10 +192,10 @@ async function createProject(request) {
 // Regenerating drafts updates the project in place instead of writing a second
 // row for the same send. Contacts that already opened a draft keep that status
 // as long as they are still on the regenerated list. createdAt is untouched.
-async function replaceProject(request, id) {
+async function replaceProject(request, id, user) {
   if (!id) return json(400, { ok: false, error: 'Project id is required.' });
 
-  const parsed = await readProjectBody(request);
+  const parsed = await readProjectBody(request, user);
   if (parsed.error) return json(400, { ok: false, error: parsed.error });
 
   const client = getClient();
@@ -215,7 +227,7 @@ async function replaceProject(request, id) {
     draftsJson: JSON.stringify(drafts),
     subjectsJson: JSON.stringify(parsed.subjects),
   };
-  if (parsed.owner) update.owner = parsed.owner; // keep the original owner if this save is signed out
+  if (!entity.owner) update.owner = parsed.owner; // a project saved before sign-in was required takes the first person to update it
   await client.updateEntity(update, 'Merge');
   return json(200, { ok: true, id });
 }
@@ -228,6 +240,9 @@ async function deleteProject(id) {
     if (err.statusCode === 404) return json(404, { ok: false, error: 'Project not found.' });
     throw err;
   }
+  // The project's property records go with it. The project itself is already gone, so a
+  // failure here is not reported as a failed delete.
+  try { await records.removeAll(id); } catch (err) { /* left behind; harmless without the project */ }
   return json(200, { ok: true, id });
 }
 
