@@ -253,6 +253,37 @@ async function saveSet(projectId, incoming, user) {
   return { saved: seen.size, kept, removed };
 }
 
+/* ── adding to a project's list ───────────────────────────────────────────── */
+/**
+ * Add properties that are not on file yet. What is on file is left exactly as it is: nothing is
+ * replaced and nothing is removed. `incoming`: [{ row, source? }]. → { added, already, total }.
+ */
+async function addSet(projectId, incoming, user) {
+  const client = await store.table(TABLE);
+  const now = new Date().toISOString();
+  const have = await listOrdered(projectId);
+  const streets = new Set(have.map(r => addressKey({ address: r.row.address })));
+  let order = have.reduce((m, r) => Math.max(m, r.order || 0), 0);
+  const actions = [];
+  let already = 0;
+  for (const raw of (Array.isArray(incoming) ? incoming : []).slice(0, config.survey.maxProps)) {
+    if (have.length + actions.length >= config.survey.maxProps) break;
+    const row = cleanRow(raw && raw.row);
+    if (!row.address && !row.propertyName) continue;
+    // A typed list seldom has zips: one street is one property here.
+    const k = row.address ? addressKey({ address: row.address }) : '';
+    if (k && streets.has(k)) { already++; continue; }
+    if (k) streets.add(k);
+    const rec = {
+      pid: newPid(), row, data: {}, extra: {}, meta: {}, source: cleanSource(raw.source, user, now),
+      status: '', createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
+    };
+    actions.push(['create', Object.assign(toEntity(projectId, rec), { order: ++order })]);
+  }
+  await send(client, actions);
+  return { added: actions.length, already, total: have.length + actions.length };
+}
+
 /* ── correcting one record ────────────────────────────────────────────────── */
 /**
  * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status? }.
@@ -331,6 +362,7 @@ async function applyReply(projectId, items, source, user) {
     from: sanitizeText(source && source.from, 254).toLowerCase(),
     date: sanitizeText(source && source.date, 40),
   };
+  const senderName = sanitizeText(source && source.name, 120);
   const out = [];
   let all = null;
   for (const item of (Array.isArray(items) ? items : []).slice(0, 60)) {
@@ -354,6 +386,15 @@ async function applyReply(projectId, items, source, user) {
           const like = (PID_RE.test(String(item.likePid || '')) && all.find(r => r.pid === item.likePid))
             || (mark.from && all.find(r => (r.row.email || '').toLowerCase() === mark.from)) || null;
           if (like) for (const k of ['leasingCompany', 'firstName', 'lastName', 'email']) if (!row[k]) row[k] = like.row[k];
+          // No property of theirs on file (a project collected from a mailbox): the sender is the contact.
+          if (!like && !row.email && mark.from) {
+            row.email = mark.from;
+            const words = senderName.includes('@') ? [] : senderName.split(/\s+/).filter(Boolean);
+            if (!row.firstName && !row.lastName && words.length) {
+              row.firstName = sanitizeText(words[0], ROW_LIMITS.firstName);
+              row.lastName = sanitizeText(words.slice(1).join(' '), ROW_LIMITS.lastName);
+            }
+          }
           rec = {
             pid: newPid(), row, data: {}, extra: {}, meta: {}, status: '',
             source: { kind: 'reply', file: '', page: null, by: user.email, at: now, from: mark.from, date: mark.date },
@@ -416,4 +457,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, patch, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { list: listOrdered, count, saveSet, addSet, patch, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

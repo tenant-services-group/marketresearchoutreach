@@ -686,6 +686,20 @@
   .rr-unassigned ul{ margin:4px 0 0; padding-left:18px; }
   .rr-foot{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px; }
   @media (max-width:640px){ .rr-val{ grid-template-columns:auto 1fr; } .rr-val .rr-label{ grid-column:2; } .rr-val input[type=text], .rr-val textarea{ grid-column:1 / -1; } }
+  /* ---- collect from my mailbox ---- */
+  .field-item input[type=date]{
+    width:100%; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:14px; font-family:inherit; background:var(--glass-3); color:var(--text);
+  }
+  .field-item input[type=date]:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  textarea.collect-props{
+    width:100%; min-height:74px; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:14px; font-family:inherit; line-height:1.45; resize:vertical; background:var(--glass-3); color:var(--text);
+  }
+  textarea.collect-props:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .collect-row{ justify-content:flex-start; cursor:pointer; }
+  .collect-row > input[type=checkbox]{ accent-color:var(--orange); margin-top:3px; flex:none; }
+  .collect-row.off{ opacity:.6; }
   .pd-status{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); margin-left:8px; white-space:nowrap; }
   .pd-status.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
   .pd-status.non-affirmative{ color:var(--text-soft); }
@@ -862,6 +876,7 @@
       <ul>
         <li>Search every project you've saved</li>
         <li>Pull broker replies straight from your mailbox</li>
+        <li>Bring in outreach that was sent from Outlook</li>
         <li>Process replies and update Monday.com</li>
       </ul>
       <span class="home-open">Open &rarr;</span>
@@ -1115,12 +1130,13 @@
 
   <div class="card" id="projectsCard">
     <h2 style="margin-bottom:4px;">Saved projects</h2>
-    <p class="hint">Sends saved with a project name. The response report below builds on these. Regenerating drafts updates the project you just saved instead of adding a second one &mdash; and Delete removes a project you no longer need.</p>
+    <p class="hint">Sends saved with a project name. The response report below builds on these. Regenerating drafts updates the project you just saved instead of adding a second one &mdash; and Delete removes a project you no longer need. Outreach that was not sent from this tool can be brought in with <b>Collect from my mailbox</b>.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
       </span>
       <button type="button" class="link-btn" id="loadProjectsBtn">Refresh</button>
+      <button type="button" class="link-btn" id="collectOpenBtn">Collect from my mailbox</button>
       <label style="font-size:13px; cursor:pointer; white-space:nowrap;"><input type="checkbox" id="showAllProjects" style="accent-color:var(--orange);"> Show everyone's projects</label>
     </div>
     <p class="proj-count" id="projectsCount" style="display:none;"></p>
@@ -1129,6 +1145,58 @@
       <button type="button" class="link-btn" id="viewAllProjectsBtn" style="display:none;"></button>
     </div>
     <div class="status" id="projectsStatus"></div>
+  </div>
+
+  <div class="card" id="collectCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Collect from my mailbox</h2>
+    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. From then on the project works like any other: replies, notes, Read with AI, property data and Monday. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <div class="fields-grid">
+      <div class="field-item">
+        <label for="collectTarget">Save to</label>
+        <select id="collectTarget"><option value="">A new project</option></select>
+      </div>
+      <div class="field-item" id="collectNameField">
+        <label for="collectName">Project name</label>
+        <input type="text" id="collectName" placeholder="e.g. Plano Office &mdash; Dec 2026" maxlength="120">
+      </div>
+      <div class="field-item">
+        <label for="collectFolder">Outlook folder</label>
+        <select id="collectFolder"><option value="">All folders</option></select>
+      </div>
+      <div class="field-item">
+        <label for="collectWords">Words to look for (optional)</label>
+        <input type="text" id="collectWords" placeholder="e.g. Plano, Granite Park, availability" maxlength="300">
+      </div>
+      <div class="field-item">
+        <label for="collectFrom">Received from</label>
+        <input type="date" id="collectFrom">
+      </div>
+      <div class="field-item">
+        <label for="collectTo">Received to</label>
+        <input type="date" id="collectTo">
+      </div>
+    </div>
+    <div class="field-item" style="margin-bottom:12px;">
+      <label for="collectProps">Property list (optional) &mdash; one address per line</label>
+      <textarea class="collect-props" id="collectProps" placeholder="5700 Granite Pkwy, Plano, TX 75024&#10;42 Lake Rd, Frisco, TX"></textarea>
+    </div>
+    <p class="fields-note">An email is listed when it contains any of the words, or mentions an address on the list. With neither, every email received in the date range is listed.</p>
+    <div class="btn-row">
+      <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailbox</button>
+      <button type="button" class="link-btn" id="collectCloseBtn">Close</button>
+    </div>
+    <div class="status" id="collectStatus"></div>
+    <div id="collectFound" style="display:none; margin-top:12px;">
+      <div class="review-summary" id="collectSummary"></div>
+      <div class="resp-toolbar">
+        <button type="button" class="link-btn" id="collectAllBtn">Tick all</button>
+        <button type="button" class="link-btn" id="collectNoneBtn">Untick all</button>
+        <span class="note-save" id="collectTicked"></span>
+      </div>
+      <div id="collectList"></div>
+      <button type="button" class="primary" id="collectSaveBtn" style="width:auto;">Save the ticked emails as a project</button>
+    </div>
+    <div class="status" id="collectSaveStatus"></div>
   </div>
 
   <div class="card" id="propsCard" style="display:none;">
@@ -2606,7 +2674,9 @@ function renderProjects(){
     row.innerHTML = '<div class="result-meta">' +
       '<div class="name">' + escapeHtml(pr.name) + '</div>' +
       '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
-      '<div class="subj">' + pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened' +
+      '<div class="subj">' + (pr.collected
+        ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
+        : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
         (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
@@ -2687,8 +2757,9 @@ async function loadProjects(){
     const sel = document.getElementById('respProject');
     const keep = sel.value;
     sel.innerHTML = '<option value="">Choose a project\u2026</option>' +
-      allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + ' drafts)</option>').join('');
+      allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' threads' : ' drafts') + ')</option>').join('');
     if (keep && allProjects.some(pr => pr.id === keep)) sel.value = keep;
+    fillCollectTargets();
     updateRespReady();
     renderProjects();
     if (!allProjects.length){
@@ -2915,6 +2986,8 @@ function setAccount(account, quiet){
   btn.title = 'Signed in as ' + who;
   document.getElementById('respSignInHint').textContent = 'Signed in as ' + who + '.';
   updateRespReady();
+  // The Outlook folder list of "Collect from my mailbox", if that card is waiting for it.
+  if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
@@ -3008,6 +3081,324 @@ function addressesFromSubject(subject){
   return s.trim() ? [s.trim()] : [];
 }
 
+// ================= Collect from my mailbox =================
+// For outreach that was not sent from this tool. The mailbox is searched from this browser
+// (folder, dates, words, addresses) and the person ticks the emails that belong to the project.
+// What is saved is one "thread" per sender and subject, never the emails themselves. From there
+// the project goes down the same path as one sent from here: "Check for replies" finds those
+// threads again, and whatever arrives in them later, in the mailbox of whoever is signed in.
+const COLLECT_PAGES = 20;     // × 50 emails looked through per search
+const COLLECT_MAX = 100;      // threads in one project (the API holds the same line)
+const COLLECT_SHOWN = 300;
+const collectState = { rows: [], looked: 0, cutShort: false, since: '', until: '', folderName: '', words: '', foldersLoaded: false };
+
+// "Suite 400", "#200", "3rd Floor" and what follows (the same rule as the reply reader's).
+const SUITE_RE = /[,;]?\s*(?:(?:\b(?:suite|ste|unit|bldg|building|floor|fl)\b\.?\s*#?|#)\s*(?=[\w-]*\d|[a-z]\b)[\w-]+|\b\d+(?:st|nd|rd|th)\s+(?:floor|fl)\b).*$/i;
+function stripReplyPrefix(s){
+  return (s || '').replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').trim();
+}
+// Which of these street addresses a text mentions: "5700 Granite Pkwy" is found in an email
+// that says "5700 Granite Parkway, Suite 300".
+function addressesInText(streets, text){
+  const hay = ' ' + looseAddr(text) + ' ';
+  const out = [], seen = new Set();
+  streets.forEach(s => {
+    const want = looseAddr(String(s).replace(SUITE_RE, ''));
+    if (!want || seen.has(want) || hay.indexOf(' ' + want + ' ') === -1) return;
+    seen.add(want);
+    out.push(s);
+  });
+  return out;
+}
+// The typed list: "5700 Granite Pkwy, Plano, TX 75024", one property per line. The street is
+// what comes first; a city, a state and a zip are taken from the end when they are there.
+function collectPropRows(text){
+  const rows = [], seen = new Set();
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const parts = line.split(',').map(x => x.trim()).filter(Boolean);
+    if (!parts.length) return;
+    const row = {};
+    if (parts.length > 1){
+      const m = /^([A-Za-z]{2})\.?(?:\s+(\d{5})(?:-\d{4})?)?$/.exec(parts[parts.length - 1]);
+      if (m){ row.state = m[1].toUpperCase(); if (m[2]) row.zip = m[2]; parts.pop(); }
+    }
+    if (parts.length > 1){
+      const city = parts[parts.length - 1];
+      if (!/\d|^(suite|ste|unit|bldg|building|floor)\b/i.test(city)){ row.city = city.slice(0, 100); parts.pop(); }
+    }
+    row.address = parts.join(', ').slice(0, 255);
+    const k = looseAddr(row.address.replace(SUITE_RE, ''));
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    rows.push(row);
+  });
+  return rows.slice(0, PROPS_MAX);
+}
+function localDay(d){
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function fillCollectTargets(){
+  const sel = document.getElementById('collectTarget');
+  const keep = sel.value;
+  const mine = allProjects.filter(pr => pr.collected);
+  sel.innerHTML = '<option value="">A new project</option>' +
+    mine.map(pr => '<option value="' + escapeHtml(pr.id) + '">Add to: ' + escapeHtml(pr.name) + ' (' + pr.draftCount + ' threads)</option>').join('');
+  if (keep && mine.some(pr => pr.id === keep)) sel.value = keep;
+  collectTargetChanged();
+}
+function collectTargetChanged(){
+  const adding = !!document.getElementById('collectTarget').value;
+  document.getElementById('collectNameField').style.display = adding ? 'none' : '';
+  document.getElementById('collectSaveBtn').textContent = adding ? 'Add the ticked emails to the project' : 'Save the ticked emails as a project';
+}
+document.getElementById('collectTarget').addEventListener('change', collectTargetChanged);
+
+// The folder list is the person's own, read once they are signed in. Without it the search
+// still runs over all folders.
+async function loadCollectFolders(){
+  if (collectState.foldersLoaded || !msalAccount) return;
+  collectState.foldersLoaded = true;
+  try {
+    const token = await graphToken();
+    const get = async url => {
+      const d = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } })).json();
+      if (d.error) throw new Error(d.error.message);
+      return d.value || [];
+    };
+    const root = 'https://graph.microsoft.com/v1.0/me/mailFolders';
+    const opts = [];
+    for (const f of await get(root + '?$top=100&$select=id,displayName,childFolderCount')){
+      opts.push({ id: f.id, name: f.displayName || '' });
+      if (!f.childFolderCount || opts.length > 150) continue;
+      try {
+        (await get(root + '/' + encodeURIComponent(f.id) + '/childFolders?$top=100&$select=id,displayName'))
+          .forEach(c => opts.push({ id: c.id, name: (f.displayName || '') + ' / ' + (c.displayName || '') }));
+      } catch (err) { /* the folder itself is still offered */ }
+    }
+    const sel = document.getElementById('collectFolder');
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">All folders</option>' +
+      opts.filter(o => o.id && o.name).map(o => '<option value="' + escapeHtml(o.id) + '">' + escapeHtml(o.name) + '</option>').join('');
+    if (keep) sel.value = keep;
+  } catch (err) {
+    collectState.foldersLoaded = false;   // tried again the next time the card is used
+  }
+}
+
+function openCollect(){
+  const card = document.getElementById('collectCard');
+  card.style.display = '';
+  const from = document.getElementById('collectFrom'), to = document.getElementById('collectTo');
+  if (!from.value){ const d = new Date(); d.setDate(d.getDate() - 30); from.value = localDay(d); }
+  if (!to.value) to.value = localDay(new Date());
+  fillCollectTargets();
+  loadCollectFolders();
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function closeCollect(){
+  document.getElementById('collectCard').style.display = 'none';
+}
+document.getElementById('collectOpenBtn').addEventListener('click', openCollect);
+document.getElementById('collectCloseBtn').addEventListener('click', closeCollect);
+
+function updateCollectTicked(){
+  const n = collectState.rows.filter(x => x.tick).length;
+  document.getElementById('collectTicked').textContent = n + ' ticked' + (n > COLLECT_MAX ? ' — a project holds up to ' + COLLECT_MAX : '');
+}
+function renderCollect(){
+  const rows = collectState.rows;
+  const senders = new Set(rows.map(x => x.email)).size;
+  document.getElementById('collectSummary').innerHTML =
+    '<b>' + rows.length + '</b> email thread' + (rows.length === 1 ? '' : 's') + ' from <b>' + senders + '</b> sender' + (senders === 1 ? '' : 's') +
+    ', out of ' + collectState.looked.toLocaleString() + ' email' + (collectState.looked === 1 ? '' : 's') + ' looked through.' +
+    (collectState.cutShort ? ' Only the most recent ' + collectState.looked.toLocaleString() + ' in that range were looked through — narrow the dates to reach the older ones.' : '') +
+    (rows.length > COLLECT_MAX ? ' A project holds up to ' + COLLECT_MAX + ' threads — tick the ones to keep.' : ' Untick any that do not belong to this project.');
+  const list = document.getElementById('collectList');
+  list.innerHTML = '';
+  rows.forEach((x, i) => {
+    const row = document.createElement('div');
+    row.className = 'result-row collect-row' + (x.tick ? '' : ' off');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'collectTick' + i;
+    cb.checked = x.tick;
+    cb.addEventListener('change', function(){
+      x.tick = this.checked;
+      row.classList.toggle('off', !x.tick);
+      updateCollectTicked();
+    });
+    const meta = document.createElement('div');
+    meta.className = 'result-meta';
+    meta.innerHTML =
+      '<label class="name" for="collectTick' + i + '" style="cursor:pointer;">' + escapeHtml(x.name || x.email) + '</label>' +
+      '<div class="email">' + escapeHtml(x.email) + ' — ' + escapeHtml(shortDate(x.receivedAt)) +
+        (x.count > 1 ? ' — ' + x.count + ' emails in this thread' : '') + (x.hasAttachments ? ' — &#128206;' : '') + '</div>' +
+      '<div class="subj">' + escapeHtml(x.subject || '(no subject)') + '</div>' +
+      (x.mentions.length ? '<div class="subj">Mentions ' + escapeHtml(x.mentions.join(' | ')) + '</div>' : '') +
+      '<details><summary>Preview</summary><pre>' + escapeHtml(x.preview) + '</pre></details>';
+    row.appendChild(cb);
+    row.appendChild(meta);
+    list.appendChild(row);
+  });
+  updateCollectTicked();
+}
+function tickAllCollect(on){
+  collectState.rows.forEach(x => { x.tick = on; });
+  renderCollect();
+}
+document.getElementById('collectAllBtn').addEventListener('click', function(){ tickAllCollect(true); });
+document.getElementById('collectNoneBtn').addEventListener('click', function(){ tickAllCollect(false); });
+
+document.getElementById('collectSearchBtn').addEventListener('click', async function(){
+  const from = document.getElementById('collectFrom').value, to = document.getElementById('collectTo').value;
+  setStatus('collectSaveStatus', '', '');
+  if (!from){ setStatus('collectStatus', 'Choose the date to look from.', 'error'); return; }
+  if (to && to < from){ setStatus('collectStatus', 'The “Received to” date is before the “Received from” date.', 'error'); return; }
+  if (!(await ensureSignedIn())){ setStatus('collectStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return; }
+  const btn = this;
+  btn.disabled = true;
+  document.getElementById('collectFound').style.display = 'none';
+  setStatus('collectStatus', 'Searching your mailbox…', '');
+  try {
+    const since = new Date(from + 'T00:00:00'), until = to ? new Date(to + 'T23:59:59') : new Date();
+    const stamp = d => d.toISOString().slice(0, 19) + 'Z';
+    const folderSel = document.getElementById('collectFolder');
+    const folder = folderSel.value;
+    const wordsText = document.getElementById('collectWords').value.trim();
+    const words = wordsText.split(',').map(w => w.trim().toLowerCase()).filter(w => w.length > 1);
+    const streets = collectPropRows(document.getElementById('collectProps').value).map(r => r.address);
+
+    const token = await graphToken();
+    let url = 'https://graph.microsoft.com/v1.0/me/' + (folder ? 'mailFolders/' + encodeURIComponent(folder) + '/' : '') +
+      'messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,isDraft&$orderby=receivedDateTime desc&$top=50&$filter=' +
+      encodeURIComponent('receivedDateTime ge ' + stamp(since) + ' and receivedDateTime le ' + stamp(until));
+    const messages = [];
+    for (let page = 0; page < COLLECT_PAGES && url; page++){
+      const gdata = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } })).json();
+      if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
+      (gdata.value || []).forEach(m => messages.push(m));
+      url = gdata['@odata.nextLink'] || null;
+      setStatus('collectStatus', 'Searching your mailbox… ' + messages.length.toLocaleString() + ' emails so far', '');
+    }
+
+    // One row per sender and subject. The list arrives newest first, so the first email seen
+    // of a thread is its latest. The person's own sent mail and drafts are left out.
+    const me = currentUser();
+    const byKey = new Map();
+    messages.forEach(m => {
+      const fromAddr = (m.from && m.from.emailAddress) || {};
+      const sender = (fromAddr.address || '').toLowerCase();
+      if (m.isDraft || !sender || sender === me) return;
+      const body = ((m.body && m.body.content) || '').slice(0, 16000);
+      const text = (m.subject || '') + '\n' + body;
+      const mentions = addressesInText(streets, text);
+      const low = (text + '\n' + (fromAddr.name || '') + '\n' + sender).toLowerCase();
+      if ((words.length || streets.length) && !mentions.length && !words.some(w => low.indexOf(w) !== -1)) return;
+      const key = sender + '|' + normalizeSubject(m.subject);
+      const have = byKey.get(key);
+      if (have){
+        have.count++;
+        mentions.forEach(a => { if (have.mentions.indexOf(a) === -1) have.mentions.push(a); });
+        if (m.hasAttachments) have.hasAttachments = true;
+        return;
+      }
+      byKey.set(key, {
+        email: sender, name: fromAddr.name || '', subject: stripReplyPrefix(m.subject), receivedAt: m.receivedDateTime || '',
+        preview: body.slice(0, 800), mentions, count: 1, hasAttachments: !!m.hasAttachments, tick: true
+      });
+    });
+    const rows = Array.from(byKey.values()).slice(0, COLLECT_SHOWN);
+    if (rows.length > COLLECT_MAX) rows.forEach(x => { x.tick = false; });
+    Object.assign(collectState, {
+      rows, looked: messages.length, cutShort: !!url, since: since.toISOString(), until: until.toISOString(),
+      folderName: folder ? folderSel.options[folderSel.selectedIndex].text : '', words: wordsText
+    });
+    if (!rows.length){
+      setStatus('collectStatus', messages.length
+        ? 'None of the ' + messages.length.toLocaleString() + ' emails received in that range matched. Try other words, a wider range, or another folder.'
+        : 'No emails were received in that range' + (folder ? ' in that folder' : '') + '.', 'warn');
+      return;
+    }
+    renderCollect();
+    document.getElementById('collectFound').style.display = 'block';
+    setStatus('collectStatus', '', '');
+    loadCollectFolders();   // signed in during this click: the folder list is there for the next search
+  } catch (err) {
+    setStatus('collectStatus', err.message || 'The mailbox could not be searched.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('collectSaveBtn').addEventListener('click', async function(){
+  const picked = collectState.rows.filter(x => x.tick);
+  const target = document.getElementById('collectTarget').value;
+  const name = document.getElementById('collectName').value.trim();
+  if (!picked.length){ setStatus('collectSaveStatus', 'Tick at least one email.', 'error'); return; }
+  if (picked.length > COLLECT_MAX){ setStatus('collectSaveStatus', 'A project holds up to ' + COLLECT_MAX + ' email threads — ' + picked.length + ' are ticked.', 'error'); return; }
+  if (!target && !name){ setStatus('collectSaveStatus', 'Enter a project name.', 'error'); return; }
+  if (!(await ensureSignedIn())){ setStatus('collectSaveStatus', 'Sign in (top of the page) to save the project.', 'warn'); return; }
+  const btn = this;
+  btn.disabled = true;
+  setStatus('collectSaveStatus', 'Saving…', '');
+  const send = async (url, method, body) => {
+    const data = await readApiJson(await apiFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+    if (!data.ok) throw new Error(data.error || 'unknown error');
+    return data;
+  };
+  try {
+    const threads = picked.map(x => ({ email: x.email, name: x.name, subject: x.subject }));
+    let id = target, said;
+    if (target){
+      const data = await send('/api/projects/' + encodeURIComponent(target), 'PATCH', { addThreads: threads, since: collectState.since });
+      const had = threads.length - data.added;
+      said = data.added + ' email thread' + (data.added === 1 ? '' : 's') + ' added to the project' +
+        (had ? ' (' + had + ' ' + (had === 1 ? 'was' : 'were') + ' already in it)' : '');
+    } else {
+      const data = await send('/api/projects', 'POST', {
+        name, subjects: [], drafts: threads,
+        collect: { since: collectState.since, until: collectState.until, folder: collectState.folderName, words: collectState.words }
+      });
+      id = data.id;
+      said = 'Project “' + name + '” saved with ' + threads.length + ' email thread' + (threads.length === 1 ? '' : 's');
+    }
+    // The typed list becomes property records. A failure here leaves the project as saved.
+    let warn = '';
+    const props = collectPropRows(document.getElementById('collectProps').value);
+    if (props.length){
+      try {
+        const pdata = await send('/api/projects/' + encodeURIComponent(id) + '/properties', 'POST',
+          { properties: props.map(row => ({ row, source: { kind: 'manual' } })) });
+        said += ' and ' + pdata.added + ' propert' + (pdata.added === 1 ? 'y' : 'ies') + (target ? ' added' : '');
+      } catch (err) {
+        warn = ' The property list didn’t save: ' + err.message;
+      }
+    }
+    collectState.rows = [];
+    document.getElementById('collectFound').style.display = 'none';
+    document.getElementById('collectName').value = '';
+    setStatus('collectSaveStatus', said + '. Its emails are listed in the response report below.' + warn, warn ? 'warn' : 'ok');
+    // Straight on to the same report every project uses.
+    await loadProjects();
+    const sel = document.getElementById('respProject');
+    if (!Array.from(sel.options).some(o => o.value === id)){
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = name || 'This project';
+      sel.appendChild(o);
+    }
+    sel.value = id;
+    updateRespReady();
+    document.getElementById('respFetchBtn').click();
+    document.getElementById('responseCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    setStatus('collectSaveStatus', 'Not saved — ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 document.getElementById('respFetchBtn').addEventListener('click', async function(){
   const projectId = document.getElementById('respProject').value;
   if (!projectId || !msalAccount) return;
@@ -3019,22 +3410,27 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     const pdata = await readApiJson(pres);
     if (!pdata.ok) throw new Error(pdata.error || 'Failed to load the project.');
     respProjectDetail = pdata.project;
+    // Collected from a mailbox: its "drafts" are the email threads that were ticked, and the
+    // search starts from the date that was looked from rather than the day it was saved.
+    const collect = respProjectDetail.collect || null;
+    const threads = collect ? new Set(respProjectDetail.drafts.map(d => d.email.toLowerCase() + '|' + normalizeSubject(d.subject))) : null;
     const senderSet = new Set(respProjectDetail.drafts.map(d => d.email.toLowerCase()));
     const subjectMap = {};
     respProjectDetail.drafts.forEach(d => { subjectMap[normalizeSubject(d.subject)] = d; });
 
     const token = await graphToken();
-    const since = (respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
+    const since = ((collect && collect.since) || respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
     let url = 'https://graph.microsoft.com/v1.0/me/messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,webLink' +
       '&$orderby=receivedDateTime desc&$top=50&$filter=receivedDateTime ge ' + encodeURIComponent(since);
     const messages = [];
-    for (let page = 0; page < 8 && url; page++){
+    for (let page = 0; page < (collect ? COLLECT_PAGES : 8) && url; page++){
       const gres = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } });
       const gdata = await gres.json();
       if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
       (gdata.value || []).forEach(m => messages.push(m));
       url = gdata['@odata.nextLink'] || null;
     }
+    const cutShort = !!(collect && url);   // more mail since that date than was looked through
 
     respReplies = [];
     messages.forEach(m => {
@@ -3042,6 +3438,7 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
       const sender = (from.address || '').toLowerCase();
       if (!senderSet.has(sender)) return;
       const norm = normalizeSubject(m.subject);
+      if (threads && !threads.has(sender + '|' + norm)) return;
       let draft = subjectMap[norm] || null;
       if (!draft){
         // fall back: any draft from this sender whose subject the reply subject contains
@@ -3054,7 +3451,7 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
         receivedAt: m.receivedDateTime || '',
         subject: m.subject || '',
         bodyText: ((m.body && m.body.content) || '').slice(0, 16000),
-        addresses: draft ? addressesFromSubject(draft.subject) : [],
+        addresses: collect ? [] : (draft ? addressesFromSubject(draft.subject) : []),
         hasAttachments: !!m.hasAttachments,
         webLink: m.webLink || '',
         attachments: [],
@@ -3068,7 +3465,17 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    }).slice(0, 50);
+    }).slice(0, collect ? COLLECT_MAX : 50);
+
+    // A collected project has no subject built from addresses: each email is matched to the
+    // properties on file that it mentions.
+    if (collect && respReplies.length){
+      try {
+        const rdata = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties'));
+        const streets = (rdata.properties || []).map(p => p.row.address).filter(Boolean);
+        respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
+      } catch (err) { /* the replies still list; Read with AI finds the properties */ }
+    }
 
     // Attachments: names + file bytes (\u226410MB, \u22643 per reply) so PDFs can be
     // uploaded straight into the Monday item's File column
@@ -3108,13 +3515,17 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     });
 
     if (!respReplies.length){
-      setStatus('respStatus', 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
+      setStatus('respStatus', collect
+        ? 'None of this project\u2019s emails were found in your mailbox since ' + shortDate(since) + '. They are searched for in the mailbox of whoever is signed in.'
+        : 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
       document.getElementById('respFound').style.display = 'none';
       return;
     }
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
-    setStatus('respStatus', '', '');
+    setStatus('respStatus', cutShort
+      ? 'Only the ' + messages.length.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older thread of this project may be missing.'
+      : '', cutShort ? 'warn' : '');
     if (!mondayLoaded) await loadMondayLists();
     syncRespBoardLists();
   } catch (err) {
@@ -3197,11 +3608,14 @@ async function readReply(idx){
       // Ticked from the start: a value that is new or changed, was found word for word in the
       // email, and would not replace something a person corrected by hand.
       e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected; v.edited = v.value; });
-      e.include = !e.isNew;                              // a property the broker added waits for a tick
+      // A property the broker added waits for a tick. Where the project has no list at all
+      // (collected from a mailbox), every property found is a candidate and starts ticked.
+      e.include = !e.isNew || data.listed === false;
       e.pick = e.statusProtected ? e.storedStatus : (e.status || e.storedStatus);
       return e;
     });
     ai.unassigned = data.unassigned || [];
+    ai.listed = data.listed !== false;
     ai.notes = notes;
     ai.state = 'done';
     ai.msg = '';
@@ -3266,7 +3680,9 @@ function renderReplyAi(idx){
       cb.checked = !!e.include;
       cb.addEventListener('change', function(){ e.include = this.checked; });
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode('Not on this project’s list — tick to add it as a property'));
+      lab.appendChild(document.createTextNode(ai.listed === false
+        ? 'Not on file yet — untick to leave it out'
+        : 'Not on this project’s list — tick to add it as a property'));
       card.appendChild(lab);
     }
     let lastQuote = e.status ? e.statusQuote : '';
@@ -3367,7 +3783,7 @@ async function saveReplyAi(idx, btn, ind){
     const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt }, items })
+      body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt, name: r.fromName }, items })
     });
     let values = 0, added = 0, kept = 0;
     const problems = [];

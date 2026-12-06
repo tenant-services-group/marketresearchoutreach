@@ -8,11 +8,11 @@
  *             attachments: [{ name, text }] }      text of attached flyers, read with /api/extract
  *     → { ok, entries: [{ pid, isNew, row, status, statusQuote, storedStatus, statusProtected,
  *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }] }],
- *         unassigned: [{ what, quote }] }
+ *         unassigned: [{ what, quote }], listed }
  *     Reads; stores nothing. One entry per property, each with its own values (shared/replymap.js).
  *
  *   POST /api/projects/{id}/replies/apply
- *     body: { source: { from, date },
+ *     body: { source: { from, date, name? },
  *             items: [{ pid } | { create: { row }, likePid? }, each with data?, status?, force? ] }
  *     → { ok, results: [{ pid, created, applied, kept, property } | { pid, error }], propertyCount }
  *     Stores what the person confirmed (shared/records.js applyReply).
@@ -63,7 +63,9 @@ app.http('replyRead', {
       schema: replymap.replySchema(),
     });
     const { entries, unassigned } = replymap.cleanReply(raw, { records: all, known, text });
-    return json(200, { ok: true, entries, unassigned });
+    // `listed`: the project has a list of its own (anything that did not come from a reply).
+    const listed = all.some(r => !r.source || r.source.kind !== 'reply');
+    return json(200, { ok: true, entries, unassigned, listed });
   }),
 });
 

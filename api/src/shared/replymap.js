@@ -29,10 +29,14 @@ const WORDS = {
   highway: 'hwy', court: 'ct', place: 'pl', circle: 'cir', trail: 'trl', terrace: 'ter', freeway: 'fwy', expressway: 'expy',
   north: 'n', south: 's', east: 'e', west: 'w', northeast: 'ne', northwest: 'nw', southeast: 'se', southwest: 'sw',
 };
+// "Suite 400", "Ste. 4B", "#200", "Unit A", "3rd Floor" and what follows. The word has to stand
+// on its own and be followed by a number or a single letter, so that "100 Flamingo Rd",
+// "100 Stemmons Fwy" and "5 United Way" keep their street names.
+const SUITE_RE = /[,;]?\s*(?:(?:\b(?:suite|ste|unit|bldg|building|floor|fl)\b\.?\s*#?|#)\s*(?=[\w-]*\d|[a-z]\b)[\w-]+|\b\d+(?:st|nd|rd|th)\s+(?:floor|fl)\b).*$/i;
 /** "123 Elm Street, Suite 400" and "123 Elm St." are the same street address. */
 function looseStreet(street) {
   let s = String(street || '').toLowerCase();
-  s = s.replace(/[,;]?\s*(?:suite|ste|unit|bldg|building|floor|fl|#)\.?\s*[\w-]+.*$/i, '');
+  s = s.replace(SUITE_RE, '');
   return s.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(w => WORDS[w] || w).join(' ');
 }
 /** The record an address belongs to, or null. A zip or a city on both sides has to agree. */

@@ -33,6 +33,7 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 - **Read any report with AI** sends the chosen file to this tool's API, which passes it to TSG's own Azure services (Document Intelligence to read the pages, Azure OpenAI to pick out the fields). The file is read and not stored.
 - **Generating with a project name** saves the send (contact emails, subject lines) and one record per property to TSG's Azure Table Storage. These records are the team's: any signed-in TSG user can read and correct them.
 - Mailbox access stays with the signed-in person: replies are read in their browser with their own Microsoft sign-in.
+- **Collect from my mailbox** searches the signed-in person's mailbox in their browser. Saving keeps the sender's address and name and the subject of each ticked email with the project; the emails themselves are not stored.
 - The finalized list (with the details kept on each row) also lives in that browser's local storage until "Start over" or "Reset all".
 
 ## Sign-in
@@ -69,7 +70,7 @@ Sending the list again (a regenerate) matches records by id, then by street + zi
 
 **Property data** (Project Follow-up → a saved project → "Property data") lists the records with search. Opening one shows the nine columns and the stored details by category; typing over a value saves it when the field is left, marks it as edited with who and when, and "Add a detail" adds a field the report did not have. Two people saving the same property at the same moment get a notice instead of one silently undoing the other.
 
-API routes: `GET` / `PUT /api/projects/{id}/properties`, `PATCH /api/projects/{id}/properties/{pid}` (`{ row?, data?, status? }`).
+API routes: `GET` / `PUT /api/projects/{id}/properties`, `POST /api/projects/{id}/properties` (add only: properties not on file yet; nothing replaced or removed), `PATCH /api/projects/{id}/properties/{pid}` (`{ row?, data?, status? }`).
 
 ## Projects (saved sends)
 
@@ -79,7 +80,23 @@ The **Saved projects** card on the Project Follow-up page loads itself the first
 
 Regenerating drafts does **not** create a second project: as long as the project name is unchanged, a re-generate updates the project saved earlier (drafts, subjects, and count are replaced; contacts that already opened a draft keep that status) — including after a page reload, since the current project travels with the restored drafts. Changing the project name starts a new project, and anything left over can be removed with Delete.
 
-API routes: `GET /api/projects` (optionally `?owner=email`), `GET /api/projects/{id}`, `POST /api/projects`, `PUT /api/projects/{id}` (replace on regenerate), `PATCH /api/projects/{id}` (incremental: `openedEmails`, `addCompleted`/`removeCompleted`, `notes`), `DELETE /api/projects/{id}`.
+API routes: `GET /api/projects` (optionally `?owner=email`), `GET /api/projects/{id}`, `POST /api/projects`, `PUT /api/projects/{id}` (replace on regenerate), `PATCH /api/projects/{id}` (incremental: `openedEmails`, `addCompleted`/`removeCompleted`, `notes`, `addThreads`), `DELETE /api/projects/{id}`.
+
+### Collect from my mailbox
+
+For outreach that was **not sent from this tool** (emails written in Outlook). "Collect from my mailbox" on the Saved projects card opens a card that turns a set of emails into a project:
+
+1. **Where and when to look**: an Outlook folder (or all folders), a date range, optional words (comma-separated; any one is enough), and an optional property list (one address per line; `street, city, ST zip`).
+2. **Search my mailbox** runs in the browser against the signed-in mailbox (Microsoft Graph, date range only; up to 1,000 emails looked through, and the card says so when there were more). An email is listed when it contains one of the words or mentions an address on the list ("5700 Granite Parkway, Suite 300" counts for "5700 Granite Pkwy"); with neither, every email in the range is listed. The person's own sent mail and drafts are left out. Emails are grouped into **threads** (one per sender and subject, `RE:`/`FW:` ignored).
+3. **Tick what belongs**, then save: as a new project, or added to a project collected earlier. Nothing is saved before that click.
+
+What is stored: the project with one entry per ticked thread (sender address, sender name, subject) and `collect: { since, until, folder, words }`; the typed list as property records (`source.kind` = `manual`). **The emails themselves are not stored.** A project holds up to 100 threads.
+
+From there a collected project uses the same response report as any other. "Check for replies" looks from `collect.since` (not from the day the project was saved) and lists the project's threads only, including anything that arrives in them later; each email is matched to the properties on file that it mentions. Because the search runs in the mailbox of whoever is signed in, a colleague opening the project sees its property data but finds the emails only if they are in their own mailbox.
+
+With **Read with AI**: where the project has no list of its own, every property found in a reply starts ticked ("Not on file yet"); where it has one, a property outside it waits for a tick as usual. A property created from a reply with no property of the sender on file takes the sender as its contact.
+
+API: `POST /api/projects` with `collect` and the threads as `drafts`; `PATCH /api/projects/{id}` with `{ addThreads, since? }` (collected projects only; a thread already there is not doubled, an earlier `since` moves the start date back); `POST /api/projects/{id}/properties` adds properties not on file yet and never replaces or removes one.
 
 ## Response report
 
@@ -99,7 +116,7 @@ Each reply row has **Read with AI** (and the toolbar has **Read pending replies 
 - **What is read**: the reply's text and its attached flyers (PDFs and images, through the same document reader as step 1; other attachments are named as not read). The quoted inquiry under the reply is not taken as an answer.
 - **One entry per property.** A reply about three buildings gives three cards, each with its own values (suites and size, rate, term, dates, flyer link, building facts) and a suggested status (Affirmative / Possible / Non-affirmative). Several suites at one property stay one property, a line per suite.
 - **Nothing is guessed.** A value the reply does not tie to a property ("the rate is $28" in a reply about two buildings) is listed apart as *Not assigned to a property*. Every value shows the words it was taken from; if those words are not found in the email, the value is marked to check and left unticked.
-- **A property the broker added** (not on the project's list) is flagged and created only when ticked. It takes the leasing contact of the property the reply was about. "123 Elm Street" and "123 Elm St." are treated as the same property.
+- **A property the broker added** (not on the project's list) is flagged and created only when ticked. It takes the leasing contact of the property the reply was about. "123 Elm Street, Suite 400" and "123 Elm St." are treated as the same property; "100 Flamingo Rd" and "100 Stemmons Fwy" are not.
 - **Confirm, then save.** New and changed values are ticked; a value that would replace a hand correction is not, and says who corrected it. "Save to property records" writes the ticked values, each marked with whose reply it came from, its date, and who saved it. Reading a later reply shows only what changed.
 - **Monday.com** receives the same columns as before. For a reply that was read and saved, Square footage and Flyer Link are written per address (each row its own), and a confirmed added property gets its own row.
 - The email itself is not stored. Needs the `AZURE_OPENAI_*` settings (and `DOCINTEL_*` for attachments); without them the buttons are not shown.

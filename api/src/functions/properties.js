@@ -7,6 +7,10 @@
  *   PUT   /api/projects/{id}/properties          save the list the project was sent to
  *                                                body: { properties: [{ pid?, row, data?, extra?, source? }] }
  *                                                → { ok, saved, kept, removed }
+ *   POST  /api/projects/{id}/properties          add properties that are not on file yet; nothing
+ *                                                on file is replaced or removed
+ *                                                body: { properties: [{ row, source? }] }
+ *                                                → { ok, added, already, propertyCount }
  *   PATCH /api/projects/{id}/properties/{pid}    correct one record
  *                                                body: { row?: { column: text }, data?: { key: text }, status? }
  *                                                → { ok, property: record }
@@ -24,7 +28,7 @@ const { projectOf } = require('../shared/project');
 
 app.http('projectProperties', {
   route: 'projects/{id}/properties',
-  methods: ['GET', 'PUT'],
+  methods: ['GET', 'PUT', 'POST'],
   authLevel: 'anonymous',
   handler: handle(async request => {
     const user = await requireUser(request);
@@ -34,6 +38,11 @@ app.http('projectProperties', {
     }
     const body = await readJson(request, 8 * 1024 * 1024);
     if (!Array.isArray(body.properties)) throw new HttpError(400, 'Send the list of properties.');
+    if (request.method === 'POST') {
+      const added = await records.addSet(project.id, body.properties, user);
+      await getClient().updateEntity({ partitionKey: PARTITION, rowKey: project.id, propertyCount: added.total }, 'Merge');
+      return json(200, { ok: true, added: added.added, already: added.already, propertyCount: added.total });
+    }
     const result = await records.saveSet(project.id, body.properties, user);
     // The count on the project is what the Saved projects list shows.
     await getClient().updateEntity({ partitionKey: PARTITION, rowKey: project.id, propertyCount: result.saved + result.kept }, 'Merge');

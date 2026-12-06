@@ -6,6 +6,10 @@
  *   GET    /api/projects/{id}   → one project including its drafts
  *   POST   /api/projects        → save a project at generate time
  *                                 body: { name, subjects:[..], drafts:[{email,name,subject}] }
+ *                                 A project collected from a mailbox (the outreach was not sent
+ *                                 from this tool) also sends collect: { since, until?, folder?, words? }.
+ *                                 Its drafts are the email threads that were ticked: one per sender
+ *                                 and subject. The emails themselves are not stored.
  *   PUT    /api/projects/{id}   → replace an existing project's name/subjects/drafts
  *                                 (used when drafts are regenerated, so a re-generate
  *                                 updates the same project instead of duplicating it).
@@ -17,6 +21,8 @@
  *                                     marked completed in the response report
  *                                 { notes: {key: "text", ...} }          per-reply notes;
  *                                     merged in, an empty string removes the note
+ *                                 { addThreads:[{email,name,subject}], since? }   more email threads
+ *                                     for a project collected from a mailbox (only those)
  *   DELETE /api/projects/{id}   → delete a project
  *
  * Every route needs a signed-in TSG user (shared/auth.js). A project is saved under the
@@ -42,6 +48,8 @@ const LIMITS = {
   listTop: 200,
   replyKey: 800,     // "email|normalized subject" — subjects can be long address lists
   noteText: 1000,
+  maxThreads: 100,   // email threads in a project collected from a mailbox
+  threadsBudget: 30000, // one table text property holds about 32,000 characters
   // Azure Table caps a single string property at 64 KB; keep the serialized
   // completed/notes JSON safely under it rather than failing on the write.
   jsonBudget: 60000,
@@ -49,6 +57,14 @@ const LIMITS = {
 
 const clean = (v, max) =>
   String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
+
+// "RE: FW: 100 Main St" and "100 Main St" are one thread (the page does the same).
+const threadSubject = s => String(s || '').replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').trim().toLowerCase();
+const threadKey = d => `${d.email}|${threadSubject(d.subject)}`;
+const isoDate = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
+const parseJson = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (err) { return fallback; } };
+
+const TOO_MUCH_SUBJECT = 'The subjects of these emails are too long to keep together — untick some.';
 
 const json = (status, body) => ({
   status,
@@ -110,6 +126,7 @@ async function listProjects(request) {
       draftCount: e.draftCount || 0,
       openedCount: opened,
       propertyCount: e.propertyCount || 0,
+      collected: !!e.collected,
     });
     if (items.length >= LIMITS.listTop) break;
   }
@@ -131,7 +148,10 @@ async function getProject(id) {
     try { notes = JSON.parse(e.notesJson || '{}') || {}; } catch (err) {}
     return json(200, {
       ok: true,
-      project: { id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts, completed, notes },
+      project: {
+        id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts, completed, notes,
+        collect: e.collected ? parseJson(e.collectJson, {}) : null,
+      },
     });
   } catch (err) {
     if (err.statusCode === 404) return json(404, { ok: false, error: 'Project not found.' });
@@ -168,6 +188,19 @@ async function readProjectBody(request, user) {
   // Whose project it is comes from the sign-in, never from the request.
   const owner = user.email;
 
+  // Collected from a mailbox: where and when the emails were found, and one draft per thread.
+  let collect = null;
+  if (body.collect && typeof body.collect === 'object' && !Array.isArray(body.collect)) {
+    const since = isoDate(body.collect.since);
+    if (!since) return { error: 'Choose the date to look from.' };
+    collect = { since, until: isoDate(body.collect.until), folder: clean(body.collect.folder, 120), words: clean(body.collect.words, 300) };
+    const seen = new Set();
+    const threads = drafts.filter(d => !seen.has(threadKey(d)) && seen.add(threadKey(d)));
+    if (threads.length > LIMITS.maxThreads) return { error: `A project holds up to ${LIMITS.maxThreads} email threads — untick some.` };
+    if (JSON.stringify(threads).length > LIMITS.threadsBudget) return { error: TOO_MUCH_SUBJECT };
+    return { name, drafts: threads, subjects, owner, collect };
+  }
+
   return { name, drafts, subjects, owner };
 }
 
@@ -176,7 +209,7 @@ async function createProject(request, user) {
   if (parsed.error) return json(400, { ok: false, error: parsed.error });
 
   const id = newId();
-  await getClient().createEntity({
+  const entity = {
     partitionKey: PARTITION,
     rowKey: id,
     name: parsed.name,
@@ -185,7 +218,12 @@ async function createProject(request, user) {
     draftCount: parsed.drafts.length,
     draftsJson: JSON.stringify(parsed.drafts),
     subjectsJson: JSON.stringify(parsed.subjects),
-  });
+  };
+  if (parsed.collect) {
+    entity.collected = true;
+    entity.collectJson = JSON.stringify(parsed.collect);
+  }
+  await getClient().createEntity(entity);
   return json(200, { ok: true, id });
 }
 
@@ -268,8 +306,18 @@ async function patchProject(request, id) {
         .filter(([k]) => k)
     : [];
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, or notes.' });
+  const addThreads = (Array.isArray(body.addThreads) ? body.addThreads : []).slice(0, LIMITS.maxThreads)
+    .map(d => ({
+      email: clean(d && d.email, LIMITS.email).toLowerCase(),
+      name: clean(d && d.name, LIMITS.contactName),
+      subject: clean(d && d.subject, LIMITS.subject),
+      opened: false,
+      openedAt: '',
+    }))
+    .filter(d => d.email);
+
+  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, or addThreads.' });
   }
 
   const client = getClient();
@@ -295,6 +343,32 @@ async function patchProject(request, id) {
       }
     });
     update.draftsJson = JSON.stringify(drafts);
+  }
+
+  let added;
+  if (addThreads.length) {
+    // Only a project that was collected from a mailbox takes more threads: a project sent from
+    // this tool is the list it was sent to.
+    if (!entity.collected) return json(400, { ok: false, error: 'Emails can only be added to a project that was collected from a mailbox.' });
+    let drafts = [];
+    try { drafts = JSON.parse(update.draftsJson || entity.draftsJson || '[]'); } catch (err) {}
+    const have = new Set(drafts.map(threadKey));
+    const fresh = addThreads.filter(d => !have.has(threadKey(d)) && have.add(threadKey(d)));
+    if (drafts.length + fresh.length > LIMITS.maxThreads) {
+      return json(400, { ok: false, error: `A project holds up to ${LIMITS.maxThreads} email threads — this one has ${drafts.length}.` });
+    }
+    drafts = drafts.concat(fresh);
+    added = fresh.length;
+    update.draftsJson = JSON.stringify(drafts);
+    if (update.draftsJson.length > LIMITS.threadsBudget) return json(400, { ok: false, error: TOO_MUCH_SUBJECT });
+    update.draftCount = drafts.length;
+    // Looking further back than before: later checks start from the earlier date.
+    const collect = parseJson(entity.collectJson, {});
+    const since = isoDate(body.since);
+    if (since && (!collect.since || since < collect.since)) {
+      collect.since = since;
+      update.collectJson = JSON.stringify(collect);
+    }
   }
 
   if (addCompleted.length || removeCompleted.length) {
@@ -325,5 +399,5 @@ async function patchProject(request, id) {
   }
 
   await client.updateEntity(update, 'Merge');
-  return json(200, { ok: true });
+  return json(200, added === undefined ? { ok: true } : { ok: true, added, threadCount: update.draftCount });
 }

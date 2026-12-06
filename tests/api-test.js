@@ -345,12 +345,76 @@ async function readDocument(file, name, token) {
     const again = r.data.entries[0];
     eq([val(again, 'sf').state, val(again, 'rate').state, val(again, 'rate').stored, val(again, 'rate').storedBy.src], ['same', 'changed', '$38.00 + NNN', 'reply'], 'reading a newer reply shows only what changed');
 
+    // one street under two spellings, and two streets that only share a number
+    const { looseStreet } = require('../api/src/shared/replymap');
+    eq(['123 Elm Street, Suite 400', '123 Elm St #200', '9 Main St Ste. 4B', '100 Main St, 3rd Floor', '42 Lake Rd Unit A'].map(looseStreet), ['123 elm st', '123 elm st', '9 main st', '100 main st', '42 lake rd'], 'a suite, unit or floor is not part of the street');
+    eq(['100 Flamingo Rd', '100 Stemmons Fwy', '5 United Way', '77 Floor Covering Ln'].map(looseStreet), ['100 flamingo rd', '100 stemmons fwy', '5 united way', '77 floor covering ln'], 'a street name that starts like "Fl", "Ste" or "Unit" is kept whole');
+
     // where the model is not set up
     const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
     const offMe = (await (await fetch(off + '/mock/token')).json()).token;
     const pr2 = await (await fetch(off + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: JSON.stringify({ name: 'Off', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] }) })).json();
     const offRes = await fetch(`${off}/api/projects/${pr2.id}/replies/read`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: JSON.stringify({ reply: reply('hello') }) });
     eq([offRes.status, /not set up/.test((await offRes.json()).error)], [503, true], 'where the reader is not set up, reading a reply says so');
+  }
+
+  console.log('a project collected from a mailbox');
+  {
+    await fetch(BASE + '/mock/reset');
+    const threads = [
+      { email: 'Jane@CW.example', name: 'Jane Smith', subject: 'RE: Availability at 5700 Granite Pkwy' },
+      { email: 'jane@cw.example', name: 'Jane Smith', subject: 'Availability at 5700 Granite Pkwy' },      // the same thread
+      { email: 'omar@stream.example', name: 'Omar Reyes', subject: 'FW: 42 Lake Rd flyer' },
+    ];
+    ok((await api('POST', '/api/projects', { name: 'Plano search', drafts: threads, collect: { since: 'not a date' } })).status === 400, 'collecting needs a date to look from');
+    let r = await api('POST', '/api/projects', { name: 'Plano search', drafts: threads, collect: { since: '2026-11-01T06:00:00Z', until: '2026-12-05T05:59:59Z', folder: 'Inbox', words: 'Plano, availability' } });
+    ok(r.status === 200 && r.data.id, 'a project is saved from ticked emails', r.data);
+    const base = `/api/projects/${r.data.id}`;
+    let p = (await api('GET', base)).data.project;
+    eq([p.drafts.length, p.drafts.map(d => d.email), p.collect.since, p.collect.folder, p.collect.words, p.owner], [2, ['jane@cw.example', 'omar@stream.example'], '2026-11-01T06:00:00.000Z', 'Inbox', 'Plano, availability', 'dev.user@tsgnational.com'], 'one thread per sender and subject, with where and when it was looked for');
+    let list = (await api('GET', '/api/projects')).data.projects;
+    eq([list[0].collected, list[0].draftCount], [true, 2], 'the list says the project was collected');
+
+    // more emails later
+    r = await api('PATCH', base, { addThreads: [{ email: 'omar@stream.example', name: 'Omar', subject: 'RE: 42 Lake Rd flyer' }, { email: 'ann@cbre.example', name: 'Ann Lee', subject: '77 Hand St' }], since: '2026-10-15T05:00:00Z' });
+    eq([r.status, r.data.added, r.data.threadCount], [200, 1, 3], 'emails added later join the project; a thread already there is not doubled');
+    p = (await api('GET', base)).data.project;
+    eq([p.drafts.length, p.collect.since, p.collect.words], [3, '2026-10-15T05:00:00.000Z', 'Plano, availability'], 'looking further back moves the start date');
+    r = await api('PATCH', base, { addThreads: [{ email: 'new@x.example', name: 'N', subject: 'Later' }], since: '2026-11-20T00:00:00Z' });
+    eq((await api('GET', base)).data.project.collect.since, '2026-10-15T05:00:00.000Z', 'a later date does not move it forward');
+    const many = Array.from({ length: 100 }, (_, i) => ({ email: `b${i}@x.example`, name: 'B', subject: 'S' + i }));
+    r = await api('PATCH', base, { addThreads: many });
+    ok(r.status === 400 && /100 email threads/.test(r.data.error), 'a project holds up to 100 threads', r.data);
+    ok((await api('POST', '/api/projects', { name: 'Big', drafts: many.concat(threads), collect: { since: '2026-11-01' } })).status === 400, 'so does a new one');
+    const sent = (await api('POST', '/api/projects', { name: 'Sent', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] })).data.id;
+    r = await api('PATCH', `/api/projects/${sent}`, { addThreads: [{ email: 'c@d.example', name: 'C', subject: 't' }] });
+    ok(r.status === 400 && /collected from a mailbox/.test(r.data.error), 'a project sent from the tool does not take mailbox emails', r.data);
+    eq((await api('GET', `/api/projects/${sent}`)).data.project.collect, null, 'and is not marked as collected');
+
+    // its property list: added to, never replaced
+    r = await api('POST', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'manual' } },
+      { row: { address: '42 Lake Rd' }, source: { kind: 'manual' } },
+      { row: { address: '5700 granite pkwy' }, source: { kind: 'manual' } },
+      { row: {} },
+    ] });
+    eq([r.status, r.data.added, r.data.already, r.data.propertyCount], [200, 2, 1, 2], 'a typed list becomes records; an address given twice is one property', r.data);
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    await api('PATCH', `${base}/properties/${recs[0].pid}`, { data: { rate: '$30.00/SF NNN' } });
+    r = await api('POST', base + '/properties', { properties: [{ row: { address: '42 Lake Rd' } }, { row: { address: '77 Hand St', city: 'Dallas' } }] });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([r.data.added, r.data.already, r.data.propertyCount, recs.map(x => x.row.address), !!recs[0].data.rate, recs[2].source.kind], [1, 1, 3, ['5700 Granite Pkwy', '42 Lake Rd', '77 Hand St'], true, 'manual'], 'adding again leaves what is on file as it is');
+    ok((await api('POST', base + '/properties', { properties: [{ row: { address: 'x' } }] }, { token: '' })).status === 401, 'adding properties needs the sign-in');
+    eq((await api('GET', '/api/projects')).data.projects.find(x => x.id === p.id).propertyCount, 3, 'the project\'s count follows');
+
+    // a property found in a reply, with no property of the sender on file: the sender is the contact
+    r = await api('POST', base + '/replies/apply', { source: { from: 'Ann@CBRE.example', date: '2026-12-02T10:00:00Z', name: 'Ann Lee Park' }, items: [
+      { create: { row: { address: '900 Oak Ave', city: 'Irving', state: 'TX', zip: '75038' } }, data: { sf: '20,000 SF' }, status: 'affirmative' },
+    ] });
+    const made = r.data.results[0];
+    eq([made.created, made.property.row.email, made.property.row.firstName, made.property.row.lastName, made.property.source.kind], [true, 'ann@cbre.example', 'Ann', 'Lee Park', 'reply'], 'a property added from a reply takes the sender as its contact when none is on file', made);
+    r = await api('POST', base + '/replies/apply', { source: { from: 'x@y.example', date: '2026-12-02T10:00:00Z', name: 'x@y.example' }, items: [{ create: { row: { address: '1 Elm St' } } }] });
+    eq([r.data.results[0].property.row.email, r.data.results[0].property.row.firstName], ['x@y.example', ''], 'an email address is not taken for a name');
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
