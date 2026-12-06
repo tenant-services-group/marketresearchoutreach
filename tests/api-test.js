@@ -258,6 +258,101 @@ async function readDocument(file, name, token) {
     ok((await sheet([['Nothing'], ['here']])).status === 422, 'a sheet with no table of properties: 422');
   }
 
+  console.log('reading replies');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Replies', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, data: { rate: '$36.00 + NNN', yearbuilt: '2001' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '42 Lake Rd', email: 'other@x.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+    ] });
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    const pidOf = a => recs.find(x => x.row.address === a).pid;
+    const reply = (bodyText, over) => Object.assign({ fromEmail: 'Jane@CW.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z', subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText, addresses: ['5700 Granite Pkwy', '1 Main St'] }, over);
+    const read = (bodyText, over, attachments) => api('POST', base + '/replies/read', { reply: reply(bodyText, over), attachments });
+
+    ok((await api('POST', base + '/replies/read', { reply: reply('x') }, { token: '' })).status === 401, 'reading a reply needs the sign-in');
+    ok((await read('   ')).status === 400, 'a reply with no text: 400');
+    ok((await api('POST', '/api/projects/0000000000000-zzzz/replies/read', { reply: reply('x') })).status === 404, 'an unknown project: 404');
+
+    // several properties in one email, each with its own values
+    let r = await read([
+      'Hi,',
+      '5700 Granite Parkway: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. Flyer: https://flyers.example/granite.pdf',
+      '1 Main St: nothing available, the building is fully leased.',
+      'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.',
+      'Thanks,', 'Jane',
+      '', 'From: Me', 'Sent: Monday', 'Is 42 Lake Rd, Frisco, TX 75034 available at $10.00/SF?',
+    ].join('\n'));
+    ok(r.status === 200 && r.data.entries.length === 3, 'a reply about three properties gives three entries', r.data);
+    const g = r.data.entries.find(e => e.pid === pidOf('5700 Granite Pkwy')), m = r.data.entries.find(e => e.pid === pidOf('1 Main St')), o = r.data.entries.find(e => e.isNew);
+    const val = (e, k) => (e.values.find(v => v.key === k) || {});
+    eq([val(g, 'sf').value, val(g, 'rate').value, val(g, 'flyer').value, g.status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property gets its own suites, rate, flyer link and status');
+    eq([val(g, 'rate').state, val(g, 'rate').stored, val(g, 'sf').state, val(g, 'rate').verified], ['changed', '$36.00 + NNN', 'new', true], 'each value says whether it is new or changes what is on file, and its quote is found in the email');
+    eq([m.status, m.values.length, /fully leased/.test(m.statusQuote)], ['non-affirmative', 0, true], 'the second property is non-affirmative and takes none of the first one\'s values');
+    eq([o.row.address, o.row.city, o.row.zip, val(o, 'sf').value, val(o, 'availdate').value, o.pid], ['900 Oak Ave', 'Irving', '75038', '20,000 SF', '2027-03-01', ''], 'a property the broker added is returned as new, with its own values');
+    ok(!r.data.entries.some(e => e.pid === pidOf('42 Lake Rd')), 'the inquiry quoted under the reply is not read as an answer');
+
+    // a value with no clear owner is not guessed
+    r = await read('Both are available. The rate is $28.00/SF NNN.\n');
+    eq([r.data.entries.filter(e => e.values.length).length, r.data.unassigned.length, /\$28/.test(r.data.unassigned[1] ? r.data.unassigned[1].what : r.data.unassigned[0].what)], [0, r.data.unassigned.length, true], 'with several properties, a value that names none is left unassigned', r.data);
+    // one property asked about: its values need no address
+    r = await read('Yes, 4,000 SF available at $30.00/SF FS, 3-5 year term.', { subject: 'RE: 1 Main St', addresses: ['1 Main St'] });
+    eq([r.data.entries.length, r.data.entries[0].pid, val(r.data.entries[0], 'rate').value, val(r.data.entries[0], 'term').value], [1, pidOf('1 Main St'), '$30.00 FS', '3-5 year term'], 'a reply about one property gives that property the values');
+    // a quote that is not in the email
+    r = await read('Available, 1,000 SF. HALLUCINATE', { subject: 'RE: 1 Main St', addresses: ['1 Main St'] });
+    eq([val(r.data.entries[0], 'parking').verified, val(r.data.entries[0], 'sf').verified], [false, true], 'a value whose quote is not in the email is marked unverified');
+    // an attached flyer, and an address written another way
+    r = await read('See attached.', { subject: 'RE: 5700 Granite Pkwy', addresses: ['5700 Granite Pkwy'] }, [{ name: 'flyer.pdf', text: 'Granite Park Three\n5700 Granite Pkwy, Plano, TX 75024\nAvailable: 6,167 SF\nYear Built: 2001\nParking: 4.5/1,000 SF' }]);
+    eq([r.data.entries.length, r.data.entries[0].pid, val(r.data.entries[0], 'parking').value, val(r.data.entries[0], 'yearbuilt').state], [1, pidOf('5700 Granite Pkwy'), '4.5/1,000 SF', 'same'], 'an attached flyer is read with the reply; a value already on file is marked the same');
+    r = await read('We can also offer 5700 Granite Parkway, Plano, TX 75024 - 900 SF available.', { subject: 'RE: 1 Main St', addresses: ['1 Main St'] });
+    eq([r.data.entries.length, r.data.entries[0].pid, r.data.entries[0].isNew], [1, pidOf('5700 Granite Pkwy'), false], '"Parkway" and "Pkwy" are the same property, not a new one', r.data.entries);
+
+    // saving what was confirmed
+    const src = { from: 'jane@cw.example', date: '2026-12-01T15:00:00Z' };
+    ok((await api('POST', base + '/replies/apply', { source: src, items: [{ pid: pidOf('1 Main St'), status: 'non-affirmative' }] }, { token: '' })).status === 401, 'saving needs the sign-in');
+    ok((await api('POST', base + '/replies/apply', { source: src, items: [] })).status === 400, 'nothing chosen: 400');
+    await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { data: { parking: '5/1,000 SF' } });   // a hand correction
+    r = await api('POST', base + '/replies/apply', { source: src, items: [
+      { pid: pidOf('5700 Granite Pkwy'), data: { sf: 'Suite 300 | 6,167 SF', rate: '$38.00/SF NNN', parking: '4.5/1,000 SF', bogus: 'x' }, status: 'affirmative' },
+      { pid: pidOf('1 Main St'), status: 'non-affirmative' },
+      { create: { row: { address: '900 Oak Ave', city: 'Irving', state: 'TX', zip: '75038' } }, likePid: pidOf('5700 Granite Pkwy'), data: { sf: '20,000 SF' }, status: 'possible' },
+      { pid: 'nosuchpid123' },
+    ] });
+    ok(r.status === 200 && r.data.results.length === 4, 'apply answers per property', r.data);
+    const [a, b, c, d] = r.data.results;
+    eq([a.applied.sort(), a.kept, a.property.data.rate, a.property.data.parking, a.property.status], [['rate', 'sf', 'status'], ['parking'], '$38.00 + NNN', '5/1,000 SF', 'affirmative'], 'confirmed values are written; a hand-corrected value is kept');
+    eq([a.property.meta.rate.src, a.property.meta.rate.from, a.property.meta.rate.date, a.property.meta.rate.by], ['reply', 'jane@cw.example', '2026-12-01T15:00:00Z', 'dev.user@tsgnational.com'], 'each value records whose reply it came from, its date, and who saved it');
+    eq([b.applied, b.property.status], [['status'], 'non-affirmative'], 'a status alone is saved');
+    eq([c.created, c.property.row.email, c.property.row.leasingCompany, c.property.data.sf, c.property.source.kind, c.property.status], [true, 'jane@cw.example', 'C&W', '20,000 SF', 'reply', 'possible'], 'the added property is created with the contact of the property the reply was about');
+    ok(d.error && !d.property, 'a property that is gone is reported, the rest still saved', d);
+    eq(r.data.propertyCount, 4, 'the project\'s count follows');
+    // forcing a hand-corrected value, and saving twice
+    r = await api('POST', base + '/replies/apply', { source: src, items: [
+      { pid: pidOf('5700 Granite Pkwy'), data: { parking: '4.5/1,000 SF', rate: '$38.00 + NNN' }, force: ['parking'] },
+      { create: { row: { address: '900 Oak Ave', city: 'Irving', state: 'TX', zip: '75038' } }, data: { rate: '$22.00/SF NNN' } },
+    ] });
+    eq([r.data.results[0].applied, r.data.results[0].property.data.parking, r.data.results[0].property.meta.parking.src], [['parking'], '4.5/1,000 SF', 'reply'], 'a hand-corrected value is replaced only when the person ticks it; an unchanged value is not rewritten');
+    eq([r.data.results[1].created, r.data.results[1].pid === c.pid, r.data.results[1].property.data.sf], [false, true, '20,000 SF'], 'adding the same property twice updates the one record');
+    // the list sent again: reply values and the added property stay
+    r = await api('PUT', base + '/properties', { properties: recs.slice(0, 3).map(x => ({ pid: x.pid, row: x.row, data: { rate: '$36.00 + NNN' }, source: { kind: 'layout', file: 'r.pdf' } })) });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs.length, recs.find(x => x.row.address === '5700 Granite Pkwy').data.rate, recs.some(x => x.row.address === '900 Oak Ave'), r.data.kept], [4, '$38.00 + NNN', true, 1], 'sending the list again keeps what the replies gave and the added property');
+    // read again: only what changed is new
+    r = await read('5700 Granite Parkway: Suite 300 at 6,167 SF available at $39.00/SF NNN.');
+    const again = r.data.entries[0];
+    eq([val(again, 'sf').state, val(again, 'rate').state, val(again, 'rate').stored, val(again, 'rate').storedBy.src], ['same', 'changed', '$38.00 + NNN', 'reply'], 'reading a newer reply shows only what changed');
+
+    // where the model is not set up
+    const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
+    const offMe = (await (await fetch(off + '/mock/token')).json()).token;
+    const pr2 = await (await fetch(off + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: JSON.stringify({ name: 'Off', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] }) })).json();
+    const offRes = await fetch(`${off}/api/projects/${pr2.id}/replies/read`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: JSON.stringify({ reply: reply('hello') }) });
+    eq([offRes.status, /not set up/.test((await offRes.json()).error)], [503, true], 'where the reader is not set up, reading a reply says so');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

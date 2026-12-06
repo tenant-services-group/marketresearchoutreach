@@ -15,7 +15,8 @@
  *           (sf, rate, expenses, ltype, yearbuilt, brokerphone, owner, …; see fields.js).
  *           Stored, and not shown in the Outreach steps.
  *   extra   spreadsheet columns that matched no field, under their own titles
- *   meta    for a value changed after the import: { key: { src: 'edit' | 'reply', by, at } }
+ *   meta    for a value changed after the import: { key: { src: 'edit' | 'reply', by, at } };
+ *           a value collected from a reply also says whose reply and when: { …, from, date }
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
  *
@@ -39,7 +40,7 @@ const { FIELDS, BY_KEY, ROW_KEYS, ROW_LIMITS } = require('./fields');
 const TABLE = process.env.PROPERTIES_TABLE || 'OutreachProperties';
 const PID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const JSON_BUDGET = 30000;          // Table Storage holds about 32,000 characters in one text property
-const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual'];
+const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual', 'reply'];
 const STATUSES = ['', 'affirmative', 'possible', 'non-affirmative'];
 const KEEP = new Set(['edit', 'reply']);     // sources a re-send does not overwrite
 
@@ -243,7 +244,8 @@ async function saveSet(projectId, incoming, user) {
   let kept = 0, removed = 0;
   for (const r of have) {
     if (seen.has(r.pid)) continue;
-    if (Object.keys(r.meta || {}).length || r.status) { kept++; continue; }
+    // Worked on since, or added from a broker's reply: it stays although it is not on the list sent.
+    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply')) { kept++; continue; }
     actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
     removed++;
   }
@@ -311,6 +313,98 @@ async function patch(projectId, pid, change, user) {
   return rec;
 }
 
+/* ── values collected from a reply ────────────────────────────────────────── */
+/**
+ * Store what a person confirmed from a broker's reply.
+ *   items: [{ pid } | { create: { row }, likePid? }] each with { data?: { key: text }, status?, force?: [key | 'status'] }
+ *   source: { from, date } — whose reply, and when it was received
+ * A value corrected by hand is left alone unless its key is in `force` (the person ticked it
+ * on purpose). A property the broker added is created, with the leasing contact of the property
+ * the reply was about (`likePid`) where it has none of its own.
+ * → [{ pid, created, applied: [key], kept: [key], property } | { pid, error }]
+ */
+async function applyReply(projectId, items, source, user) {
+  const client = await store.table(TABLE);
+  const now = new Date().toISOString();
+  const mark = {
+    src: 'reply', by: user.email, at: now,
+    from: sanitizeText(source && source.from, 254).toLowerCase(),
+    date: sanitizeText(source && source.date, 40),
+  };
+  const out = [];
+  let all = null;
+  for (const item of (Array.isArray(items) ? items : []).slice(0, 60)) {
+    const force = new Set(Array.isArray(item && item.force) ? item.force.map(String) : []);
+    let rec = null, etag = null, created = false;
+    try {
+      if (item && PID_RE.test(String(item.pid || ''))) {
+        const e = await client.getEntity(projectId, item.pid);
+        rec = toRecord(e); etag = e.etag;
+      } else if (item && item.create && typeof item.create === 'object') {
+        const row = cleanRow(item.create.row);
+        if (!row.address && !row.propertyName) { out.push({ pid: '', error: 'A property needs an address or a name.' }); continue; }
+        if (!all) all = await listOrdered(projectId);
+        // Saved twice (a second click, a second person): the same property, not a second record.
+        const same = row.address ? all.find(r => addressKey(r.row) === addressKey(row)) : null;
+        if (same) {
+          const e = await client.getEntity(projectId, same.pid);
+          rec = toRecord(e); etag = e.etag;
+        } else {
+          // The leasing contact comes from the property the reply was about, or else from the sender's own property.
+          const like = (PID_RE.test(String(item.likePid || '')) && all.find(r => r.pid === item.likePid))
+            || (mark.from && all.find(r => (r.row.email || '').toLowerCase() === mark.from)) || null;
+          if (like) for (const k of ['leasingCompany', 'firstName', 'lastName', 'email']) if (!row[k]) row[k] = like.row[k];
+          rec = {
+            pid: newPid(), row, data: {}, extra: {}, meta: {}, status: '',
+            source: { kind: 'reply', file: '', page: null, by: user.email, at: now, from: mark.from, date: mark.date },
+            createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
+            order: all.reduce((m, r) => Math.max(m, r.order || 0), 0) + 1,
+          };
+          created = true;
+          all.push(rec);
+        }
+      } else {
+        continue;
+      }
+
+      const applied = [], kept = [];
+      const dataIn = item.data && typeof item.data === 'object' ? item.data : {};
+      for (const key of Object.keys(dataIn)) {
+        const f = BY_KEY.get(key);
+        if (!f) continue;
+        const text = sanitizeText(dataIn[key], 2000);
+        const v = text ? (mapping.normalizeValue(f, text) || text) : '';
+        if (!v || v === (rec.data[key] || '')) continue;
+        if (rec.meta[key] && rec.meta[key].src === 'edit' && !force.has(key)) { kept.push(key); continue; }
+        rec.data[key] = v; rec.meta[key] = mark; applied.push(key);
+      }
+      if (typeof item.status === 'string' && STATUSES.includes(item.status) && item.status && item.status !== rec.status) {
+        if (rec.meta.status && rec.meta.status.src === 'edit' && !force.has('status')) kept.push('status');
+        else { rec.status = item.status; rec.meta.status = mark; applied.push('status'); }
+      }
+      if (!created && !applied.length) { rec.values = valuesOf(rec.row, rec.data); out.push({ pid: rec.pid, created: false, applied, kept, property: rec }); continue; }
+      fit(rec.data);
+      rec.updatedAt = now; rec.updatedBy = user.email;
+      const entity = toEntity(projectId, rec);
+      if (created) {
+        entity.order = rec.order;
+        await client.createEntity(entity);
+      } else {
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
+        await client.updateEntity(entity, 'Merge', { etag });
+      }
+      rec.values = valuesOf(rec.row, rec.data);
+      out.push({ pid: rec.pid, created, applied, kept, property: rec });
+    } catch (err) {
+      const msg = err.statusCode === 404 ? 'That property is no longer on file.'
+        : err.statusCode === 412 ? 'Someone else changed this property a moment ago. Read the reply again to see the current values.'
+        : 'This property could not be saved.';
+      out.push({ pid: (item && item.pid) || '', error: msg });
+    }
+  }
+  return out;
+}
+
 /** Remove every record of a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -322,4 +416,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, patch, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { list: listOrdered, count, saveSet, patch, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

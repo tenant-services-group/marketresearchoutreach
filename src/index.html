@@ -660,6 +660,35 @@
   .setup-note.visible{ display:block; }
   .stored-note{ display:none; font-size:12.5px; color:var(--text-soft); margin:-4px 0 10px; }
   .stored-note.visible{ display:block; }
+  /* ---- a reply read with AI (follow-up) ---- */
+  .rr{ margin-top:10px; border-top:1px solid var(--glass-line); padding-top:10px; }
+  .rr-msg{ font-size:13px; color:var(--text-soft); margin:0 0 8px; }
+  .rr-msg.error{ color:var(--err-t); }
+  .rr-msg.ok{ color:var(--ok-t); }
+  .rr-prop{ border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-3); padding:10px 12px; margin-bottom:8px; }
+  .rr-head{ display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+  .rr-addr{ font-weight:700; font-size:13.5px; color:var(--primary); overflow-wrap:anywhere; }
+  .rr-head select{ width:auto; padding:5px 8px; font-size:13px; }
+  .rr-new{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--accent-text); font-weight:600; margin-top:6px; cursor:pointer; }
+  .rr-new input, .rr-val input[type=checkbox]{ accent-color:var(--orange); }
+  .rr-val{ display:grid; grid-template-columns:auto minmax(110px, 180px) 1fr; gap:8px; align-items:center; margin-top:8px; }
+  .rr-val .rr-label{ font-size:12.5px; font-weight:600; color:var(--text-soft); }
+  .rr-val input[type=text], .rr-val textarea{
+    width:100%; padding:6px 9px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:13px; font-family:inherit; background:var(--glass-3); color:var(--text);
+  }
+  .rr-val textarea{ resize:vertical; min-height:52px; line-height:1.4; }
+  .rr-sub{ font-size:12px; color:var(--text-soft); margin:3px 0 0 26px; line-height:1.45; overflow-wrap:anywhere; }
+  .rr-sub.quote{ font-style:italic; }
+  .rr-sub.check{ color:var(--accent-text); font-weight:600; }
+  .rr-unassigned{ border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); padding:10px 12px; margin-bottom:8px; font-size:12.5px; line-height:1.5; }
+  .rr-unassigned b{ color:var(--accent-text); }
+  .rr-unassigned ul{ margin:4px 0 0; padding-left:18px; }
+  .rr-foot{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+  @media (max-width:640px){ .rr-val{ grid-template-columns:auto 1fr; } .rr-val .rr-label{ grid-column:2; } .rr-val input[type=text], .rr-val textarea{ grid-column:1 / -1; } }
+  .pd-status{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); margin-left:8px; white-space:nowrap; }
+  .pd-status.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
+  .pd-status.non-affirmative{ color:var(--text-soft); }
   /* ---- property data (follow-up) ---- */
   .pd-item{ border:1px solid var(--glass-line); border-radius:var(--r); margin-bottom:8px; background:var(--glass-2); }
   .pd-item[open]{ border-color:rgba(244,125,72,.55); }
@@ -1119,7 +1148,7 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review.</p>
+    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="respProject">Project</label>
@@ -1136,7 +1165,9 @@
       <div class="review-summary" id="respSummary"></div>
       <div class="resp-toolbar">
         <button type="button" class="link-btn" id="respAllDoneBtn">Mark all completed</button>
+        <button type="button" class="link-btn" id="respReadAllBtn">Read pending replies with AI</button>
         <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
+        <span class="note-save" id="respReadStatus"></span>
       </div>
       <div id="respList"></div>
       <div class="monday-choice" style="margin-top:14px;">
@@ -1589,11 +1620,11 @@ function mergeAiRows(sectionRows){
   return out;
 }
 
-async function aiReadDocument(file, say){
-  say('Sending the report to the reader…');
+// Hands a document to the reader and waits for its text, in sections.
+async function aiDocumentText(file, name, say){
   const start = await aiJson('/api/extract/start', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) },
+    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
     body: file
   });
   let result = null;
@@ -1606,6 +1637,12 @@ async function aiReadDocument(file, say){
     if (r.status === 'succeeded') result = r;
     else say('Reading the report… ' + Math.round((Date.now() - began) / 1000) + ' s');
   }
+  return result;
+}
+
+async function aiReadDocument(file, say){
+  say('Sending the report to the reader…');
+  const result = await aiDocumentText(file, file.name, say);
   const sections = result.sections || [];
   if (!sections.length) throw new Error('No text was found in this file.');
   const perSection = sections.map(() => []);
@@ -3058,10 +3095,16 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     // survive page exits and re-fetches of the mailbox
     const completedSet = new Set(respProjectDetail.completed || []);
     const savedNotes = respProjectDetail.notes || {};
+    if (respAiProject !== respProjectDetail.id){
+      respAiProject = respProjectDetail.id;
+      Object.keys(respAi).forEach(k => { delete respAi[k]; });
+    }
     respReplies.forEach(r => {
       r.key = r.fromEmail + '|' + normalizeSubject(r.subject);
       r.completed = completedSet.has(r.key);
       r.note = savedNotes[r.key] || '';
+      const ai = respAi[r.key];
+      if (ai && ai.fields){ r.fields = ai.fields; mergeAddresses(r, ai.addAddresses || []); }
     });
 
     if (!respReplies.length){
@@ -3078,6 +3121,319 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     setStatus('respStatus', err.message, 'error');
   } finally {
     btn.disabled = false;
+  }
+});
+
+// ---- a reply read with AI: one entry per property, confirmed before it is kept ----
+// "Read with AI" sends the reply's text, and the text of its attached flyers, to the reply
+// reader. What comes back is sorted by property, each value with the words it was taken from.
+// Nothing is stored until "Save to property records": ticked values go to the project's
+// records (marked as coming from this reply), a property the broker added is created, and the
+// Monday step then writes each address its own Square footage and Flyer Link.
+const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
+let respAiProject = '';
+const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'non-affirmative': 'Non-affirmative' };
+
+function replyReaderReady(){
+  return !!(appConfig && appConfig.features && appConfig.features.sheetAi);
+}
+// "123 Elm Street" and "123 Elm St." are one address: the row on the board is not doubled.
+const ADDR_WORDS = { street:'st', avenue:'ave', boulevard:'blvd', road:'rd', drive:'dr', parkway:'pkwy', lane:'ln', highway:'hwy', court:'ct', place:'pl', north:'n', south:'s', east:'e', west:'w' };
+function looseAddr(a){
+  return (a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => ADDR_WORDS[w] || w).join(' ');
+}
+function addressOnReply(r, address){
+  const want = looseAddr(address);
+  return r.addresses.find(a => looseAddr(a) === want) || '';
+}
+function mergeAddresses(r, more){
+  more.forEach(a => { if (a && !addressOnReply(r, a)) r.addresses.push(a); });
+}
+function rowLine(row){
+  const tail = [row.city, [row.state, row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [row.address, tail].filter(Boolean).join(', ') || row.propertyName || '(no address)';
+}
+function base64Blob(b64){
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes]);
+}
+
+async function readReply(idx){
+  const r = respReplies[idx];
+  if (!r || !respProjectDetail) return;
+  const ai = respAi[r.key] = { state: 'reading', msg: 'Reading the reply…', fields: (respAi[r.key] || {}).fields, addAddresses: (respAi[r.key] || {}).addAddresses };
+  const say = msg => { ai.msg = msg; renderReplyAi(respReplies.indexOf(r)); };
+  say(ai.msg);
+  try {
+    // Attached flyers (PDFs and images) are read first; other kinds of file are left as they are.
+    const notes = [];
+    const attachments = [];
+    for (const a of r.attachments){
+      if (AI_DOC_EXT.indexOf(fileExt(a.name)) === -1){ notes.push(a.name + ' was not read (only PDFs and images are).'); continue; }
+      if (!(appConfig.features && appConfig.features.reader)){ notes.push(a.name + ' was not read (the document reader isn’t set up on this site).'); continue; }
+      try {
+        say('Reading ' + a.name + '…');
+        const result = await aiDocumentText(base64Blob(a.contentBytes), a.name, () => {});
+        const text = (result.sections || []).map(sec => sec.text).join('\n');
+        if (text.trim()) attachments.push({ name: a.name, text });
+        else notes.push(a.name + ' had no readable text.');
+      } catch (err) {
+        notes.push(a.name + ' could not be read: ' + err.message);
+      }
+    }
+    (r.skippedAttachments || []).forEach(n => notes.push(n + ' was too large to read here — open it in Outlook.'));
+    say('Sorting what the reply says by property…');
+    const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reply: { fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText, addresses: r.addresses },
+        attachments
+      })
+    });
+    ai.entries = (data.entries || []).map(e => {
+      // Ticked from the start: a value that is new or changed, was found word for word in the
+      // email, and would not replace something a person corrected by hand.
+      e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected; v.edited = v.value; });
+      e.include = !e.isNew;                              // a property the broker added waits for a tick
+      e.pick = e.statusProtected ? e.storedStatus : (e.status || e.storedStatus);
+      return e;
+    });
+    ai.unassigned = data.unassigned || [];
+    ai.notes = notes;
+    ai.state = 'done';
+    ai.msg = '';
+  } catch (err) {
+    ai.state = 'error';
+    ai.msg = err.message || 'The reply could not be read.';
+  }
+  // Only this reply's panel is redrawn, so a note being typed on another reply keeps its place.
+  const at = respReplies.indexOf(r);
+  renderReplyAi(at);
+  const again = document.querySelector('.resp-read[data-idx="' + at + '"]');
+  if (again) again.textContent = ai.entries ? 'Read again' : 'Read with AI';
+}
+
+function renderReplyAi(idx){
+  const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
+  const r = respReplies[idx];
+  const ai = r && respAi[r.key];
+  if (!slot) return;
+  slot.innerHTML = '';
+  if (!ai || (!ai.msg && !ai.entries)) return;
+  const box = document.createElement('div');
+  box.className = 'rr';
+  const msg = (text, cls) => { const p = document.createElement('p'); p.className = 'rr-msg' + (cls ? ' ' + cls : ''); p.textContent = text; box.appendChild(p); return p; };
+  if (ai.state === 'reading'){ msg(ai.msg); slot.appendChild(box); return; }
+  if (ai.state === 'error'){ msg(ai.msg, 'error'); slot.appendChild(box); return; }
+
+  const entries = ai.entries || [];
+  const open = e => e.values.filter(v => v.state !== 'same');
+  const anything = entries.some(e => open(e).length || e.isNew || (e.pick && e.pick !== e.storedStatus)) || (ai.unassigned || []).length;
+  if (ai.state === 'saved' && ai.msg) msg(ai.msg, 'ok');
+  if (!entries.length && !(ai.unassigned || []).length) msg('Nothing about a property was found in this reply.');
+  else if (!anything && ai.state !== 'saved') msg('Nothing new — what this reply says is already on file.');
+
+  entries.forEach(e => {
+    const card = document.createElement('div');
+    card.className = 'rr-prop';
+    const head = document.createElement('div');
+    head.className = 'rr-head';
+    const addr = document.createElement('span');
+    addr.className = 'rr-addr';
+    addr.textContent = rowLine(e.row);
+    const sel = document.createElement('select');
+    sel.className = 'rr-status';
+    sel.setAttribute('aria-label', 'Status of ' + rowLine(e.row));
+    sel.innerHTML = '<option value="">No status</option>' + Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '">' + STATUS_LABELS[k] + '</option>').join('');
+    sel.value = e.pick || '';
+    sel.addEventListener('change', function(){ e.pick = this.value; e.pickedByHand = true; });
+    head.appendChild(addr);
+    head.appendChild(sel);
+    card.appendChild(head);
+    const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; card.appendChild(d); return d; };
+    if (e.status && e.statusQuote) sub('Suggested ' + STATUS_LABELS[e.status] + ': “' + e.statusQuote + '”', 'quote').style.marginLeft = '0';
+    if (e.storedStatus && e.status && e.status !== e.storedStatus){
+      sub('On file: ' + STATUS_LABELS[e.storedStatus] + (e.statusProtected ? ' (set by hand — kept unless you change it here)' : ''), '').style.marginLeft = '0';
+    }
+    if (e.isNew){
+      const lab = document.createElement('label');
+      lab.className = 'rr-new';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!e.include;
+      cb.addEventListener('change', function(){ e.include = this.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode('Not on this project’s list — tick to add it as a property'));
+      card.appendChild(lab);
+    }
+    let lastQuote = e.status ? e.statusQuote : '';
+    open(e).forEach(v => {
+      const line = document.createElement('label');
+      line.className = 'rr-val';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!v.tick;
+      cb.addEventListener('change', function(){ v.tick = this.checked; });
+      const lab = document.createElement('span');
+      lab.className = 'rr-label';
+      lab.textContent = v.label;
+      const multi = v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
+      const input = document.createElement(multi ? 'textarea' : 'input');
+      if (!multi) input.type = 'text';
+      input.value = v.edited;
+      input.maxLength = 2000;
+      input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
+      input.addEventListener('input', function(){ v.edited = this.value; });
+      line.appendChild(cb);
+      line.appendChild(lab);
+      line.appendChild(input);
+      card.appendChild(line);
+      if (v.state === 'changed'){
+        const by = v.storedBy;
+        sub('On file: ' + v.stored.replace(/\n/g, '; ') + (v.protected ? ' — corrected by hand' + (by && by.by ? ' by ' + by.by : '') + '; tick to replace it' : by && by.src === 'reply' ? ' (from an earlier reply)' : ''));
+      }
+      // One sentence often gives several values: it is quoted once, under the first.
+      if (v.quote && v.quote !== lastQuote) sub('“' + v.quote + '”', 'quote');
+      lastQuote = v.quote;
+      if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
+    });
+    const same = e.values.length - open(e).length;
+    if (same) sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
+    card.appendChild(document.createElement('span'));
+    box.appendChild(card);
+  });
+
+  if ((ai.unassigned || []).length){
+    const u = document.createElement('div');
+    u.className = 'rr-unassigned';
+    u.innerHTML = '<b>Not assigned to a property</b> — the reply does not say which one these belong to. Check the email and add them by hand where they apply:' +
+      '<ul>' + ai.unassigned.map(x => '<li>' + escapeHtml(x.what) + (x.quote && x.quote !== x.what ? ' — <i>“' + escapeHtml(x.quote) + '”</i>' : '') + '</li>').join('') + '</ul>';
+    box.appendChild(u);
+  }
+  (ai.notes || []).forEach(n => msg(n));
+
+  if (entries.length){
+    const foot = document.createElement('div');
+    foot.className = 'rr-foot';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'copy-btn rr-save';
+    save.textContent = 'Save to property records';
+    const ind = document.createElement('span');
+    ind.className = 'note-save';
+    save.addEventListener('click', function(){ saveReplyAi(respReplies.indexOf(r), save, ind); });
+    foot.appendChild(save);
+    foot.appendChild(ind);
+    box.appendChild(foot);
+  }
+  slot.appendChild(box);
+}
+
+async function saveReplyAi(idx, btn, ind){
+  const r = respReplies[idx];
+  const ai = r && respAi[r.key];
+  if (!ai || !ai.entries || !respProjectDetail) return;
+  const likePid = (ai.entries.find(e => e.pid) || {}).pid || '';
+  const items = [];
+  const sent = [];
+  ai.entries.forEach(e => {
+    if (e.isNew && !e.include) return;
+    const data = {}, force = [];
+    e.values.forEach(v => {
+      if (!v.tick || v.state === 'same' || !v.edited.trim()) return;
+      data[v.key] = v.edited;
+      if (v.protected) force.push(v.key);
+    });
+    const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
+    if (Object.keys(data).length) item.data = data;
+    if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
+    if (force.length) item.force = force;
+    if (!item.create && !item.data && !item.status) return;
+    items.push(item);
+    sent.push(e);
+  });
+  if (!items.length){
+    ind.textContent = 'Nothing is ticked to save.';
+    ind.className = 'note-save';
+    return;
+  }
+  btn.disabled = true;
+  ind.textContent = 'Saving…';
+  ind.className = 'note-save';
+  try {
+    const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt }, items })
+    });
+    let values = 0, added = 0, kept = 0;
+    const problems = [];
+    (data.results || []).forEach((res, i) => {
+      const e = sent[i];
+      if (!e) return;
+      if (res.error){ problems.push(rowLine(e.row) + ': ' + res.error); return; }
+      if (res.created) added++;
+      values += res.applied.filter(k => k !== 'status').length;
+      kept += res.kept.length;
+      // What was saved is now what is on file: the entry shows only what is still open.
+      const rec = res.property;
+      e.pid = rec.pid; e.isNew = false; e.include = true; e.row = rec.row;
+      e.storedStatus = rec.status || ''; e.pick = e.storedStatus || e.pick;
+      e.values.forEach(v => {
+        const now = (rec.data || {})[v.key] || '';
+        if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; }
+      });
+    });
+    // For the Monday step: each property's own Square footage and Flyer Link, as now on file.
+    const fields = {}, addAddresses = [];
+    ai.entries.forEach(e => {
+      if (!e.pid || !e.row.address) return;
+      const onFile = key => { const v = e.values.find(x => x.key === key && x.state === 'same'); return v ? v.stored : ''; };
+      // Under the address as the reply already lists it (that is the row's name on the board).
+      const name = addressOnReply(r, e.row.address) || e.row.address;
+      fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer') };
+      addAddresses.push(name);
+    });
+    ai.fields = fields;
+    ai.addAddresses = addAddresses;
+    r.fields = fields;
+    mergeAddresses(r, addAddresses);
+    ai.state = 'saved';
+    ai.msg = 'Saved ✓ ' + values + ' value' + (values === 1 ? '' : 's') + ' to the property records' +
+      (added ? ', ' + added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added' : '') +
+      (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
+      (problems.length ? ' Not saved: ' + problems.join(' ') : '');
+    // An added property shows in the saved-projects count and the Property data card.
+    if (data.propertyCount !== undefined){
+      const pr = allProjects.find(p => p.id === respProjectDetail.id);
+      if (pr){ pr.propertyCount = data.propertyCount; renderProjects(); }
+    }
+    if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
+    renderRespList();
+  } catch (err) {
+    ind.textContent = 'Not saved — ' + err.message;
+    ind.className = 'note-save error';
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('respReadAllBtn').addEventListener('click', async function(){
+  const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].entries));
+  const ind = document.getElementById('respReadStatus');
+  if (!todo.length){ ind.textContent = 'Every pending reply has been read.'; return; }
+  this.disabled = true;
+  try {
+    for (let i = 0; i < todo.length; i++){
+      ind.textContent = 'Reading reply ' + (i + 1) + ' of ' + todo.length + '…';
+      await readReply(respReplies.indexOf(todo[i]));
+    }
+    const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
+    ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Review each one and save what is right.';
+  } finally {
+    this.disabled = false;
   }
 });
 
@@ -3138,14 +3494,22 @@ function renderRespList(){
       (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Too large to upload (kept in Outlook): ' + escapeHtml(r.skippedAttachments.join(', ')) + '</div>' : '') +
       '<details><summary>Preview reply</summary><pre>' + escapeHtml(r.bodyText.slice(0, 1200)) + '</pre></details>' +
+      '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note \u2014 goes to the Monday Notes column</span>' +
         '<span class="note-save" data-idx="' + idx + '"></span></div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms\u2026 saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
       '</div>' +
-      '<div class="result-actions"><button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button></div>';
+      '<div class="result-actions">' +
+        (replyReaderReady() ? '<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].entries ? 'Read again' : 'Read with AI') + '</button>' : '') +
+        '<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button></div>';
     list.appendChild(row);
+    renderReplyAi(idx);
+  });
+  document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
+  list.querySelectorAll('.resp-read').forEach(btn => {
+    btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx)); });
   });
   list.querySelectorAll('.resp-done').forEach(btn => {
     btn.addEventListener('click', async function(){
@@ -3313,7 +3677,8 @@ const SOURCE_LABELS = {
   'ai-sheet': 'Spreadsheet',
   'costar-sheet': 'CoStar export',
   'excel': 'Excel upload',
-  'manual': 'Added by hand'
+  'manual': 'Added by hand',
+  'reply': 'Added from a broker\u2019s reply'
 };
 
 function shortDate(iso){
@@ -3340,7 +3705,8 @@ function fillPropSummary(rec, summary){
   const n = propDetailCount(rec);
   summary.innerHTML = '<div><div class="pd-addr">' + escapeHtml(propAddress(rec)) + '</div>' +
     (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') + '</div>' +
-    '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') + '</span>';
+    '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
+    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
   const src = rec.source || {};
@@ -3354,7 +3720,9 @@ function propFootText(rec){
 function setPropMark(rec, key, mark){
   const m = (rec.meta || {})[key];
   mark.textContent = m ? (m.src === 'reply' ? 'from a reply' : 'edited') : '';
-  mark.title = m ? ((m.src === 'reply' ? 'Collected from a reply' : 'Edited') + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '')) : '';
+  mark.title = !m ? '' : m.src === 'reply'
+    ? 'From the reply of ' + (m.from || 'a broker') + (m.date ? ' received ' + shortDate(m.date) : '') + (m.by ? ', saved by ' + m.by : '')
+    : 'Edited' + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '');
 }
 
 // One labelled value that saves itself when the field is left.
@@ -3393,8 +3761,8 @@ async function savePropValue(rec, part, key, input, mark, item){
   ind.className = 'note-save';
   try {
     const change = {};
-    change[part] = {};
-    change[part][key] = input.value;
+    if (part === 'status') change.status = input.value;
+    else { change[part] = {}; change[part][key] = input.value; }
     const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties/' + encodeURIComponent(rec.pid), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -3404,7 +3772,7 @@ async function savePropValue(rec, part, key, input, mark, item){
     if (!data.ok) throw new Error(data.error || 'The change was not saved.');
     Object.assign(rec, data.property);
     // Show the value as it was stored (a rate or a date is tidied on the way in).
-    const stored = (part === 'row' ? rec.row[key] : rec.data[key]) || '';
+    const stored = (part === 'status' ? rec.status : part === 'row' ? rec.row[key] : rec.data[key]) || '';
     if (document.activeElement !== input) input.value = stored;
     setPropMark(rec, key, mark);
     fillPropSummary(rec, item.querySelector('summary'));
@@ -3435,6 +3803,26 @@ function buildPropBody(rec, item){
 
   const g0 = group('Outreach columns');
   REVIEW_COLS.forEach(c => g0.appendChild(propField(rec, 'row', c.key, c.label, (rec.row || {})[c.key], 'text', item)));
+
+  // How the property stands: decides later which properties go on to a survey.
+  const gs = group('Status');
+  const sw = document.createElement('div');
+  sw.className = 'pd-field';
+  const sl = document.createElement('label');
+  sl.textContent = 'Status';
+  const sm = document.createElement('span');
+  sm.className = 'pd-mark';
+  setPropMark(rec, 'status', sm);
+  sl.appendChild(sm);
+  const ss = document.createElement('select');
+  ss.setAttribute('aria-label', 'Status');
+  ss.dataset.key = 'status';
+  ss.innerHTML = '<option value="">No status</option>' + Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '">' + STATUS_LABELS[k] + '</option>').join('');
+  ss.value = rec.status || '';
+  ss.addEventListener('change', function(){ queuePropSave(rec, 'status', 'status', ss, sm, item); });
+  sw.appendChild(sl);
+  sw.appendChild(ss);
+  gs.appendChild(sw);
 
   const data = rec.data || {};
   const shown = {};

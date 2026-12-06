@@ -13,7 +13,8 @@
  *
  *   POST /api/respond → body:
  *     { target: {type:'existing', boardId} | {type:'new', workspaceId, name},
- *       replies: [{ fromEmail, fromName, receivedAt, subject, bodyText, note, addresses:[..] }] }
+ *       replies: [{ fromEmail, fromName, receivedAt, subject, bodyText, note, addresses:[..],
+ *                   fields?: { address: { squareFootage, flyerLink } } }] }
  *     → { ok, boardId, boardUrl, updated, createdItems, unmatched:[..], claudeSkipped,
  *         results:[{address, notes, squareFootage, flyerLink, fromEmail, receivedAt}], failed:[..] }
  *
@@ -22,6 +23,10 @@
  * { squareFootage, flyerLinks } from the reply body, and that extraction is
  * best-effort: with no ANTHROPIC_API_KEY the run still completes (claudeSkipped
  * is set and those two columns are simply left blank).
+ * A reply that was read and confirmed on the page (the reply reader, /api/projects/{id}/replies)
+ * carries `fields`: the Square footage and Flyer Link of EACH address. Those are written as
+ * given, each to its own row, and Claude is not asked — so a reply about three buildings no
+ * longer puts one building's square footage on all three rows.
  * Board updates per matched address:
  *   Email Status → "*Email Received", Elimination Reason → "Pending",
  *   Email Received Date → reply date, Notes → user note, Square footage /
@@ -146,6 +151,19 @@ async function extractWithClaude(reply) {
 
 // ---------- Main flow ----------
 
+/** { address: { squareFootage, flyerLink } } as sent by the page for a reply read per property, or null. */
+function perAddressFields(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  for (const [address, v] of Object.entries(raw).slice(0, 60)) {
+    const key = clean(address, 255).toLowerCase();
+    if (!key) continue;
+    const link = clean(v && v.flyerLink, 500);
+    out[key] = { squareFootage: clean(v && v.squareFootage, 500), flyerLink: /^https?:\/\/\S+$/i.test(link) ? link : '' };
+  }
+  return out;
+}
+
 async function processReplies(request, context) {
   let body = {};
   try { body = await request.json(); } catch (err) {}
@@ -166,6 +184,7 @@ async function processReplies(request, context) {
         .slice(0, MAX_FILES_PER_REPLY),
       skippedAttachments: (Array.isArray(r.skippedAttachments) ? r.skippedAttachments : [])
         .map(n => clean(n, 200)).filter(Boolean).slice(0, 10),
+      fields: perAddressFields(r.fields),
     }))
     .filter(r => r.fromEmail && r.bodyText);
   if (!replies.length) return json(400, { ok: false, error: 'No replies were provided.' });
@@ -202,7 +221,8 @@ async function processReplies(request, context) {
     // and attachments still go to the board; SF / flyer just stay blank.
     let extract;
     try {
-      extract = await extractWithClaude(reply);
+      // Already read and confirmed per property on the page: nothing to extract here.
+      extract = reply.fields ? { squareFootage: '', flyerLinks: [] } : await extractWithClaude(reply);
     } catch (err) {
       context.error('extraction failed:', err.message);
       extract = { squareFootage: '', flyerLinks: [] };
@@ -225,20 +245,30 @@ async function processReplies(request, context) {
       notes = (notes ? notes + ' ' : '') + '*File Attached*';
     }
     if (notes)                 setCv('notes', { text: notes.slice(0, 2000) });
-    if (extract.squareFootage) setCv('squareFootage', extract.squareFootage);
     // Flyer Link is a link column on boards we create and plain text on the
     // template-cloned boards — write whichever shape the column really is.
-    if (flyerUrl)              setCv('flyerLink', colType.flyerLink === 'link' ? { url: flyerUrl, text: 'Flyer' } : flyerUrl);
+    const withData = (base, sf, url) => {
+      const out = Object.assign({}, base);
+      if (sf && colId.squareFootage) out[colId.squareFootage] = sf;
+      if (url && colId.flyerLink) out[colId.flyerLink] = colType.flyerLink === 'link' ? { url, text: 'Flyer' } : url;
+      return out;
+    };
 
     const addresses = reply.addresses.length ? reply.addresses : ['(no address matched)'];
     for (const address of addresses) {
+      // Each address gets its own values when the reply was read per property; otherwise the
+      // one extraction of the reply, as before.
+      const own = reply.fields ? (reply.fields[address.trim().toLowerCase()] || { squareFootage: '', flyerLink: '' }) : null;
+      const sf = own ? own.squareFootage : extract.squareFootage;
+      const url = own ? own.flyerLink : flyerUrl;
+      const rowCv = withData(cv, sf, url);
       const rowResult = {
         address,
         fromEmail: reply.fromEmail,
         receivedAt: receivedDate,
         notes,
-        squareFootage: extract.squareFootage,
-        flyerLink: flyerUrl,
+        squareFootage: sf,
+        flyerLink: url,
         attachments: attachmentNames.join(', '),
       };
       if (address === '(no address matched)') {
@@ -249,10 +279,10 @@ async function processReplies(request, context) {
       try {
         let itemId = itemByName[address.trim().toLowerCase()];
         if (itemId) {
-          await updateItem(boardId, itemId, cv);
+          await updateItem(boardId, itemId, rowCv);
           updated++;
         } else {
-          const createCv = Object.assign({}, cv);
+          const createCv = Object.assign({}, rowCv);
           if (reply.fromEmail && colId.contactEmail) createCv[colId.contactEmail] = { email: reply.fromEmail, text: reply.fromEmail };
           itemId = await createItem(boardId, address, createCv);
           itemByName[address.trim().toLowerCase()] = itemId;

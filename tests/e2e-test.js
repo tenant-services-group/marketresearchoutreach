@@ -555,6 +555,164 @@ async function propertyData() {
   await s4.close();
 }
 
+async function replies() {
+  console.log('Project Follow-up: reading replies with AI');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'North Dallas', subjects: ['5700 Granite Pkwy, 1 Main St', '42 Lake Rd', '77 Hand St'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' },
+    { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' },
+    { email: 'ann@cbre.example', name: 'Ann', subject: '77 Hand St' },
+  ] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', leasingCompany: 'Stream', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '77 Hand St', firstName: 'Ann', lastName: 'Lee', email: 'ann@cbre.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  let recs = (await call('GET', `/api/projects/${pr}/properties`)).properties;
+  const granitePid = recs.find(x => x.row.address === '5700 Granite Pkwy').pid;
+  await call('PATCH', `/api/projects/${pr}/properties/${granitePid}`, { data: { rate: '$36.00/SF NNN' } });   // corrected by hand earlier
+
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'Jane@CW.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. Flyer: https://flyers.example/granite.pdf', '1 Main St: nothing available, the building is fully leased.', 'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.', 'The rate is $28.00/SF on the other one.', 'Thanks,', 'Jane'].join('\n') } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: 'See the attached flyer.' } },
+    { id: 'm3', from: { emailAddress: { address: 'ann@cbre.example', name: 'Ann Lee' } }, subject: 'RE: 77 Hand St', receivedDateTime: '2026-12-03T11:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Yes, 2,500 SF available.' } },
+    { id: 'm4', from: { emailAddress: { address: 'stranger@else.example', name: 'X' } }, subject: 'Lunch', receivedDateTime: '2026-12-03T12:00:00Z', hasAttachments: false, webLink: '', body: { content: 'hi' } },
+  ];
+  const sentToMonday = [];
+  const openFollowup = async port => {
+    const s = await open(port, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'flyer.pdf', isInline: false, size: 2000, contentBytes: fs.readFileSync(path.join(FX, 'flyer.pdf')).toString('base64') }, { name: 'terms.docx', isInline: false, size: 10, contentBytes: 'AAAA' }] } });
+      if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: { value: messages } });
+    });
+    await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [{ id: '77', name: 'Outreach board', groups: [] }] } }));
+    await s.context.route('**/api/respond', route => {
+      const body = JSON.parse(route.request().postData());
+      sentToMonday.push(body);
+      return route.fulfill({ json: { ok: true, boardId: '77', boardUrl: '', updated: body.replies.length, createdItems: 0, unmatched: [], results: [], failed: [] } });
+    });
+    return s;
+  };
+
+  const s = await openFollowup(4380);
+  const { page } = s;
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3);
+  eq(await statusOf(page, 'respStatus').then(x => x.text), '', 'replies are found as before (only the project\'s contacts)');
+  eq(await page.locator('#respList .resp-read').count(), 3, 'each reply has a Read with AI button');
+  const row = i => page.locator('#respList .result-row').nth(i);
+
+  // One email, several properties.
+  await row(0).locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 3, null, { timeout: 20000 });
+  const card = (i, j) => row(i).locator('.rr-prop').nth(j);
+  ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await card(0, 0).locator('.rr-addr').innerText()), 'the first property has its own card');
+  const g = card(0, 0);
+  eq(await g.locator('.rr-val').count(), 3, 'its card lists the three values found for it');
+  eq(await g.locator('textarea').inputValue(), 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', 'two suites are one property, a line each');
+  eq(await g.locator('.rr-status').inputValue(), 'affirmative', 'a status is suggested from the reply');
+  ok(/we have Suite 300 at 6,167 SF/.test(await g.innerText()), 'each value shows the words it was taken from');
+  const rate = g.locator('.rr-val', { hasText: 'Rate' });
+  eq([await rate.locator('input[type=text]').inputValue(), await rate.locator('input[type=checkbox]').isChecked()], ['$38.00 + NNN', false], 'a value that would replace a hand correction is not ticked');
+  ok(/On file: \$36\.00 \+ NNN — corrected by hand by ben@tsgtest\.com/.test(await g.innerText()), 'and says what is on file and who corrected it', await g.innerText());
+  ok(await g.locator('.rr-val', { hasText: 'SF Available' }).locator('input[type=checkbox]').isChecked(), 'a new value found word for word is ticked');
+  const mainSt = card(0, 1);
+  eq([await mainSt.locator('.rr-status').inputValue(), await mainSt.locator('.rr-val').count()], ['non-affirmative', 0], 'the second property is non-affirmative and has none of the first one\'s values');
+  const oak = card(0, 2);
+  ok(/900 Oak Ave, Irving, TX 75038/.test(await oak.innerText()) && /Not on this project/.test(await oak.innerText()), 'a property the broker added is flagged as not on the list');
+  ok(!(await oak.locator('.rr-new input').isChecked()), 'and is not added until ticked');
+  ok(/Not assigned to a property/.test(await row(0).locator('.rr-unassigned').innerText()) && /\$28\.00/.test(await row(0).locator('.rr-unassigned').innerText()), 'a value with no clear owner is listed apart, not guessed');
+  let t = await tables(4380);
+  eq(t.OutreachProperties.length, 4, 'reading stores nothing');
+  await shot(page, 'followup-reply-read');
+
+  // Confirm and save.
+  await rate.locator('input[type=checkbox]').check();
+  await oak.locator('.rr-new input').check();
+  await row(0).locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  ok(/Saved ✓ 5 values to the property records, 1 property added\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  t = await tables(4380);
+  const rec = a => t.OutreachProperties.find(e => e.address === a);
+  const gd = parse(rec('5700 Granite Pkwy'), 'dataJson'), gm = parse(rec('5700 Granite Pkwy'), 'metaJson');
+  eq([gd.sf, gd.rate, gd.flyer, rec('5700 Granite Pkwy').status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property holds its own values and status');
+  eq([gm.rate.src, gm.rate.from, gm.rate.by], ['reply', 'jane@cw.example', 'ben@tsgtest.com'], 'each value records whose reply it came from and who saved it');
+  eq([rec('1 Main St').status, parse(rec('1 Main St'), 'dataJson')], ['non-affirmative', {}], 'the second property got its status and none of the first one\'s values');
+  const od = parse(rec('900 Oak Ave'), 'dataJson'), orow = parse(rec('900 Oak Ave'), 'rowJson');
+  eq([od.sf, od.availdate, orow.email, orow.leasingCompany, parse(rec('900 Oak Ave'), 'sourceJson').kind], ['20,000 SF', '2027-03-01', 'jane@cw.example', 'C&W', 'reply'], 'the added property is created with its own values and the sender\'s contact');
+  ok(/900 Oak Ave/.test(await row(0).locator('.result-meta .subj').first().innerText()), 'the added property joins the reply\'s addresses', await row(0).locator('.result-meta .subj').first().innerText());
+  ok(/5 properties on file/.test(await text(page, '#projectsList')), 'the saved project\'s count follows');
+  eq(await row(0).locator('.rr-val').count(), 0, 'after saving, nothing is left to confirm on that reply');
+
+  // The rest in one go; an attached flyer is read with its reply.
+  await page.click('#respReadAllBtn');
+  await page.waitForFunction(() => /^Read 2 replies/.test(document.getElementById('respReadStatus').textContent), null, { timeout: 40000 });
+  const lake = card(1, 0);
+  ok(/42 Lake Rd/.test(await lake.locator('.rr-addr').innerText()), 'the reply with a flyer is about its property');
+  eq(await lake.locator('.rr-val').count(), 4, 'the flyer\'s values are read (size, rate, year built, parking)');
+  ok(/terms\.docx was not read/.test(await row(1).innerText()), 'an attachment that is not a PDF or image is named as not read');
+  await row(1).locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  t = await tables(4380);
+  eq(parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd'), 'dataJson'), { sf: '3,000 SF', rate: '$24.00 + NNN', yearbuilt: '1999', parking: '5/1,000 SF' }, 'the flyer\'s values are on the property\'s record');
+
+  // The Monday step: each address its own values; a reply that was not saved goes as before.
+  await page.click('#respGoBtn');
+  await page.waitForFunction(() => /Updated/.test(document.getElementById('respGoStatus').textContent));
+  const sent = sentToMonday.flatMap(b => b.replies);
+  const m1 = sent.find(r => r.fromEmail === 'jane@cw.example'), m2 = sent.find(r => r.fromEmail === 'omar@stream.example'), m3 = sent.find(r => r.fromEmail === 'ann@cbre.example');
+  eq(m1.fields, { '5700 granite pkwy': { squareFootage: 'Suite 300 | 6,167 SF; Suite 450 | 2,100 SF', flyerLink: 'https://flyers.example/granite.pdf' }, '1 main st': { squareFootage: '', flyerLink: '' }, '900 oak ave': { squareFootage: '20,000 SF', flyerLink: '' } }, 'Monday gets each address its own square footage and flyer link');
+  eq(m1.addresses, ['5700 Granite Pkwy', '1 Main St', '900 Oak Ave'], 'and a row for the added property');
+  eq(m2.fields, { '42 lake rd': { squareFootage: '3,000 SF', flyerLink: '' } }, 'the flyer reply likewise');
+  ok(m3 && m3.fields === undefined && m3.addresses.length === 1, 'a reply read but not saved goes to Monday exactly as before', m3 && Object.keys(m3));
+
+  // Property data shows where a value came from, and the status.
+  await page.click('#projectsList .proj-data');
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 5);
+  ok(/Non-affirmative/.test(await page.locator('#propsList .pd-item', { hasText: '1 Main St' }).locator('summary').innerText()), 'the status shows on the property');
+  const gi = page.locator('#propsList .pd-item', { hasText: '5700 Granite Pkwy' });
+  await gi.locator('summary').click();
+  const mark = gi.locator('.pd-field', { has: page.locator('[data-key="rate"]') }).locator('.pd-mark');
+  eq([await mark.innerText(), /From the reply of jane@cw\.example/.test(await mark.getAttribute('title'))], ['from a reply', true], 'a value from a reply says so, and whose');
+  await gi.locator('select[data-key="status"]').selectOption('possible');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#propsList .pd-item[open] .note-save').textContent));
+  t = await tables(4380);
+  eq(t.OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status, 'possible', 'the status can be set by hand in Property data');
+  await shot(page, 'followup-reply-saved');
+
+  // Reading the same reply again: the hand-set status is kept, nothing else is new.
+  await row(0).locator('.resp-read').click();
+  await page.waitForFunction(() => /already on file/.test(document.querySelectorAll('#respList .result-row')[0].querySelector('.rr').textContent), null, { timeout: 20000 });
+  eq([await card(0, 0).locator('.rr-val').count(), await card(0, 0).locator('.rr-status').inputValue()], [0, 'possible'], 'reading again offers nothing already on file and keeps a status set by hand');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Where the reply reader is not set up, the response report is as it was.
+  await reset(4381);
+  const tok2 = (await (await fetch(base(4381) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const pr2 = (await (await fetch(base(4381) + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok2 }, body: JSON.stringify({ name: 'Plain', subjects: ['77 Hand St'], drafts: [{ email: 'ann@cbre.example', name: 'Ann', subject: '77 Hand St' }] }) })).json()).id;
+  sentToMonday.length = 0;
+  const s2 = await openFollowup(4381);
+  await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s2.page.selectOption('#respProject', pr2);
+  await s2.page.click('#respFetchBtn');
+  await s2.page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1);
+  eq([await s2.page.locator('#respList .resp-read').count(), await s2.page.locator('#respReadAllBtn').isVisible()], [0, false], 'no Read with AI where the reader is not set up');
+  await s2.page.click('#respGoBtn');
+  await s2.page.waitForFunction(() => /Updated/.test(document.getElementById('respGoStatus').textContent));
+  eq(Object.keys(sentToMonday[0].replies[0]).includes('fields'), false, 'and Monday gets what it got before');
+  eq(s2.errors, [], 'no script errors');
+  await s2.close();
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
@@ -564,6 +722,7 @@ async function propertyData() {
     await aiSheet();
     await readerNotSetUp();
     await propertyData();
+    await replies();
   } catch (err) {
     failed++;
     console.log('  FAIL (stopped) ' + (err && err.stack || err));

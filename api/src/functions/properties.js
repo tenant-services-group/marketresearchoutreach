@@ -16,23 +16,11 @@
  */
 const { app } = require('@azure/functions');
 const records = require('../shared/records');
-const { getClient, ensureTable, PARTITION } = require('../shared/store');
+const { getClient, PARTITION } = require('../shared/store');
 const { requireUser } = require('../shared/auth');
 const { HttpError, json, handle, readJson } = require('../shared/http');
 
-const ID_RE = /^[0-9]{13}-[a-z0-9]{1,12}$/;      // a project's id, as store.newId() makes it
-
-async function projectOf(id) {
-  if (!ID_RE.test(String(id || ''))) throw new HttpError(404, 'Project not found.');
-  await ensureTable();
-  try {
-    const e = await getClient().getEntity(PARTITION, id);
-    return { id: e.rowKey, name: e.name || '(unnamed)', owner: e.owner || '' };
-  } catch (err) {
-    if (err.statusCode === 404) throw new HttpError(404, 'Project not found.');
-    throw err;
-  }
-}
+const { projectOf } = require('../shared/project');
 
 app.http('projectProperties', {
   route: 'projects/{id}/properties',

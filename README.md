@@ -59,13 +59,13 @@ Generating with a project name also saves one record per property (rows without 
 | `row` | the nine columns Outreach shows: `address` (street), `propertyName`, `leasingCompany`, `firstName`, `lastName`, `email`, `city`, `state`, `zip` |
 | `data` | everything else read for the property, under the **Market Survey tool's field keys** (`sf`, `rate`, `expenses`, `ltype`, `yearbuilt`, `brokerphone`, `owner`, `propmanager`, …; the list is `api/src/shared/fields.js`) |
 | `extra` | spreadsheet columns that matched no field, under their own titles |
-| `meta` | per corrected value: `{ src: 'edit' \| 'reply', by, at }` |
-| `source` | `{ kind, file, page, by, at }` — kind is `layout`, `ai-document`, `ai-sheet`, `costar-sheet`, `excel` or `manual` |
-| `status` | empty for now (reserved for affirmative / possible / non-affirmative) |
+| `meta` | per value changed after the import: `{ src: 'edit' \| 'reply', by, at }`; a value from a reply also carries `from` (the sender) and `date` |
+| `source` | `{ kind, file, page, by, at }` — kind is `layout`, `ai-document`, `ai-sheet`, `costar-sheet`, `excel`, `manual` or `reply` (a property added from a broker's reply) |
+| `status` | `affirmative`, `possible`, `non-affirmative` or empty — suggested when a reply is read and confirmed by the person, or set by hand in Property data |
 
 Records are handed out with `values` as well: `data` plus `name`, `address` (in full), `brokerco`, `brokername`, `brokeremail` written from the row — so a reader that knows the Market Survey field keys needs nothing else. **This layout is the contract for the Market Survey tool to read from; add to it, do not rename what is there.**
 
-Sending the list again (a regenerate) matches records by id, then by street + zip, and **never overwrites a value corrected by hand or collected from a reply**; a property carrying such a value is not removed either. Deleting a project deletes its records.
+Sending the list again (a regenerate) matches records by id, then by street + zip, and **never overwrites a value corrected by hand or collected from a reply**; a property carrying such a value, or added from a reply, is not removed either. Deleting a project deletes its records.
 
 **Property data** (Project Follow-up → a saved project → "Property data") lists the records with search. Opening one shows the nine columns and the stored details by category; typing over a value saves it when the field is left, marks it as edited with who and when, and "Add a detail" adds a field the report did not have. Two people saving the same property at the same moment get a notice instead of one silently undoing the other.
 
@@ -91,6 +91,20 @@ On the Project Follow-up page: pick a saved project, sign in with a work Microso
 "Process replies & update Monday" sends each pending reply to the board: your note in Notes, Square footage and Flyer Link extracted from the reply by Claude (best-effort — if `ANTHROPIC_API_KEY` isn't configured, the run still completes and those two columns are left blank), Email Status "*Email Received", Elimination Reason "Pending", attachments uploaded to the item's File column. Data Status and Affirmatives are left for manual review.
 
 Replies upload in **batches** — at most 4 replies, or roughly 20 MB of request body, per request. A single POST carrying every pending reply and its attachments overran both the Static Web Apps request-body limit (~28 MB, answered with a plain-text 413 page) and the managed API's 45-second timeout, which the page could only report as `Unexpected token 'T', "The page w"... is not valid JSON`. Each batch is now marked completed as soon as it lands, so when a later batch fails the status line says how many replies already went up and clicking the button again continues with the rest instead of re-uploading them. Attachments over 10 MB, or beyond a per-reply 18 MB budget, are left in the mailbox and listed on the reply row as "Too large to upload (kept in Outlook)".
+
+### Reading a reply with AI
+
+Each reply row has **Read with AI** (and the toolbar has **Read pending replies with AI**). It is an added step; a reply that is not read this way is processed exactly as before.
+
+- **What is read**: the reply's text and its attached flyers (PDFs and images, through the same document reader as step 1; other attachments are named as not read). The quoted inquiry under the reply is not taken as an answer.
+- **One entry per property.** A reply about three buildings gives three cards, each with its own values (suites and size, rate, term, dates, flyer link, building facts) and a suggested status (Affirmative / Possible / Non-affirmative). Several suites at one property stay one property, a line per suite.
+- **Nothing is guessed.** A value the reply does not tie to a property ("the rate is $28" in a reply about two buildings) is listed apart as *Not assigned to a property*. Every value shows the words it was taken from; if those words are not found in the email, the value is marked to check and left unticked.
+- **A property the broker added** (not on the project's list) is flagged and created only when ticked. It takes the leasing contact of the property the reply was about. "123 Elm Street" and "123 Elm St." are treated as the same property.
+- **Confirm, then save.** New and changed values are ticked; a value that would replace a hand correction is not, and says who corrected it. "Save to property records" writes the ticked values, each marked with whose reply it came from, its date, and who saved it. Reading a later reply shows only what changed.
+- **Monday.com** receives the same columns as before. For a reply that was read and saved, Square footage and Flyer Link are written per address (each row its own), and a confirmed added property gets its own row.
+- The email itself is not stored. Needs the `AZURE_OPENAI_*` settings (and `DOCINTEL_*` for attachments); without them the buttons are not shown.
+
+API routes: `POST /api/projects/{id}/replies/read` (reads, stores nothing), `POST /api/projects/{id}/replies/apply` (stores what was confirmed). `/api/respond` accepts an optional per-reply `fields: { address: { squareFootage, flyerLink } }`.
 
 ### Board columns and permissions
 
@@ -119,6 +133,8 @@ api/
   src/functions/projects.js      saved sends
   src/functions/properties.js    property records of a project
   src/functions/extract.js       the AI reader (documents and spreadsheets)
+  src/functions/replies.js       reading a reply per property, saving what was confirmed
+  src/shared/replymap.js         what the reply reader is asked for, and how its answer is checked
   src/functions/monday.js
   src/functions/respond.js       response report, /api/config
   src/shared/auth.js             sign-in check (ID token)
