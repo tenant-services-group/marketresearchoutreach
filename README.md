@@ -33,6 +33,7 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 - **Read any report with AI** sends the chosen file to this tool's API, which passes it to TSG's own Azure services (Document Intelligence to read the pages, Azure OpenAI to pick out the fields). The file is read and not stored.
 - **Generating with a project name** saves the send (contact emails, subject lines) and one record per property to TSG's Azure Table Storage. These records are the team's: any signed-in TSG user can read and correct them.
 - Mailbox access stays with the signed-in person: replies are read in their browser with their own Microsoft sign-in.
+- **Files kept with a property** (a broker's flyer from a reply, or a file attached by hand) are stored in a private container of TSG's own storage account. They are handed out only through this tool's API, to signed-in TSG users, and always as a download.
 - **Collect from my mailbox** searches the signed-in person's mailbox in their browser. Saving keeps the sender's address and name and the subject of each ticked email with the project; the emails themselves are not stored.
 - The finalized list (with the details kept on each row) also lives in that browser's local storage until "Start over" or "Reset all".
 
@@ -63,14 +64,27 @@ Generating with a project name also saves one record per property (rows without 
 | `meta` | per value changed after the import: `{ src: 'edit' \| 'reply', by, at }`; a value from a reply also carries `from` (the sender) and `date` |
 | `source` | `{ kind, file, page, by, at }` — kind is `layout`, `ai-document`, `ai-sheet`, `costar-sheet`, `excel`, `manual` or `reply` (a property added from a broker's reply) |
 | `status` | `affirmative`, `possible`, `non-affirmative` or empty — suggested when a reply is read and confirmed by the person, or set by hand in Property data |
+| `files` | what is kept with the property: `[{ id, name, type, size, hash, src: 'reply' \| 'upload', by, at, from?, date? }]`. The bytes are fetched by id (see Files below) |
 
 Records are handed out with `values` as well: `data` plus `name`, `address` (in full), `brokerco`, `brokername`, `brokeremail` written from the row — so a reader that knows the Market Survey field keys needs nothing else. **This layout is the contract for the Market Survey tool to read from; add to it, do not rename what is there.**
 
-Sending the list again (a regenerate) matches records by id, then by street + zip, and **never overwrites a value corrected by hand or collected from a reply**; a property carrying such a value, or added from a reply, is not removed either. Deleting a project deletes its records.
+Sending the list again (a regenerate) matches records by id, then by street + zip, and **never overwrites a value corrected by hand or collected from a reply**; a property carrying such a value, added from a reply, or holding a file, is not removed either. Deleting a project deletes its records and their files.
 
 **Property data** (Project Follow-up → a saved project → "Property data") lists the records with search. Opening one shows the nine columns and the stored details by category; typing over a value saves it when the field is left, marks it as edited with who and when, and "Add a detail" adds a field the report did not have. Two people saving the same property at the same moment get a notice instead of one silently undoing the other.
 
 API routes: `GET` / `PUT /api/projects/{id}/properties`, `POST /api/projects/{id}/properties` (add only: properties not on file yet; nothing replaced or removed), `PATCH /api/projects/{id}/properties/{pid}` (`{ row?, data?, status? }`).
+
+### Files
+
+A property record can hold files: a flyer a broker attached to a reply, or anything attached by hand.
+
+- **From a reply**: when a reply is read with AI, each of its attachments is offered under each property as "Keep *name* with this property". A flyer is ticked for the property its text names; with one property in the reply, every attachment is ticked; otherwise the person ticks. "Save to property records" stores the ticked files with the values. Nothing is stored before that click.
+- **By hand**: Property data → a property → Files → "Attach a file". The same list shows every kept file with its size and where it came from (whose reply and when, or who attached it), a download on its name, and Remove (asks first).
+- **Limits**: PDFs, images, Word, Excel, PowerPoint, CSV and text files; 10 MB a file; 10 files a property. The type is taken from the file's name against a fixed list and the bytes are checked against it; HTML, SVG and anything a browser would run are refused. The same file sent twice is stored once.
+- **Where**: Blob Storage, container `outreach-files` (override with `FILES_CONTAINER`) in the account behind `STORAGE_CONNECTION_STRING`, created on first use, under `{projectId}/{propertyId}/{fileId}`. The container is private; there are no public links.
+- The Monday step is unchanged: attachments still go to the item's File column.
+
+API routes: `POST /api/projects/{id}/properties/{pid}/files` (raw bytes; name in `x-file-name`; `?from=&date=` for a file that came with a reply) → `{ ok, file, files, already }`; `GET …/files/{fid}` (the file, as a download); `DELETE …/files/{fid}`. The Market Survey tool reads a property's files from the same routes.
 
 ## Projects (saved sends)
 
@@ -118,6 +132,7 @@ Each reply row has **Read with AI** (and the toolbar has **Read pending replies 
 - **Nothing is guessed.** A value the reply does not tie to a property ("the rate is $28" in a reply about two buildings) is listed apart as *Not assigned to a property*. Every value shows the words it was taken from; if those words are not found in the email, the value is marked to check and left unticked.
 - **A property the broker added** (not on the project's list) is flagged and created only when ticked. It takes the leasing contact of the property the reply was about. "123 Elm Street, Suite 400" and "123 Elm St." are treated as the same property; "100 Flamingo Rd" and "100 Stemmons Fwy" are not.
 - **Confirm, then save.** New and changed values are ticked; a value that would replace a hand correction is not, and says who corrected it. "Save to property records" writes the ticked values, each marked with whose reply it came from, its date, and who saved it. Reading a later reply shows only what changed.
+- **Attachments can be kept with a property** — see Files under Property records.
 - **Monday.com** receives the same columns as before. For a reply that was read and saved, Square footage and Flyer Link are written per address (each row its own), and a confirmed added property gets its own row.
 - The email itself is not stored. Needs the `AZURE_OPENAI_*` settings (and `DOCINTEL_*` for attachments); without them the buttons are not shown.
 
@@ -151,6 +166,8 @@ api/
   src/functions/properties.js    property records of a project
   src/functions/extract.js       the AI reader (documents and spreadsheets)
   src/functions/replies.js       reading a reply per property, saving what was confirmed
+  src/functions/files.js         the files kept with a property (keep, download, remove)
+  src/shared/files.js            Blob Storage for those files; which kinds are kept
   src/shared/replymap.js         what the reply reader is asked for, and how its answer is checked
   src/functions/monday.js
   src/functions/respond.js       response report, /api/config
@@ -190,7 +207,7 @@ Starts two local copies of the tool (one with the reader set up, one without) an
 5. **AI reader** — the same five values the Market Survey tool uses, added in the same Environment variables screen: `DOCINTEL_ENDPOINT`, `DOCINTEL_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_DEPLOYMENT`. Until they are set, "Read any report with AI" says it is not set up for documents and nothing else changes.
 6. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
 
-The `OutreachProjects`, `OutreachProperties` and `OutreachUsage` tables auto-create on first use. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
+The `OutreachProjects`, `OutreachProperties` and `OutreachUsage` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
 
 ## External resources (reflected in the CSP)
 

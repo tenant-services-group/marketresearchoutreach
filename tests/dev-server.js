@@ -89,12 +89,29 @@ class TableClient {
   }
 }
 
-/* ── stub the two Azure packages ── */
+/* ── Blob Storage, in memory: the calls shared/files.js makes ── */
+const blobs = new Map();   // name → { buffer, contentType }
+const BlobServiceClient = {
+  fromConnectionString: () => ({
+    getContainerClient: () => ({
+      createIfNotExists: async () => {},
+      getBlockBlobClient: name => ({
+        uploadData: async (buf, o) => { blobs.set(name, { buffer: Buffer.from(buf), contentType: (o && o.blobHTTPHeaders && o.blobHTTPHeaders.blobContentType) || '' }); },
+        downloadToBuffer: async () => { const b = blobs.get(name); if (!b) throw fail(404, 'BlobNotFound'); return b.buffer; },
+        deleteIfExists: async () => { blobs.delete(name); },
+      }),
+      listBlobsFlat: ({ prefix }) => (async function* () { for (const name of Array.from(blobs.keys())) if (name.startsWith(prefix || '')) yield { name }; })(),
+    }),
+  }),
+};
+
+/* ── stub the Azure packages ── */
 const routes = [];
 const realLoad = Module._load;
 Module._load = function (request) {
   if (request === '@azure/functions') return { app: { http: (name, opts) => routes.push(Object.assign({ name }, opts, { re: toRe(opts.route) })) } };
   if (request === '@azure/data-tables') return { TableClient };
+  if (request === '@azure/storage-blob') return { BlobServiceClient };
   return realLoad.apply(this, arguments);
 };
 function toRe(route) {
@@ -304,7 +321,11 @@ const server = http.createServer((req, res) => {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
         res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(dump));
       }
-      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); mockLog.length = 0; res.writeHead(200); return res.end('ok'); }
+      if (url.pathname === '/mock/blobs') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
+      }
+      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; res.writeHead(200); return res.end('ok'); }
 
       if (url.pathname.startsWith('/api/')) {
         const route = routes.find(r => r.re.re.test(url.pathname) && r.methods.includes(req.method));

@@ -417,6 +417,75 @@ async function readDocument(file, name, token) {
     eq([r.data.results[0].property.row.email, r.data.results[0].property.row.firstName], ['x@y.example', ''], 'an email address is not taken for a name');
   }
 
+  console.log('files kept with a property');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Files', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '5700 Granite Pkwy', zip: '75024' }, source: { kind: 'layout' } }, { row: { address: '1 Main St' }, source: { kind: 'layout' } }] });
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    const [g, m] = recs.map(x => x.pid);
+    eq(recs[0].files, [], 'a record starts with no files');
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);
+    const up = (pid, buf, name, q = '', opts = {}) => api('POST', `${base}/properties/${pid}/files${q}`, buf, Object.assign({ headers: { 'x-file-name': encodeURIComponent(name) } }, opts));
+    const blobsNow = async () => (await fetch(BASE + '/mock/blobs')).json();
+
+    ok((await up(g, flyer, 'flyer.pdf', '', { token: '' })).status === 401, 'keeping a file needs the sign-in');
+    ok((await up(g, flyer, 'page.html')).status === 415 && (await up(g, flyer, 'pic.svg')).status === 415 && (await up(g, flyer, 'run.exe')).status === 415, 'only documents and images are kept, nothing a browser would run');
+    ok((await up(g, Buffer.from('<html><script>1</script></html>'), 'flyer.pdf')).status === 415, 'a file that is not what its name says is refused');
+    ok((await up(g, Buffer.alloc(10 * 1024 * 1024 + 1, 1), 'big.pdf')).status === 413, 'a file over 10 MB is refused');
+    ok((await up('nosuchproperty', flyer, 'flyer.pdf')).status === 404, 'an unknown property: 404');
+    eq((await blobsNow()).length, 0, 'none of those stored anything');
+
+    let r = await up(g, flyer, '../Granite Flyer (final).pdf', '?from=Jane%40CW.example&date=2026-12-02T15:00:00Z');
+    const f = r.data.file;
+    eq([r.status, f.name, f.type, f.size, f.src, f.from, f.date, f.by, r.data.already, r.data.files.length], [200, 'Granite Flyer (final).pdf', 'application/pdf', flyer.length, 'reply', 'jane@cw.example', '2026-12-02T15:00:00Z', 'dev.user@tsgnational.com', false, 1], 'a flyer from a reply is kept with whose reply it came from', r.data);
+    eq(await blobsNow(), [{ name: `${pr}/${g}/${f.id}`, size: flyer.length, contentType: 'application/pdf' }], 'the bytes go to the project\'s own folder in file storage');
+    r = await up(g, flyer, 'same-again.pdf');
+    eq([r.data.already, r.data.file.id, r.data.files.length, (await blobsNow()).length], [true, f.id, 1, 1], 'the same file a second time is not stored twice');
+    r = await up(g, png, 'photo.png');
+    eq([r.data.file.src, r.data.file.type, r.data.files.length], ['upload', 'image/png', 2], 'a file attached by hand');
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs[0].files.map(x => x.name), recs[1].files], [['Granite Flyer (final).pdf', 'photo.png'], []], 'the record lists its files');
+
+    // handed back as a download, to signed-in people only
+    const dl = await fetch(`${BASE}${base}/properties/${g}/files/${f.id}`, { headers: { 'X-TSG-Auth': ME } });
+    const got = Buffer.from(await dl.arrayBuffer());
+    eq([dl.status, dl.headers.get('content-type'), dl.headers.get('content-disposition'), dl.headers.get('x-content-type-options'), got.equals(flyer)], [200, 'application/pdf', 'attachment; filename="Granite Flyer (final).pdf"', 'nosniff', true], 'the file comes back byte for byte, as a download');
+    ok((await fetch(`${BASE}${base}/properties/${g}/files/${f.id}`)).status === 401, 'not without the sign-in');
+    ok((await api('GET', `${base}/properties/${m}/files/${f.id}`)).status === 404 && (await api('GET', `${base}/properties/${g}/files/nosuchfile`)).status === 404, 'a file is found only under its own property');
+
+    // the rest of the record's life leaves the files alone
+    await api('PATCH', `${base}/properties/${g}`, { data: { rate: '$30.00/SF NNN' } });
+    await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', date: '2026-12-03T10:00:00Z' }, items: [{ pid: g, data: { sf: '6,167 SF' } }] });
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '5700 Granite Pkwy', zip: '75024' }, data: { yearbuilt: '2001' }, source: { kind: 'layout' } }] });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs.length, recs[0].files.length, recs[0].data.sf, recs[0].data.yearbuilt], [1, 2, '6,167 SF', '2001'], 'a correction, a reply and the list sent again all keep the files');
+    await up(g, Buffer.from('a,b\n1,2\n'), 'rents.csv');
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '9 New St' }, source: { kind: 'layout' } }] });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    ok(recs.some(x => x.row.address === '5700 Granite Pkwy' && x.files.length === 3), 'a property holding files is not removed when it is left off the list');
+
+    // ten at most; removing one
+    for (let i = 0; i < 7; i++) await up(g, Buffer.from('note ' + i), `n${i}.txt`);
+    r = await up(g, Buffer.from('one too many'), 'n8.txt');
+    ok(r.status === 400 && /up to 10 files/.test(r.data.error) && (await blobsNow()).length === 10, 'a property holds up to 10 files', r.data);
+    r = await api('DELETE', `${base}/properties/${g}/files/${f.id}`);
+    eq([r.status, r.data.files.length, (await blobsNow()).some(b => b.name.endsWith(f.id))], [200, 9, false], 'removing a file takes it off the record and out of storage');
+    ok((await api('DELETE', `${base}/properties/${g}/files/${f.id}`)).status === 404 && (await api('GET', `${base}/properties/${g}/files/${f.id}`)).status === 404, 'and it is gone');
+
+    // deleting the project takes its files with it
+    const other = (await api('POST', '/api/projects', { name: 'Other', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] })).data.id;
+    await api('PUT', `/api/projects/${other}/properties`, { properties: [{ row: { address: '2 Keep St' } }] });
+    const keepPid = (await api('GET', `/api/projects/${other}/properties`)).data.properties[0].pid;
+    await api('POST', `/api/projects/${other}/properties/${keepPid}/files`, flyer, { headers: { 'x-file-name': 'keep.pdf' } });
+    await api('DELETE', base);
+    const left = await blobsNow();
+    eq([left.length, left[0].name.startsWith(other + '/')], [1, true], 'deleting a project removes its files, and only its own');
+    eq((await (await fetch(BASE + '/api/config')).json()).features.files, true, 'the page is told that files can be kept');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

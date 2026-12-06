@@ -5,7 +5,7 @@
  *                and the names of the property fields a record can hold).
  *
  *   GET  /api/config → { ok, entra: { clientId, tenantId },
- *                        features: { reader, sheetAi, storage },
+ *                        features: { reader, sheetAi, storage, files },
  *                        fields: [{ key, label, type, cat }], categories: [[key, label]] }
  *
  * /api/respond needs a signed-in TSG user (shared/auth.js); /api/config is open, since the
@@ -78,6 +78,7 @@ app.http('config', {
       reader: docintel.isConfigured() && openai.isConfigured(),   // PDFs and images
       sheetAi: openai.isConfigured(),                              // spreadsheets work without it, by rules
       storage: store.isConfigured(),
+      files: store.isConfigured(),                                 // flyers and other files kept with a property
     },
     fields: FIELDS,
     categories: CATEGORIES,

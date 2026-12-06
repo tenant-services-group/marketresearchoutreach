@@ -578,7 +578,7 @@ async function replies() {
   const messages = [
     { id: 'm1', from: { emailAddress: { address: 'Jane@CW.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '',
       body: { content: ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. Flyer: https://flyers.example/granite.pdf', '1 Main St: nothing available, the building is fully leased.', 'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.', 'The rate is $28.00/SF on the other one.', 'Thanks,', 'Jane'].join('\n') } },
-    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: 'See the attached flyer.' } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: 'See the attached flyer.\nAlso 88 Pine St, Frisco, TX 75034 has 1,000 SF available.' } },
     { id: 'm3', from: { emailAddress: { address: 'ann@cbre.example', name: 'Ann Lee' } }, subject: 'RE: 77 Hand St', receivedDateTime: '2026-12-03T11:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Yes, 2,500 SF available.' } },
     { id: 'm4', from: { emailAddress: { address: 'stranger@else.example', name: 'X' } }, subject: 'Lunch', receivedDateTime: '2026-12-03T12:00:00Z', hasAttachments: false, webLink: '', body: { content: 'hi' } },
   ];
@@ -587,7 +587,7 @@ async function replies() {
     const s = await open(port, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
     await s.context.route('https://graph.microsoft.com/**', route => {
       const u = route.request().url();
-      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'flyer.pdf', isInline: false, size: 2000, contentBytes: fs.readFileSync(path.join(FX, 'flyer.pdf')).toString('base64') }, { name: 'terms.docx', isInline: false, size: 10, contentBytes: 'AAAA' }] } });
+      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'flyer.pdf', isInline: false, size: 2000, contentBytes: fs.readFileSync(path.join(FX, 'flyer.pdf')).toString('base64') }, { name: 'terms.docx', isInline: false, size: 10, contentBytes: Buffer.from('PK\x03\x04 terms', 'latin1').toString('base64') }, { name: 'broken.png', isInline: false, size: 3, contentBytes: 'AAAA' }] } });
       if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
       return route.fulfill({ json: { value: messages } });
     });
@@ -655,13 +655,31 @@ async function replies() {
   // The rest in one go; an attached flyer is read with its reply.
   await page.click('#respReadAllBtn');
   await page.waitForFunction(() => /^Read 2 replies/.test(document.getElementById('respReadStatus').textContent), null, { timeout: 40000 });
-  const lake = card(1, 0);
+  const lake = row(1).locator('.rr-prop', { hasText: '42 Lake Rd' }), pine = row(1).locator('.rr-prop', { hasText: '88 Pine St' });
   ok(/42 Lake Rd/.test(await lake.locator('.rr-addr').innerText()), 'the reply with a flyer is about its property');
   eq(await lake.locator('.rr-val').count(), 4, 'the flyer\'s values are read (size, rate, year built, parking)');
   ok(/terms\.docx was not read/.test(await row(1).innerText()), 'an attachment that is not a PDF or image is named as not read');
+
+  // The attachments can be kept with a property: the flyer goes with the one it names.
+  const keeps = c => c.locator('.rr-keep').evaluateAll(ls => ls.map(l => [l.textContent, l.querySelector('input').checked]));
+  eq(await keeps(lake), [['Keep flyer.pdf with this property', true], ['Keep terms.docx with this property', false], ['Keep broken.png with this property', false]], 'a flyer is ticked for the property its text names; other attachments wait for a tick');
+  eq((await keeps(pine)).map(k => k[1]), [false, false, false], 'and not for another property in the same reply');
+  eq(await row(0).locator('.rr-keep').count(), 0, 'a reply with no attachments offers none');
+  await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
+  await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
+  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
+  eq((await blobsNow()).length, 0, 'nothing is stored before Save');
   await row(1).locator('.rr-save').click();
   await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
+  ok(/Saved ✓ 4 values to the property records, 2 files kept\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg), 'saving keeps the ticked files and says which one could not be kept', savedMsg);
+  ok(/flyer\.pdf is kept with this property ✓/.test(await lake.innerText()) && (await lake.locator('.rr-keep').count()) === 1, 'a kept file shows as kept; the one that failed can be tried again');
   t = await tables(4380);
+  const lakeRec = t.OutreachProperties.find(e => e.address === '42 Lake Rd');
+  const lakeFiles = JSON.parse(lakeRec.filesJson);
+  eq(lakeFiles.map(f => [f.name, f.type, f.src, f.from, f.date, f.by]), [['flyer.pdf', 'application/pdf', 'reply', 'omar@stream.example', '2026-12-03T10:00:00Z', 'ben@tsgtest.com'], ['terms.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'reply', 'omar@stream.example', '2026-12-03T10:00:00Z', 'ben@tsgtest.com']], 'the record lists the files with whose reply they came with');
+  eq((await blobsNow()).map(b => [b.name, b.size]), lakeFiles.map(f => [`${pr}/${lakeRec.rowKey}/${f.id}`, f.size]), 'the files themselves are in file storage, under the project and property');
+  ok(!t.OutreachProperties.some(e => e.address === '88 Pine St'), 'a property that was not ticked gets nothing');
   eq(parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd'), 'dataJson'), { sf: '3,000 SF', rate: '$24.00 + NNN', yearbuilt: '1999', parking: '5/1,000 SF' }, 'the flyer\'s values are on the property\'s record');
 
   // The Monday step: each address its own values; a reply that was not saved goes as before.
@@ -686,6 +704,35 @@ async function replies() {
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#propsList .pd-item[open] .note-save').textContent));
   t = await tables(4380);
   eq(t.OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status, 'possible', 'the status can be set by hand in Property data');
+
+  // Files in Property data: what a reply left, and what is attached by hand.
+  const li = page.locator('#propsList .pd-item', { hasText: '42 Lake Rd' });
+  ok(/— 2 files/.test(await li.locator('summary').innerText()), 'the property shows how many files it holds', await li.locator('summary').innerText());
+  await li.locator('summary').click();
+  const fileLine = name => li.locator('.pd-file', { hasText: name });
+  ok(/from the reply of omar@stream\.example received/.test(await fileLine('flyer.pdf').innerText()), 'a file says whose reply it came with', await fileLine('flyer.pdf').innerText());
+  const [dl] = await Promise.all([page.waitForEvent('download'), fileLine('flyer.pdf').locator('.pd-file-name').click()]);
+  const dlPath = path.join(TMP, 'dl-flyer.pdf');
+  await dl.saveAs(dlPath);
+  eq([dl.suggestedFilename(), fs.readFileSync(dlPath).equals(fs.readFileSync(path.join(FX, 'flyer.pdf')))], ['flyer.pdf', true], 'a kept file downloads byte for byte');
+  const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(2000, 5)]);
+  await li.locator('.pd-file-input').setInputFiles([
+    { name: 'Site photo.png', mimeType: 'image/png', buffer: png },
+    { name: 'page.html', mimeType: 'text/html', buffer: Buffer.from('<p>x</p>') },
+    { name: 'flyer-copy.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(FX, 'flyer.pdf')) },
+  ]);
+  await li.locator('.pd-foot .note-save', { hasText: 'Kept ✓' }).waitFor();
+  const attachMsg = await li.locator('.pd-foot .note-save').innerText();
+  ok(/Kept ✓ 1 file\. page\.html is not a kind of file that is kept\. flyer-copy\.pdf is already kept with this property\./.test(attachMsg), 'a file is attached by hand; one of the wrong kind and one already there are named', attachMsg);
+  ok(/attached by ben@tsgtest\.com on/.test(await fileLine('Site photo.png').innerText()) && /— 3 files/.test(await li.locator('summary').innerText()), 'the attached file is listed with who attached it');
+  await fileLine('terms.docx').locator('.pd-file-del').click();
+  eq(await li.locator('.pd-file').count(), 3, 'removing a file asks first');
+  await fileLine('terms.docx').locator('.pd-file-del').click();
+  await li.locator('.pd-foot .note-save', { hasText: 'Removed terms.docx.' }).waitFor();
+  eq(await li.locator('.pd-file').count(), 2, 'and then removes it');
+  t = await tables(4380);
+  eq([JSON.parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd').filesJson).map(f => f.name), (await blobsNow()).length], [['flyer.pdf', 'Site photo.png'], 2], 'removed from the record and from file storage');
+  await shot(page, 'followup-property-files');
   await shot(page, 'followup-reply-saved');
 
   // Reading the same reply again: the hand-set status is kept, nothing else is new.

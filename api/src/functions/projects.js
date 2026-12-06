@@ -27,7 +27,8 @@
  *
  * Every route needs a signed-in TSG user (shared/auth.js). A project is saved under the
  * signed-in person's email; the list is the whole team's unless ?owner= narrows it.
- * Deleting a project also removes its property records (shared/records.js).
+ * Deleting a project also removes its property records (shared/records.js) and the files kept
+ * with them (shared/files.js).
  *
  * Debug: set DEBUG_RESPONSE=true on the SWA to include error detail in responses.
  */
@@ -35,6 +36,7 @@
 const { app } = require('@azure/functions');
 const { getClient, ensureTable, newId, PARTITION } = require('../shared/store');
 const records = require('../shared/records');
+const files = require('../shared/files');
 const { requireUser } = require('../shared/auth');
 const { HttpError } = require('../shared/http');
 
@@ -281,6 +283,7 @@ async function deleteProject(id) {
   // The project's property records go with it. The project itself is already gone, so a
   // failure here is not reported as a failed delete.
   try { await records.removeAll(id); } catch (err) { /* left behind; harmless without the project */ }
+  try { await files.removeProject(id); } catch (err) { /* likewise */ }
   return json(200, { ok: true, id });
 }
 

@@ -19,6 +19,9 @@
  *           a value collected from a reply also says whose reply and when: { …, from, date }
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
+ *   files   what is kept with the property (a broker's flyer, a file attached by hand):
+ *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date? }].
+ *           The bytes are in Blob Storage (files.js) and are fetched through the API by id.
  *
  * and is handed out with `values`: `data` plus the five survey fields written from the row
  * (name, address in full, brokerco, brokername, brokeremail), so a reader that knows the survey's
@@ -123,6 +126,8 @@ function valuesOf(row, data) {
   return values;
 }
 
+const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
+
 function toRecord(e) {
   const row = cleanRow(parse(e.rowJson, {}));
   const data = parse(e.dataJson, {});
@@ -135,6 +140,7 @@ function toRecord(e) {
     meta: parse(e.metaJson, {}),
     source: parse(e.sourceJson, {}),
     status: e.status || '',
+    files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
     updatedAt: e.updatedAt || '',
@@ -153,6 +159,7 @@ function toEntity(projectId, rec) {
     extraJson: JSON.stringify(rec.extra),
     metaJson: JSON.stringify(rec.meta),
     sourceJson: JSON.stringify(rec.source),
+    filesJson: JSON.stringify(rec.files || []),
     status: rec.status || '',
     createdAt: rec.createdAt,
     createdBy: rec.createdBy,
@@ -229,7 +236,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, files: old.files, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -244,8 +251,8 @@ async function saveSet(projectId, incoming, user) {
   let kept = 0, removed = 0;
   for (const r of have) {
     if (seen.has(r.pid)) continue;
-    // Worked on since, or added from a broker's reply: it stays although it is not on the list sent.
-    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply')) { kept++; continue; }
+    // Worked on since, added from a broker's reply, or holding a file: it stays although it is not on the list sent.
+    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length) { kept++; continue; }
     actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
     removed++;
   }
@@ -332,7 +339,7 @@ async function patch(projectId, pid, change, user) {
 
   rec.updatedAt = now; rec.updatedBy = user.email;
   const update = toEntity(projectId, rec);
-  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson;
+  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson; delete update.filesJson;
   try {
     // The version read above must still be the one stored: two people saving at once do not undo each other silently.
     await client.updateEntity(update, 'Merge', { etag: entity.etag });
@@ -431,7 +438,7 @@ async function applyReply(projectId, items, source, user) {
         entity.order = rec.order;
         await client.createEntity(entity);
       } else {
-        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
         await client.updateEntity(entity, 'Merge', { etag });
       }
       rec.values = valuesOf(rec.row, rec.data);
@@ -446,6 +453,50 @@ async function applyReply(projectId, items, source, user) {
   return out;
 }
 
+/* ── the files kept with a record ─────────────────────────────────────────── */
+/** What a record says about its files; a 404 when the property is not there. */
+async function filesOf(projectId, pid) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  try {
+    return fileList((await client.getEntity(projectId, pid)).filesJson);
+  } catch (err) {
+    if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+    throw err;
+  }
+}
+
+/**
+ * Change a record's list of files. `change(list)` returns the new list, or null to leave it.
+ * Two saves at the same moment do not undo each other: the change is made again on the newer list.
+ */
+async function changeFiles(projectId, pid, user, change) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  for (let attempt = 0; ; attempt++) {
+    let entity;
+    try {
+      entity = await client.getEntity(projectId, pid);
+    } catch (err) {
+      if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+      throw err;
+    }
+    const list = fileList(entity.filesJson);
+    const next = change(list.slice());
+    if (!next) return list;
+    try {
+      await client.updateEntity({
+        partitionKey: projectId, rowKey: pid, filesJson: JSON.stringify(next),
+        updatedAt: new Date().toISOString(), updatedBy: user.email,
+      }, 'Merge', { etag: entity.etag });
+      return next;
+    } catch (err) {
+      if (err.statusCode === 412 && attempt < 4) continue;
+      throw err;
+    }
+  }
+}
+
 /** Remove every record of a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -457,4 +508,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, addSet, patch, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

@@ -527,6 +527,7 @@
   .note-save{ font-size:11.5px; color:var(--text-soft); }
   .note-save.ok{ color:var(--ok-t); }
   .note-save.error{ color:var(--err-t); }
+  .note-save.warn{ color:var(--warn-t); }
   textarea.resp-note{
     width:100%;
     min-height:58px;
@@ -670,7 +671,8 @@
   .rr-addr{ font-weight:700; font-size:13.5px; color:var(--primary); overflow-wrap:anywhere; }
   .rr-head select{ width:auto; padding:5px 8px; font-size:13px; }
   .rr-new{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--accent-text); font-weight:600; margin-top:6px; cursor:pointer; }
-  .rr-new input, .rr-val input[type=checkbox]{ accent-color:var(--orange); }
+  .rr-keep{ display:flex; align-items:center; gap:6px; font-size:12.5px; margin-top:6px; cursor:pointer; overflow-wrap:anywhere; }
+  .rr-new input, .rr-keep input, .rr-val input[type=checkbox]{ accent-color:var(--orange); }
   .rr-val{ display:grid; grid-template-columns:auto minmax(110px, 180px) 1fr; gap:8px; align-items:center; margin-top:8px; }
   .rr-val .rr-label{ font-size:12.5px; font-weight:600; color:var(--text-soft); }
   .rr-val input[type=text], .rr-val textarea{
@@ -727,6 +729,10 @@
   .pd-field.wide{ grid-column:1 / -1; }
   .pd-add{ display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
   .pd-add select{ width:auto; min-width:220px; max-width:100%; }
+  .pd-file{ display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; font-size:13px; padding:5px 0; border-bottom:1px solid var(--glass-line); }
+  .pd-file-name{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:var(--accent-text); cursor:pointer; text-decoration:underline; text-align:left; overflow-wrap:anywhere; }
+  .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .pd-files-add{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-soft); }
   .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
   .pd-extra b{ color:var(--text); font-weight:600; }
   .pd-foot{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-soft); }
@@ -1201,7 +1207,7 @@
 
   <div class="card" id="propsCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Property data <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again.</p>
+    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
@@ -1216,7 +1222,7 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data.</p>
+    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data. An attached flyer can be kept with its property at the same time.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="respProject">Project</label>
@@ -3614,6 +3620,16 @@ async function readReply(idx){
       e.pick = e.statusProtected ? e.storedStatus : (e.status || e.storedStatus);
       return e;
     });
+    // A reply's attachments can be kept with a property. Ticked from the start: a flyer whose
+    // text names the property, or any attachment when the reply is about one property only.
+    const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
+    ai.entries.forEach(e => {
+      e.keep = storable.map(a => {
+        const read = attachments.find(x => x.name === a.name);
+        const about = !!(read && e.row.address && addressesInText([e.row.address], read.text).length);
+        return { name: a.name, tick: about || ai.entries.length === 1, saved: false };
+      });
+    });
     ai.unassigned = data.unassigned || [];
     ai.listed = data.listed !== false;
     ai.notes = notes;
@@ -3716,6 +3732,18 @@ function renderReplyAi(idx){
       lastQuote = v.quote;
       if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
     });
+    (e.keep || []).forEach(k => {
+      if (k.saved){ sub(k.name + ' is kept with this property ✓').style.marginLeft = '0'; return; }
+      const lab = document.createElement('label');
+      lab.className = 'rr-keep';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!k.tick;
+      cb.addEventListener('change', function(){ k.tick = this.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode('Keep ' + k.name + ' with this property'));
+      card.appendChild(lab);
+    });
     const same = e.values.length - open(e).length;
     if (same) sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
     card.appendChild(document.createElement('span'));
@@ -3771,7 +3799,9 @@ async function saveReplyAi(idx, btn, ind){
     items.push(item);
     sent.push(e);
   });
-  if (!items.length){
+  // Attachments ticked to be kept: on a property already on file, or on one being added now.
+  const withFiles = ai.entries.filter(e => !(e.isNew && !e.include) && (e.keep || []).some(k => k.tick && !k.saved));
+  if (!items.length && !withFiles.length){
     ind.textContent = 'Nothing is ticked to save.';
     ind.className = 'note-save';
     return;
@@ -3780,7 +3810,7 @@ async function saveReplyAi(idx, btn, ind){
   ind.textContent = 'Saving…';
   ind.className = 'note-save';
   try {
-    const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/apply', {
+    const data = !items.length ? { results: [] } : await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/apply', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt, name: r.fromName }, items })
@@ -3803,6 +3833,23 @@ async function saveReplyAi(idx, btn, ind){
         if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; }
       });
     });
+    // The ticked attachments, each to its property's record (a property that was not saved has no record).
+    let filesKept = 0;
+    for (const e of withFiles){
+      if (!e.pid) continue;
+      for (const k of e.keep){
+        const a = k.tick && !k.saved && r.attachments.find(x => x.name === k.name);
+        if (!a) continue;
+        ind.textContent = 'Keeping ' + k.name + '…';
+        try {
+          await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt });
+          k.saved = true;
+          filesKept++;
+        } catch (err) {
+          problems.push(k.name + ' was not kept: ' + err.message);
+        }
+      }
+    }
     // For the Monday step: each property's own Square footage and Flyer Link, as now on file.
     const fields = {}, addAddresses = [];
     ai.entries.forEach(e => {
@@ -3818,8 +3865,11 @@ async function saveReplyAi(idx, btn, ind){
     r.fields = fields;
     mergeAddresses(r, addAddresses);
     ai.state = 'saved';
-    ai.msg = 'Saved ✓ ' + values + ' value' + (values === 1 ? '' : 's') + ' to the property records' +
-      (added ? ', ' + added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added' : '') +
+    const what = [];
+    if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the property records');
+    if (added) what.push(added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added');
+    if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' kept');
+    ai.msg = 'Saved ✓ ' + what.join(', ') +
       (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
     // An added property shows in the saved-projects count and the Property data card.
@@ -4122,6 +4172,7 @@ function fillPropSummary(rec, summary){
   summary.innerHTML = '<div><div class="pd-addr">' + escapeHtml(propAddress(rec)) + '</div>' +
     (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') + '</div>' +
     '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
+    ((rec.files || []).length ? ' — ' + rec.files.length + ' file' + (rec.files.length === 1 ? '' : 's') : '') +
     (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
@@ -4292,6 +4343,17 @@ function buildPropBody(rec, item){
     body.appendChild(add);
   }
 
+  if (filesReady()){
+    const h = document.createElement('div');
+    h.className = 'pd-group';
+    h.textContent = 'Files';
+    const box = document.createElement('div');
+    box.className = 'pd-files';
+    body.appendChild(h);
+    body.appendChild(box);
+    buildPropFiles(rec, item, box);
+  }
+
   const extra = rec.extra || {};
   if (Object.keys(extra).length){
     const h = document.createElement('div');
@@ -4309,6 +4371,149 @@ function buildPropBody(rec, item){
   foot.innerHTML = '<span class="pd-source"></span><span class="note-save"></span>';
   foot.querySelector('.pd-source').textContent = propFootText(rec);
   body.appendChild(foot);
+}
+
+// ---- the files kept with a property: a broker's flyer from a reply, or a file attached here ----
+const FILE_EXT = ['pdf','jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif','doc','docx','xls','xlsx','xlsm','ppt','pptx','csv','txt'];
+const FILE_MAX = 10 * 1024 * 1024;
+function filesReady(){
+  return !!(appConfig && appConfig.features && appConfig.features.files);
+}
+function fileSize(n){
+  return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB';
+}
+function fileUrl(projectId, pid, fid){
+  return '/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(pid) + '/files' + (fid ? '/' + encodeURIComponent(fid) : '');
+}
+// Stores one file with a property. `source` says whose reply it came with; none for a file attached by hand.
+async function keepFile(projectId, pid, blob, name, source){
+  const q = source && source.from ? '?from=' + encodeURIComponent(source.from) + '&date=' + encodeURIComponent(source.date || '') : '';
+  const res = await apiFetch(fileUrl(projectId, pid) + q, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
+    body: blob
+  });
+  const data = await readApiJson(res);
+  if (!data.ok) throw new Error(data.error || 'the file could not be kept');
+  return data;
+}
+// A stored file is fetched with the sign-in and handed to the browser as a download.
+async function downloadFile(projectId, pid, f){
+  const res = await apiFetch(fileUrl(projectId, pid, f.id));
+  if (!res.ok){
+    let msg = 'The file could not be opened (HTTP ' + res.status + ').';
+    try { msg = (await res.json()).error || msg; } catch (err) {}
+    throw new Error(msg);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = f.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function buildPropFiles(rec, item, box){
+  box.innerHTML = '';
+  const say = (text, cls) => {
+    const el = item.querySelector('.pd-foot .note-save');
+    if (el){ el.textContent = text; el.className = 'note-save' + (cls ? ' ' + cls : ''); }
+  };
+  const refresh = () => {
+    buildPropFiles(rec, item, box);
+    fillPropSummary(rec, item.querySelector('summary'));
+  };
+  (rec.files || []).forEach(f => {
+    const line = document.createElement('div');
+    line.className = 'pd-file';
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'pd-file-name';
+    name.textContent = f.name;
+    name.title = 'Download ' + f.name;
+    name.addEventListener('click', async function(){
+      say('Getting ' + f.name + '…');
+      try { await downloadFile(propsProject.id, rec.pid, f); say(''); }
+      catch (err) { say(err.message, 'error'); }
+    });
+    const meta = document.createElement('span');
+    meta.className = 'pd-file-meta';
+    meta.textContent = fileSize(f.size) + ' — ' + (f.src === 'reply'
+      ? 'from the reply of ' + (f.from || 'a broker') + (f.date ? ' received ' + shortDate(f.date) : '')
+      : 'attached' + (f.by ? ' by ' + f.by : '') + (f.at ? ' on ' + shortDate(f.at) : ''));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'copy-btn pd-file-del';
+    del.textContent = 'Remove';
+    del.addEventListener('click', async function(){
+      if (this.dataset.confirm !== '1'){
+        this.dataset.confirm = '1';
+        this.textContent = 'Confirm remove?';
+        setTimeout(() => { if (!this.disabled){ this.dataset.confirm = ''; this.textContent = 'Remove'; } }, 4000);
+        return;
+      }
+      this.disabled = true;
+      try {
+        const data = await readApiJson(await apiFetch(fileUrl(propsProject.id, rec.pid, f.id), { method: 'DELETE' }));
+        if (!data.ok) throw new Error(data.error || 'the file could not be removed');
+        rec.files = data.files;
+        refresh();
+        say('Removed ' + f.name + '.', 'ok');
+      } catch (err) {
+        say('Not removed — ' + err.message, 'error');
+        this.disabled = false;
+        this.dataset.confirm = '';
+        this.textContent = 'Remove';
+      }
+    });
+    line.appendChild(name);
+    line.appendChild(meta);
+    line.appendChild(del);
+    box.appendChild(line);
+  });
+
+  const add = document.createElement('div');
+  add.className = 'pd-files-add';
+  const pick = document.createElement('input');
+  pick.type = 'file';
+  pick.multiple = true;
+  pick.hidden = true;
+  pick.className = 'pd-file-input';
+  pick.accept = FILE_EXT.map(x => '.' + x).join(',');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'copy-btn pd-file-add';
+  btn.textContent = 'Attach a file';
+  btn.addEventListener('click', function(){ pick.click(); });
+  pick.addEventListener('change', async function(){
+    const chosen = Array.from(this.files || []);
+    this.value = '';
+    if (!chosen.length) return;
+    btn.disabled = true;
+    let kept = 0;
+    const problems = [];
+    for (const file of chosen){
+      if (FILE_EXT.indexOf(fileExt(file.name)) === -1){ problems.push(file.name + ' is not a kind of file that is kept.'); continue; }
+      if (file.size > FILE_MAX){ problems.push(file.name + ' is over 10 MB.'); continue; }
+      say('Keeping ' + file.name + '…');
+      try {
+        const data = await keepFile(propsProject.id, rec.pid, file, file.name);
+        rec.files = data.files;
+        if (data.already) problems.push(file.name + ' is already kept with this property.'); else kept++;
+      } catch (err) {
+        problems.push(file.name + ': ' + err.message);
+      }
+    }
+    refresh();
+    say((kept ? 'Kept ✓ ' + kept + ' file' + (kept === 1 ? '' : 's') + '. ' : '') + problems.join(' '), problems.length ? (kept ? 'warn' : 'error') : 'ok');
+  });
+  const note = document.createElement('span');
+  note.textContent = (rec.files || []).length ? '' : 'No files kept yet. PDFs, images and Office files up to 10 MB.';
+  add.appendChild(btn);
+  add.appendChild(pick);
+  add.appendChild(note);
+  box.appendChild(add);
 }
 
 function renderProps(){
