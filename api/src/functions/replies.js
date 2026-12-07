@@ -7,7 +7,8 @@
  *     body: { reply: { fromEmail, fromName, receivedAt, subject, bodyText, addresses: [..] },
  *             attachments: [{ name, text }] }      text of attached flyers, read with /api/extract
  *     → { ok, entries: [{ pid, isNew, row, status, statusQuote, storedStatus, statusProtected,
- *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }] }],
+ *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }],
+ *                         notesLeftOut }],       the minute notes are the value with key "notes" (and `added`: this reply's lines)
  *         unassigned: [{ what, quote }], listed }
  *     Reads; stores nothing. One entry per property, each with its own values (shared/replymap.js).
  *

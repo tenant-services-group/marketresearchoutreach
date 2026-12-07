@@ -577,7 +577,7 @@ async function replies() {
 
   const messages = [
     { id: 'm1', from: { emailAddress: { address: 'Jane@CW.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '',
-      body: { content: ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. Flyer: https://flyers.example/granite.pdf', '1 Main St: nothing available, the building is fully leased.', 'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.', 'The rate is $28.00/SF on the other one.', 'Thanks,', 'Jane'].join('\n') } },
+      body: { content: ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. The landlord prefers a single tenant for the floor. The brochure is attached. Flyer: https://flyers.example/granite.pdf', '1 Main St: nothing available, the building is fully leased.', 'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.', 'The rate is $28.00/SF on the other one.', 'Thanks,', 'Jane'].join('\n') } },
     { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: 'See the attached flyer.\nAlso 88 Pine St, Frisco, TX 75034 has 1,000 SF available.' } },
     { id: 'm3', from: { emailAddress: { address: 'ann@cbre.example', name: 'Ann Lee' } }, subject: 'RE: 77 Hand St', receivedDateTime: '2026-12-03T11:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Yes, 2,500 SF available.' } },
     { id: 'm4', from: { emailAddress: { address: 'stranger@else.example', name: 'X' } }, subject: 'Lunch', receivedDateTime: '2026-12-03T12:00:00Z', hasAttachments: false, webLink: '', body: { content: 'hi' } },
@@ -616,8 +616,11 @@ async function replies() {
   const card = (i, j) => row(i).locator('.rr-prop').nth(j);
   ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await card(0, 0).locator('.rr-addr').innerText()), 'the first property has its own card');
   const g = card(0, 0);
-  eq(await g.locator('.rr-val').count(), 3, 'its card lists the three values found for it');
-  eq(await g.locator('textarea').inputValue(), 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', 'two suites are one property, a line each');
+  eq(await g.locator('.rr-val').count(), 4, 'its card lists the three values found for it, and its notes');
+  eq(await g.locator('.rr-val', { hasText: 'SF Available' }).locator('textarea').inputValue(), 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', 'two suites are one property, a line each');
+  const notes = g.locator('.rr-val', { hasText: 'Notes' });
+  eq([await notes.locator('textarea').inputValue(), await notes.locator('input[type=checkbox]').isChecked()], ['The landlord prefers a single tenant for the floor.', true], 'the notes hold what no field does: no figures, and nothing about an attachment');
+  eq(await text(page, '#respReadAllBtn'), 'Read all with AI', 'one button reads every reply');
   eq(await g.locator('.rr-status').inputValue(), 'affirmative', 'a status is suggested from the reply');
   ok(/we have Suite 300 at 6,167 SF/.test(await g.innerText()), 'each value shows the words it was taken from');
   const rate = g.locator('.rr-val', { hasText: 'Rate' });
@@ -639,11 +642,14 @@ async function replies() {
   await oak.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
   await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
-  ok(/Saved ✓ 5 values to the property records, 1 property added\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  ok(/Saved ✓ 6 values to the property records, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
   t = await tables(4380);
   const rec = a => t.OutreachProperties.find(e => e.address === a);
   const gd = parse(rec('5700 Granite Pkwy'), 'dataJson'), gm = parse(rec('5700 Granite Pkwy'), 'metaJson');
   eq([gd.sf, gd.rate, gd.flyer, rec('5700 Granite Pkwy').status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property holds its own values and status');
+  eq([gd.notes, gm.notes.src, Object.values(JSON.parse((await tables(4380)).OutreachProjects[0].notesJson || '{}'))], ['The landlord prefers a single tenant for the floor.', 'reply', ['The landlord prefers a single tenant for the floor.']], 'the notes are on the record, and saved as the reply\'s note');
   eq([gm.rate.src, gm.rate.from, gm.rate.by], ['reply', 'jane@cw.example', 'ben@tsgtest.com'], 'each value records whose reply it came from and who saved it');
   eq([rec('1 Main St').status, parse(rec('1 Main St'), 'dataJson')], ['non-affirmative', {}], 'the second property got its status and none of the first one\'s values');
   const od = parse(rec('900 Oak Ave'), 'dataJson'), orow = parse(rec('900 Oak Ave'), 'rowJson');
@@ -689,6 +695,7 @@ async function replies() {
   const m1 = sent.find(r => r.fromEmail === 'jane@cw.example'), m2 = sent.find(r => r.fromEmail === 'omar@stream.example'), m3 = sent.find(r => r.fromEmail === 'ann@cbre.example');
   eq(m1.fields, { '5700 granite pkwy': { squareFootage: 'Suite 300 | 6,167 SF; Suite 450 | 2,100 SF', flyerLink: 'https://flyers.example/granite.pdf' }, '1 main st': { squareFootage: '', flyerLink: '' }, '900 oak ave': { squareFootage: '20,000 SF', flyerLink: '' } }, 'Monday gets each address its own square footage and flyer link');
   eq(m1.addresses, ['5700 Granite Pkwy', '1 Main St', '900 Oak Ave'], 'and a row for the added property');
+  eq([m1.note, m2.note], ['The landlord prefers a single tenant for the floor.', ''], 'the notes go to the Monday Notes column; a reply without notes sends none');
   eq(m2.fields, { '42 lake rd': { squareFootage: '3,000 SF', flyerLink: '' } }, 'the flyer reply likewise');
   ok(m3 && m3.fields === undefined && m3.addresses.length === 1, 'a reply read but not saved goes to Monday exactly as before', m3 && Object.keys(m3));
 

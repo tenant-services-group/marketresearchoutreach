@@ -225,7 +225,7 @@ function readReply(user) {
   const asked = known.filter(k => subject.toLowerCase().includes(k.street.toLowerCase()));
   const entries = new Map();
   const unassigned = [];
-  const entry = (key, init) => { if (!entries.has(key)) entries.set(key, Object.assign({ known: null, street: null, city: null, state: null, zip: null, name: null, status: 'unknown', status_quote: null, data: [] }, init)); return entries.get(key); };
+  const entry = (key, init) => { if (!entries.has(key)) entries.set(key, Object.assign({ known: null, street: null, city: null, state: null, zip: null, name: null, status: 'unknown', status_quote: null, data: [], notes: [] }, init)); return entries.get(key); };
   const facts = (e, line) => {
     const add = (key, value) => { if (value && !e.data.some(d => d.key === key)) e.data.push({ key, value, quote: line }); };
     const suites = [...line.matchAll(/Suite (\w+)[^;.]*?([\d,]+ SF)/g)].map(m => `Suite ${m[1]} | ${m[2]}`);
@@ -235,6 +235,14 @@ function readReply(user) {
     add('flyer', (/(https?:\/\/\S+?)[.)]?(?:\s|$)/.exec(line) || [])[1]);
     add('term', (/(\d+-\d+ year term)/i.exec(line) || [])[1]);
     if (/HALLUCINATE/.test(line)) e.data.push({ key: 'parking', value: '9/1,000 SF', quote: 'parking is nine per thousand' });
+    // minute notes: a statement with no figure in it; plus the mistakes a model can make
+    for (const sent of line.split(/(?<=[.!?])\s+/)) {
+      const said = sent.replace(/^\d[^:]*:\s*/, '');
+      if (/\b(landlord|owner|ownership|sublease|tours?|prefers?|requires?)\b/i.test(said) && !/[\d$]/.test(said)) e.notes.push({ text: '- ' + said, quote: said });
+    }
+    if (/attached/i.test(line)) e.notes.push({ text: 'A flyer is attached to the email.', quote: line });
+    if (/REPEATNOTE/.test(line)) e.notes.push({ text: (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || [])[1] || '', quote: line });
+    if (/HALLUCINATE/.test(line)) e.notes.push({ text: 'The landlord is very motivated.', quote: 'the landlord told us he is motivated' });
     if (e.status === 'unknown') {
       const st = /nothing available|fully leased|no space|not available/i.test(line) ? 'non-affirmative' : /may |might |could /i.test(line) ? 'possible' : /available|we have|offering/i.test(line) ? 'affirmative' : 'unknown';
       if (st !== 'unknown') { e.status = st; e.status_quote = line; }
@@ -257,7 +265,7 @@ function readReply(user) {
     for (const b of readBlocks(m[1])) {
       const k = known.find(x => x.street.toLowerCase() === b.street.toLowerCase());
       const e = k ? entry('k' + k.n, { known: k.n }) : entry('n' + b.street, { street: b.street, city: b.city, state: b.state, zip: b.zip, name: b.name });
-      for (const d of b.data) if (!e.data.some(x => x.key === d.key)) e.data.push({ key: d.key, value: d.value, quote: d.value.split('\n')[0] });
+      for (const d of b.data) if (d.key !== 'notes' && !e.data.some(x => x.key === d.key)) e.data.push({ key: d.key, value: d.value, quote: d.value.split('\n')[0] });
     }
   }
   return { properties: Array.from(entries.values()), unassigned };

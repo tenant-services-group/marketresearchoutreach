@@ -8,6 +8,10 @@
  * the other two. Every value comes with the words it was taken from, and that quote is looked
  * up in the email: a value whose quote is not there is marked for the person to check.
  *
+ * Besides the fields, each property gets minute notes: short statements of fact that no field
+ * holds. They never repeat a field's value and never say that something was attached; a note
+ * whose source words are not in the email is left out.
+ *
  * Nothing here writes to a record. The entries go back to the page, the person confirms them,
  * and records.applyReply() stores what was confirmed.
  */
@@ -22,6 +26,12 @@ const MAX_ATTACHMENTS_TOTAL = 24000;
 const MAX_KNOWN = 80;
 const STATUSES = ['affirmative', 'possible', 'non-affirmative'];
 const TYPE_HINT = { currency: 'a dollar figure', date: 'a date', url: 'a web address', textarea: 'text' };
+// Notes are asked for apart from the fields, one fact at a time, and kept in the "notes" field.
+const DATA_KEYS = FIELDS.map(f => f.key).filter(k => k !== 'notes');
+const MAX_NOTES = 8;
+const MAX_NOTE_LEN = 240;
+// A note that only says something was sent along is not a note.
+const ABOUT_A_FILE = /\b(attach(?:ed|ment|ments|ing)?|enclos(?:ed|ure)|see (?:the |our )?(?:flyer|brochure|pdf|link)|flyer (?:is|are)\b)/i;
 
 /* ── telling two spellings of one address apart ───────────────────────────── */
 const WORDS = {
@@ -75,7 +85,7 @@ function replySchema() {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['known', 'street', 'city', 'state', 'zip', 'name', 'status', 'status_quote', 'data'],
+          required: ['known', 'street', 'city', 'state', 'zip', 'name', 'status', 'status_quote', 'data', 'notes'],
           properties: {
             known: { type: ['integer', 'null'] },
             street: nullable, city: nullable, state: nullable, zip: nullable, name: nullable,
@@ -87,7 +97,16 @@ function replySchema() {
                 type: 'object',
                 additionalProperties: false,
                 required: ['key', 'value', 'quote'],
-                properties: { key: { type: 'string', enum: FIELDS.map(f => f.key) }, value: { type: 'string' }, quote: { type: 'string' } },
+                properties: { key: { type: 'string', enum: DATA_KEYS }, value: { type: 'string' }, quote: { type: 'string' } },
+              },
+            },
+            notes: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['text', 'quote'],
+                properties: { text: { type: 'string' }, quote: { type: 'string' } },
               },
             },
           },
@@ -126,7 +145,7 @@ function sourceText(reply, attachments) {
 }
 
 function replyPrompt({ reply, known, text }) {
-  const fieldLines = FIELDS.map(f => `- ${f.key}: "${f.label}" (${TYPE_HINT[f.type] || 'short text'})`).join('\n');
+  const fieldLines = FIELDS.filter(f => f.key !== 'notes').map(f => `- ${f.key}: "${f.label}" (${TYPE_HINT[f.type] || 'short text'})`).join('\n');
   const system = [
     'You read a reply email from a landlord\'s leasing broker to a tenant-side broker who asked whether space is available at one or more properties. The text of any attached flyer follows the email.',
     'Return one entry per property the reply or its attachments say something about.',
@@ -135,7 +154,10 @@ function replyPrompt({ reply, known, text }) {
     '- "status": "affirmative" when the reply offers available space at that property; "non-affirmative" when it says nothing is available, the space is leased, or it is not a fit; "possible" when space may come available or the answer is conditional; "unknown" when the reply does not say. "status_quote" is the phrase that says so, or null.',
     '- "data" lists what is stated about that property, each as a key from the list below, its value, and "quote": the exact words of the email or attachment the value was taken from, copied verbatim (at most 200 characters).',
     '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once.',
-    '- A web link to a flyer, brochure or listing for the property goes in "flyer". A remark about the property that fits no other key goes in "notes", briefly.',
+    '- A web link to a flyer, brochure or listing for the property goes in "flyer".',
+    '- "notes" are minute notes for that property, as someone taking minutes of the exchange would write them: each note is ONE short factual statement from the reply or its attachments that none of the keys can hold (a condition, a restriction, who decides, what happens next, something offered or ruled out without a figure). Write plain statements of fact in the third person, at most 25 words each.',
+    '  Leave out of the notes: anything you put in "data" or "status" (sizes, suites, rates, terms, dates, links, names, phone numbers and the like are never repeated in a note); greetings, thanks, opinions, sales language and anything not stated; and any mention that a flyer, brochure, file or link is attached, enclosed or included.',
+    '  Each note carries "quote": the exact words it rests on. Most short replies have no notes: return an empty list then.',
     'Allocation rules:',
     '1. Put a value under a property only when the reply makes clear it belongs to that property. When the reply is about a single property, its values belong to that property.',
     '2. When the reply covers several properties and a value has no clear owner (for example "the rate is $28" with nothing saying which building), do NOT guess. Leave it out of every entry and add it to "unassigned" with "what" (e.g. "Rate $28.00/SF") and the quote.',
@@ -170,6 +192,21 @@ function quoteFound(quote, haystack) {
   return q.length >= 3 && haystack.includes(q);
 }
 
+// Words that carry nothing once a field's value is taken out of a note ("Rate is $38.00 NNN").
+const FILLER = new Set(['rate', 'rates', 'asking', 'size', 'space', 'spaces', 'suite', 'suites', 'available', 'availability', 'term', 'terms', 'lease', 'with', 'this', 'that', 'there', 'have', 'from', 'will', 'which', 'starting', 'date', 'year', 'years', 'built', 'building', 'square', 'feet', 'foot', 'parking', 'ratio', 'link', 'here']);
+/** True when a note says nothing beyond values that are already in the fields. */
+function restatesAField(line, values) {
+  let rest = ' ' + squash(line) + ' ';
+  const parts = [];
+  for (const v of values) for (const p of String(v).split('\n')) for (const q of p.split('|')) if (squash(q).length >= 3) parts.push(squash(q));
+  parts.sort((a, b) => b.length - a.length);
+  let hit = false;
+  for (const p of parts) if (rest.includes(p)) { rest = rest.split(p).join(' '); hit = true; }
+  if (!hit) return false;
+  const words = rest.replace(/[^a-z ]+/g, ' ').split(' ').filter(w => w.length > 3 && !FILLER.has(w));
+  return words.length < 2;
+}
+
 /**
  * What the model returned → entries the page can show:
  *   [{ pid, isNew, row, address, status, statusQuote,
@@ -199,6 +236,7 @@ function cleanReply(raw, { records, known, text }) {
         status: '', statusQuote: '', storedStatus: rec ? rec.status || '' : '',
         statusProtected: !!(rec && rec.meta && rec.meta.status && rec.meta.status.src === 'edit'),
         values: [],
+        notes: [], notesLeftOut: 0, rec, said: [],
       };
       if (rec) byPid.set(rec.pid, entry);
       entries.push(entry);
@@ -207,12 +245,20 @@ function cleanReply(raw, { records, known, text }) {
       entry.status = item.status;
       entry.statusQuote = sanitizeText(item.status_quote, 240);
     }
+    for (const n of Array.isArray(item.notes) ? item.notes : []) {
+      const line = sanitizeText(n && n.text, MAX_NOTE_LEN).replace(/\s*\n\s*/g, ' ').replace(/^[-–—•*\s]+/, '').trim();
+      if (!line || ABOUT_A_FILE.test(line)) continue;
+      // A note has to rest on words that are in the email: one that does not is left out and counted.
+      if (!quoteFound(n.quote, hay)) { entry.notesLeftOut++; continue; }
+      if (entry.notes.length < MAX_NOTES && !entry.notes.some(x => squash(x) === squash(line))) entry.notes.push(line);
+    }
     for (const d of Array.isArray(item.data) ? item.data : []) {
       const f = d && BY_KEY.get(d.key);
-      if (!f || entry.values.some(v => v.key === f.key)) continue;
+      if (!f || f.key === 'notes' || entry.values.some(v => v.key === f.key)) continue;
       let value = mapping.normalizeValue(f, sanitizeText(d.value, 2000));
       if (f.type === 'url' && !/^https?:\/\/\S+$/i.test(value)) value = '';
       if (!value) continue;
+      entry.said.push(str(d.value), value);
       const stored = rec ? rec.data[f.key] || '' : '';
       const meta = rec && rec.meta ? rec.meta[f.key] : null;
       entry.values.push({
@@ -225,6 +271,30 @@ function cleanReply(raw, { records, known, text }) {
         storedBy: meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null,
       });
     }
+  }
+  // The notes of an entry become one value, a line each, added under what is already on file:
+  // a later reply adds its notes to the earlier ones and repeats none of them.
+  for (const entry of entries) {
+    const rec = entry.rec;
+    delete entry.rec;
+    const fresh = entry.notes.filter(line => !restatesAField(line, entry.said));
+    delete entry.said;
+    delete entry.notes;
+    const stored = rec ? rec.data.notes || '' : '';
+    const have = new Set(stored.split('\n').map(squash).filter(Boolean));
+    const added = fresh.filter(line => !have.has(squash(line)));
+    if (!fresh.length) continue;
+    const meta = rec && rec.meta ? rec.meta.notes : null;
+    entry.values.push({
+      key: 'notes', label: 'Notes',
+      value: (stored && added.length ? stored + '\n' : stored && !added.length ? stored : '') + added.join('\n'),
+      added,
+      quote: '', verified: true,
+      stored,
+      state: !stored ? 'new' : added.length ? 'changed' : 'same',
+      protected: !!(meta && meta.src === 'edit'),
+      storedBy: meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null,
+    });
   }
   const unassigned = [];
   for (const u of raw && Array.isArray(raw.unassigned) ? raw.unassigned : []) {

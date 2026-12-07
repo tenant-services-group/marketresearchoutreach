@@ -345,6 +345,29 @@ async function readDocument(file, name, token) {
     const again = r.data.entries[0];
     eq([val(again, 'sf').state, val(again, 'rate').state, val(again, 'rate').stored, val(again, 'rate').storedBy.src], ['same', 'changed', '$38.00 + NNN', 'reply'], 'reading a newer reply shows only what changed');
 
+    // minute notes: facts no field holds, a line each
+    r = await read([
+      '5700 Granite Parkway: Suite 300 at 6,167 SF available at $39.00/SF NNN. The landlord prefers a single tenant for the floor. Ownership requires board approval for any sublease. The flyer is attached for your review. REPEATNOTE HALLUCINATE',
+      '1 Main St: nothing available. The owner prefers to hold the space for an existing tenant.',
+    ].join('\n'));
+    const gn = r.data.entries.find(e => e.pid === pidOf('5700 Granite Pkwy')), mn = r.data.entries.find(e => e.pid === pidOf('1 Main St'));
+    eq([val(gn, 'notes').value, val(gn, 'notes').label, val(gn, 'notes').state, val(gn, 'notes').verified], ['The landlord prefers a single tenant for the floor.\nOwnership requires board approval for any sublease.', 'Notes', 'new', true], 'notes are short statements of fact, a line each, under the property they are about', val(gn, 'notes'));
+    ok(!/attach|flyer/i.test(val(gn, 'notes').value), 'a note never says that something was attached');
+    ok(!/\$39|6,167/.test(val(gn, 'notes').value) && val(gn, 'rate').value === '$39.00 + NNN', 'what is already in a field is not repeated in the notes');
+    eq(gn.notesLeftOut, 1, 'a note that rests on words not in the email is left out, and counted');
+    eq(val(mn, 'notes').value, 'The owner prefers to hold the space for an existing tenant.', 'each property has its own notes');
+    ok(!Object.prototype.hasOwnProperty.call(gn, 'rec') && !Object.prototype.hasOwnProperty.call(gn, 'notes'), 'nothing internal is handed to the page');
+    r = await api('POST', base + '/replies/apply', { source: src, items: [{ pid: pidOf('5700 Granite Pkwy'), data: { notes: val(gn, 'notes').value } }] });
+    eq([r.data.results[0].applied, r.data.results[0].property.data.notes.split('\n').length, r.data.results[0].property.meta.notes.src], [['notes'], 2, 'reply'], 'confirmed notes are kept in the record\'s Comments field, line by line');
+    // a later reply adds to the notes and repeats none
+    r = await read('5700 Granite Parkway: The landlord prefers a single tenant for the floor. The landlord requires a tour before any proposal.');
+    const later = val(r.data.entries[0], 'notes');
+    eq([later.state, later.added, later.value.split('\n').length, later.stored.split('\n').length], ['changed', ['The landlord requires a tour before any proposal.'], 3, 2], 'a later reply adds its notes under the earlier ones and repeats none', later);
+    r = await read('5700 Granite Parkway: The landlord prefers a single tenant for the floor.');
+    eq(val(r.data.entries[0], 'notes').state, 'same', 'a note already on file is not offered again');
+    r = await read('1 Main St: we have 2,000 SF available at $20.00/SF NNN.');
+    ok(r.data.entries.length === 1 && val(r.data.entries[0], 'notes').value === undefined, 'a reply with nothing to note has no notes', r.data);
+
     // one street under two spellings, and two streets that only share a number
     const { looseStreet } = require('../api/src/shared/replymap');
     eq(['123 Elm Street, Suite 400', '123 Elm St #200', '9 Main St Ste. 4B', '100 Main St, 3rd Floor', '42 Lake Rd Unit A'].map(looseStreet), ['123 elm st', '123 elm st', '9 main st', '100 main st', '42 lake rd'], 'a suite, unit or floor is not part of the street');

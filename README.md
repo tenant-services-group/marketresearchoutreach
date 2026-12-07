@@ -116,7 +116,7 @@ API: `POST /api/projects` with `collect` and the threads as `drafts`; `PATCH /ap
 
 On the Project Follow-up page: pick a saved project, sign in with a work Microsoft account, and "Check for replies" pulls that project's replies from the signed-in mailbox. Each reply row has:
 
-- **A note box** — type availability, rate, terms, anything; notes save automatically as you type (with a "Saved ✓" indicator) **onto the project record**, so they're still there when the report is reopened later or on another machine. These notes are what goes to the Monday board's **Notes** column — Claude does not write notes.
+- **A note box** — type availability, rate, terms, anything; notes save automatically as you type (with a "Saved ✓" indicator) **onto the project record**, so they're still there when the report is reopened later or on another machine. These notes are what goes to the Monday board's **Notes** column. The box is only ever filled for you in one case: when a reply's notes are saved with Read with AI and the box is empty (see below).
 - **Mark completed** — also saved on the project record, so completed replies stay marked across sessions. Processed replies are auto-marked. "Mark all completed" does the whole list at once, and "Hide completed replies" collapses finished rows out of view.
 
 "Process replies & update Monday" sends each pending reply to the board: your note in Notes, Square footage and Flyer Link extracted from the reply by Claude (best-effort — if `ANTHROPIC_API_KEY` isn't configured, the run still completes and those two columns are left blank), Email Status "*Email Received", Elimination Reason "Pending", attachments uploaded to the item's File column. Data Status and Affirmatives are left for manual review.
@@ -125,11 +125,12 @@ Replies upload in **batches** — at most 4 replies, or roughly 20 MB of request
 
 ### Reading a reply with AI
 
-Each reply row has **Read with AI** (and the toolbar has **Read pending replies with AI**). It is an added step; a reply that is not read this way is processed exactly as before.
+Each reply row has **Read with AI**, and the toolbar has **Read all with AI**, which reads every reply that is not completed and not read yet (two at a time; a reply the reader was too busy for is tried once more). It is an added step; a reply that is not read this way is processed exactly as before.
 
 - **What is read**: the reply's text and its attached flyers (PDFs and images, through the same document reader as step 1; other attachments are named as not read). The quoted inquiry under the reply is not taken as an answer.
 - **One entry per property.** A reply about three buildings gives three cards, each with its own values (suites and size, rate, term, dates, flyer link, building facts) and a suggested status (Affirmative / Possible / Non-affirmative). Several suites at one property stay one property, a line per suite.
 - **Nothing is guessed.** A value the reply does not tie to a property ("the rate is $28" in a reply about two buildings) is listed apart as *Not assigned to a property*. Every value shows the words it was taken from; if those words are not found in the email, the value is marked to check and left unticked.
+- **Minute notes.** Besides the fields, each property gets short notes: one plain statement of fact per line, for what no field holds (a condition, a restriction, who decides, what happens next). A note never repeats a value that is in a field, never says that something was attached, and is left out when the words it rests on are not found in the email (the card says how many were). Confirmed notes are kept in the record's `notes` field ("Comments"); a later reply adds its notes under the earlier ones and repeats none. On save they are also copied to the reply's note for the Monday Notes column, but only when that note is empty.
 - **A property the broker added** (not on the project's list) is flagged and created only when ticked. It takes the leasing contact of the property the reply was about. "123 Elm Street, Suite 400" and "123 Elm St." are treated as the same property; "100 Flamingo Rd" and "100 Stemmons Fwy" are not.
 - **Confirm, then save.** New and changed values are ticked; a value that would replace a hand correction is not, and says who corrected it. "Save to property records" writes the ticked values, each marked with whose reply it came from, its date, and who saved it. Reading a later reply shows only what changed.
 - **Attachments can be kept with a property** — see Files under Property records.

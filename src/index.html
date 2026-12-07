@@ -1222,7 +1222,7 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data. An attached flyer can be kept with its property at the same time.</p>
+    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data. It also writes short notes on anything the fields do not hold, and an attached flyer can be kept with its property at the same time. <b>Read all with AI</b> does this for every reply that is not completed.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="respProject">Project</label>
@@ -1239,7 +1239,7 @@
       <div class="review-summary" id="respSummary"></div>
       <div class="resp-toolbar">
         <button type="button" class="link-btn" id="respAllDoneBtn">Mark all completed</button>
-        <button type="button" class="link-btn" id="respReadAllBtn">Read pending replies with AI</button>
+        <button type="button" class="link-btn" id="respReadAllBtn">Read all with AI</button>
         <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
         <span class="note-save" id="respReadStatus"></span>
       </div>
@@ -3712,7 +3712,7 @@ function renderReplyAi(idx){
       const lab = document.createElement('span');
       lab.className = 'rr-label';
       lab.textContent = v.label;
-      const multi = v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
+      const multi = v.key === 'notes' || v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
       const input = document.createElement(multi ? 'textarea' : 'input');
       if (!multi) input.type = 'text';
       input.value = v.edited;
@@ -3723,7 +3723,13 @@ function renderReplyAi(idx){
       line.appendChild(lab);
       line.appendChild(input);
       card.appendChild(line);
-      if (v.state === 'changed'){
+      if (v.key === 'notes'){
+        // Minute notes: this reply's lines are added under the ones already on file.
+        if (v.state === 'changed'){
+          const had = v.stored.split('\n').filter(Boolean).length, more = (v.added || []).length;
+          sub(had + ' note' + (had === 1 ? '' : 's') + ' on file; this reply adds ' + more + '.' + (v.protected ? ' The notes were edited by hand — tick to replace them with this list.' : ''));
+        }
+      } else if (v.state === 'changed'){
         const by = v.storedBy;
         sub('On file: ' + v.stored.replace(/\n/g, '; ') + (v.protected ? ' — corrected by hand' + (by && by.by ? ' by ' + by.by : '') + '; tick to replace it' : by && by.src === 'reply' ? ' (from an earlier reply)' : ''));
       }
@@ -3732,6 +3738,7 @@ function renderReplyAi(idx){
       lastQuote = v.quote;
       if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
     });
+    if (e.notesLeftOut) sub(e.notesLeftOut + ' note' + (e.notesLeftOut === 1 ? ' was' : 's were') + ' left out: the wording ' + (e.notesLeftOut === 1 ? 'it rests' : 'they rest') + ' on was not found in the email.').style.marginLeft = '0';
     (e.keep || []).forEach(k => {
       if (k.saved){ sub(k.name + ' is kept with this property ✓').style.marginLeft = '0'; return; }
       const lab = document.createElement('label');
@@ -3817,11 +3824,18 @@ async function saveReplyAi(idx, btn, ind){
     });
     let values = 0, added = 0, kept = 0;
     const problems = [];
+    const minuted = [];     // this reply's notes as saved, by property
     (data.results || []).forEach((res, i) => {
       const e = sent[i];
       if (!e) return;
       if (res.error){ problems.push(rowLine(e.row) + ': ' + res.error); return; }
       if (res.created) added++;
+      const nv = e.values.find(v => v.key === 'notes');
+      if (nv && res.applied.indexOf('notes') !== -1){
+        const had = (nv.stored || '').split('\n').map(x => x.trim().toLowerCase());
+        const lines = nv.edited.split('\n').map(x => x.trim()).filter(x => x && had.indexOf(x.toLowerCase()) === -1);
+        if (lines.length) minuted.push({ where: e.row.address || e.row.propertyName || '', lines });
+      }
       values += res.applied.filter(k => k !== 'status').length;
       kept += res.kept.length;
       // What was saved is now what is on file: the entry shows only what is still open.
@@ -3860,6 +3874,15 @@ async function saveReplyAi(idx, btn, ind){
       fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer') };
       addAddresses.push(name);
     });
+    // The note that goes to the Monday Notes column: filled from the saved notes when nothing
+    // was typed there. A note the person typed is never replaced.
+    let noteFilled = false;
+    if (minuted.length && !(r.note || '').trim()){
+      r.note = (minuted.length === 1
+        ? minuted[0].lines.join('\n')
+        : minuted.map(m => (m.where ? m.where + ': ' : '') + m.lines.join(' ')).join('\n')).slice(0, 1000);
+      noteFilled = true;
+    }
     ai.fields = fields;
     ai.addAddresses = addAddresses;
     r.fields = fields;
@@ -3871,6 +3894,7 @@ async function saveReplyAi(idx, btn, ind){
     if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' kept');
     ai.msg = 'Saved ✓ ' + what.join(', ') +
       (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
+      (noteFilled ? ' The notes were copied to your note below.' : '') +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
     // An added property shows in the saved-projects count and the Property data card.
     if (data.propertyCount !== undefined){
@@ -3879,6 +3903,7 @@ async function saveReplyAi(idx, btn, ind){
     }
     if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
     renderRespList();
+    if (noteFilled) flushNoteSave(respReplies.indexOf(r));
   } catch (err) {
     ind.textContent = 'Not saved — ' + err.message;
     ind.className = 'note-save error';
@@ -3892,10 +3917,25 @@ document.getElementById('respReadAllBtn').addEventListener('click', async functi
   if (!todo.length){ ind.textContent = 'Every pending reply has been read.'; return; }
   this.disabled = true;
   try {
-    for (let i = 0; i < todo.length; i++){
-      ind.textContent = 'Reading reply ' + (i + 1) + ' of ' + todo.length + '…';
-      await readReply(respReplies.indexOf(todo[i]));
-    }
+    // Two at a time: a long list goes faster, without crowding the reader. A reply the reader
+    // was too busy for is tried once more after a pause.
+    let at = 0, done = 0;
+    const tell = () => { ind.textContent = 'Reading ' + todo.length + ' repl' + (todo.length === 1 ? 'y' : 'ies') + '… ' + done + ' done'; };
+    const worker = async () => {
+      while (at < todo.length){
+        const r = todo[at++];
+        await readReply(respReplies.indexOf(r));
+        const ai = respAi[r.key];
+        if (ai && ai.state === 'error' && /busy|too long/i.test(ai.msg || '')){
+          await sleep(15000);
+          await readReply(respReplies.indexOf(r));
+        }
+        done++;
+        tell();
+      }
+    };
+    tell();
+    await Promise.all([worker(), worker()]);
     const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
     ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Review each one and save what is right.';
   } finally {
