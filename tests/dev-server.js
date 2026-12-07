@@ -38,6 +38,11 @@ if (!process.env.NO_PD) {
   process.env.PIPEDRIVE_PAGE_SIZE = '3';        // small, so the checks see more than one page
 }
 
+// Monday.com is stood in for at /mock/monday. It stays "not set up" (no token) until a check
+// turns it on with /mock/monday?on=1, and /mock/reset turns it off again.
+process.env.MONDAY_API_URL = `${BASE}/mock/monday/v2`;
+delete process.env.MONDAY_API_TOKEN;
+
 /* ── Table Storage, in memory, with the real service's limits ── */
 const tables = new Map();
 const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -393,6 +398,66 @@ function mockPipedrive(req, res, body, url) {
   send(404, { success: false, error: 'not found' });
 }
 
+/* ── Monday.com: one board with the three columns a broker sets, and an item per address ── */
+const MONDAY_COLUMNS = [
+  { id: 'name', title: 'Name', type: 'name', settings_str: '{}' },
+  { id: 'aff', title: 'Affirmatives', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Possible Affirmative', 1: '*Affirmative', 2: '* Non-Affirmative', 5: '' }, labels_positions_v2: { 1: 0, 0: 1, 2: 2, 5: 3 }, labels_colors: { 0: { color: '#fdab3d' }, 1: { color: '#00c875' }, 2: { color: '#df2f4a' } } }) },
+  { id: 'choice', title: 'Broker Choice', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Maybe', 1: 'Yes', 2: 'No', 5: 'Pending' }, labels_positions_v2: { 1: 0, 0: 1, 2: 2, 5: 3 }, labels_colors: { 0: { color: '#fdab3d' }, 1: { color: '#00c875' }, 2: { color: '#df2f4a' }, 5: { color: '#c4c4c4' } } }) },
+  { id: 'elim', title: 'Elimination Reason', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Landlord Constraints', 7: 'Pending', 9: 'Too Small' }, labels_colors: { 0: { color: '#fdab3d' }, 7: { color: '#579bfc' } } }) },
+  { id: 'notes', title: 'Notes', type: 'long_text', settings_str: '{}' },
+];
+const mondayFresh = () => ({ on: false, columns: MONDAY_COLUMNS, items: [], log: [], fail: false });
+let mondayState = mondayFresh();
+// A sign-in's display name, when a check does not give one: ana.lopez@… is Ana Lopez.
+const nameOf = email => String(email).split('@')[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+
+function mockMonday(req, res, body, url) {
+  const send = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+  if (url.pathname === '/mock/monday') {
+    // ?on=1&items=addr|addr  &noChoice=1 (a board without a Broker Choice column)  &set=addr:colId:label  &fail=1
+    const q = url.searchParams;
+    require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards();   // what the API remembers of the board
+    if (q.get('on')) {
+      mondayState = mondayFresh();
+      mondayState.on = true;
+      process.env.MONDAY_API_TOKEN = 'mock-monday-token';
+      if (q.get('noChoice')) mondayState.columns = MONDAY_COLUMNS.filter(c => c.id !== 'choice');
+      mondayState.items = String(q.get('items') || '').split('|').filter(Boolean).map((name, i) => ({ id: String(9000 + i), name, values: {} }));
+    }
+    if (q.get('set')) { const [name, col, label] = q.get('set').split(':'); const it = mondayState.items.find(x => x.name === name); if (it) it.values[col] = label; }
+    if (q.get('fail')) mondayState.fail = q.get('fail') === '1';
+    return send(200, { on: mondayState.on, items: mondayState.items, log: mondayState.log });
+  }
+  if (req.headers.authorization !== 'mock-monday-token') return send(401, { errors: [{ message: 'Not authenticated' }] });
+  let q = {};
+  try { q = JSON.parse(body.toString('utf8')); } catch (e) { return send(400, { errors: [{ message: 'bad body' }] }); }
+  const query = String(q.query || ''), v = q.variables || {};
+  if (/change_multiple_column_values/.test(query)) {
+    if (mondayState.fail) return send(200, { errors: [{ message: 'User unauthorized to perform action' }] });
+    const item = mondayState.items.find(x => x.id === String(v.item));
+    if (!item || String(v.board) !== '77') return send(200, { errors: [{ message: 'Item not found' }] });
+    const cv = JSON.parse(v.cv);
+    for (const [col, val] of Object.entries(cv)) {
+      const column = mondayState.columns.find(c => c.id === col);
+      if (!column) return send(200, { errors: [{ message: `column ${col} not found` }] });
+      const labels = Object.values(JSON.parse(column.settings_str).labels || {});
+      if (val && !labels.includes(val.label)) return send(200, { errors: [{ message: `This status label doesn't exist: ${val.label}` }] });
+      if (val) item.values[col] = val.label; else delete item.values[col];
+    }
+    mondayState.log.push({ item: item.name, cv });
+    return send(200, { data: { change_multiple_column_values: { id: item.id } } });
+  }
+  if (/settings_str/.test(query)) {
+    if (String((v.id || [])[0]) !== '77') return send(200, { data: { boards: [] } });
+    return send(200, { data: { boards: [{ id: '77', url: 'https://tsg.monday.example/boards/77', columns: mondayState.columns,
+      items_page: { items: mondayState.items.map(it => ({ id: it.id, name: it.name, column_values: mondayState.columns.filter(c => c.id !== 'name').map(c => ({ id: c.id, text: it.values[c.id] || '' })) })) } }] } });
+  }
+  if (/workspaces/.test(query)) {
+    return send(200, { data: { workspaces: [{ id: '5', name: 'Research Department' }], boards: [{ id: '77', name: 'Outreach board', url: 'https://tsg.monday.example/boards/77', board_kind: 'public', type: 'board', workspace: { id: '5' }, groups: [{ id: 'g1', title: 'Market' }] }] } });
+  }
+  send(200, { errors: [{ message: 'the stand-in does not answer this query' }] });
+}
+
 /* ── the server ── */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
@@ -409,7 +474,7 @@ const server = http.createServer((req, res) => {
       }
       if (url.pathname === '/mock/token') {
         // ?email=…&name=…, and for the sign-in checks: &aud= &tid= &iss= &exp= (seconds from now) &wrongKey=1 &alg= &kid=
-        const q = url.searchParams, claims = { preferred_username: q.get('email') || 'dev.user@tsgnational.com', name: q.get('name') || 'Dev User' };
+        const q = url.searchParams, claims = { preferred_username: q.get('email') || 'dev.user@tsgnational.com', name: q.get('name') || nameOf(q.get('email') || 'dev.user@tsgnational.com') };
         for (const k of ['aud', 'tid', 'iss']) if (q.get(k)) claims[k] = q.get(k);
         if (q.get('exp')) claims.exp = Math.floor(Date.now() / 1000) + parseInt(q.get('exp'), 10);
         res.writeHead(200, { 'content-type': 'application/json' });
@@ -418,6 +483,7 @@ const server = http.createServer((req, res) => {
       if (url.pathname.startsWith('/mock/di/')) return mockDocIntel(req, res, body, url);
       if (url.pathname.startsWith('/mock/aoai/')) return mockOpenAI(req, res, body);
       if (url.pathname.startsWith('/mock/pd/')) return mockPipedrive(req, res, body, url);
+      if (url.pathname.startsWith('/mock/monday')) return mockMonday(req, res, body, url);
       if (url.pathname === '/mock/log') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(mockLog)); }
       if (url.pathname === '/mock/tables') {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
@@ -427,7 +493,7 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
       }
-      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh(); res.writeHead(200); return res.end('ok'); }
+      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh(); mondayState = mondayFresh(); delete process.env.MONDAY_API_TOKEN; require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards(); res.writeHead(200); return res.end('ok'); }
 
       if (url.pathname.startsWith('/api/')) {
         const route = routes.find(r => r.re.re.test(url.pathname) && r.methods.includes(req.method));

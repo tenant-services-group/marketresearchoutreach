@@ -805,6 +805,79 @@
   :root[data-theme="dark"] .compose-btn{color:#2A1206;}
   :root[data-theme="dark"] .corner-btn[aria-pressed="true"]{background:#123A53;border-color:var(--line-strong);}
   :root[data-theme="dark"] .skip{background:var(--glass-3);color:var(--text);}
+  /* ---- share with broker ---- */
+  .share-grid{ display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:var(--sp-3); }
+  @media (max-width:860px){ .share-grid{ grid-template-columns:minmax(0,1fr); } }
+  .share-grid .field-item{ margin-bottom:12px; }
+  textarea.share-msg{
+    width:100%; min-height:150px; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:14px; font-family:inherit; line-height:1.5; resize:vertical; background:var(--glass-3); color:var(--text);
+  }
+  textarea.share-msg:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .share-label{ display:block; font-size:12px; font-weight:700; color:var(--primary); margin:0 0 6px; }
+  /* The signature is shown as it arrives in the email: on white, in navy, whatever the theme. */
+  .sig-box{ background:#fff; border:1px solid var(--line-strong); border-radius:var(--r); padding:4px 16px 16px; overflow-x:auto; }
+  .sig-box table{ margin-top:12px !important; }
+  .sig-fields{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; margin:10px 0 4px; }
+  .col-all{ display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--text); cursor:pointer; margin-top:16px; }
+  .col-all input, .col-chip input{ accent-color:var(--orange); }
+  .col-pick{ margin-top:10px; border:1px solid var(--glass-line); border-radius:var(--r); padding:12px 14px; background:var(--inset-bg); max-height:300px; overflow:auto; }
+  .col-group{ font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); margin:10px 0 6px; }
+  .col-group:first-child{ margin-top:0; }
+  .col-chips{ display:flex; flex-wrap:wrap; gap:6px 14px; }
+  .col-chip{ font-size:13px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+  .share-result{ display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--ok-line); background:var(--ok-bg); border-radius:var(--r); font-size:13px; }
+  .share-result.visible{ display:block; }
+  .share-result.warn{ border-color:rgba(244,125,72,.4); background:var(--accent-50); }
+  .share-result code{ font-size:12px; overflow-wrap:anywhere; }
+  .share-pill{ display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); white-space:nowrap; }
+  .share-pill.done{ color:var(--ok-t); border-color:var(--ok-line); background:var(--ok-bg); }
+  .share-pill.wait{ color:var(--accent-text); border-color:rgba(244,125,72,.4); background:var(--accent-50); }
+  h3.share-h{ font-family:var(--display); font-size:.82rem; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); margin:22px 0 10px; }
+
+  /* ---- broker view ---- */
+  body.wide main{ max-width:1560px; min-width:0; }   /* min-width: the table scrolls in its own frame instead of widening the page */
+  body.wide.focus .shell{ max-width:1640px; }
+  .bv-from{ display:flex; gap:var(--sp-3); align-items:flex-start; flex-wrap:wrap; }
+  .bv-from > div{ flex:1; min-width:240px; }
+  .bv-project{ font-family:var(--display); font-size:1.25rem; font-weight:700; color:var(--primary); margin:0 0 2px; }
+  .bv-meta{ font-size:13px; color:var(--text-soft); margin:0; }
+  .bv-message{ white-space:pre-line; font-size:14px; margin:12px 0 0; padding:12px 14px; border-left:3px solid var(--orange); background:var(--inset-bg); border-radius:0 var(--r) var(--r) 0; }
+  .bv-banner{ display:none; margin-top:14px; padding:12px 14px; border-radius:var(--r); border:1px solid var(--ok-line); background:var(--ok-bg); color:var(--ok-t); font-size:13.5px; }
+  .bv-banner.visible{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+  .bv-toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .bv-toolbar .search-wrap{ flex:1; min-width:200px; }
+  .bv-toolbar select{ width:auto; min-width:190px; }
+  .bv-toolbar button.primary{ width:auto; margin:0; }
+  .bv-wrap{ overflow:auto; max-height:74vh; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--bg); }
+  table.bv{ border-collapse:separate; border-spacing:0; width:100%; font-size:13px; }
+  table.bv th{
+    position:sticky; top:0; z-index:3; background:#074A75; color:#fff; text-align:left; padding:10px 12px;
+    font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; border-bottom:3px solid var(--orange);
+  }
+  table.bv td{ padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; white-space:pre-line; overflow-wrap:anywhere; min-width:120px; max-width:300px; background:var(--bg); }
+  table.bv tbody tr:nth-child(even) td{ background:color-mix(in srgb, var(--bg) 94%, var(--primary)); }
+  table.bv th:first-child{ left:0; z-index:4; }
+  table.bv td:first-child{ position:sticky; left:0; z-index:2; min-width:200px; max-width:260px; border-right:1px solid var(--line-strong); }
+  table.bv th.bv-sel, table.bv td.bv-sel{ min-width:176px; max-width:200px; }
+  table.bv td.bv-note{ min-width:230px; }
+  .bv-addr{ font-weight:700; color:var(--primary); }
+  .bv-place{ font-size:12px; color:var(--text-soft); }
+  .bv-none{ color:var(--text-soft); opacity:.6; }
+  select.bv-pick{ width:100%; padding:7px 9px; font-size:13px; font-weight:600; border-radius:var(--r-pill); text-align:center; text-align-last:center; cursor:pointer; }
+  select.bv-pick.set{ border-color:transparent; }
+  select.bv-pick:disabled, textarea.bv-comment:disabled{ opacity:.75; cursor:not-allowed; }
+  textarea.bv-comment{
+    width:100%; min-height:54px; padding:7px 9px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:13px; font-family:inherit; line-height:1.4; resize:vertical; background:var(--glass-3); color:var(--text);
+  }
+  textarea.bv-comment:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .bv-file{ display:block; background:none; border:0; padding:0; margin:0 0 4px; color:var(--accent-text); font:inherit; font-size:13px; text-align:left; cursor:pointer; text-decoration:underline; }
+  .bv-finish{ display:none; margin-top:14px; padding:14px 16px; border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); }
+  .bv-finish.visible{ display:block; }
+  @media (max-width:700px){ table.bv td:first-child, table.bv th:first-child{ position:static; } .bv-wrap{ max-height:none; } }
+  .pd-broker{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); margin-left:8px; white-space:nowrap; }
+  .pd-readonly{ font-size:13.5px; color:var(--text); overflow-wrap:anywhere; white-space:pre-wrap; }
 </style>
 </head>
 <body>
@@ -1249,12 +1322,59 @@
       <span class="search-wrap">
         <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
       </span>
+      <button type="button" class="link-btn" id="propsShareBtn">Share with Broker</button>
       <button type="button" class="link-btn" id="propsReloadBtn">Refresh</button>
       <button type="button" class="link-btn" id="propsCloseBtn">Close</button>
     </div>
     <p class="proj-count" id="propsCount" style="display:none;"></p>
     <div id="propsList"></div>
     <div class="status" id="propsStatus"></div>
+  </div>
+
+  <div class="card" id="shareCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Share with Broker <span id="shareProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">Email what was collected for this project to a TSG broker. They open it here, in the Broker View, instead of on the Monday.com board: they set Affirmatives, Broker Choice and Elimination Reason, add comments, and mark their selections finished. You are told when they have.</p>
+    <div class="share-grid">
+      <div>
+        <div class="field-item">
+          <label for="shareTo">To &mdash; TSG email addresses, separated by commas</label>
+          <input type="text" id="shareTo" placeholder="first.last@tsgnational.com" autocomplete="off">
+        </div>
+        <div class="field-item">
+          <label for="shareSubject">Subject</label>
+          <input type="text" id="shareSubject" maxlength="200">
+        </div>
+        <div class="field-item">
+          <label for="shareMessage">Message</label>
+          <textarea class="share-msg" id="shareMessage" maxlength="4000"></textarea>
+        </div>
+        <div class="field-item" id="shareBoardField" style="display:none;">
+          <label for="shareBoard">Monday.com board (optional)</label>
+          <select id="shareBoard"><option value="">Do not write to a board</option></select>
+          <p class="fields-note" style="margin:6px 0 0;">The broker's three choices are also written to this board, on the item named for each address. The choices offered are the board's own labels.</p>
+        </div>
+      </div>
+      <div>
+        <span class="share-label">Your signature, as it closes the email</span>
+        <div class="sig-box" id="shareSig"></div>
+        <div class="sig-fields">
+          <div class="field-item"><label for="sigTitle">Title</label><input type="text" id="sigTitle" maxlength="120" placeholder="e.g. Market Research Analyst"></div>
+          <div class="field-item"><label for="sigPhone">Phone</label><input type="text" id="sigPhone" maxlength="40" placeholder="(214) 555-0100"></div>
+        </div>
+        <span class="note-save" id="sigSaved">Your name and email come from your sign-in. Title and phone are kept for next time.</span>
+        <label class="col-all"><input type="checkbox" id="shareAll" checked> Include all columns</label>
+        <div class="col-pick" id="shareCols" style="display:none;"></div>
+        <p class="fields-note" id="shareColsNote" style="margin:8px 0 0;"></p>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="primary" id="shareSendBtn" style="width:auto;">Share with Broker</button>
+      <button type="button" class="link-btn" id="shareCloseBtn">Close</button>
+    </div>
+    <div class="status" id="shareStatus"></div>
+    <div class="share-result" id="shareResult"></div>
+    <h3 class="share-h" id="shareListH" style="display:none;">Shared so far</h3>
+    <div id="shareList"></div>
   </div>
 
   <div class="card" id="responseCard">
@@ -1313,6 +1433,44 @@
     </div>
   </div>
 
+</div>
+
+<div class="view" id="viewShare">
+  <div class="card" id="bvIntro">
+    <div class="bv-from">
+      <div>
+        <p class="bv-project" id="bvProject">Broker View</p>
+        <p class="bv-meta" id="bvMeta"></p>
+        <p class="bv-message" id="bvMessage" style="display:none;"></p>
+        <p class="bv-meta" id="bvBoard" style="margin-top:10px;"></p>
+      </div>
+    </div>
+    <div class="bv-banner" id="bvBanner"><span id="bvBannerText"></span><button type="button" class="link-btn" id="bvReopenBtn">Reopen to make changes</button></div>
+    <div class="status" id="bvStatus"></div>
+    <button type="button" class="primary" id="bvSignInBtn" style="width:auto; display:none;">Sign in to open</button>
+  </div>
+
+  <div class="card" id="bvCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Properties</h2>
+    <p class="hint">Set Affirmatives, Broker Choice and Elimination Reason for each property and add a comment where it helps. Each change saves as you make it. When you are done, press Finished Making Selections.</p>
+    <div class="bv-toolbar">
+      <span class="search-wrap"><input type="search" id="bvSearch" placeholder="Search the properties&hellip;" autocomplete="off"></span>
+      <select id="bvFilter" aria-label="Show"></select>
+      <button type="button" class="link-btn" id="bvExcelBtn">Download Excel report</button>
+      <button type="button" class="primary" id="bvFinishBtn">Finished Making Selections</button>
+    </div>
+    <p class="proj-count" id="bvCount"></p>
+    <div class="bv-wrap"><table class="bv" id="bvTable"></table></div>
+    <div class="bv-finish" id="bvFinishPanel">
+      <label class="share-label" for="bvFinishNote" id="bvFinishLabel">A note to go with it (optional)</label>
+      <textarea class="bv-comment" id="bvFinishNote" maxlength="1000"></textarea>
+      <div class="btn-row">
+        <button type="button" class="primary" id="bvFinishGo" style="width:auto;">Confirm</button>
+        <button type="button" class="link-btn" id="bvFinishCancel">Not yet</button>
+      </div>
+    </div>
+    <div class="status" id="bvSaveStatus"></div>
+  </div>
 </div>
 
 </main>
@@ -2998,10 +3156,13 @@ function renderProjects(){
       '<div class="subj">' + (pr.collected
         ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
         : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
-        (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') + '</div>' +
+        (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') +
+        (pr.share ? ' <span class="share-pill ' + (pr.share.state === 'finished' ? 'done' : 'wait') + '">' +
+          (pr.share.state === 'finished' ? 'Broker finished making selections' : 'Shared with a broker') + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '') + '</span>' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
         '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '">Property data</button>' +
+        (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '">Share with Broker</button>' : '') +
         '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '">Delete</button></div>';
     list.appendChild(row);
   });
@@ -3010,6 +3171,13 @@ function renderProjects(){
     btn.addEventListener('click', function(){
       const pr = allProjects.find(p => p.id === this.dataset.id);
       if (pr) openProps(pr.id, pr.name);
+    });
+  });
+
+  list.querySelectorAll('.proj-share').forEach(btn => {
+    btn.addEventListener('click', function(){
+      const pr = allProjects.find(p => p.id === this.dataset.id);
+      if (pr) openShare(pr.id, pr.name);
     });
   });
 
@@ -3041,6 +3209,7 @@ function renderProjects(){
             currentProjectName = '';
           }
           if (propsProject && propsProject.id === id) closeProps();
+          if (shareProject && shareProject.id === id) closeShare();
           loadProjects();
         } catch (err) {
           setStatus('projectsStatus', 'Couldn’t delete that project — ' + err.message, 'error');
@@ -3313,6 +3482,8 @@ function setAccount(account, quiet){
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
+  // A share link opened before signing in.
+  if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid, brokerAt.sid);
 }
 
 document.getElementById('signInBtn').addEventListener('click', async function(){
@@ -4529,7 +4700,8 @@ function fillPropSummary(rec, summary){
     (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') + '</div>' +
     '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
     ((rec.files || []).length ? ' — ' + rec.files.length + ' file' + (rec.files.length === 1 ? '' : 's') : '') +
-    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') + '</span>';
+    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') +
+    (rec.broker && rec.broker.brokerChoice ? '<span class="pd-broker">Broker Choice: ' + escapeHtml(rec.broker.brokerChoice) + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
   const src = rec.source || {};
@@ -4646,6 +4818,26 @@ function buildPropBody(rec, item){
   sw.appendChild(sl);
   sw.appendChild(ss);
   gs.appendChild(sw);
+
+  // What a broker chose in the Broker View. Changed there, shown here.
+  const bk = rec.broker || {};
+  const bkRows = [['Affirmatives', bk.affirmatives], ['Broker Choice', bk.brokerChoice], ['Elimination Reason', bk.eliminationReason], ['Comment', bk.comment]].filter(x => x[1]);
+  if (bkRows.length){
+    const gb = group('Broker\u2019s selections' + (bk.by ? ' \u2014 ' + bk.by + (shortDate(bk.at) ? ', ' + shortDate(bk.at) : '') : ''));
+    bkRows.forEach(x => {
+      const w = document.createElement('div');
+      w.className = 'pd-field' + (x[0] === 'Comment' ? ' wide' : '');
+      const l = document.createElement('label');
+      l.textContent = x[0];
+      const val = document.createElement('div');
+      val.className = 'pd-readonly';
+      val.dataset.broker = x[0];
+      val.textContent = x[1];
+      w.appendChild(l);
+      w.appendChild(val);
+      gb.appendChild(w);
+    });
+  }
 
   const data = rec.data || {};
   const shown = {};
@@ -4936,6 +5128,7 @@ function closeProps(){
 }
 document.getElementById('propsSearch').addEventListener('input', renderProps);
 document.getElementById('propsReloadBtn').addEventListener('click', loadProps);
+document.getElementById('propsShareBtn').addEventListener('click', function(){ if (propsProject) openShare(propsProject.id, propsProject.name); });
 document.getElementById('propsCloseBtn').addEventListener('click', closeProps);
 
 // ================= Restore a previously finalized list =================
@@ -4999,7 +5192,631 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   persistSession();   // the list restore's clearDrafts wiped the blob — re-save it
 })();
 
-// ================= Pages (home / generate / follow-up) =================
+// ================= Share with Broker =================
+// What was collected for a project is emailed to a TSG broker, who reviews it in the Broker View
+// (#/share/<project>/<share>) instead of on the Monday.com board. The email is sent from the
+// signed-in person's own mailbox, with their own sign-in; the API never holds a mail credential.
+let shareProject = null;    // { id, name }: the project whose share form is open
+let shareData = null;       // { shares, columns, properties } of that project
+let myPerson = null;        // the signed-in person's signature details: { email, name, title, phone }
+let brokerView = null;      // what the Broker View shows
+let brokerAt = null;        // { pid, sid } of the Broker View that is open
+
+const shareUrl = (pid, sid) => location.origin + '/#/share/' + pid + '/' + sid;
+const firstNameOf = name => String(name || '').trim().split(/\s+/)[0] || '';
+const nameFromEmail = email => String(email || '').split('@')[0].split(/[._-]+/).filter(Boolean)
+  .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+const longDate = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''; };
+
+async function loadMe(){
+  if (myPerson && myPerson.email === currentUser()) return myPerson;
+  const data = await readApiJson(await apiFetch('/api/me'));
+  if (!data.ok) throw new Error(data.error || 'Your signature could not be loaded.');
+  myPerson = data.me;
+  if (!myPerson.name) myPerson.name = nameFromEmail(myPerson.email);
+  return myPerson;
+}
+
+/* ---- the email: laid out as TSG signs its own, the logo on the left and the details in navy ---- */
+const MAIL_FONT = 'font-family:Segoe UI,Helvetica,Arial,sans-serif;';
+function signatureHtml(p){
+  const line = (html, extra) => '<tr><td style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#074A75;white-space:nowrap;' + (extra || '') + '">' + html + '</td></tr>';
+  const tel = String(p.phone || '').replace(/[^0-9+]/g, '');
+  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:34px 0 0 0"><tr>' +
+    '<td valign="middle" style="padding:0 18px 0 0"><img src="' + location.origin + '/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" height="72" style="display:block;height:72px;width:auto;border:0"></td>' +
+    '<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0">' +
+      (p.name ? line(escapeHtml(p.name), 'font-weight:700;font-size:15px;') : '') +
+      (p.title ? line(escapeHtml(p.title)) : '') +
+      (p.phone ? line('M: <a href="tel:' + escapeHtml(tel) + '" style="color:#074A75;text-decoration:none">' + escapeHtml(p.phone) + '</a>') : '') +
+      (p.email ? line('E: <a href="mailto:' + escapeHtml(p.email) + '" style="color:#074A75;text-decoration:underline">' + escapeHtml(p.email) + '</a>') : '') +
+    '</table></td></tr></table>';
+}
+function mailHtml(o){
+  const para = text => String(text || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean)
+    .map(t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>').join('');
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+    '<body style="margin:0;padding:0;background:#f4f2f0">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f2f0"><tr><td align="center" style="padding:24px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #e4dfda">' +
+    '<tr><td style="background:#074A75;border-bottom:3px solid #F47D48;height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>' +
+    '<tr><td style="padding:32px 28px 28px 28px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
+      '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' + para(o.text) + (o.listHtml || '') +
+      '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0"><tr><td style="background:#F47D48;border-radius:4px">' +
+        '<a href="' + escapeHtml(o.href) + '" style="display:inline-block;padding:13px 26px;' + MAIL_FONT + 'font-size:16px;font-weight:600;color:#1c1005;text-decoration:none">' + escapeHtml(o.button) + '</a>' +
+      '</td></tr></table>' +
+      '<p style="margin:0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
+      signatureHtml(o.from) +
+    '</td></tr>' +
+    '<tr><td style="padding:18px 28px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
+    '</table></td></tr></table></body></html>';
+}
+/** Permission to send as the signed-in person. Microsoft asks once, in its own window; this is called
+    first thing after the click, so that window is not held back as an unasked-for popup. */
+async function mailToken(){
+  const req = { scopes: ['Mail.Send'], account: msalAccount };
+  try { return (await msalApp.acquireTokenSilent(req)).accessToken; }
+  catch (err) { return (await msalApp.acquireTokenPopup(req)).accessToken; }
+}
+/** Send from the signed-in person's own mailbox. `mail` is what mailToken() gave: { token } or { why } it was refused. */
+async function sendMail(to, subject, html, mail){
+  if (!mail || !mail.token) throw new Error((mail && mail.why) || 'permission to send was not given');
+  const token = mail.token;
+  const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: { subject, body: { contentType: 'HTML', content: html }, toRecipients: to.map(address => ({ emailAddress: { address } })) },
+      saveToSentItems: true
+    })
+  });
+  if (!res.ok){
+    let why = 'HTTP ' + res.status;
+    try { why = ((await res.json()).error || {}).message || why; } catch (err) {}
+    throw new Error(why);
+  }
+}
+function signatureText(p){
+  return [p.name, p.title, p.phone ? 'M: ' + p.phone : '', p.email ? 'E: ' + p.email : ''].filter(Boolean).join('\n');
+}
+
+/* ---- the form ---- */
+function renderSignature(){
+  if (!myPerson) return;
+  const p = Object.assign({}, myPerson, { title: document.getElementById('sigTitle').value.trim(), phone: document.getElementById('sigPhone').value.trim() });
+  document.getElementById('shareSig').innerHTML = signatureHtml(p);
+}
+function renderShareCols(){
+  const box = document.getElementById('shareCols');
+  const cols = (shareData && shareData.columns) || [];
+  const groups = [];
+  cols.forEach(c => { let g = groups.find(x => x.name === c.group); if (!g) groups.push(g = { name: c.group, cols: [] }); g.cols.push(c); });
+  box.innerHTML = groups.map(g => '<div class="col-group">' + escapeHtml(g.name) + '</div><div class="col-chips">' +
+    g.cols.map(c => '<label class="col-chip"><input type="checkbox" data-col="' + escapeHtml(c.key) + '" checked> ' + escapeHtml(c.label) + '</label>').join('') + '</div>').join('');
+  updateShareColsNote();
+}
+function updateShareColsNote(){
+  const all = document.getElementById('shareAll').checked;
+  const total = ((shareData && shareData.columns) || []).length;
+  const ticked = document.querySelectorAll('#shareCols input:checked').length;
+  document.getElementById('shareCols').style.display = all ? 'none' : '';
+  document.getElementById('shareColsNote').textContent = all
+    ? 'The broker sees the address and every column that holds something for this project (' + total + ' today), including what is collected later.'
+    : 'The broker sees the address and the ' + ticked + ' of ' + total + ' columns ticked. Their own three choices and comment are always there.';
+}
+function shareStateText(s){
+  if (s.state === 'finished') return 'Finished making selections' + (s.finishedAt ? ' ' + shortDate(s.finishedAt) : '') + (s.finishedByName || s.finishedBy ? ' — ' + (s.finishedByName || s.finishedBy) : '');
+  return 'Waiting on the broker';
+}
+function renderShareList(){
+  const list = document.getElementById('shareList');
+  const shares = (shareData && shareData.shares) || [];
+  document.getElementById('shareListH').style.display = shares.length ? '' : 'none';
+  list.innerHTML = '';
+  shares.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    const url = shareUrl(shareProject.id, s.id);
+    row.innerHTML = '<div class="result-meta">' +
+      '<div class="name">' + escapeHtml(s.to.join(', ')) + '</div>' +
+      '<div class="email">Shared ' + escapeHtml(shortDate(s.createdAt)) + ' by ' + escapeHtml(s.createdByName || s.createdBy) +
+        (s.email === 'sent' ? ' — emailed' : s.email === 'draft' ? ' — sent as a draft from Outlook' : ' — not emailed yet') +
+        (s.boardName ? ' — board: ' + escapeHtml(s.boardName) : '') + '</div>' +
+      '<div class="subj"><span class="share-pill ' + (s.state === 'finished' ? 'done' : 'wait') + '">' + escapeHtml(shareStateText(s)) + '</span>' +
+        (s.finishNote ? ' <span>“' + escapeHtml(s.finishNote) + '”</span>' : '') + '</div></div>' +
+      '<div class="result-actions"><a class="copy-btn" href="' + escapeHtml(url) + '" style="text-decoration:none;text-align:center;">Open Broker View</a>' +
+      '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(url) + '">Copy link</button></div>';
+    list.appendChild(row);
+  });
+}
+async function copyText(text, btn){
+  const was = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (err) { window.prompt('Copy this link:', text); }
+  setTimeout(() => { btn.textContent = was; }, 1800);
+}
+document.getElementById('shareList').addEventListener('click', function(e){
+  const b = e.target.closest('.share-copy');
+  if (b) copyText(b.dataset.url, b);
+});
+
+async function loadShareForm(){
+  if (!shareProject) return;
+  const btn = document.getElementById('shareSendBtn');
+  btn.disabled = true;
+  setStatus('shareStatus', 'Loading…', '');
+  try {
+    if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to share a project.');
+    await loadConfig();
+    const [me, data] = await Promise.all([
+      loadMe(),
+      apiFetch('/api/projects/' + encodeURIComponent(shareProject.id) + '/shares').then(readApiJson)
+    ]);
+    if (!data.ok) throw new Error(data.error || 'This project could not be opened for sharing.');
+    shareData = data;
+    document.getElementById('sigTitle').value = me.title || '';
+    document.getElementById('sigPhone').value = me.phone || '';
+    renderSignature();
+    renderShareCols();
+    renderShareList();
+    // The board the choices are also written to: offered where Monday.com is set up.
+    const field = document.getElementById('shareBoardField');
+    field.style.display = 'none';
+    if (appConfig && appConfig.features && appConfig.features.monday){
+      try {
+        if (!mondayLoaded) await loadMondayLists();
+        document.getElementById('shareBoard').innerHTML = '<option value="">Do not write to a board</option>' +
+          boardsCache.map(b => '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.name) + '</option>').join('');
+        field.style.display = '';
+      } catch (err) { /* sharing works without a board */ }
+    }
+    if (!data.properties){
+      setStatus('shareStatus', 'No properties are on file for this project yet, so there is nothing to share. They are saved when drafts are generated.', 'warn');
+      return;
+    }
+    btn.disabled = false;
+    setStatus('shareStatus', '', '');
+  } catch (err) {
+    setStatus('shareStatus', err.message, 'error');
+  }
+}
+function openShare(id, name){
+  shareProject = { id, name };
+  shareData = null;
+  document.getElementById('shareProjectName').textContent = '— ' + name;
+  document.getElementById('shareTo').value = '';
+  document.getElementById('shareSubject').value = name + ': properties for your review';
+  document.getElementById('shareMessage').value = 'Here is what we have collected for ' + name + '.\n\nPlease review the properties, set your choices and add any comments. When you are done, press Finished Making Selections and I will take it from there.';
+  document.getElementById('shareAll').checked = true;
+  document.getElementById('shareResult').className = 'share-result';
+  document.getElementById('shareList').innerHTML = '';
+  document.getElementById('shareListH').style.display = 'none';
+  const card = document.getElementById('shareCard');
+  card.style.display = 'block';
+  card.scrollIntoView({behavior:'smooth'});
+  loadShareForm();
+}
+function closeShare(){
+  shareProject = null;
+  shareData = null;
+  document.getElementById('shareCard').style.display = 'none';
+}
+document.getElementById('shareCloseBtn').addEventListener('click', closeShare);
+document.getElementById('shareAll').addEventListener('change', updateShareColsNote);
+document.getElementById('shareCols').addEventListener('change', updateShareColsNote);
+['sigTitle', 'sigPhone'].forEach(id => document.getElementById(id).addEventListener('input', renderSignature));
+
+document.getElementById('shareSendBtn').addEventListener('click', async function(){
+  if (!shareProject) return;
+  const btn = this;
+  const result = document.getElementById('shareResult');
+  result.className = 'share-result';
+  const to = document.getElementById('shareTo').value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  if (!to.length){ setStatus('shareStatus', 'Add the broker’s TSG email address.', 'error'); document.getElementById('shareTo').focus(); return; }
+  const all = document.getElementById('shareAll').checked;
+  const columns = all ? 'all' : Array.from(document.querySelectorAll('#shareCols input:checked')).map(i => i.dataset.col);
+  if (!all && !columns.length){ setStatus('shareStatus', 'Tick at least one column, or include all.', 'error'); return; }
+  const subject = document.getElementById('shareSubject').value.trim() || shareProject.name + ': properties for your review';
+  const message = document.getElementById('shareMessage').value.trim();
+  const boardSel = document.getElementById('shareBoard');
+  const boardId = document.getElementById('shareBoardField').style.display === 'none' ? '' : boardSel.value;
+  const boardName = boardId ? boardSel.options[boardSel.selectedIndex].textContent : '';
+
+  btn.disabled = true;
+  setStatus('shareStatus', 'Saving the share…', '');
+  const project = shareProject;
+  try {
+    if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to share a project.');
+    const mail = await mailToken().then(token => ({ token }), err => ({ why: err.message }));
+    // The signature details typed here are kept for next time.
+    const title = document.getElementById('sigTitle').value.trim(), phone = document.getElementById('sigPhone').value.trim();
+    let me = await loadMe();
+    if (title !== (me.title || '') || phone !== (me.phone || '')){
+      const saved = await readApiJson(await apiFetch('/api/me', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, phone }) }));
+      if (saved.ok){ myPerson = Object.assign({}, me, saved.me, { name: saved.me.name || me.name }); me = myPerson; }
+    }
+    const made = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to, subject, message, columns, boardId, boardName })
+    }));
+    if (!made.ok) throw new Error(made.error || 'The share could not be saved.');
+    const share = made.share;
+    const url = shareUrl(project.id, share.id);
+    const greeting = share.to.length === 1 ? 'Hi ' + (firstNameOf(nameFromEmail(share.to[0])) || 'there') + ',' : 'Hello,';
+    const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
+
+    setStatus('shareStatus', 'Sending the email from your mailbox…', '');
+    let emailed = 'sent', why = '';
+    try {
+      await sendMail(share.to, subject, mailHtml({ greeting, text: message, href: url, button: 'Open the Broker View', after, from: me }), mail);
+    } catch (err) {
+      emailed = 'failed'; why = err.message;
+    }
+    apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares/' + share.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: emailed }) })
+      .then(() => { if (shareProject && shareProject.id === project.id) refreshShares(); }).catch(() => {});
+
+    const who = share.to.join(', ');
+    if (emailed === 'sent'){
+      setStatus('shareStatus', '', '');
+      result.className = 'share-result visible';
+      result.innerHTML = '<b>Shared with ' + escapeHtml(who) + '.</b> The email went from your mailbox and is in your Sent Items. The link, should you need it: <code>' + escapeHtml(url) + '</code> ' +
+        '<button type="button" class="copy-btn" id="shareCopyNew">Copy link</button>';
+    } else {
+      // The share itself is saved. Offer the same email as a draft in the person's mail app, and the link.
+      const body = greeting + '\n\n' + message + '\n\nOpen the Broker View:\n' + url + '\n\n' + after + '\n\n' + signatureText(me);
+      const href = 'mailto:' + encodeURIComponent(share.to.join(',')) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      setStatus('shareStatus', '', '');
+      result.className = 'share-result visible warn';
+      result.innerHTML = '<b>The share is saved, but the email could not be sent from your mailbox</b> (' + escapeHtml(why) + '). ' +
+        'Send it as a draft instead, or pass on the link: <code>' + escapeHtml(url) + '</code> ' +
+        '<a class="copy-btn" id="shareDraftLink" href="' + escapeHtml(href) + '" style="text-decoration:none;">Open an email draft</a> ' +
+        '<button type="button" class="copy-btn" id="shareCopyNew">Copy link</button>';
+      document.getElementById('shareDraftLink').addEventListener('click', function(){
+        apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares/' + share.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'draft' }) })
+          .then(() => refreshShares()).catch(() => {});
+      });
+    }
+    document.getElementById('shareCopyNew').addEventListener('click', function(){ copyText(url, this); });
+    document.getElementById('shareTo').value = '';
+    refreshShares();
+    if (projectsLoaded) loadProjects();
+  } catch (err) {
+    setStatus('shareStatus', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+async function refreshShares(){
+  if (!shareProject) return;
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(shareProject.id) + '/shares'));
+    if (data.ok && shareData){ shareData.shares = data.shares; renderShareList(); }
+  } catch (err) { /* the list is refreshed the next time the form is opened */ }
+}
+
+/* ---- the Broker View ---- */
+// Dark text on a light label colour, white on the rest.
+function inkOn(hex){
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? '#1d2f3a' : '#fff';
+}
+function paintPick(sel){
+  const c = brokerView && brokerView.choices.find(x => x.key === sel.dataset.key);
+  const l = c && c.labels.find(x => x.label === sel.value);
+  sel.classList.toggle('set', !!sel.value);
+  sel.style.background = sel.value ? (l ? l.color : '#c4c4c4') : '';
+  sel.style.color = sel.value ? inkOn(l ? l.color : '#c4c4c4') : '';
+}
+function brokerLocked(){ return !!(brokerView && brokerView.share.state === 'finished'); }
+function brokerSearchText(p){
+  return [p.address, p.place, p.broker.comment, p.broker.brokerChoice, p.broker.affirmatives, p.broker.eliminationReason]
+    .concat(Object.keys(p.cells).map(k => p.cells[k])).join(' ').toLowerCase();
+}
+function brokerCounts(){
+  const props = brokerView.properties, count = {};
+  props.forEach(p => { const v = p.broker.brokerChoice || ''; if (v) count[v] = (count[v] || 0) + 1; });
+  const order = (brokerView.choices.find(c => c.key === 'brokerChoice') || { labels: [] }).labels.map(l => l.label);
+  const parts = Object.keys(count).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(k => count[k] + ' ' + k);
+  const todo = props.filter(p => !p.broker.brokerChoice).length;
+  return { parts, todo, total: props.length };
+}
+function renderBrokerCount(shown){
+  const c = brokerCounts();
+  document.getElementById('bvCount').textContent =
+    (shown === c.total ? c.total + ' propert' + (c.total === 1 ? 'y' : 'ies') : 'Showing ' + shown + ' of ' + c.total) +
+    (c.parts.length ? ' — Broker Choice: ' + c.parts.join(', ') : '') +
+    (c.todo ? ' — ' + c.todo + ' still to choose' : ' — every property has a Broker Choice');
+}
+function renderBrokerTable(){
+  const v = brokerView;
+  const q = document.getElementById('bvSearch').value.trim().toLowerCase();
+  const f = document.getElementById('bvFilter').value;
+  const rows = v.properties.filter(p =>
+    (!q || brokerSearchText(p).indexOf(q) !== -1) &&
+    (f === '' || (f === '~todo' ? !p.broker.brokerChoice : p.broker.brokerChoice === f)));
+  const locked = brokerLocked();
+  const table = document.getElementById('bvTable');
+  const head = '<thead><tr><th>Property</th>' + v.choices.map(c => '<th class="bv-sel">' + escapeHtml(c.title) + '</th>').join('') +
+    '<th>Comment</th>' + v.columns.map(c => '<th>' + escapeHtml(c.label) + '</th>').join('') + '</tr></thead>';
+  const cell = (p, c) => {
+    if (c.kind === 'files'){
+      return (p.files || []).length
+        ? p.files.map(file => '<button type="button" class="bv-file" data-pid="' + escapeHtml(p.pid) + '" data-fid="' + escapeHtml(file.id) + '">' + escapeHtml(file.name) + '</button>').join('')
+        : '<span class="bv-none">—</span>';
+    }
+    const val = p.cells[c.key] || '';
+    if (!val) return '<span class="bv-none">—</span>';
+    if (c.kind === 'url' && /^https?:\/\/\S+$/i.test(val)) return '<a href="' + escapeHtml(val) + '" target="_blank" rel="noopener noreferrer">Open the link</a>';
+    return escapeHtml(val);
+  };
+  const body = rows.map(p => '<tr data-pid="' + escapeHtml(p.pid) + '">' +
+    '<td><div class="bv-addr">' + escapeHtml(p.address) + '</div>' + (p.place ? '<div class="bv-place">' + escapeHtml(p.place) + '</div>' : '') +
+      '<span class="note-save" data-ind="' + escapeHtml(p.pid) + '"></span></td>' +
+    v.choices.map(c => {
+      const cur = p.broker[c.key] || '';
+      const labels = c.labels.some(l => l.label === cur) || !cur ? c.labels : c.labels.concat([{ label: cur, color: '#c4c4c4' }]);
+      return '<td class="bv-sel"><select class="bv-pick" data-key="' + c.key + '" aria-label="' + escapeHtml(c.title + ' for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' +
+        '<option value="">—</option>' + labels.map(l => '<option value="' + escapeHtml(l.label) + '"' + (l.label === cur ? ' selected' : '') + '>' + escapeHtml(l.label) + '</option>').join('') +
+        '</select></td>';
+    }).join('') +
+    '<td class="bv-note"><textarea class="bv-comment" data-key="comment" maxlength="2000" aria-label="' + escapeHtml('Comment for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' + escapeHtml(p.broker.comment || '') + '</textarea></td>' +
+    v.columns.map(c => '<td>' + cell(p, c) + '</td>').join('') + '</tr>').join('');
+  table.innerHTML = head + '<tbody>' + (body || '<tr><td colspan="' + (5 + v.columns.length) + '">No property matches.</td></tr>') + '</tbody>';
+  table.querySelectorAll('select.bv-pick').forEach(paintPick);
+  renderBrokerCount(rows.length);
+}
+function renderBrokerView(){
+  const v = brokerView, s = v.share;
+  const by = v.sharedBy || {};
+  document.getElementById('pageSub').textContent = v.project.name;
+  document.title = v.project.name + ' — Broker View — TSG Outreach';
+  document.getElementById('bvProject').textContent = v.project.name;
+  document.getElementById('bvMeta').textContent = 'Shared by ' + (by.name || s.createdBy) + (by.title ? ', ' + by.title : '') + ' on ' + longDate(s.createdAt) +
+    (by.phone ? ' — ' + by.phone : '') + (by.email ? ' — ' + by.email : '');
+  const msg = document.getElementById('bvMessage');
+  msg.style.display = s.message ? '' : 'none';
+  msg.textContent = s.message;
+  const b = v.board, boardEl = document.getElementById('bvBoard');
+  boardEl.textContent = b.state === 'ok' ? 'Your choices are also written to the Monday.com board' + (b.name ? ' “' + b.name + '”' : '') + '. There is no need to open it.'
+    : b.state === 'none' ? ''
+    : 'The Monday.com board for this project could not be reached, so your choices are kept here only.';
+  const locked = brokerLocked();
+  const banner = document.getElementById('bvBanner');
+  banner.className = 'bv-banner' + (locked ? ' visible' : '');
+  document.getElementById('bvBannerText').textContent = locked
+    ? 'Finished making selections — ' + (s.finishedByName || s.finishedBy) + ', ' + longDate(s.finishedAt) + (s.finishNote ? '. “' + s.finishNote + '”' : '.')
+    : '';
+  const bc = v.choices.find(c => c.key === 'brokerChoice') || { labels: [] };
+  const filter = document.getElementById('bvFilter'), keep = filter.value;
+  filter.innerHTML = '<option value="">All properties</option><option value="~todo">No Broker Choice yet</option>' +
+    bc.labels.map(l => '<option value="' + escapeHtml(l.label) + '">Broker Choice: ' + escapeHtml(l.label) + '</option>').join('');
+  filter.value = keep; if (filter.selectedIndex < 0) filter.value = '';
+  document.getElementById('bvFinishBtn').style.display = locked ? 'none' : '';
+  document.getElementById('bvFinishPanel').className = 'bv-finish';
+  document.getElementById('bvCard').style.display = '';
+  renderBrokerTable();
+}
+async function loadBrokerView(pid, sid){
+  brokerAt = { pid, sid };
+  brokerView = null;
+  document.getElementById('bvCard').style.display = 'none';
+  document.getElementById('bvSignInBtn').style.display = 'none';
+  document.getElementById('bvBanner').className = 'bv-banner';
+  document.getElementById('bvProject').textContent = 'Broker View';
+  ['bvMeta', 'bvBoard'].forEach(id => { document.getElementById(id).textContent = ''; });
+  document.getElementById('bvMessage').style.display = 'none';
+  setStatus('bvStatus', 'Loading…', '');
+  setStatus('bvSaveStatus', '', '');
+  try {
+    if (!(await ensureEntra())) throw new Error('Microsoft sign-in is not set up on this site yet.');
+    if (!msalAccount){
+      setStatus('bvStatus', 'These properties were shared with you by a colleague. Sign in with your TSG Microsoft account to open them.', '');
+      document.getElementById('bvSignInBtn').style.display = '';
+      return;
+    }
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(pid) + '/shares/' + encodeURIComponent(sid));
+    const data = await readApiJson(res);
+    if (!brokerAt || brokerAt.pid !== pid || brokerAt.sid !== sid) return;     // another one was opened meanwhile
+    if (!data.ok) throw new Error(data.error || 'This share could not be opened.');
+    brokerView = data;
+    setStatus('bvStatus', '', '');
+    renderBrokerView();
+  } catch (err) {
+    setStatus('bvStatus', err.message, 'error');
+  }
+}
+function openBrokerFromHash(){
+  const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
+  if (parts[0] !== 'share') return;
+  if (!parts[1] || !parts[2]){ setStatus('bvStatus', 'This link is incomplete. Open the link from the email again.', 'error'); document.getElementById('bvCard').style.display = 'none'; return; }
+  if (brokerView && brokerAt && brokerAt.pid === parts[1] && brokerAt.sid === parts[2]) return;
+  loadBrokerView(parts[1], parts[2]);
+}
+// Signing in (here or at the top of the page) opens the share: see setAccount.
+document.getElementById('bvSignInBtn').addEventListener('click', async function(){
+  if (!(await ensureSignedIn())) setStatus('bvStatus', 'The sign-in did not complete. Try again.', 'error');
+});
+document.getElementById('bvSearch').addEventListener('input', () => { if (brokerView) renderBrokerTable(); });
+document.getElementById('bvFilter').addEventListener('change', () => { if (brokerView) renderBrokerTable(); });
+
+// Each change saves on its own. A row says when it is saved, and when the board did not take it.
+const brokerTimers = {};
+function brokerInd(pid, text, cls){
+  const el = document.querySelector('#bvTable [data-ind="' + pid + '"]');
+  if (el){ el.textContent = text; el.className = 'note-save' + (cls ? ' ' + cls : ''); el.style.display = text ? 'block' : ''; }
+}
+async function saveBroker(pid, change){
+  const v = brokerView;
+  const p = v && v.properties.find(x => x.pid === pid);
+  if (!p) return;
+  brokerInd(pid, 'Saving…', '');
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(brokerAt.pid) + '/shares/' + encodeURIComponent(brokerAt.sid) + '/properties/' + encodeURIComponent(pid), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change)
+    }));
+    if (!data.ok) throw new Error(data.error || 'That could not be saved.');
+    p.broker = data.broker;
+    const m = data.monday || {};
+    if (['failed', 'no-item', 'no-column', 'partly'].includes(m.state)){
+      brokerInd(pid, 'Saved here. Monday.com was not updated: ' + (m.detail || 'the board did not take it') , 'warn');
+    } else {
+      brokerInd(pid, 'Saved ✓', 'ok');
+    }
+    if (brokerView === v) renderBrokerCount(document.querySelectorAll('#bvTable tbody tr[data-pid]').length);
+  } catch (err) {
+    brokerInd(pid, err.message, 'error');
+  }
+}
+document.getElementById('bvTable').addEventListener('change', function(e){
+  const sel = e.target.closest('select.bv-pick');
+  if (!sel) return;
+  paintPick(sel);
+  const change = {}; change[sel.dataset.key] = sel.value;
+  saveBroker(sel.closest('tr').dataset.pid, change);
+});
+function flushBrokerComment(ta){
+  const pid = ta.closest('tr').dataset.pid;
+  clearTimeout(brokerTimers[pid]);
+  delete brokerTimers[pid];
+  const p = brokerView && brokerView.properties.find(x => x.pid === pid);
+  if (p && ta.value.trim() !== (p.broker.comment || '')) saveBroker(pid, { comment: ta.value });
+}
+document.getElementById('bvTable').addEventListener('input', function(e){
+  const ta = e.target.closest('textarea.bv-comment');
+  if (!ta) return;
+  const pid = ta.closest('tr').dataset.pid;
+  clearTimeout(brokerTimers[pid]);
+  brokerTimers[pid] = setTimeout(() => flushBrokerComment(ta), 800);
+});
+document.getElementById('bvTable').addEventListener('focusout', function(e){
+  const ta = e.target.closest('textarea.bv-comment');
+  if (ta && brokerTimers[ta.closest('tr').dataset.pid]) flushBrokerComment(ta);
+});
+document.getElementById('bvTable').addEventListener('click', async function(e){
+  const b = e.target.closest('.bv-file');
+  if (!b || !brokerView) return;
+  const p = brokerView.properties.find(x => x.pid === b.dataset.pid);
+  const file = p && (p.files || []).find(x => x.id === b.dataset.fid);
+  if (!file) return;
+  try { await downloadFile(brokerAt.pid, p.pid, file); }
+  catch (err) { setStatus('bvSaveStatus', err.message, 'error'); }
+});
+
+document.getElementById('bvExcelBtn').addEventListener('click', async function(){
+  if (!brokerView) return;
+  const btn = this;
+  btn.disabled = true;
+  setStatus('bvSaveStatus', 'Preparing the report…', '');
+  try {
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(brokerAt.pid) + '/shares/' + encodeURIComponent(brokerAt.sid) + '/report');
+    if (!res.ok){
+      let msg = 'The report could not be made (HTTP ' + res.status + ').';
+      try { msg = (await res.json()).error || msg; } catch (err) {}
+      throw new Error(msg);
+    }
+    const named = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') || '');
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = named ? named[1] : 'Broker selections.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setStatus('bvSaveStatus', '', '');
+  } catch (err) {
+    setStatus('bvSaveStatus', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Finished Making Selections: asks once more, marks the share, and tells whoever shared it.
+document.getElementById('bvFinishBtn').addEventListener('click', function(){
+  if (!brokerView) return;
+  const by = brokerView.sharedBy || {};
+  const c = brokerCounts();
+  document.getElementById('bvFinishLabel').textContent =
+    (c.todo ? c.todo + ' propert' + (c.todo === 1 ? 'y has' : 'ies have') + ' no Broker Choice yet. ' : '') +
+    'A note for ' + (firstNameOf(by.name) || brokerView.share.createdBy) + ' to go with it (optional)';
+  document.getElementById('bvFinishGo').textContent = 'Confirm and notify ' + (firstNameOf(by.name) || brokerView.share.createdBy);
+  const panel = document.getElementById('bvFinishPanel');
+  panel.className = 'bv-finish visible';
+  panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+  document.getElementById('bvFinishNote').focus({preventScroll:true});
+});
+document.getElementById('bvFinishCancel').addEventListener('click', function(){
+  document.getElementById('bvFinishPanel').className = 'bv-finish';
+});
+async function setShareState(state, note){
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(brokerAt.pid) + '/shares/' + encodeURIComponent(brokerAt.sid), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state, note })
+  }));
+  if (!data.ok) throw new Error(data.error || 'That could not be saved.');
+  brokerView.share = data.share;
+  return data;
+}
+document.getElementById('bvFinishGo').addEventListener('click', async function(){
+  if (!brokerView) return;
+  const btn = this;
+  btn.disabled = true;
+  // A comment still being typed is saved first.
+  document.querySelectorAll('#bvTable textarea.bv-comment').forEach(ta => { if (brokerTimers[ta.closest('tr').dataset.pid]) flushBrokerComment(ta); });
+  setStatus('bvSaveStatus', 'Marking your selections finished…', '');
+  try {
+    const mine = brokerView.share.createdBy === currentUser();
+    const mail = mine ? null : await mailToken().then(token => ({ token }), err => ({ why: err.message }));
+    const note = document.getElementById('bvFinishNote').value.trim();
+    const data = await setShareState('finished', note);
+    const v = brokerView, s = v.share, by = v.sharedBy || {};
+    renderBrokerView();
+    const toName = firstNameOf(by.name) || s.createdBy;
+    if (mine){
+      setStatus('bvSaveStatus', 'Marked finished.', 'ok');
+      return;
+    }
+    // The notice goes from the broker's own mailbox, signed by them.
+    let me = { email: currentUser(), name: nameFromEmail(currentUser()) };
+    try { me = await loadMe(); } catch (err) { /* signed with the name and email alone */ }
+    const sum = data.summary || { properties: v.properties.length, brokerChoice: {}, comments: 0 };
+    const counts = Object.keys(sum.brokerChoice).map(k => sum.brokerChoice[k] + ' ' + k).join(', ');
+    const items = [sum.properties + ' propert' + (sum.properties === 1 ? 'y' : 'ies') + ' reviewed']
+      .concat(counts ? ['Broker Choice: ' + counts] : [])
+      .concat(sum.comments ? [sum.comments + ' with a comment'] : []);
+    const listHtml = '<ul style="margin:0 0 14px 0;padding:0 0 0 20px">' + items.map(t => '<li style="margin:0 0 4px 0">' + escapeHtml(t) + '</li>').join('') + '</ul>';
+    try {
+      await sendMail([s.createdBy], firstNameOf(me.name) + ' finished making selections: ' + v.project.name, mailHtml({
+        greeting: 'Hi ' + toName + ',',
+        text: 'I have finished making selections for ' + v.project.name + '.' + (note ? '\n\n' + note : ''),
+        listHtml, href: shareUrl(brokerAt.pid, brokerAt.sid), button: 'Open the selections',
+        after: 'The Excel report can be downloaded from the same page.', from: me
+      }), mail);
+      setStatus('bvSaveStatus', 'Marked finished. ' + toName + ' has been emailed from your mailbox.', 'ok');
+    } catch (err) {
+      setStatus('bvSaveStatus', 'Marked finished. The email to ' + toName + ' could not be sent from your mailbox (' + err.message + '); they will see it under Project Follow-up.', 'warn');
+    }
+  } catch (err) {
+    setStatus('bvSaveStatus', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById('bvReopenBtn').addEventListener('click', async function(){
+  if (!brokerView) return;
+  this.disabled = true;
+  try {
+    await setShareState('open');
+    renderBrokerView();
+    setStatus('bvSaveStatus', 'Reopened. Press Finished Making Selections again when you are done.', '');
+  } catch (err) {
+    setStatus('bvSaveStatus', err.message, 'error');
+  } finally {
+    this.disabled = false;
+  }
+});
+
+// ================= Pages (home / generate / follow-up / broker view) =================
 // Everything lives in this one file, so the two tools are separate hash routes
 // over the same document: #/generate and #/followup, with the card menu at #/.
 const PAGES = {
@@ -5020,11 +5837,17 @@ const PAGES = {
     title: 'Project Follow-up',
     sub: 'Open a saved project, pull the replies from your mailbox, and push the details to Monday.com.',
     doc: 'Project Follow-up — TSG Outreach'
+  },
+  share: {
+    view: 'viewShare',
+    title: 'Broker View',
+    sub: 'Review the properties a colleague shared with you, make your selections, and mark them finished.',
+    doc: 'Broker View — TSG Outreach'
   }
 };
 
 function showPage(){
-  const key = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+  const key = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/')[0];
   const name = PAGES[key] ? key : 'home';
   const page = PAGES[name];
   Object.keys(PAGES).forEach(k => {
@@ -5041,6 +5864,8 @@ function showPage(){
   document.getElementById('signInBtn').style.display = name === 'home' ? 'none' : '';
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
+  document.body.classList.toggle('wide', name === 'share');      // the Broker View is a wide table
+  if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
   // Saved projects load themselves the first time the follow-up page is opened.
   if (name === 'followup' && !projectsLoaded) loadProjects();
   window.scrollTo(0, 0);

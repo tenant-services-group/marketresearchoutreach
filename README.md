@@ -10,7 +10,8 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 |---|---|---|
 | `/` | **Home** | Card menu for the two tools |
 | `/#/generate` | **Generate Emails** | Steps 1–5 (contact list → review → template → subject → generate) and the draft list |
-| `/#/followup` | **Project Follow-up** | Saved projects, each project's property data, and the response report (check replies, process them, update Monday.com) |
+| `/#/followup` | **Project Follow-up** | Saved projects, each project's property data, Share with Broker, and the response report (check replies, process them, update Monday.com) |
+| `/#/share/<project>/<share>` | **Broker View** | What a colleague shared with a broker: the properties, the broker's three choices and comment, the Excel report, Finished Making Selections. Reached from the link in the share email; not in the menu. See *Share with Broker* below |
 | `/tutorial.html` | **Tutorial** | An interactive practice copy of one whole outreach, opened from **Tutorial** in the menu. See *Tutorial* below |
 | `/guide.html` | **Written guide** | The screenshot how-to (linked from the Tutorial) |
 
@@ -20,7 +21,7 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 
 `src/tutorial.html` is a simulation, one file with its script inline. It uses invented sample data and **calls nothing**: no sign-in, no API route, no mailbox, no board. The only things it stores are the theme and sidebar preferences the tool already keeps. It carries the tool's menu, so it reads as a page of the tool.
 
-Eight chapters, each with a few things to try and a short "How it works". A chapter has its own link (`/tutorial.html#read`), and "Start this chapter again" puts its sample back.
+Nine chapters, each with a few things to try and a short "How it works". A chapter has its own link (`/tutorial.html#read`), and "Start this chapter again" puts its sample back.
 
 | # | Chapter (`#id`) | What it shows |
 |---|---|---|
@@ -30,10 +31,11 @@ Eight chapters, each with a few things to try and a short "How it works". A chap
 | 4 | Check for replies (`replies`) | Saved projects, Check for replies, notes, Mark completed, and what Collect from my mailbox does |
 | 5 | Read a reply (`read`) | Read with AI on a reply about three buildings: a card per property, the words behind every value, a hand-corrected value left unticked, a value not assigned to a property |
 | 6 | Records & Monday (`update`) | The property record before and after the reply, then Process replies & update Monday on the board |
-| 7 | Connections (`connections`) | What goes out to and comes in from Outlook, the mailbox, Monday.com, Pipedrive (read only), the reader, Claude, TSG storage and the Market Survey tool |
-| 8 | What is read (`fields`) | Per source (standard PDF, any report with AI, Excel list, Pipedrive contacts, reply email, attached flyer): the fields and the rules |
+| 7 | Share with a broker (`share`) | The Share with Broker form with its signature and column choice, the Broker View with the three choices and a comment, the choices landing on the (simulated) Monday.com board, and Finished Making Selections |
+| 8 | Connections (`connections`) | What goes out to and comes in from Outlook, the mailbox (replies in, the two share emails out), Monday.com, Pipedrive (read only), the reader, Claude, TSG storage and the Market Survey tool |
+| 9 | What is read (`fields`) | Per source (standard PDF, any report with AI, Excel list, Pipedrive contacts, reply email, attached flyer): the fields and the rules |
 
-**Keep it true.** The Tutorial describes behaviour that lives in `index.html` and `api/`. When that behaviour changes (a column written to Monday, a rule of the reader, a status message), change the chapter that shows it in the same commit. The field list in chapter 8 (`FIELD_CATS`) mirrors `api/src/shared/fields.js`, and the browser checks fail when the two differ.
+**Keep it true.** The Tutorial describes behaviour that lives in `index.html` and `api/`. When that behaviour changes (a column written to Monday, a rule of the reader, a status message), change the chapter that shows it in the same commit. The field list in chapter 9 (`FIELD_CATS`) mirrors `api/src/shared/fields.js`, and the browser checks fail when the two differ.
 
 ## Workflow (Generate Emails)
 
@@ -57,6 +59,7 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 - **Generating with a project name** saves the send (contact emails, subject lines) and one record per property to TSG's Azure Table Storage. These records are the team's: any signed-in TSG user can read and correct them.
 - **Connect to Pipedrive** reads the signed-in person's own contacts through their own approval; nobody reads Pipedrive through someone else's. The contacts go to that person's browser and are not stored by the API. What is stored is the connection itself (Pipedrive's tokens), encrypted, per person, until they click Disconnect.
 - Mailbox access stays with the signed-in person: replies are read in their browser with their own Microsoft sign-in.
+- **Share with Broker** sends its two emails (the share, and the notice that a broker has finished) from the signed-in person's own mailbox, in their browser, with their own Microsoft sign-in. The API never sends mail and holds no mail credential. A share stores who it went to, the subject, the message and the columns chosen; the broker's choices and comments are kept on the property records. Only TSG addresses can be shared with, and the Broker View needs the TSG sign-in.
 - **Files kept with a property** (a broker's flyer from a reply, or a file attached by hand) are stored in a private container of TSG's own storage account. They are handed out only through this tool's API, to signed-in TSG users, and always as a download.
 - **Collect from my mailbox** searches the signed-in person's mailbox in their browser. Saving keeps the sender's address and name and the subject of each ticked email with the project; the emails themselves are not stored.
 - The finalized list (with the details kept on each row) also lives in that browser's local storage until "Start over" or "Reset all".
@@ -103,6 +106,7 @@ Generating with a project name also saves one record per property (rows without 
 | `meta` | per value changed after the import: `{ src: 'edit' \| 'reply', by, at }`; a value from a reply also carries `from` (the sender) and `date` |
 | `source` | `{ kind, file, page, by, at }` — kind is `layout`, `ai-document`, `ai-sheet`, `costar-sheet`, `excel`, `manual` or `reply` (a property added from a broker's reply) |
 | `status` | `affirmative`, `possible`, `non-affirmative` or empty — suggested when a reply is read and confirmed by the person, or set by hand in Property data |
+| `broker` | what a broker chose in the Broker View: `{ affirmatives, brokerChoice, eliminationReason, comment, by, at }`. Kept when the list is sent again, and a property carrying one is not removed |
 | `files` | what is kept with the property: `[{ id, name, type, size, hash, src: 'reply' \| 'upload', by, at, from?, date? }]`. The bytes are fetched by id (see Files below) |
 
 Records are handed out with `values` as well: `data` plus `name`, `address` (in full), `brokerco`, `brokername`, `brokeremail` written from the row — so a reader that knows the Market Survey field keys needs nothing else. **This layout is the contract for the Market Survey tool to read from; add to it, do not rename what is there.**
@@ -186,6 +190,24 @@ Schema columns are matched by title first (aliases included), then by column typ
 
 Board *sharing* is a visibility setting and is unrelated to any of this — making a board shareable does not grant edit rights. What the `MONDAY_API_TOKEN` user does still need is permission to **add and update items** on the target board; without it, individual rows fail even though no structural change is attempted.
 
+## Share with Broker
+
+Project Follow-up → a saved project → **Share with Broker** (also in the Property data toolbar). What was collected for the project is emailed to a TSG broker, who reviews it in the **Broker View** on this site instead of on the Monday.com board.
+
+**The form.** To (TSG addresses only: the domains in `ALLOWED_EMAIL_DOMAINS` when that is set, otherwise the sender's own domain; up to 20), a subject, a message typed in the page, and the columns to include. **Include all columns** shares every column that holds something for the project, including what is collected later; unticking it lists the columns by category to tick one by one. The address is always shown. Where `MONDAY_API_TOKEN` is set, the share can also name a Monday.com board (see below).
+
+**The email** is sent by the page from the signed-in person's **own mailbox** (Microsoft Graph `sendMail`, delegated `Mail.Send`, with their own sign-in) and is kept in their Sent Items. The API holds no mail credential. It carries the message, an **Open the Broker View** button, and the sender's signature laid out as in the Lease Tracker's emails: the TSG logo on the left; name, title, `M:` phone and `E:` email in navy on the right; "Built for the Tenant." at the foot. Name and email come from the sign-in. Title and phone are typed once in the form and kept per person (`OutreachPeople`). If the mailbox refuses to send (for instance before `Mail.Send` is granted), the share is still saved and the page offers the same email as a draft in the person's mail app, and the link to copy.
+
+**The Broker View** (`/#/share/<project>/<share>`) needs the TSG Microsoft sign-in, like everything else. Any signed-in TSG user can open a share, as with the property records. It shows who shared the project and their message, then one row a property: the address, **Affirmatives**, **Broker Choice**, **Elimination Reason**, a **Comment**, and the shared columns (links open, kept files download). Each change saves as it is made, onto the property record (`broker`), with who and when. Search and a Broker Choice filter narrow the list, and a count says how many are still to choose.
+
+**Monday.com.** When the share names a board, the three choices are also written to the item **named for the address**, in the status columns titled Affirmatives, Broker Choice and Elimination Reason, so the board stays current without the broker opening it. The choices offered are then that board's own labels, in its order and colours, and a value already on the board is shown until a broker chooses otherwise. Without a board the labels are those of the "Market Research Emails Board Template". The board's structure is never changed: a missing column or a property with no item is skipped, and the row says "Saved here. Monday.com was not updated", with the reason. Comments stay in Outreach (the record, the Broker View and the report); they are not written to the board. Property data shows a broker's choices and comment on each property.
+
+**Finished Making Selections** asks once more (saying how many properties have no Broker Choice yet, with room for a note), marks the share finished and locks the choices. Whoever shared the project is then emailed from the broker's own mailbox with the counts, the note and a link back, and Saved projects shows "Broker finished making selections" on the project. **Reopen to make changes** unlocks a finished share.
+
+**Download Excel report**, in the Broker View, returns a formatted workbook built by the API (`api/src/shared/xlsxwrite.js`, no library): the project as the title top-left and the TSG logo top-right, the counts and who shared and finished, a navy header row with an orange rule, banded rows, the three choices in their label colours, links kept as links, frozen header and address column, a filter on every column, and a landscape print layout with "Built for the Tenant." in the footer.
+
+API: `GET`/`PUT /api/me` (the signature's title and phone); `GET`/`POST /api/projects/{id}/shares`; `GET`/`PATCH /api/projects/{id}/shares/{sid}` (`{ email }` records how the email went, `{ state: 'finished' | 'open', note }` finishes or reopens); `PATCH /api/projects/{id}/shares/{sid}/properties/{pid}` (a choice or the comment; `409` once finished); `GET /api/projects/{id}/shares/{sid}/report` (the workbook). Shares are stored in `OutreachShares` (PartitionKey = project id) and are removed with their project.
+
 ## Monday.com sync
 
 The **Sync to Monday.com** button in the review step pushes the extracted properties (as edited) to a board — either a brand-new board in a chosen workspace or an existing board. Columns created/matched by title: Property Name, Leasing Company, Contact, Email, City, State, Zip, Status (set to "Sent"), Date Sent (today). Item name = property address. A link to the board appears when the sync finishes.
@@ -215,6 +237,10 @@ api/
   src/functions/pipedrive.js     Connect to Pipedrive: status, connect, people, disconnect
   src/shared/pipedrive.js        the approval exchange, the stored tokens, reading the people a person owns
   src/functions/respond.js       response report, /api/config
+  src/functions/shares.js        Share with Broker: the signature, shares, the Broker View, the Excel report
+  src/shared/shares.js           a share: who it goes to, which columns, where it stands; the signature details
+  src/shared/xlsxwrite.js        the workbook writer behind the Broker View's Excel report
+  src/assets/tsg-logo-color.png  the logo placed in that report
   src/shared/auth.js             sign-in check (ID token)
   src/shared/records.js          property records: shape, merge on re-send, corrections
   src/shared/fields.js           the field list (Market Survey keys)
@@ -233,7 +259,7 @@ README.md
 bash tests/run.sh
 ```
 
-Starts two local copies of the tool (one with the reader and Pipedrive set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI, Pipedrive and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. The browser checks also walk the Tutorial from the menu through all eight chapters, and check that it calls nothing and that its field list is the API's own. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
+Starts two local copies of the tool (one with the reader and Pipedrive set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Microsoft Graph, Document Intelligence, Azure OpenAI, Pipedrive, Monday.com (for the Broker View) and Table Storage are stood in for by `tests/dev-server.js` and the browser checks. `ONLY=tutorial,shareWithBroker node tests/e2e-test.js` runs only the browser suites named, with the local copies started by `bash tests/start.sh`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. The browser checks also walk the Tutorial from the menu through all nine chapters, and check that it calls nothing and that its field list is the API's own. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
 
 ## Deploy to Azure Static Web Apps
 
@@ -255,9 +281,10 @@ Starts two local copies of the tool (one with the reader and Pipedrive set up, o
    3. Access scopes: **Contacts: read only**. Nothing else.
    4. Save, then copy the **Client ID** and **Client secret** into the Static Web App's Environment variables as `PIPEDRIVE_CLIENT_ID` and `PIPEDRIVE_CLIENT_SECRET` → Apply. The secret goes nowhere else: not in the repository, not in a pull request.
    Each broker then clicks Connect to Pipedrive once. Changing the secret later disconnects everyone (they connect again). Until both values are set, the option says Pipedrive is not set up.
-7. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
+7. **Share with Broker** (the email). In the Entra app registration used for sign-in (`ENTRA_CLIENT_ID`): API permissions → Add a permission → Microsoft Graph → **Delegated** → `Mail.Send` → Add, then **Grant admin consent** so nobody is asked individually. It is a delegated permission: each person can only send as themselves, from their own mailbox, and no secret is added anywhere. Until it is granted, a share is still saved and the page offers the email as a draft and the link to copy.
+8. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
 
-The `OutreachProjects`, `OutreachProperties`, `OutreachUsage` and `OutreachPipedrive` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
+The `OutreachProjects`, `OutreachProperties`, `OutreachShares`, `OutreachPeople`, `OutreachUsage` and `OutreachPipedrive` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
 
 ## External resources (reflected in the CSP)
 
