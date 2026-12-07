@@ -1,0 +1,271 @@
+'use strict';
+/**
+ * Share with Broker: a project's collected information, reviewed by TSG brokers in the Broker View.
+ * Every route needs a signed-in TSG user (shared/auth.js).
+ *
+ *   GET   /api/me                                → { ok, me: { email, name, title, phone } }   the signature details
+ *   PUT   /api/me                                body: { title?, phone?, name? } → the same
+ *
+ *   GET   /api/projects/{id}/shares              → { ok, shares: [share], columns: [{ key, label, group }] }
+ *                                                  the shares of a project, and the columns that hold something
+ *   POST  /api/projects/{id}/shares              body: { to: [email], subject, message, columns: [key] | 'all', boardId?, boardName? }
+ *                                                → { ok, share }     recipients must be TSG addresses
+ *   GET   /api/projects/{id}/shares/{sid}        → what the Broker View shows: { ok, project, share, sharedBy,
+ *                                                  columns, choices, board, properties }
+ *   PATCH /api/projects/{id}/shares/{sid}        body: { email: 'sent' | 'draft' | 'failed' }  how the email went, or
+ *                                                      { state: 'finished' | 'open', note? }   Finished Making Selections
+ *                                                → { ok, share, summary }
+ *   PATCH /api/projects/{id}/shares/{sid}/properties/{pid}
+ *                                                body: any of { affirmatives, brokerChoice, eliminationReason, comment }
+ *                                                → { ok, broker, monday: { state, detail? } }
+ *   GET   /api/projects/{id}/shares/{sid}/report → the Excel report (.xlsx)
+ *
+ * The email itself is sent by the page, from the signed-in person's own mailbox (Microsoft Graph,
+ * with their own sign-in), so nothing here holds a mail credential.
+ *
+ * A broker's choices are kept on the property record. When the share names a Monday.com board,
+ * Affirmatives, Broker Choice and Elimination Reason are also written to the item of the same
+ * address, in the columns of those names; a column or an item the board does not have is skipped
+ * and said so. The labels offered are the board's own; without a board, the template board's.
+ */
+const fs = require('fs');
+const path = require('path');
+const { app } = require('@azure/functions');
+const shares = require('../shared/shares');
+const records = require('../shared/records');
+const mondayClient = require('../shared/monday-client');
+const xlsxwrite = require('../shared/xlsxwrite');
+const { getClient, PARTITION } = require('../shared/store');
+const { requireUser } = require('../shared/auth');
+const { HttpError, json, handle, readJson } = require('../shared/http');
+const { projectOf } = require('../shared/project');
+
+const CHOICE_KEYS = records.BROKER_KEYS;
+const itemKey = s => String(s || '').trim().toLowerCase();
+
+/* ── the board, asked at most once a minute per board ─────────────────────── */
+const boardCache = new Map();
+async function boardOf(share) {
+  if (!share.boardId) return { state: 'none' };
+  if (!mondayClient.isConfigured()) return { state: 'not-set-up' };
+  const hit = boardCache.get(share.boardId);
+  if (hit && Date.now() - hit.at < 60000) return hit.board;
+  try {
+    const data = await mondayClient.boardChoices(share.boardId);
+    const board = { state: 'ok', url: data.boardUrl, columns: data.columns, items: new Map(data.items.map(it => [itemKey(it.name), it])) };
+    boardCache.set(share.boardId, { at: Date.now(), board });
+    if (boardCache.size > 50) boardCache.delete(boardCache.keys().next().value);
+    return board;
+  } catch (err) {
+    return { state: 'unreachable', detail: String(err && err.message).slice(0, 300) };
+  }
+}
+
+/** The three choices and their labels: the board's own where it has the column, the template's otherwise. */
+function choicesFor(board) {
+  return mondayClient.defaultChoices().map(c => {
+    const col = board.state === 'ok' && board.columns[c.key];
+    return col && col.labels.length ? { key: c.key, title: c.title, labels: col.labels, onBoard: true } : Object.assign(c, { onBoard: false });
+  });
+}
+
+/** What a property shows as chosen: what a broker saved here, else what the board holds. */
+function effective(rec, board) {
+  const out = Object.assign({}, rec.broker);
+  const item = board.state === 'ok' ? board.items.get(itemKey(rec.row.address)) : null;
+  if (item) for (const k of CHOICE_KEYS) if (!out[k] && item.values[k]) out[k] = item.values[k];
+  return out;
+}
+
+function summaryOf(props) {
+  const count = {};
+  props.forEach(p => { const v = p.broker.brokerChoice || ''; if (v) count[v] = (count[v] || 0) + 1; });
+  return { properties: props.length, brokerChoice: count, comments: props.filter(p => p.broker.comment).length };
+}
+
+async function viewOf(project, share) {
+  const recs = await records.list(project.id);
+  const board = await boardOf(share);
+  const columns = shares.columnsFor(share, recs);
+  const properties = recs.map(rec => {
+    const cells = {};
+    for (const c of columns) { const v = c.kind === 'files' ? '' : shares.cellOf(rec, c); if (v) cells[c.key] = v; }
+    const p = { pid: rec.pid, address: rec.row.address || rec.row.propertyName, place: [rec.row.city, [rec.row.state, rec.row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), cells, broker: effective(rec, board) };
+    if (columns.some(c => c.kind === 'files')) p.files = (rec.files || []).map(f => ({ id: f.id, name: f.name, size: f.size, type: f.type }));
+    return p;
+  });
+  return {
+    columns: columns.map(c => ({ key: c.key, label: c.label, kind: c.kind })),
+    choices: choicesFor(board),
+    board: { state: board.state, url: board.url || '', name: share.boardName, detail: board.detail },
+    properties,
+  };
+}
+
+/** Keep on the project what the Saved projects list says about its shares. */
+async function markProject(projectId, share) {
+  try {
+    await getClient().updateEntity({ partitionKey: PARTITION, rowKey: projectId, shareState: share.state, shareAt: share.finishedAt || share.createdAt, shareBy: share.finishedByName || share.finishedBy || '' }, 'Merge');
+  } catch (err) { /* the share itself is saved; the list only loses its marker */ }
+}
+
+app.http('me', {
+  route: 'me',
+  methods: ['GET', 'PUT'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    const user = await requireUser(request);
+    if (request.method === 'GET') return json(200, { ok: true, me: await shares.person(user) });
+    return json(200, { ok: true, me: await shares.savePerson(user, await readJson(request, 16 * 1024)) });
+  }),
+});
+
+app.http('projectShares', {
+  route: 'projects/{id}/shares',
+  methods: ['GET', 'POST'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    const user = await requireUser(request);
+    const project = await projectOf(request.params.id);
+    if (request.method === 'GET') {
+      const recs = await records.list(project.id);
+      return json(200, { ok: true, project, shares: await shares.list(project.id), columns: shares.columnsWithData(recs), properties: recs.length });
+    }
+    const body = await readJson(request, 64 * 1024);
+    if (!(await records.count(project.id))) throw new HttpError(400, 'This project has no properties on file to share.');
+    const share = await shares.create(project.id, body, user);
+    await markProject(project.id, share);
+    return json(200, { ok: true, share });
+  }),
+});
+
+app.http('projectShare', {
+  route: 'projects/{id}/shares/{sid}',
+  methods: ['GET', 'PATCH'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    const user = await requireUser(request);
+    const project = await projectOf(request.params.id);
+    let share = await shares.get(project.id, request.params.sid);
+    if (request.method === 'GET') {
+      const view = await viewOf(project, share);
+      return json(200, Object.assign({ ok: true, project, share, sharedBy: await shares.personByEmail(share.createdBy, share.createdByName), summary: summaryOf(view.properties) }, view));
+    }
+    const body = await readJson(request, 16 * 1024);
+    const before = share.state;
+    share = await shares.update(project.id, share.id, body, user);
+    if (share.state !== before) await markProject(project.id, share);
+    const out = { ok: true, share };
+    if (share.state !== before) out.summary = summaryOf((await viewOf(project, share)).properties);
+    return json(200, out);
+  }),
+});
+
+app.http('shareProperty', {
+  route: 'projects/{id}/shares/{sid}/properties/{pid}',
+  methods: ['PATCH'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    const user = await requireUser(request);
+    const project = await projectOf(request.params.id);
+    const share = await shares.get(project.id, request.params.sid);
+    if (share.state === 'finished') throw new HttpError(409, 'These selections are marked finished. Reopen them to make a change.');
+    const body = await readJson(request, 16 * 1024);
+    const board = await boardOf(share);
+    const choices = choicesFor(board);
+    const change = {};
+    for (const c of choices) {
+      if (typeof body[c.key] !== 'string') continue;
+      const label = body[c.key].trim();
+      if (label && !c.labels.some(l => l.label === label)) throw new HttpError(400, `“${label.slice(0, 60)}” is not one of the choices for ${c.title}.`);
+      change[c.key] = label;
+    }
+    if (typeof body.comment === 'string') change.comment = body.comment;
+    if (!Object.keys(change).length) throw new HttpError(400, 'Nothing to save.');
+
+    const rec = (await records.list(project.id)).find(r => r.pid === request.params.pid);
+    if (!rec) throw new HttpError(404, 'That property was not found.');
+    const saved = await records.setBroker(project.id, rec.pid, change, user);
+
+    // The board, when the share names one: the three choices go to the item of the same address.
+    const labels = CHOICE_KEYS.filter(k => k in change);
+    let monday = { state: board.state === 'ok' ? 'unchanged' : board.state, detail: board.detail };
+    if (board.state === 'ok' && labels.length) {
+      const item = board.items.get(itemKey(rec.row.address));
+      const values = {}, missing = [];
+      for (const k of labels) { if (board.columns[k]) values[board.columns[k].id] = change[k]; else missing.push(choices.find(c => c.key === k).title); }
+      if (!item) monday = { state: 'no-item', detail: 'The board has no item named for this address.' };
+      else if (!Object.keys(values).length) monday = { state: 'no-column', detail: `The board has no ${missing.join(' or ')} column.` };
+      else {
+        try {
+          await mondayClient.setLabels(share.boardId, item.id, values);
+          for (const k of labels) if (board.columns[k]) { if (change[k]) item.values[k] = change[k]; else delete item.values[k]; }
+          monday = missing.length ? { state: 'partly', detail: `The board has no ${missing.join(' or ')} column.` } : { state: 'updated' };
+        } catch (err) {
+          monday = { state: 'failed', detail: String(err && err.message).slice(0, 300) };
+        }
+      }
+    }
+    return json(200, { ok: true, broker: effective(Object.assign({}, rec, { broker: saved.broker }), board), monday });
+  }),
+});
+
+/* ── the Excel report ─────────────────────────────────────────────────────── */
+let logoBytes;
+function logo() {
+  if (logoBytes === undefined) {
+    try { logoBytes = fs.readFileSync(path.join(__dirname, '..', 'assets', 'tsg-logo-color.png')); } catch (err) { logoBytes = null; }
+  }
+  return logoBytes;
+}
+const day = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Chicago' }) : ''; };
+
+function reportOf(project, share, view) {
+  const widthOf = (label, values, min, max) => Math.max(min, Math.min(max, Math.max(label.length + 4, ...values.map(v => Math.max(...String(v || '').split('\n').map(l => l.length)) + 2))));
+  const colorOf = (key, label) => { const c = view.choices.find(x => x.key === key); const l = c && c.labels.find(x => x.label === label); return l ? l.color : '#c4c4c4'; };
+  const props = view.properties;
+  const columns = [{ header: 'Property Address', width: widthOf('Property Address', props.map(p => p.address), 26, 44) }]
+    .concat(view.choices.map(c => ({ header: c.title, width: 22 })))
+    .concat([{ header: 'Broker Comment', width: 44 }])
+    .concat(view.columns.map(c => ({ header: c.label, width: c.kind === 'url' ? 34 : widthOf(c.label, props.map(p => c.kind === 'files' ? (p.files || []).map(f => f.name).join('\n') : p.cells[c.key]), 12, 46) })));
+  const rows = props.map(p => [p.address]
+    .concat(view.choices.map(c => (p.broker[c.key] ? { text: p.broker[c.key], color: colorOf(c.key, p.broker[c.key]) } : '')))
+    .concat([p.broker.comment || ''])
+    .concat(view.columns.map(c => {
+      if (c.kind === 'files') return (p.files || []).map(f => f.name).join('\n');
+      const v = p.cells[c.key] || '';
+      return c.kind === 'url' && /^https?:\/\/\S+$/i.test(v) ? { text: v, link: v } : v;
+    })));
+  const s = summaryOf(props);
+  const counts = Object.keys(s.brokerChoice).map(k => `${s.brokerChoice[k]} ${k}`).join(', ');
+  const lines = [
+    `Broker selections  ·  ${s.properties} propert${s.properties === 1 ? 'y' : 'ies'}${counts ? `  ·  Broker Choice: ${counts}` : ''}`,
+    `Shared by ${share.createdByName || share.createdBy} on ${day(share.createdAt)}`,
+    share.state === 'finished' ? `Finished making selections: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}` : 'Selections in progress',
+  ];
+  return xlsxwrite.build({ sheetName: 'Broker selections', title: project.name, lines, columns, rows, logo: logo(), footer: `${project.name}  ·  Built for the Tenant.` });
+}
+
+app.http('shareReport', {
+  route: 'projects/{id}/shares/{sid}/report',
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    await requireUser(request);
+    const project = await projectOf(request.params.id);
+    const share = await shares.get(project.id, request.params.sid);
+    const bytes = reportOf(project, share, await viewOf(project, share));
+    const name = project.name.replace(/[^\w.\- ()]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Outreach';
+    return {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${name} - Broker selections.xlsx"`,
+        'Cache-Control': 'no-store',
+      },
+      body: bytes,
+    };
+  }),
+});
+
+module.exports = { _resetBoards: () => boardCache.clear() };

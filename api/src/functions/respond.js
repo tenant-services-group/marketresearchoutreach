@@ -5,7 +5,7 @@
  *                and the names of the property fields a record can hold).
  *
  *   GET  /api/config → { ok, entra: { clientId, tenantId },
- *                        features: { reader, sheetAi, storage, files },
+ *                        features: { reader, sheetAi, storage, files, pipedrive, monday },
  *                        fields: [{ key, label, type, cat }], categories: [[key, label]] }
  *
  * /api/respond needs a signed-in TSG user (shared/auth.js); /api/config is open, since the
@@ -82,6 +82,7 @@ app.http('config', {
       storage: store.isConfigured(),
       files: store.isConfigured(),                                 // flyers and other files kept with a property
       pipedrive: pipedrive.isConfigured() && store.isConfigured(), // "Connect to Pipedrive" in step 1
+      monday: !!process.env.MONDAY_API_TOKEN,                      // boards to sync to, and to keep a broker's choices on
     },
     // What the page needs to send a person to Pipedrive's approval page. The id is public; the secret never leaves the API.
     pipedrive: pipedrive.isConfigured()

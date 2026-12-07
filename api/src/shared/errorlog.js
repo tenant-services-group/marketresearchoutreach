@@ -26,7 +26,7 @@ const mail = require('./mail');
 const TABLE = process.env.ERRORS_TABLE || 'OutreachErrors';
 const CLIENT_KINDS = ['message', 'signin', 'script', 'api'];
 const KIND_LABEL = { message: 'Error message', signin: 'Sign-in', script: 'Script error', api: 'No answer from the server', server: 'Server error' };
-const PAGE_LABEL = { home: 'Home', generate: 'Generate Emails', followup: 'Project Follow-up', errors: 'Errors' };
+const PAGE_LABEL = { home: 'Home', generate: 'Generate Emails', followup: 'Project Follow-up', errors: 'Errors', share: 'Broker View' };
 const MAX = { message: 1000, detail: 3000, where: 80, page: 40, ua: 300, who: 254, ref: 20, people: 20, events: 100, groups: 500 };
 
 const clean = (v, max) => String(v === undefined || v === null ? '' : v)

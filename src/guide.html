@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How to Use It — TSG Outreach</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#074A75">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* Dark mode, applied before the page is drawn so the light theme never flashes first. */
+(function(){ try{ if (window.localStorage.getItem('theme') === 'dark') document.documentElement.setAttribute('data-theme','dark'); }catch(_){} })();
+</script>
+<style>
+  :root{
+    --primary:#074A75; --navy:#074A75; --navy-dark:#063A5C; --primary-700:#063A5C; --primary-100:#E4EEF5;
+    --accent:#F47D48; --accent-50:#FFF4EE; --accent-text:#A8481A;
+    --bg:#FFFFFF; --text:#134E4A; --text-soft:#2F5A56;
+    --ok-t:#1F5F4B; --ok-bg:#E6F4EE; --ok-line:rgba(31,95,75,.3);
+    --glass-1:rgba(255,255,255,.66); --glass-2:rgba(255,255,255,.80); --glass-3:rgba(255,255,255,.92);
+    --glass-line:rgba(7,74,117,.12); --line-strong:rgba(7,74,117,.22); --glass-hi:rgba(255,255,255,.55);
+    --blur:saturate(150%) blur(16px);
+    --display:"DM Sans","Segoe UI",system-ui,Arial,sans-serif; --body:"Inter","Segoe UI",system-ui,Arial,sans-serif;
+    --r:8px; --r-lg:16px; --r-pill:999px;
+    --sh-1:0 1px 2px rgba(19,78,74,.06),0 2px 8px rgba(7,74,117,.06);
+    --sh-2:0 4px 12px rgba(7,74,117,.08),0 14px 32px rgba(7,74,117,.09);
+    --glow:0 0 0 1px rgba(244,125,72,.40),0 8px 26px rgba(244,125,72,.26);
+    --dur:250ms;
+  }
+  :root[data-theme="dark"]{color-scheme:dark;--primary:#9CC9EA;--primary-100:#12344B;--accent-50:#3A2418;--accent-text:#F6A27C;--bg:#071D2C;--text:#E8F1F6;--text-soft:#B4C8D4;--ok-t:#8FD3B6;--ok-bg:#12352B;--ok-line:rgba(143,211,182,.3);--glass-1:rgba(14,44,63,.72);--glass-2:rgba(16,48,69,.86);--glass-3:rgba(18,53,76,.96);--glass-line:rgba(156,201,234,.16);--line-strong:rgba(156,201,234,.32);--glass-hi:rgba(255,255,255,.05);--sh-1:0 1px 2px rgba(0,0,0,.30),0 2px 8px rgba(0,0,0,.24);--sh-2:0 4px 12px rgba(0,0,0,.30),0 14px 32px rgba(0,0,0,.32);}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:15.5px;line-height:1.65;-webkit-font-smoothing:antialiased;}
+  h1,h2,h3{font-family:var(--display);}
+  #mesh{position:fixed;inset:-25%;z-index:-2;pointer-events:none;filter:blur(70px);}
+  #mesh i{position:absolute;display:block;border-radius:50%;opacity:.5;}
+  #mesh .m1{width:46vw;height:46vw;left:-6%;top:-4%;background:rgba(7,74,117,.30);}
+  #mesh .m2{width:40vw;height:40vw;right:-4%;top:6%;background:rgba(244,125,72,.24);}
+  #mesh .m3{width:52vw;height:52vw;left:18%;bottom:-16%;background:rgba(255,204,182,.34);}
+  #meshVeil{position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.66) 0%,rgba(255,255,255,.80) 55%,rgba(255,255,255,.88) 100%);}
+  :root[data-theme="dark"] #mesh i{opacity:.34;}
+  :root[data-theme="dark"] #meshVeil{background:linear-gradient(180deg,rgba(7,29,44,.78) 0%,rgba(7,29,44,.88) 55%,rgba(7,29,44,.94) 100%);}
+
+  .wrap{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,32px) 80px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:84px;}
+  .topbar .brand{line-height:0;}
+  .topbar .brand img{height:52px;width:auto;display:block;}
+  .topbar-right{display:flex;align-items:center;gap:12px;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 18px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--glass-3);color:var(--primary);font-family:var(--body);font-weight:600;font-size:.875rem;text-decoration:none;white-space:nowrap;box-shadow:var(--sh-1);cursor:pointer;transition:box-shadow var(--dur) ease-out,border-color var(--dur) ease-out;}
+  .btn:hover{border-color:rgba(244,125,72,.45);box-shadow:var(--glow);}
+  .corner-btn{min-width:38px;padding:0 10px;}
+
+  .hero{position:relative;overflow:hidden;border-radius:var(--r-lg);background:var(--navy);box-shadow:0 18px 44px rgba(7,74,117,.20);margin-bottom:28px;}
+  :root[data-theme="dark"] .hero{background:linear-gradient(180deg,#123A53 0%,#0E2E42 100%);border:1px solid var(--glass-line);}
+  .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--primary-700) 0 58%,var(--accent) 58% 100%);}
+  :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
+  .hero-in{position:relative;padding:36px clamp(22px,5vw,44px) 38px;}
+  .hero-eyebrow{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-weight:600;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.7);}
+  .hero-eyebrow::before{content:"";width:28px;height:1px;background:var(--accent);flex:none;}
+  .hero h1{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:700;color:var(--accent);letter-spacing:-.03em;line-height:1.08;margin:0;}
+  .hero-sub{margin:12px 0 0;color:rgba(255,255,255,.86);max-width:70ch;font-size:.98rem;}
+
+  .toc{background:var(--glass-1);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);border-radius:var(--r-lg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);padding:20px 24px;margin-bottom:28px;}
+  .toc b{font-family:var(--display);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);}
+  .toc ol{margin:10px 0 0;padding-left:22px;}
+  .toc li{margin:4px 0;}
+  .toc a{color:var(--primary);font-weight:600;text-decoration:none;}
+  .toc a:hover{color:var(--accent-text);text-decoration:underline;}
+
+  section{background:var(--glass-1);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);border-radius:var(--r-lg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);padding:26px clamp(20px,4vw,30px);margin-bottom:28px;scroll-margin-top:16px;}
+  section h2{display:flex;align-items:center;gap:12px;font-size:1.25rem;color:var(--primary);letter-spacing:-.01em;margin:0 0 8px;}
+  .step-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;flex-shrink:0;font-family:var(--body);}
+  :root[data-theme="dark"] .step-num{color:#2A1206;}
+  section h3{font-size:1rem;color:var(--primary);margin:22px 0 6px;}
+  section p{margin:10px 0;}
+  section ul,section ol{margin:10px 0;padding-left:24px;}
+  section li{margin:5px 0;}
+  .muted{color:var(--text-soft);}
+  code,.kbd{font-family:var(--body);font-size:.86em;font-weight:600;color:var(--primary);background:var(--primary-100);border:1px solid var(--glass-line);border-radius:5px;padding:1px 7px;white-space:nowrap;}
+
+  figure{margin:18px 0;}
+  figure img{display:block;width:100%;height:auto;border:1px solid var(--glass-line);border-radius:12px;box-shadow:var(--sh-2);background:#fff;}
+  figure.small img{width:auto;max-width:100%;margin:0 auto;}
+  figcaption{font-size:.82rem;color:var(--text-soft);margin-top:8px;text-align:center;}
+
+  .callout{display:flex;gap:12px;align-items:flex-start;border:1px solid rgba(244,125,72,.4);border-left:4px solid var(--accent);background:var(--accent-50);border-radius:var(--r);padding:13px 16px;margin:16px 0;font-size:.92rem;}
+  .callout.good{border-color:var(--ok-line);border-left-color:var(--ok-t);background:var(--ok-bg);}
+  .callout b{color:var(--primary);}
+  .callout .ico{flex:none;font-size:16px;line-height:1.5;}
+
+  .demo-note{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--accent-text);background:var(--accent-50);border:1px solid rgba(244,125,72,.4);border-radius:var(--r-pill);padding:4px 14px;margin:0 0 18px;}
+
+  .foot{text-align:center;color:var(--text-soft);font-size:.85rem;padding:10px 0 0;}
+  .foot a{color:var(--primary);font-weight:600;}
+</style>
+</head>
+<body>
+
+<div id="mesh" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
+<div id="meshVeil" aria-hidden="true"></div>
+
+<div class="wrap">
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP"></a>
+  <div class="topbar-right">
+    <a class="btn" href="/tutorial.html">Interactive tutorial</a>
+    <a class="btn" href="/">&larr; Open the tool</a>
+    <button class="btn corner-btn" type="button" id="btnTheme" title="Dark mode" aria-label="Dark mode">&#9789;</button>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="hero-in">
+    <p class="hero-eyebrow">Tenant Services Group &middot; Internal Guide</p>
+    <h1>How to Use Outreach</h1>
+    <p class="hero-sub">A walk-through of every step: pulling contacts from a property report, building the email, generating one draft per broker, and following up on the replies — including syncing everything to Monday.com.</p>
+  </div>
+</div>
+
+<nav class="toc" aria-label="Contents">
+  <b>In this guide</b>
+  <ol>
+    <li><a href="#overview">The two tools at a glance</a></li>
+    <li><a href="#contacts">Step 1 — Get your contact list</a></li>
+    <li><a href="#review">Step 2 — Review &amp; finalize (and sync to Monday)</a></li>
+    <li><a href="#template">Step 3 — Choose your email template</a></li>
+    <li><a href="#subject">Step 4 — Choose what goes in the subject line</a></li>
+    <li><a href="#generate">Step 5 — Generate the emails</a></li>
+    <li><a href="#followup">Project Follow-up — replies and the Monday import</a></li>
+    <li><a href="#share">Share with Broker — and the Broker View</a></li>
+    <li><a href="#appearance">Dark mode, focus mode &amp; the sidebar</a></li>
+    <li><a href="#tips">Good to know</a></li>
+  </ol>
+</nav>
+
+<p class="demo-note">&#9432;&nbsp; Every screenshot below uses made-up sample data — the brokers, addresses, and boards are not real.</p>
+
+<section id="overview">
+  <h2>The two tools at a glance</h2>
+  <p>The home page offers two tools that work as a pair:</p>
+  <ul>
+    <li><b>Generate Emails</b> — turn a property report into one ready-to-send Outlook draft per broker, and save the send as a <i>project</i>.</li>
+    <li><b>Project Follow-up</b> — reopen a saved project later, pull the brokers&rsquo; replies straight from your mailbox, and push the details to Monday.com.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/home.png" alt="The home page with two cards: Generate Emails and Project Follow-up" loading="lazy">
+    <figcaption>The home page. The sidebar on the left gets you between the tools from anywhere.</figcaption>
+  </figure>
+</section>
+
+<section id="contacts">
+  <h2><span class="step-num">1</span> Get your contact list</h2>
+  <p>Everything starts with a list of contacts. For property outreach that is a list of properties and their leasing contacts; you can also load your own contacts from Pipedrive:</p>
+  <ul>
+    <li><b>Extract from a PDF report</b> (the usual way) — upload a CoStar-style property report and the tool pulls out each property&rsquo;s address and its <i>Primary Leasing Company</i> contact automatically. It runs entirely in your browser; nothing is uploaded anywhere.</li>
+    <li><b>Upload an Excel file</b> — if you already have a list, it just needs columns for email, first name, and property address. Column names don&rsquo;t need to match exactly.</li>
+    <li><b>Connect to Pipedrive</b> — loads the people you own in your own Pipedrive account (name, company, email). See below.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step1-contacts.png" alt="Step 1 card with a PDF chosen and the expected number of properties filled in" loading="lazy">
+    <figcaption>A report chosen and the expected count filled in, ready to extract.</figcaption>
+  </figure>
+  <div class="callout"><span class="ico">&#128161;</span><span><b>Use the &ldquo;Expected number of properties&rdquo; box.</b> Type the property count shown on your report&rsquo;s cover page. The tool compares it against what it actually extracted and warns you if they don&rsquo;t match — your safety net against a page that didn&rsquo;t parse.</span></div>
+
+  <h3>Connect to Pipedrive</h3>
+  <p>Use this to email your own Pipedrive contacts rather than the brokers on a property report.</p>
+  <ul>
+    <li><b>Connect to Pipedrive</b> opens a Pipedrive window asking you to approve the connection. You approve once; on later visits the option already shows your account.</li>
+    <li><b>Load my contacts</b> brings in every person you own in Pipedrive. People without an email address, and people who unsubscribed in Pipedrive, are left out, and the green box says how many.</li>
+    <li><b>Disconnect</b> removes the connection. A list already loaded stays in step 2.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step1-pipedrive.png" alt="The Connect to Pipedrive option showing the connected account, the Load my contacts and Disconnect buttons, and a note that 4 contacts were loaded" loading="lazy">
+    <figcaption>Connected, with the contacts loaded and ready to review in step 2.</figcaption>
+  </figure>
+  <p>A Pipedrive list is a list of people, not properties, so the next steps are simpler: step 2 shows first name, last name, company and email; step 3 uses <b>NAME</b> and <b>COMPANY</b> in your own template (the property templates and the Monday sync are not offered); and step 4 takes one subject line for every draft. Step 5 and Project Follow-up work the same way as for a property report.</p>
+</section>
+
+<section id="review">
+  <h2><span class="step-num">2</span> Review &amp; finalize contacts</h2>
+  <p>After extraction, the full list appears in an editable table. This is your chance to fix anything the PDF didn&rsquo;t capture cleanly — just click into any cell and type.</p>
+  <ul>
+    <li><b>Orange cells</b> mark missing first names or emails, and the summary line above the table counts them.</li>
+    <li><b>Finalize &amp; load contacts</b> locks the list in and feeds it to the email generator. Rows without an email are left out (you&rsquo;re told how many).</li>
+    <li><b>Download Excel file</b> exports the table exactly as you&rsquo;ve edited it — handy for records.</li>
+    <li><b>Start over</b> clears the list and any drafts so a new report can&rsquo;t mix with the old one.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step2-review.png" alt="The review table with six sample contacts, two cells highlighted orange for missing data" loading="lazy">
+    <figcaption>Sample list: one missing email and one missing first name, both highlighted.</figcaption>
+  </figure>
+
+  <h3>Sync the properties to Monday.com</h3>
+  <p><b>Sync to Monday.com</b> (next to the finalize button) copies every property on the list onto a Monday board — one item per property, with the leasing company, contact, email, City, Email Status set to <code>*Email Sent</code>, and today&rsquo;s date in Emails Sent.</p>
+  <ul>
+    <li><b>Create a new board</b> — pick a workspace and name the board (e.g. <i>Outreach — Dallas Retail — Dec 2026</i>). The board is created with the standard Research Outreach columns.</li>
+    <li><b>Add to an existing board</b> — the search box matches <b>both board names and group names</b>. Type a group&rsquo;s name (say, <i>plano</i>) and the board that contains it is found and that group preselected, so the properties land exactly where you file them. Leave the group on <i>(first group on the board)</i> to use the board&rsquo;s top group.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step2b-monday.png" alt="The Monday sync panel: searching 'plano' found the Master Outreach Board and preselected its Plano Industrial group" loading="lazy">
+    <figcaption>Typing &ldquo;plano&rdquo; found the board through its <i>Plano Industrial</i> group and preselected it.</figcaption>
+  </figure>
+</section>
+
+<section id="template">
+  <h2><span class="step-num">3</span> Choose your email template</h2>
+  <p>The body of every email comes from a template. Write it once with two placeholders and the tool personalizes it per broker:</p>
+  <ul>
+    <li><code>NAME</code> &rarr; replaced with the contact&rsquo;s first name.</li>
+    <li><code>ADDRESS</code> &rarr; replaced with the list of that contact&rsquo;s property addresses.</li>
+  </ul>
+  <p>Three ways to get a template:</p>
+  <ul>
+    <li><b>Use a generic template</b> (default) — pick an industry chip (Office, Retail, Industrial&hellip;), fill in the blanks like square footage and lease term, and the preview updates live. If you edit the preview text directly, the tool protects your wording and the fill-in fields lock until you press <i>Reset to template</i>.</li>
+    <li><b>Upload a Word template (.docx)</b> — the document&rsquo;s text is used exactly as written, including bullet points.</li>
+    <li><b>Paste template text</b> — paste anything into the box.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step3-template.png" alt="The template step with the Retail chip selected and the live preview below the fill-in fields" loading="lazy">
+    <figcaption>The Retail template selected, with its fill-in fields and live preview.</figcaption>
+  </figure>
+</section>
+
+<section id="subject">
+  <h2><span class="step-num">4</span> Choose what goes in the subject line</h2>
+  <p>Brokers reply to the subject, so the tool builds it from the property addresses by default — a reply then identifies its property on its own. Three options:</p>
+  <ul>
+    <li><b>Property address(es)</b> — e.g. <code>2200 Ross Ave, 1900 Pacific Ave</code>. The default and usually the right choice.</li>
+    <li><b>Add a label before the addresses</b> — your text is simply put in front, e.g. <code>Dallas - 2200 Ross Ave | 1900 Pacific Ave</code>. It&rsquo;s a label only; it doesn&rsquo;t filter which addresses appear.</li>
+    <li><b>Use the same subject for every email</b> — one fixed line you type, used on all drafts.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step4-subject.png" alt="The subject line step with the label option selected and 'Dallas' typed as the label" loading="lazy">
+    <figcaption>The label option with &ldquo;Dallas&rdquo; typed in — every subject starts with it.</figcaption>
+  </figure>
+</section>
+
+<section id="generate">
+  <h2><span class="step-num">5</span> Generate the emails</h2>
+  <p>Two things happen when you press <b>Generate drafts</b>:</p>
+  <ol>
+    <li>One draft is built <b>per unique email address</b> — a broker who covers three of your properties gets a single email listing all three, not three emails.</li>
+    <li>The send is <b>saved as a project</b> under the name you type, which is what Project Follow-up works from later.</li>
+  </ol>
+  <div class="callout"><span class="ico">&#9888;&#65039;</span><span><b>The project name is required.</b> Generate won&rsquo;t run without one — that&rsquo;s what guarantees your send shows up in Project Follow-up afterwards. Pick something you&rsquo;ll recognize in a list, like <i>Dallas Retail — Dec 2026</i>. Regenerating under the same name updates that project instead of creating a duplicate.</span></div>
+  <figure>
+    <img src="/assets/tutorial/step5-generate.png" alt="The generate step with a project name filled in and a confirmation that the project saved with 4 drafts" loading="lazy">
+    <figcaption>Named, generated, and confirmed saved.</figcaption>
+  </figure>
+
+  <h3>Working the draft list</h3>
+  <ul>
+    <li><b>Open draft</b> opens the email in Outlook, pre-addressed with the subject and body filled in. You press send yourself — nothing is sent automatically. The row turns green with a <b>Sent</b> badge once opened.</li>
+    <li><b>Copy body</b> copies the full body to your clipboard — use it when a long address list makes Outlook truncate the draft; open the draft for the address and subject, then paste the body.</li>
+    <li><b>Preview body</b> expands the exact text before you open anything.</li>
+    <li>The list survives a page reload, so you can work through a long send in sittings. <b>Reset sent status</b> clears the green marks if you need a fresh pass.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/step5b-drafts.png" alt="Four sample drafts: Jane's marked sent with the preview expanded, the others pending with Open draft buttons" loading="lazy">
+    <figcaption>Four sample drafts — Jane&rsquo;s covers two properties in one email and is already marked sent.</figcaption>
+  </figure>
+</section>
+
+<section id="followup">
+  <h2>Project Follow-up — replies and the Monday import</h2>
+  <p>Open <b>Project Follow-up</b> from the sidebar a few days after a send. It has two cards:</p>
+
+  <h3>Saved projects</h3>
+  <p>Every send that was generated with a project name, newest first — searchable by name, date, or owner. By default you see your own; tick <b>Show everyone&rsquo;s projects</b> for the team&rsquo;s. Each row shows how many drafts the project had and how many were opened. <b>Delete</b> removes a project you no longer need (it asks you to confirm).</p>
+  <figure>
+    <img src="/assets/tutorial/fu-projects.png" alt="The saved projects card listing three sample projects with their draft and opened counts" loading="lazy">
+    <figcaption>Three sample projects with their draft and opened counts.</figcaption>
+  </figure>
+
+  <h3>Response report — pulling replies and updating Monday</h3>
+  <ol>
+    <li><b>Sign in</b> with your work Microsoft account (button at the top of the page). Replies are read from <i>your</i> mailbox, so sign in as the person who sent the emails.</li>
+    <li><b>Pick the project</b> and press <b>Check for replies</b>. The tool searches your mailbox for replies from that project&rsquo;s contacts since the send — and because the subjects are the property addresses, each reply matches itself to its properties.</li>
+    <li><b>Work the list.</b> For each reply you can preview the broker&rsquo;s text, see any attached flyer, and type a note (availability, rate, terms&hellip;). Notes save automatically as you type. <b>Mark completed</b> excludes a reply from the upload once it&rsquo;s been dealt with.</li>
+    <li><b>Process replies &amp; update Monday.</b> Choose the board the properties live on (or create a new one) and press the button. For each pending reply, the matching Monday items get:
+      <ul>
+        <li><b>Notes</b> — your typed note</li>
+        <li><b>Square footage</b> and <b>Flyer Link</b> — extracted from the reply</li>
+        <li><b>File</b> — attached flyer PDFs uploaded to the item</li>
+        <li><b>Email Status</b> &rarr; <code>*Email Received</code>, <b>Email Received Date</b>, and <b>Elimination Reason</b> &rarr; <code>Pending</code></li>
+      </ul>
+      Data Status and Affirmatives are left alone for your own review. You can also <b>Download an Excel report</b> of the replies.</li>
+  </ol>
+  <figure>
+    <img src="/assets/tutorial/fu-response.png" alt="The response report with two sample replies — one pending with a typed note and flyer, one completed — above the Monday board picker" loading="lazy">
+    <figcaption>Two sample replies: Jane&rsquo;s is pending upload with a note and flyer; Marcus&rsquo;s is completed and will be skipped. Below, the board to update.</figcaption>
+  </figure>
+</section>
+
+<section id="share">
+  <h2>Share with Broker — and the Broker View</h2>
+  <p>When the replies are in, send the results to the broker without sending them to the Monday board. Under <b>Project Follow-up</b>, press <b>Share with Broker</b> on a saved project (the same button is in Property data).</p>
+  <ol>
+    <li><b>Address it</b> to one or more TSG email addresses and type your message. Your signature closes the email: your name and email come from your sign-in, and your title and phone are typed once and remembered.</li>
+    <li><b>Choose the columns.</b> Leave <b>Include all columns</b> ticked, or untick it and tick the columns the broker should see. The address is always shown.</li>
+    <li><b>Optional: name the Monday.com board.</b> The broker&rsquo;s choices are then also written to that board, on the item named for each address.</li>
+    <li>Press <b>Share with Broker</b>. The email goes from your own mailbox and is in your Sent Items. The first time, Microsoft may ask you to allow sending.</li>
+  </ol>
+  <h3>What the broker does</h3>
+  <ol>
+    <li>Opens the link in the email and signs in with their TSG Microsoft account. This is the <b>Broker View</b>.</li>
+    <li>For each property, sets <b>Affirmatives</b>, <b>Broker Choice</b> and <b>Elimination Reason</b>, and adds a <b>comment</b> where it helps. Each change saves as it is made.</li>
+    <li>Can <b>Download Excel report</b> at any time: a formatted workbook of the same table.</li>
+    <li>Presses <b>Finished Making Selections</b>, with an optional note. You are emailed, the project shows <b>Broker finished making selections</b> under Saved projects, and the choices are locked until the broker presses <b>Reopen to make changes</b>.</li>
+  </ol>
+  <p>The broker&rsquo;s choices and comments also appear on each property under <b>Property data</b>.</p>
+</section>
+
+<section id="appearance">
+  <h2>Dark mode, focus mode &amp; the sidebar</h2>
+  <p>Two round buttons sit in the bottom-right corner of every page in the tool:</p>
+  <figure class="small">
+    <img src="/assets/tutorial/corner-tools.png" alt="The two corner buttons: focus mode and the dark-mode moon" loading="lazy">
+    <figcaption>Bottom-right of every page: focus mode (left) and dark mode (right).</figcaption>
+  </figure>
+  <ul>
+    <li><b>Dark mode</b> — the moon button switches the whole tool to a navy night theme, easy on the eyes for long sends. Your choice is remembered on your computer, so it stays dark until you switch it back.</li>
+    <li><b>Focus mode</b> — the corners button hides the sidebar and background so the step you&rsquo;re working on fills the screen. Great while editing the review table or working through a long draft list. Press <i>Exit focus mode</i> (same corner) to bring everything back.</li>
+  </ul>
+  <figure>
+    <img src="/assets/tutorial/dark-home.png" alt="The home page in dark mode: navy night theme with the white TSG logo" loading="lazy">
+    <figcaption>The whole tool in dark mode.</figcaption>
+  </figure>
+  <figure>
+    <img src="/assets/tutorial/focus-generate.png" alt="Focus mode on Generate Emails: the sidebar and background are hidden and the step fills the screen" loading="lazy">
+    <figcaption>Focus mode: just you and the step. The <i>Exit focus mode</i> button waits in the corner.</figcaption>
+  </figure>
+  <p>The sidebar has a trick too: the small arrow at its foot collapses it to a slim icon rail for more working room — click any icon to navigate, and the arrow again to expand it. This is also remembered per device.</p>
+  <figure class="small">
+    <img src="/assets/tutorial/rail-mini.png" alt="The sidebar collapsed to a slim icon rail beside the page" loading="lazy">
+    <figcaption>The collapsed sidebar: icons only, full page beside it.</figcaption>
+  </figure>
+</section>
+
+<section id="tips">
+  <h2>Good to know</h2>
+  <ul>
+    <li><b>Nothing sends by itself.</b> The tool only opens pre-filled drafts in Outlook — you always press send.</li>
+    <li><b>Your work survives reloads.</b> The finalized contact list and generated drafts are restored when you come back to the page on the same computer.</li>
+    <li><b>Reset all</b> (top of Generate Emails) wipes the saved list and drafts for a completely fresh start.</li>
+    <li><b>Drafts work even if saving fails.</b> If the projects service is ever unreachable you&rsquo;ll see a warning, but your drafts still generate — the project just won&rsquo;t appear in Follow-up until you regenerate.</li>
+    <li><b>Questions or something looks wrong?</b> Send Market Research a note with the project name and a screenshot.</li>
+  </ul>
+</section>
+
+<p class="foot"><a href="/tutorial.html">Try the interactive tutorial &rarr;</a> &nbsp;&middot;&nbsp; <a href="/">Open Outreach &rarr;</a></p>
+
+</div>
+
+<script>
+(function(){
+  function isDark(){ return document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function apply(){
+    document.querySelectorAll('img[data-logo]').forEach(function(i){ i.src = isDark() ? '/assets/tsg-logo-white.png' : '/assets/tsg-logo-color.png'; });
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = isDark() ? '#071D2C' : '#074A75';
+  }
+  document.getElementById('btnTheme').addEventListener('click', function(){
+    var dark = !isDark();
+    if (dark) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
+    try{ localStorage.setItem('theme', dark ? 'dark' : 'light'); }catch(_){}
+    apply();
+  });
+  apply();
+})();
+</script>
+
+</body>
+</html>
