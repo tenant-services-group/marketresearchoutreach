@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TSG Market Research Outreach</title>
+<title>TSG Outreach</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#074A75">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -659,6 +659,17 @@
   .ai-offer.visible{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .setup-note{ display:none; font-size:12.5px; color:var(--warn-t); margin:10px 0 0; }
   .setup-note.visible{ display:block; }
+  /* ---- Connect to Pipedrive, and a list of people rather than properties ---- */
+  .pd-account{ font-size:13px; margin:0 0 12px; }
+  .pd-account b{ color:var(--text); }
+  .pd-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .pd-actions .primary{ width:auto; }
+  .people-list #templateCard .option[data-tmode="generic"],
+  .people-list #subjectCard .option[data-mode="addresses"],
+  .people-list #subjectCard .option[data-mode="city"],
+  .people-review #mondayOpenBtn,
+  .people-review #mondayPanel{ display:none !important; }
+  .people-review .review-table{ min-width:640px; }
   .stored-note{ display:none; font-size:12.5px; color:var(--text-soft); margin:-4px 0 10px; }
   .stored-note.visible{ display:block; }
   /* ---- a reply read with AI (follow-up) ---- */
@@ -804,7 +815,7 @@
 
 <!-- Floating sidebar (desktop) -->
 <aside class="rail" id="rail" aria-label="Main">
-  <a class="rail-brand" href="#/" aria-label="Market Research Outreach home">
+  <a class="rail-brand" href="#/" aria-label="Outreach home">
     <img class="logo-full" data-logo src="/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" width="128" height="64">
     <img class="logo-icon" src="/assets/tsg-icon.png" alt="" width="38" height="37">
   </a>
@@ -823,7 +834,7 @@
 <div class="shell">
 
 <header class="topbar">
-  <a class="brand" href="#/" aria-label="Market Research Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
+  <a class="brand" href="#/" aria-label="Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
   <div class="topbar-right">
     <span class="tagline">Built for the Tenant.</span>
     <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
@@ -836,8 +847,8 @@
 <div class="hero">
   <div class="hero-in">
     <div class="hero-copy">
-      <p class="hero-eyebrow"><span id="heroHome">Tenant Services Group</span><a id="homeCrumb" href="#/" style="display:none;">Market Research Outreach</a></p>
-      <h1 id="pageH1">Market Research Outreach</h1>
+      <p class="hero-eyebrow"><span id="heroHome">Tenant Services Group</span><a id="homeCrumb" href="#/" style="display:none;">Outreach</a></p>
+      <h1 id="pageH1">Outreach</h1>
       <p class="hero-sub" id="pageSub">Two tools: build and send the outreach, then follow up on the replies.</p>
     </div>
     <div class="hero-actions">
@@ -896,7 +907,7 @@
 
   <div class="card" id="contactCard">
     <h2><span class="step-num">1</span> Get your contact list</h2>
-    <p class="hint">Extract contacts straight from a property PDF report, have AI read a report in any other layout, or upload an Excel file you already have.</p>
+    <p class="hint">Extract contacts straight from a property PDF report, have AI read a report in any other layout, upload an Excel file you already have, or load your contacts from Pipedrive.</p>
 
     <label class="option" data-smode="pdf">
       <input type="radio" name="srcMode" value="pdf" checked>
@@ -964,6 +975,32 @@
         </div>
       </div>
     </label>
+
+    <label class="option" data-smode="pipedrive">
+      <input type="radio" name="srcMode" value="pipedrive">
+      <div class="option-body">
+        <div class="option-title">Connect to Pipedrive</div>
+        <div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 2. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>
+        <div class="option-extra">
+          <p class="setup-note" id="pdSetupNote">Pipedrive isn't set up on this site yet.</p>
+          <div id="pdConnectBox" style="display:none;">
+            <button type="button" class="primary" id="pdConnectBtn">Connect to Pipedrive</button>
+          </div>
+          <div id="pdConnectedBox" style="display:none;">
+            <p class="pd-account" id="pdAccount"></p>
+            <div class="pd-actions">
+              <button type="button" class="primary" id="pdLoadBtn">Load my contacts</button>
+              <button type="button" class="link-btn" id="pdDisconnectBtn">Disconnect</button>
+            </div>
+          </div>
+          <div class="status" id="pdStatus"></div>
+          <div class="extract-result" id="pdResult">
+            <p class="er-title" id="pdResultTitle"></p>
+            <p class="er-detail" id="pdResultDetail"></p>
+          </div>
+        </div>
+      </div>
+    </label>
   </div>
 
   <div class="card" id="reviewCard" style="display:none;">
@@ -1023,7 +1060,7 @@
 
   <div class="card" id="templateCard">
     <h2><span class="step-num">3</span> Choose your email template</h2>
-    <p class="hint">Use <b>NAME</b> where the contact's first name goes and <b>ADDRESS</b> where the address list goes &mdash; both are replaced automatically for each contact. Everything else is kept exactly as written.</p>
+    <p class="hint" id="tplHint">Use <b>NAME</b> where the contact's first name goes and <b>ADDRESS</b> where the address list goes &mdash; both are replaced automatically for each contact. Everything else is kept exactly as written.</p>
 
     <label class="option" data-tmode="generic">
       <input type="radio" name="tplMode" value="generic" checked>
@@ -1108,7 +1145,7 @@
 
   <div class="card">
     <h2><span class="step-num">5</span> Generate</h2>
-    <p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
+    <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
     <div class="field-item" style="margin-bottom:12px;">
       <label for="projectName">Project name &mdash; saves this send to Project Follow-up (required)</label>
       <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
@@ -1304,6 +1341,10 @@ let docxTemplateText = ""; // raw text extracted from an uploaded docx
 let grouped = [];          // [{email, name, addresses:[{address, city}]}]
 let generatedResults = [];
 let contactsFrom = '';     // 'review' (the step 2 table) or 'excel' (the Excel option)
+// A list from Pipedrive is people, not properties: no address, so steps 2 to 5 drop what is
+// about addresses. reviewKind is what the step 2 table holds; listKind is what steps 3 to 5 are set for.
+let reviewKind = 'property';
+let listKind = 'property';
 
 // ================= Phase 1: PDF extraction =================
 // Parser functions below are verbatim from the PDF-to-Excel extractor, with ONE
@@ -1545,6 +1586,8 @@ async function runExtraction(){
     }
     // Each row carries a hidden record id and source, saved with the project at generate time.
     records.forEach(r => { r._h = newHidden({ kind: 'layout', file: pdfState.file.name || '' }); });
+    reviewKind = 'property';
+    setListKind('property');
     extractedRows = records;
     lastExtract = { expected: expectedCount, sourceName: pdfState.file.name || '' };
     setStatus('pdfStatus', '', '');
@@ -1786,6 +1829,8 @@ async function runAiRead(){
         ? 'No properties were found in this spreadsheet. It needs a row per property, with a column for the address.'
         : 'No properties were found in this file.');
     }
+    reviewKind = 'property';
+    setListKind('property');
     extractedRows = out.items.map(item => {
       const r = item.row;
       r._h = { pid: newPid(), data: item.data, extra: item.extra, source: { kind: out.kind, file: file.name, page: item.page || undefined } };
@@ -1838,6 +1883,209 @@ document.getElementById('pdfAiOfferBtn').addEventListener('click', function(e){
   if (aiState.file === pdfState.file) runAiRead();
 });
 
+// ================= Connect to Pipedrive =================
+// The fourth way to get a contact list: the people the signed-in person owns in their own
+// Pipedrive account. Connecting is Pipedrive's approval window; it comes back to
+// /pipedrive-callback.html, which hands the answer to this page, and the API finishes the
+// connection and keeps the tokens (the browser never holds them). The people land in the
+// step 2 table as a list of contacts, without property columns.
+const PD_MAX = 5000;          // contacts loaded into one list
+const PD_MAX_PAGES = 40;
+const pdState = { status: null, flow: null, busy: false };
+const pdChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('tsg-pipedrive') : null;
+
+function pdReady(){
+  return !!(appConfig && appConfig.features && appConfig.features.pipedrive && appConfig.pipedrive);
+}
+function pdOptionOpen(){
+  return document.querySelector('#contactCard .option[data-smode="pipedrive"]').classList.contains('active');
+}
+function renderPd(){
+  const ready = pdReady();
+  const st = pdState.status;
+  const connected = ready && !!(st && st.connected);
+  document.getElementById('pdSetupNote').classList.toggle('visible', !!appConfig && !ready);
+  document.getElementById('pdConnectBox').style.display = ready && !connected ? '' : 'none';
+  document.getElementById('pdConnectedBox').style.display = connected ? '' : 'none';
+  const acc = document.getElementById('pdAccount');
+  acc.textContent = '';
+  if (connected){
+    const a = st.account || {};
+    acc.appendChild(document.createTextNode('Connected to Pipedrive as '));
+    const b = document.createElement('b');
+    b.textContent = a.name || a.email || 'your account';
+    acc.appendChild(b);
+    const more = [a.name && a.email ? a.email : '', a.company || ''].filter(Boolean).join(' \u00b7 ');
+    if (more) acc.appendChild(document.createTextNode(' (' + more + ')'));
+    acc.appendChild(document.createTextNode('.'));
+  }
+}
+async function pdJson(url, opts){
+  const res = await apiFetch(url, opts);
+  const data = await readApiJson(res);
+  if (!data.ok){
+    const err = new Error(data.error || 'Pipedrive returned an error.');
+    err.code = data.code || '';
+    throw err;
+  }
+  return data;
+}
+// Whether this person is connected already. Quiet: asked only once signed in, and only
+// while the Pipedrive option is the one open.
+async function pdRefreshStatus(){
+  if (!msalAccount || !pdOptionOpen()) return;
+  await loadConfig();
+  if (!pdReady()){ renderPd(); return; }
+  try { pdState.status = await pdJson('/api/pipedrive/status'); } catch (err) { /* shown as not connected */ }
+  renderPd();
+}
+
+function pdAuthorizeUrl(state, redirect){
+  return appConfig.pipedrive.authorizeUrl +
+    '?client_id=' + encodeURIComponent(appConfig.pipedrive.clientId) +
+    '&redirect_uri=' + encodeURIComponent(redirect) +
+    '&state=' + encodeURIComponent(state);
+}
+async function pdConnect(){
+  setStatus('pdStatus', '', '');
+  const state = newPid() + newPid();
+  const redirect = location.origin + '/pipedrive-callback.html';
+  // Already signed in: the Pipedrive window opens straight from this click, which is what
+  // keeps the browser from blocking it.
+  let win = null;
+  if (msalAccount && pdReady()) win = window.open(pdAuthorizeUrl(state, redirect), 'tsgPipedrive', 'width=640,height=780');
+  else {
+    if (!(await ensureSignedIn())){ setStatus('pdStatus', 'Sign in with your work Microsoft account to connect Pipedrive.', 'error'); return; }
+    await loadConfig();
+    if (!pdReady()){ renderPd(); return; }
+    await pdRefreshStatus();
+    if (pdState.status && pdState.status.connected) return;
+    win = window.open(pdAuthorizeUrl(state, redirect), 'tsgPipedrive', 'width=640,height=780');
+  }
+  if (!win){
+    setStatus('pdStatus', 'Your browser kept the Pipedrive window from opening. Click Connect to Pipedrive once more.', 'warn');
+    return;
+  }
+  pdState.flow = { state, redirect, win };
+  setStatus('pdStatus', 'Approve the connection in the Pipedrive window\u2026', '');
+}
+// The answer from the callback page. Only the answer to the window this page opened counts.
+async function pdAnswer(msg){
+  const flow = pdState.flow;
+  if (!msg || msg.type !== 'tsg-pipedrive' || !flow || !msg.state || msg.state !== flow.state) return;
+  pdState.flow = null;
+  try { flow.win.close(); } catch (err) {}
+  if (msg.error || !msg.code){
+    setStatus('pdStatus', msg.error === 'user_denied'
+      ? 'Pipedrive wasn\u2019t connected \u2014 the request was declined in Pipedrive.'
+      : 'Pipedrive wasn\u2019t connected. Click Connect to Pipedrive to try again.', 'error');
+    return;
+  }
+  setStatus('pdStatus', 'Finishing the connection\u2026', '');
+  try {
+    pdState.status = await pdJson('/api/pipedrive/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: msg.code, redirectUri: flow.redirect })
+    });
+    setStatus('pdStatus', '', '');
+  } catch (err) {
+    setStatus('pdStatus', err.message, 'error');
+  }
+  renderPd();
+}
+if (pdChannel) pdChannel.onmessage = e => pdAnswer(e.data);
+window.addEventListener('message', e => { if (e.origin === location.origin) pdAnswer(e.data); });
+
+async function pdLoad(){
+  if (pdState.busy) return;
+  pdState.busy = true;
+  const btn = document.getElementById('pdLoadBtn');
+  btn.disabled = true;
+  document.getElementById('pdResult').className = 'extract-result';
+  const say = msg => setStatus('pdStatus', msg, '');
+  try {
+    say('Loading your contacts from Pipedrive\u2026');
+    const seen = new Set();
+    const rows = [];
+    let noEmail = 0, unsubscribed = 0, repeats = 0, missing = false, capped = false, cursor = '';
+    for (let page = 0; page < PD_MAX_PAGES; page++){
+      const data = await pdJson('/api/pipedrive/people' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+      (data.people || []).forEach(p => {
+        const key = (p.email || '').toLowerCase();
+        if (!key) return;
+        if (seen.has(key)){ repeats++; return; }
+        seen.add(key);
+        rows.push(p);
+      });
+      noEmail += data.noEmail || 0;
+      unsubscribed += data.unsubscribed || 0;
+      missing = missing || !!data.companiesMissing;
+      cursor = data.next || '';
+      if (!cursor) break;
+      if (rows.length >= PD_MAX || page === PD_MAX_PAGES - 1){ capped = true; break; }
+      say('Loading your contacts from Pipedrive\u2026 ' + rows.length + ' so far.');
+    }
+    if (!rows.length){
+      throw new Error(noEmail || unsubscribed
+        ? 'None of the people you own in Pipedrive can be emailed: ' + [noEmail ? noEmail + ' without an email address' : '', unsubscribed ? unsubscribed + ' unsubscribed' : ''].filter(Boolean).join(', ') + '.'
+        : 'You don\u2019t own any people in this Pipedrive account yet.');
+    }
+    reviewKind = 'people';
+    extractedRows = rows.slice(0, PD_MAX).map(p => ({
+      address: '', propertyName: '', leasingCompany: p.company || '',
+      firstName: p.firstName || '', lastName: p.lastName || '', email: p.email || '',
+      city: '', state: '', zip: ''
+    }));
+    lastExtract = { expected: 0, sourceName: 'pipedrive-contacts' };
+    setListKind('people');
+    setStatus('pdStatus', '', '');
+
+    const n = extractedRows.length;
+    const notes = [];
+    if (noEmail) notes.push(noEmail + ' without an email address ' + (noEmail === 1 ? 'was' : 'were') + ' left out.');
+    if (unsubscribed) notes.push(unsubscribed + ' who unsubscribed in Pipedrive ' + (unsubscribed === 1 ? 'was' : 'were') + ' left out.');
+    if (repeats) notes.push(repeats + ' repeated email address' + (repeats === 1 ? ' was' : 'es were') + ' listed once.');
+    if (missing) notes.push('Company names could not be read for some contacts \u2014 fill them in below, or load again.');
+    if (capped) notes.push('Only the first ' + PD_MAX.toLocaleString() + ' contacts are loaded.');
+    notes.push('Review the list, then finalize it in step 2.');
+    document.getElementById('pdResultTitle').textContent = 'Done \u2014 ' + n + ' contact' + (n === 1 ? '' : 's') + ' loaded from Pipedrive.';
+    document.getElementById('pdResultDetail').textContent = notes.join(' ');
+    document.getElementById('pdResult').className = 'extract-result visible' + (missing || capped ? ' warn' : '');
+    setStatus('finalizeStatus', '', '');
+    renderReviewTable();
+    document.getElementById('reviewCard').scrollIntoView({behavior:'smooth'});
+  } catch (err) {
+    if (err.code === 'pipedrive_reconnect'){
+      pdState.status = { connected: false };
+      renderPd();
+      setStatus('pdStatus', 'Pipedrive needs to be connected again. Click Connect to Pipedrive.', 'error');
+    } else {
+      setStatus('pdStatus', err.message || 'Something went wrong while loading from Pipedrive. Please try again.', 'error');
+    }
+  } finally {
+    pdState.busy = false;
+    btn.disabled = false;
+  }
+}
+async function pdDisconnect(){
+  setStatus('pdStatus', '', '');
+  try {
+    pdState.status = await pdJson('/api/pipedrive/disconnect', { method: 'POST' });
+    setStatus('pdStatus', 'Disconnected from Pipedrive. A list already loaded stays in step 2.', 'ok');
+  } catch (err) {
+    setStatus('pdStatus', err.message, 'error');
+  }
+  renderPd();
+}
+[['pdConnectBtn', pdConnect], ['pdLoadBtn', pdLoad], ['pdDisconnectBtn', pdDisconnect]].forEach(pair => {
+  document.getElementById(pair[0]).addEventListener('click', function(e){
+    e.stopPropagation();
+    e.preventDefault();
+    pair[1]();
+  });
+});
+
 // ================= Review & finalize =================
 const REVIEW_COLS = [
   {key:'address', label:'Property Address'},
@@ -1851,13 +2099,57 @@ const REVIEW_COLS = [
   {key:'zip', label:'Zip'}
 ];
 
+// People from Pipedrive: the same rows, with the company in the leasing-company field and no property columns.
+const PEOPLE_COLS = [
+  {key:'firstName', label:'First Name', flag:true},
+  {key:'lastName', label:'Last Name'},
+  {key:'leasingCompany', label:'Company'},
+  {key:'email', label:'Contact Email', flag:true}
+];
+function reviewCols(){
+  return reviewKind === 'people' ? PEOPLE_COLS : REVIEW_COLS;
+}
+
+// Sets steps 3 to 5 for the kind of list in use. For people there is no address to put in
+// the email or the subject, so the address-based choices are hidden and the others selected.
+function setListKind(kind){
+  listKind = kind === 'people' ? 'people' : 'property';
+  const people = listKind === 'people';
+  document.getElementById('viewGenerate').classList.toggle('people-list', people);
+  document.getElementById('tplHint').innerHTML = people
+    ? 'Use <b>NAME</b> where the contact\u2019s first name goes and <b>COMPANY</b> where their company goes \u2014 both are replaced automatically for each contact. Everything else is kept exactly as written.'
+    : 'Use <b>NAME</b> where the contact\u2019s first name goes and <b>ADDRESS</b> where the address list goes \u2014 both are replaced automatically for each contact. Everything else is kept exactly as written.';
+  document.getElementById('genHint').textContent = people
+    ? 'This builds one draft per unique email address.'
+    : 'This builds one draft per unique email address, combining every property address tied to that contact.';
+  document.getElementById('pasteText').placeholder = people
+    ? 'Hello NAME,\n\nI wanted to reach out about COMPANY\u2019s real estate...\n\n...'
+    : 'Hello NAME,\n\nWe are interested in:\nADDRESS\n\n...';
+  if (people){
+    const pick = (cardId, sel) => {
+      const card = document.getElementById(cardId), opt = card.querySelector(sel);
+      card.querySelectorAll('.option').forEach(o => o.classList.remove('active'));
+      opt.classList.add('active');
+      opt.querySelector('input[type=radio]').checked = true;
+    };
+    if (currentTplMode() === 'generic') pick('templateCard', '.option[data-tmode="paste"]');
+    pick('subjectCard', '.option[data-mode="custom"]');
+    document.getElementById('mondayPanel').classList.remove('open');
+  }
+  checkReady();
+}
+
 function renderReviewTable(){
-  document.getElementById('reviewHead').innerHTML = REVIEW_COLS.map(c => '<th>' + c.label + '</th>').join('');
+  const cols = reviewCols();
+  // What is about properties (the Monday sync) follows what the table holds, not what steps 3 to 5 are set for.
+  document.getElementById('reviewCard').classList.toggle('people-review', reviewKind === 'people');
+  document.getElementById('addRowBtn').textContent = reviewKind === 'people' ? 'Add a contact' : 'Add a property';
+  document.getElementById('reviewHead').innerHTML = cols.map(c => '<th>' + c.label + '</th>').join('');
   const body = document.getElementById('reviewBody');
   body.innerHTML = '';
   extractedRows.forEach((row, i) => {
     const tr = document.createElement('tr');
-    REVIEW_COLS.forEach(col => {
+    cols.forEach(col => {
       const td = document.createElement('td');
       const input = document.createElement('input');
       input.type = 'text';
@@ -1882,7 +2174,7 @@ function updateReviewSummary(){
   const noEmail = extractedRows.filter(r => !(r.email || '').trim()).length;
   const noName = extractedRows.filter(r => !(r.firstName || '').trim()).length;
   document.getElementById('reviewSummary').innerHTML =
-    '<b>' + total + '</b> contact' + (total === 1 ? '' : 's') + ' extracted \u2014 <b>' +
+    '<b>' + total + '</b> contact' + (total === 1 ? '' : 's') + (reviewKind === 'people' ? ' loaded from Pipedrive' : ' extracted') + ' \u2014 <b>' +
     noEmail + '</b> missing email, <b>' + noName + '</b> missing first name.';
   let stored = 0;
   extractedRows.forEach(r => { if (r._h) stored += Object.keys(r._h.data || {}).length + Object.keys(r._h.extra || {}).length; });
@@ -1904,17 +2196,19 @@ function finalizeContacts(silentRestore){
     email: (r.email || '').trim(),
     name: (r.firstName || '').trim(),
     address: (r.address || '').trim(),
-    city: (r.city || '').trim()
+    city: (r.city || '').trim(),
+    company: reviewKind === 'people' ? (r.leasingCompany || '').trim() : ''
   }));
   contactsFrom = 'review';
+  if (listKind !== reviewKind) setListKind(reviewKind);
   clearDrafts();
   const uniq = new Set(contacts.map(c => c.email.toLowerCase())).size;
   const skipped = extractedRows.length - usable.length;
   try {
-    localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), rows: extractedRows}));
+    localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), kind: reviewKind, rows: extractedRows}));
   } catch (err) {
     // Too large for this browser's storage with the kept details: keep the nine columns at least.
-    try { localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), rows: extractedRows.map(nineOnly)})); } catch (err2) {}
+    try { localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), kind: reviewKind, rows: extractedRows.map(nineOnly)})); } catch (err2) {}
   }
   if (!silentRestore){
     setStatus('finalizeStatus',
@@ -1929,14 +2223,21 @@ document.getElementById('finalizeBtn').addEventListener('click', function(){ fin
 
 document.getElementById('downloadXlsxBtn').addEventListener('click', function(){
   if (!extractedRows.length) return;
-  const headers = ['Property Address','Property Name','Leasing Company Name','First Name','Last Name','Contact Email','City','State','Zip'];
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...recordsToRows(extractedRows)]);
-  ws['!cols'] = [
+  const people = reviewKind === 'people';
+  const headers = people
+    ? ['First Name','Last Name','Company','Contact Email']
+    : ['Property Address','Property Name','Leasing Company Name','First Name','Last Name','Contact Email','City','State','Zip'];
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...(people
+    ? extractedRows.map(r => [r.firstName, r.lastName, r.leasingCompany, r.email])
+    : recordsToRows(extractedRows))]);
+  ws['!cols'] = people
+    ? [{ wch: 16 }, { wch: 18 }, { wch: 30 }, { wch: 34 }]
+    : [
     { wch: 28 }, { wch: 24 }, { wch: 24 }, { wch: 14 },
     { wch: 14 }, { wch: 30 }, { wch: 16 }, { wch: 8 }, { wch: 10 }
   ];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Properties');
+  XLSX.utils.book_append_sheet(wb, ws, people ? 'Contacts' : 'Properties');
   const wbArray = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([wbArray], { type: 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
@@ -1949,7 +2250,7 @@ document.getElementById('downloadXlsxBtn').addEventListener('click', function(){
 
 document.getElementById('addRowBtn').addEventListener('click', function(){
   const row = nineOnly({});
-  row._h = newHidden({ kind: 'manual' });
+  if (reviewKind !== 'people') row._h = newHidden({ kind: 'manual' });
   extractedRows.push(row);
   renderReviewTable();
   const last = document.querySelector('#reviewBody tr:last-child input');
@@ -1960,6 +2261,10 @@ document.getElementById('startOverBtn').addEventListener('click', function(){
   extractedRows = [];
   contacts = [];
   contactsFrom = '';
+  reviewKind = 'property';
+  setListKind('property');
+  document.getElementById('pdResult').className = 'extract-result';
+  setStatus('pdStatus', '', '');
   clearDrafts();
   try { localStorage.removeItem('tsg_outreach_finalized'); } catch (err) {}
   document.getElementById('reviewCard').style.display = 'none';
@@ -2225,7 +2530,7 @@ function initOptionGroup(cardId, onChange){
 }
 initOptionGroup('subjectCard', null);
 initOptionGroup('templateCard', () => checkReady());
-initOptionGroup('contactCard', () => checkReady());
+initOptionGroup('contactCard', opt => { checkReady(); if (opt.dataset.smode === 'pipedrive') pdRefreshStatus(); });
 document.querySelector('#contactCard .option[data-smode="pdf"]').classList.add('active');
 document.querySelector('#subjectCard .option[data-mode="addresses"]').classList.add('active');
 document.querySelector('#templateCard .option[data-tmode="generic"]').classList.add('active');
@@ -2371,6 +2676,7 @@ function handleExcelFile(file){
       }
       if (!contacts.length) throw new Error("No rows with an email address were found.");
       contactsFrom = 'excel';
+      setListKind('property');
       clearDrafts();
       setStatus('excelStatus', `Loaded ${contacts.length} rows across ${new Set(contacts.map(c=>c.email.toLowerCase())).size} unique email addresses.`, 'ok');
     } catch(err){
@@ -2410,8 +2716,10 @@ function handleDocxFile(file){
     mammoth.convertToHtml({arrayBuffer: evt.target.result}, {ignoreEmptyParagraphs: false})
       .then(function(result){
         docxTemplateText = docxHtmlToText(result.value);
-        if (!hasPlaceholders(docxTemplateText)){
-          setStatus('docxStatus', 'Loaded, but the document is missing "NAME" and/or "ADDRESS" placeholders — check spelling/capitalization exactly.', 'error');
+        if (listKind === 'people' ? !/\bNAME\b/.test(docxTemplateText) : !hasPlaceholders(docxTemplateText)){
+          setStatus('docxStatus', listKind === 'people'
+            ? 'Loaded, but the document has no "NAME" placeholder — check spelling/capitalization exactly.'
+            : 'Loaded, but the document is missing "NAME" and/or "ADDRESS" placeholders — check spelling/capitalization exactly.', 'error');
         } else {
           setStatus('docxStatus', 'Template loaded and placeholders found.', 'ok');
         }
@@ -2449,7 +2757,8 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   }
   sentSet.clear();
   const templateText = currentTemplateText();
-  const mode = document.querySelector('input[name="subjMode"]:checked').value;
+  const people = listKind === 'people';   // contacts from Pipedrive: no addresses, one subject for all
+  const mode = people ? 'custom' : document.querySelector('input[name="subjMode"]:checked').value;
   const cityFilter = document.getElementById('cityInput').value.trim();
   const customSubject = document.getElementById('customSubjectInput').value.trim();
 
@@ -2461,7 +2770,11 @@ document.getElementById('generateBtn').addEventListener('click', function(){
     setStatus('genStatus', 'Enter the subject line to use for every email.', 'error');
     return;
   }
-  if (!hasPlaceholders(templateText)){
+  if (people){
+    if (!/\bNAME\b/.test(templateText)){
+      setStatus('genStatus', 'Heads up: the template has no "NAME" placeholder, so the contact\u2019s name won\u2019t be filled in. Drafts were still generated.', 'warn');
+    }
+  } else if (!hasPlaceholders(templateText)){
     setStatus('genStatus', 'Heads up: the template is missing "NAME" and/or "ADDRESS" placeholders, so those values won\u2019t be filled in per contact. Drafts were still generated.', 'warn');
   }
 
@@ -2470,7 +2783,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   contacts.forEach(c => {
     const key = c.email.toLowerCase();
     if (!map.has(key)){
-      map.set(key, {email:c.email, name:c.name, addresses:[]});
+      map.set(key, {email:c.email, name:c.name, company:c.company || '', addresses:[]});
     }
     map.get(key).addresses.push({address:c.address, city:c.city});
   });
@@ -2483,6 +2796,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
       .split('ADDRESS(ES)').join(bodyAddrBlock)
       .replace(/\bADDRESS\b/g, bodyAddrBlock)
       .replace(/\bNAME\b/g, g.name || '');
+    if (people) body = body.replace(/\bCOMPANY\b/g, g.company || '');
 
     let subject;
     if (mode === 'custom'){
@@ -2582,6 +2896,7 @@ async function saveProject(){
 // for each one. Rows without an email are included — they are still properties of the project.
 const PROPS_MAX = 500;
 function propertyRecords(){
+  if (listKind === 'people') return [];   // people from Pipedrive are not properties
   if (contactsFrom === 'review'){
     return extractedRows
       .filter(r => (r.address || '').trim() || (r.propertyName || '').trim())
@@ -2994,6 +3309,7 @@ function setAccount(account, quiet){
   updateRespReady();
   // The Outlook folder list of "Collect from my mailbox", if that card is waiting for it.
   if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
+  pdRefreshStatus();
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
@@ -4632,6 +4948,8 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('tsg_outreach_finalized') || 'null'); } catch (err) {}
   if (!saved || !Array.isArray(saved.rows) || !saved.rows.length) return;
+  reviewKind = saved.kind === 'people' ? 'people' : 'property';
+  setListKind(reviewKind);
   extractedRows = saved.rows.map(r => {
     const row = {
       address: r.address || '', propertyName: r.propertyName || '', leasingCompany: r.leasingCompany || '',
@@ -4687,21 +5005,21 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
 const PAGES = {
   home: {
     view: 'viewHome',
-    title: 'Market Research Outreach',
+    title: 'Outreach',
     sub: 'Two tools: build and send the outreach, then follow up on the replies.',
-    doc: 'TSG Market Research Outreach'
+    doc: 'TSG Outreach'
   },
   generate: {
     view: 'viewGenerate',
     title: 'Generate Emails',
     sub: 'Extract contacts from a property PDF, review and finalize the list, then generate one draft email per contact.',
-    doc: 'Generate Emails — TSG Market Research Outreach'
+    doc: 'Generate Emails — TSG Outreach'
   },
   followup: {
     view: 'viewFollowup',
     title: 'Project Follow-up',
     sub: 'Open a saved project, pull the replies from your mailbox, and push the details to Monday.com.',
-    doc: 'Project Follow-up — TSG Market Research Outreach'
+    doc: 'Project Follow-up — TSG Outreach'
   }
 };
 
@@ -4737,6 +5055,7 @@ if (!(window.opener && /[#&?](code|error)=/.test(location.hash))){
   loadConfig().then(function(){
     const f = appConfig && appConfig.features;
     document.getElementById('aiSetupNote').classList.toggle('visible', !!f && !f.reader);
+    renderPd();
   });
   ensureEntra().catch(function(){});
 }

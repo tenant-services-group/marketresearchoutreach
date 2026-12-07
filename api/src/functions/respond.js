@@ -45,6 +45,8 @@ const { HttpError } = require('../shared/http');
 const docintel = require('../shared/docintel');
 const openai = require('../shared/openai');
 const store = require('../shared/store');
+const pipedrive = require('../shared/pipedrive');
+const config = require('../shared/config');
 const { FIELDS, CATEGORIES } = require('../shared/fields');
 
 const MAX_REPLIES = 50;
@@ -79,7 +81,12 @@ app.http('config', {
       sheetAi: openai.isConfigured(),                              // spreadsheets work without it, by rules
       storage: store.isConfigured(),
       files: store.isConfigured(),                                 // flyers and other files kept with a property
+      pipedrive: pipedrive.isConfigured() && store.isConfigured(), // "Connect to Pipedrive" in step 1
     },
+    // What the page needs to send a person to Pipedrive's approval page. The id is public; the secret never leaves the API.
+    pipedrive: pipedrive.isConfigured()
+      ? { clientId: config.pipedrive.clientId, authorizeUrl: config.pipedrive.oauthBase + '/oauth/authorize' }
+      : null,
     fields: FIELDS,
     categories: CATEGORIES,
   }),

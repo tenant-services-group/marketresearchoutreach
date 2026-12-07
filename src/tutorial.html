@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tutorial — TSG Market Research Outreach</title>
+<title>Tutorial — TSG Outreach</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#074A75">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -285,6 +285,7 @@
 
   .split{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2);margin-top:14px;}
   @media (min-width:800px){.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}}
+  .split.stack{grid-template-columns:minmax(0,1fr);}
   .pane-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:.7rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft);margin:0 0 8px;min-height:30px;}
   .pager{display:inline-flex;gap:6px;}
   .seg-btn{border:1px solid var(--line-strong);background:var(--glass-3);color:var(--primary);border-radius:var(--r-pill);padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;letter-spacing:0;text-transform:none;}
@@ -436,7 +437,7 @@
 
 <!-- The menu, as in the tool -->
 <aside class="rail" id="rail" aria-label="Main">
-  <a class="rail-brand" href="/#/" aria-label="Market Research Outreach home">
+  <a class="rail-brand" href="/#/" aria-label="Outreach home">
     <img class="logo-full" data-logo src="/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" width="128" height="64">
     <img class="logo-icon" src="/assets/tsg-icon.png" alt="" width="38" height="37">
   </a>
@@ -455,7 +456,7 @@
 <div class="shell">
 
 <header class="topbar">
-  <a class="brand" href="/#/" aria-label="Market Research Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
+  <a class="brand" href="/#/" aria-label="Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
   <div class="topbar-right">
     <span class="tagline">Built for the Tenant.</span>
     <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
@@ -467,9 +468,9 @@
 <div class="hero">
   <div class="hero-in">
     <div class="hero-copy">
-      <p class="hero-eyebrow"><a href="/#/">Market Research Outreach</a></p>
+      <p class="hero-eyebrow"><a href="/#/">Outreach</a></p>
       <h1>Tutorial</h1>
-      <p class="hero-sub">Work through one outreach from start to finish: bring a report in, send the emails, read the replies, and see where every piece of data ends up.</p>
+      <p class="hero-sub">Work through one outreach from start to finish: bring a list in, send the emails, read the replies, and see where every piece of data ends up.</p>
     </div>
     <div class="hero-actions">
       <a class="link-btn" href="/guide.html">Written guide</a>
@@ -478,7 +479,7 @@
   </div>
 </div>
 
-<p class="sample-note">&#9432;&nbsp; A practice copy. The brokers, addresses, emails and board are made up; nothing is sent, read or saved.</p>
+<p class="sample-note">&#9432;&nbsp; A practice copy. The brokers, contacts, addresses, emails and board are made up; nothing is sent, read or saved.</p>
 
 <ol class="chapters" id="chapters" aria-label="Chapters"></ol>
 
@@ -582,6 +583,17 @@ const SHEET = {
   ],
 };
 
+// A sample Pipedrive account: the people its owner holds. out = why a person is left out of the list.
+const PD_ACCOUNT = 'Sample account';
+const PD_COLS = [['firstName', 'First Name'], ['lastName', 'Last Name'], ['leasingCompany', 'Company'], ['email', 'Contact Email']];
+const PD_PEOPLE = [
+  { firstName: 'Dana', lastName: 'Whitfield', leasingCompany: 'Larkspur Health', email: 'dwhitfield@larkspur.example', marketing: 'Subscribed' },
+  { firstName: 'Omar', lastName: 'Castillo', leasingCompany: 'Bexley Logistics', email: 'ocastillo@bexley.example', marketing: 'No consent yet' },
+  { firstName: 'Renee', lastName: 'Park', leasingCompany: 'Tallgrass Foods', email: '', marketing: 'No consent yet', out: 'Left out: no email address' },
+  { firstName: 'Victor', lastName: 'Hahn', leasingCompany: 'Ironbridge Retail', email: 'vhahn@ironbridge.example', marketing: 'Unsubscribed', out: 'Left out: unsubscribed' },
+  { firstName: 'D.', lastName: 'Whitfield', leasingCompany: 'Larkspur Health', email: 'dwhitfield@larkspur.example', marketing: 'Subscribed', out: 'Listed once: repeated email' },
+];
+
 const TEMPLATE = 'Hello NAME,\n\nWe represent a tenant looking for 8,000 to 12,000 SF of office space in Plano. Is there availability at the following?\n\nADDRESS\n\nPlease send current availability, asking rates and a flyer.\n\nThank you';
 
 // The replies. [[id|words]] marks the words a value is taken from.
@@ -656,7 +668,7 @@ function freshRead(){
   return { sel: 'jane', linked: false, by };
 }
 const fresh = {
-  imp: () => ({ mode: 'pdf', prop: 0, done: { pdf: false, ai: false, xlsx: false }, linked: false }),
+  imp: () => ({ mode: 'pdf', prop: 0, done: { pdf: false, ai: false, xlsx: false, pd: false }, linked: false, pdConn: false }),
   rev: () => ({ panel: false, synced: false, finalized: false, msg: '' }),
   send: () => ({ subj: 'addresses', label: 'Plano', custom: 'Plano Office Availability', generated: false, open: '', sent: {}, mailed: false }),
   rep: () => ({ busy: false, checked: false, previewed: false, noted: false, notes: {}, done: {}, collect: false }),
@@ -714,9 +726,10 @@ function renderImport(stage){
     ['pdf', 'Extract from a PDF report', 'A CoStar-style property PDF. The contacts are pulled out for review. Runs fully in your browser.'],
     ['ai', 'Read any report with AI', 'A report in any other layout: a PDF, a scan or photo, a spreadsheet. The other details it finds are kept with each property.'],
     ['xlsx', 'Upload an Excel file (.xlsx)', 'A list you already have. Needs columns for email, first name and property address.'],
+    ['pd', 'Connect to Pipedrive', 'The people you own in your Pipedrive account: name, company and email. A list of people, not properties.'],
   ];
   stage.innerHTML = '<div class="card" id="impCard"><h2><span class="step-num">1</span> Get your contact list</h2>' +
-    '<p class="hint">Three ways to bring a list in. Pick one to see what it reads from the same sample.</p>' +
+    '<p class="hint">Four ways to bring a list in. Pick one to see what it reads from its sample.</p>' +
     '<div role="radiogroup" aria-label="Source">' + MODES.map(m =>
       '<label class="option' + (st.mode === m[0] ? ' active' : '') + '" data-mode="' + m[0] + '"><input type="radio" name="impMode" value="' + m[0] + '"' + (st.mode === m[0] ? ' checked' : '') + '>' +
       '<div class="option-body"><div class="option-title">' + m[1] + '</div><div class="option-desc">' + m[2] + '</div></div></label>').join('') + '</div>' +
@@ -730,15 +743,27 @@ function renderImport(stage){
     const done = st.done[st.mode];
     const r = S.imp.mode === 'xlsx' ? null : ROWS[st.prop];
     const d = DOCS[st.prop];
-    $('#impSrcH').textContent = st.mode === 'xlsx' ? 'The spreadsheet' : 'The report';
-    $('#impPager').innerHTML = st.mode === 'xlsx' ? '' : [0, 3].map(p =>
+    const flat = st.mode === 'xlsx' || st.mode === 'pd';
+    $('#impCard .split').classList.toggle('stack', st.mode === 'pd');   // six columns need the full width
+    $('#impSrcH').textContent = st.mode === 'pd' ? 'Your Pipedrive account' : st.mode === 'xlsx' ? 'The spreadsheet' : 'The report';
+    $('#impPager').innerHTML = flat ? '' : [0, 3].map(p =>
       '<button type="button" class="seg-btn" data-prop="' + p + '" aria-pressed="' + (st.prop === p) + '">' + (p === 0 ? 'Property 1' : 'Property 4 (no leasing contact)') + '</button>').join('');
-    $('#impGo').textContent = st.mode === 'pdf' ? 'Extract contacts' : st.mode === 'ai' ? 'Read with AI' : 'Load the sample list';
-    $('#impCount').textContent = st.mode === 'pdf' ? 'Expected number of properties: 4' : '';
+    $('#impGo').textContent = st.mode === 'pdf' ? 'Extract contacts' : st.mode === 'ai' ? 'Read with AI' : st.mode === 'xlsx' ? 'Load the sample list' : st.pdConn ? 'Load my contacts' : 'Connect to Pipedrive';
+    $('#impCount').textContent = st.mode === 'pdf' ? 'Expected number of properties: 4' : st.mode === 'pd' && st.pdConn ? 'Connected to Pipedrive as ' + PD_ACCOUNT : '';
 
     let i = 0;
     const delay = () => (animate ? ' style="animation-delay:' + (i++ * 55) + 'ms"' : '');
-    if (st.mode === 'xlsx'){
+    if (st.mode === 'pd'){
+      const kept = PD_PEOPLE.filter(q => !q.out);
+      $('#impDoc').innerHTML = '<div class="paper"><div class="doc-kicker">Pipedrive · People you own' + (st.pdConn ? '' : ' · not connected yet') + '</div>' +
+        (!st.pdConn ? '<div class="blank">Connecting asks for your approval once, in Pipedrive’s own window. Until then the tool sees nothing in your account.</div>'
+          : '<div class="sheet-wrap"><table class="sheet"><thead><tr>' + PD_COLS.map(c => '<th data-f="' + c[0] + '"' + (done ? ' class="read"' : '') + '>' + c[1] + '</th>').join('') + '<th>Marketing status</th><th>In the list</th></tr></thead><tbody>' +
+            PD_PEOPLE.map(q => '<tr>' + PD_COLS.map(c => '<td' + (done && !q.out ? ' class="read" data-f="' + c[0] + '"' : done ? ' class="dim"' : '') + '>' + (esc(q[c[0]]) || '—') + '</td>').join('') +
+              '<td class="dim">' + esc(q.marketing) + '</td><td' + (done && !q.out ? '' : ' class="dim"') + '>' + (!done ? '—' : q.out ? esc(q.out) : 'Loaded') + '</td></tr>').join('') +
+            '</tbody></table></div>') + '</div>';
+      $('#impFields').innerHTML = '<div class="fl-group">Contact 1 of ' + kept.length + ', as the review table receives it</div>' + PD_COLS.map(c =>
+        '<div class="fl-row' + (animate ? ' fill' : '') + '" tabindex="0" data-f="' + c[0] + '"><span class="k">' + c[1] + '</span><span class="v' + (done ? '' : ' wait') + '"' + delay() + '>' + (done ? esc(kept[0][c[0]]) : '—') + '</span></div>').join('');
+    } else if (st.mode === 'xlsx'){
       $('#impDoc').innerHTML = '<div class="paper"><div class="doc-kicker">Plano broker list.xlsx</div><div class="sheet-wrap"><table class="sheet"><thead><tr>' +
         SHEET.heads.map(h => '<th' + (h[0] ? ' data-f="' + h[0] + '"' + (done ? ' class="read"' : '') : '') + '>' + esc(h[1]) + '</th>').join('') + '</tr></thead><tbody>' +
         SHEET.rows.map(row => '<tr>' + row.map((c, j) => '<td' + (SHEET.heads[j][0] ? ' data-f="' + SHEET.heads[j][0] + '"' + (done ? ' class="read"' : '') : ' class="dim"') + '>' + esc(c) + '</td>').join('') + '</tr>').join('') +
@@ -780,8 +805,11 @@ function renderImport(stage){
         (ai ? '<div class="fl-group">Kept with the property, not shown in the table</div>' + KEPT.filter(k => kept[k[0]]).map(k => row(k[0], k[1], kept[k[0]])).join('') : '');
     }
     const s = $('#impStatus');
-    s.className = 'status' + (done ? ' ok' : '');
-    s.innerHTML = !done ? '' : st.mode === 'pdf'
+    s.className = 'status' + (done || (st.mode === 'pd' && st.pdConn) ? ' ok' : '');
+    s.innerHTML = st.mode === 'pd'
+      ? (done ? '<b>Done — 2 contacts loaded from Pipedrive.</b> 1 without an email address was left out. 1 who unsubscribed in Pipedrive was left out. 1 repeated email address was listed once. Review the list, then finalize it in step 2.'
+          : st.pdConn ? '<b>Connected.</b> The approval is asked once; on later visits the option shows the connected account straight away. Disconnect removes it.' : '')
+      : !done ? '' : st.mode === 'pdf'
       ? '<b>4 properties found.</b> That matches the expected count of 4. Review the table, fill in anything missing, and finalize.'
       : st.mode === 'ai'
         ? '<b>4 properties read.</b> The details kept with them (size, rate, building facts) are not shown in the review table. They are saved with the project when the drafts are generated.'
@@ -798,7 +826,10 @@ function renderImport(stage){
   card.addEventListener('click', e => {
     const p = e.target.closest('[data-prop]');
     if (p){ st.prop = Number(p.dataset.prop); draw(false); refresh(); return; }
-    if (e.target.id === 'impGo'){ st.done[st.mode] = true; draw(true); refresh(); }
+    if (e.target.id === 'impGo'){
+      if (st.mode === 'pd' && !st.pdConn){ st.pdConn = true; draw(false); refresh(); return; }
+      st.done[st.mode] = true; draw(true); refresh();
+    }
   });
   // Pointing at a field shows the words it came from, and the other way round.
   const light = (e, on) => {
@@ -1274,6 +1305,12 @@ const CONNS = [
           'Process replies & update Monday: Email Status “*Email Received”, Email Received Date, Elimination Reason “Pending”, Notes, Square footage, Flyer Link, and the attachments in the File column.'],
     inn: ['The workspaces, boards and groups to choose from.'],
     note: 'Data Status and Affirmatives are never written; they are yours to set. Columns are only created on boards this tool creates. On an existing board a column it does not find is skipped, and the board’s structure is left alone.' },
+  { id: 'pipedrive', name: 'Pipedrive', sub: 'Your own contacts, as a list', dir: '←', state: 'Optional',
+    what: 'Connect to Pipedrive, the fourth option in step 1, loads the people you own in your own Pipedrive account.',
+    out: ['Nothing. The tool only reads Pipedrive: it never adds, changes or deletes anything there.'],
+    inn: ['Each person you own: first name, last name, company and primary email.',
+          'Left out, with the counts shown: people without an email address, people who unsubscribed in Pipedrive, and a repeated email address. Up to 5,000 contacts in one list.'],
+    note: 'You approve the connection once, in Pipedrive’s own window; nobody reads Pipedrive through someone else’s approval. The contacts go to your browser. What TSG stores is the connection itself, encrypted, until you click Disconnect. A Pipedrive list holds people, not properties: there is no Monday.com sync, and the project is saved without property records. Until Pipedrive is set up on the site, the option says so and nothing else changes.' },
   { id: 'reader', name: 'TSG’s report reader', sub: 'Read with AI, for reports and replies', dir: '⇄',
     what: 'Two Azure services in TSG’s own account: Document Intelligence reads the pages, and Azure OpenAI picks out the fields.',
     out: ['The report you choose under Read any report with AI.', 'A reply’s text and its attached PDFs and images, when you press Read with AI.'],
@@ -1288,7 +1325,8 @@ const CONNS = [
     what: 'TSG’s own Azure storage holds what the tool remembers between visits.',
     out: ['Each project: the contact emails, subject lines, date, your notes and completed marks.',
           'One record per property: the nine columns, the details read from the report and the replies, and who changed what.',
-          'Flyers you chose to keep with a property.'],
+          'Flyers you chose to keep with a property.',
+          'Your Pipedrive connection, encrypted, until you disconnect.'],
     inn: ['The same, when a project is opened again, by you or a colleague.'],
     note: 'The records are the team’s: any signed-in TSG user can read and correct them. Kept files sit in a private container and are handed out only through the tool, as downloads.' },
   { id: 'survey', name: 'Market Survey tool', sub: 'Reads the outreach board', dir: '→',
@@ -1296,11 +1334,6 @@ const CONNS = [
     out: ['From each board row: the address with City, State and Zip, Property Name, Leasing Company Name, the contact’s name and email, the Affirmatives status and the Elimination Reason.'],
     inn: ['Nothing. The survey tool only reads the board.'],
     note: 'This is why Affirmatives matters: Affirmative and Possible Affirmative properties go to the survey’s comparison. Property records here are stored under the survey tool’s own field names.' },
-  { id: 'pipedrive', name: 'Pipedrive', sub: 'No link today', dir: '×', off: true,
-    what: 'This tool does not connect to Pipedrive.',
-    out: ['Nothing is written to Pipedrive.'],
-    inn: ['Nothing is read from Pipedrive.'],
-    note: 'Pipedrive holds prospects. An outreach is tracked on its Monday.com board, and the contacts come from the property report, not from Pipedrive.' },
 ];
 function renderConn(stage){
   const st = S.conn;
@@ -1347,6 +1380,12 @@ function renderFields(stage){
     ['xlsx', 'Excel list', '<h3>Read: four columns</h3><div class="chipset"><span class="fchip core">Contact Email</span><span class="fchip core">First Name</span><span class="fchip core">Property Address</span><span class="fchip">City (optional)</span></div>' +
       '<h3>Rules</h3><ul><li>Column names are matched loosely: “E-mail”, “Broker First” and “Street Address” are all understood.</li>' +
       '<li>The list goes straight to the generator. Runs in your browser; the file is not uploaded.</li></ul>'],
+    ['pd', 'Pipedrive contacts', '<h3>Read: four columns</h3><div class="chipset">' + PD_COLS.map(c => '<span class="fchip core">' + c[1] + '</span>').join('') + '</div>' +
+      '<h3>Rules</h3><ul><li>Only the people <b>you own</b> in the account you connected, each with their primary email and the name of their organization.</li>' +
+      '<li>Left out, with the counts shown: people without an email address, people who unsubscribed in Pipedrive, and a repeated email address, which is listed once.</li>' +
+      '<li>Up to 5,000 contacts in one list.</li>' +
+      '<li>People, not properties. There is no address, so the email is written with NAME and COMPANY, one subject line is used for every draft, and there is no Monday.com sync.</li>' +
+      '<li>Read only: nothing is written to Pipedrive.</li></ul>'],
     ['reply', 'Reply email', '<h3>Read, for each property the reply talks about</h3>' +
       '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible or Non-affirmative</span><span class="fchip core">SF Available, a line per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
       '<p>Those are the usual ones. A reply can fill any detail field a record holds:</p>' + all +
@@ -1384,17 +1423,19 @@ function renderFields(stage){
 
 /* ───────────────────────── the chapters ───────────────────────── */
 const CH = [
-  { id: 'import', key: 'imp', nav: 'Import a report', title: 'Import a property report',
-    lead: 'Everything starts with a list of properties and their leasing contacts. This chapter shows where each field comes from in the report.',
+  { id: 'import', key: 'imp', nav: 'Import a list', title: 'Import a contact list',
+    lead: 'Everything starts with a contact list: properties and their leasing contacts from a report, or your own contacts from Pipedrive. This chapter shows where each field comes from.',
     render: renderImport,
     tasks: [
-      { t: 'Press <b>Extract contacts</b>.', target: '#impGo', done: () => S.imp.done.pdf || S.imp.done.ai || S.imp.done.xlsx },
+      { t: 'Press <b>Extract contacts</b>.', target: () => (S.imp.mode === 'pdf' ? '#impGo' : '#impCard [data-mode="pdf"]'), done: () => S.imp.done.pdf },
       { t: 'Point at a field on the right to see the words it came from.', target: '#impFields', done: () => S.imp.linked },
-      { t: 'Choose <b>Read any report with AI</b> and read the same page.', target: '#impCard [data-mode="ai"]', done: () => S.imp.done.ai },
+      { t: 'Choose <b>Read any report with AI</b> and read the same page.', target: () => (S.imp.mode === 'ai' ? '#impGo' : '#impCard [data-mode="ai"]'), done: () => S.imp.done.ai },
+      { t: 'Choose <b>Connect to Pipedrive</b>, connect, and press <b>Load my contacts</b>.', target: () => (S.imp.mode === 'pd' ? '#impGo' : '#impCard [data-mode="pd"]'), done: () => S.imp.done.pd },
     ],
     learn: [
       '<b>Extract from a PDF report</b> reads nine columns, and takes the contact only from the Primary Leasing Company section. Open Property 4 to see what happens when that section is blank: the contact stays blank. The Property Manager and True Owner are never used instead.',
       '<b>Read any report with AI</b> reads the same nine columns from any layout, and keeps everything else the report says about a property (size, rate, building facts, other contacts) with its record.',
+      '<b>Connect to Pipedrive</b> loads the people you own in your own account: first name, last name, company and email. They are people, not properties, so the review table shows four columns, there is no Monday.com sync, and the email uses NAME and COMPANY with one subject line for every draft. The rest of this tutorial follows the property report.',
       'The standard PDF and Excel options run in your browser. Read with AI sends the file to TSG’s own reader, which reads it and does not keep it.',
       'Outreach already sent from Outlook? <b>Collect from my mailbox</b> turns those emails into a project. It is in chapter 4.',
     ] },
@@ -1468,19 +1509,19 @@ const CH = [
       'Replies go up in small batches. If one fails, the status says how many already went up, and pressing the button again continues with the rest.',
     ] },
   { id: 'connections', key: 'conn', nav: 'Connections', title: 'What the tool is connected to',
-    lead: 'Outlook, your mailbox, Monday.com, the AI reader and TSG’s storage each do one job. Pipedrive is not part of this tool.',
+    lead: 'Outlook, your mailbox, Monday.com, Pipedrive, the AI reader and TSG’s storage each do one job.',
     render: renderConn,
     tasks: [
       { t: 'Select <b>Monday.com</b> to see what is written to the board.', target: '[data-conn="monday"]', done: () => !!S.conn.seen.monday },
-      { t: 'Select <b>Pipedrive</b>.', target: '[data-conn="pipedrive"]', done: () => !!S.conn.seen.pipedrive },
+      { t: 'Select <b>Pipedrive</b> to see what is read from your account.', target: '[data-conn="pipedrive"]', done: () => !!S.conn.seen.pipedrive },
     ],
     learn: [
       'The mailbox stays with the person: replies are read in your browser with your own Microsoft sign-in, and the emails are not copied anywhere.',
-      'The tool only ever <b>writes</b> to two places: the Monday.com board, and TSG’s own storage.',
+      'The tool only ever <b>writes</b> to two places: the Monday.com board, and TSG’s own storage. Pipedrive and your mailbox are read, never changed.',
       'Everything else works without a connection: if the service behind a step cannot be reached, the drafts still generate and the page says what is missing.',
     ] },
   { id: 'fields', key: 'flds', nav: 'What is read', title: 'What is read from each source',
-    lead: 'A reference for the whole outreach: which data is taken from a report, an Excel list, a reply email and an attached flyer.',
+    lead: 'A reference for the whole outreach: which data is taken from a report, an Excel list, a Pipedrive account, a reply email and an attached flyer.',
     render: renderFields,
     tasks: [
       { t: 'Choose <b>Reply email</b> to see what is read from a broker’s answer.', target: '[data-tab="reply"]', done: () => S.flds.picked },

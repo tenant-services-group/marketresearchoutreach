@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Pipedrive — TSG Outreach</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<style>
+  body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:#fff;color:#074A75;}
+  header{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;}
+  header img{height:46px;width:auto;}
+  .tagline{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;}
+  main{max-width:440px;margin:56px auto;padding:0 24px;text-align:center;}
+  h1{font-size:20px;margin:0 0 10px;}
+  p{font-size:14px;line-height:1.5;color:#000;margin:0;}
+</style>
+</head>
+<body>
+<header>
+  <img src="/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP">
+  <span class="tagline">Built for the Tenant.</span>
+</header>
+<main>
+  <h1 id="title">Finishing the connection&hellip;</h1>
+  <p id="detail">This window closes by itself.</p>
+</main>
+<script>
+// Pipedrive sends the person back here after they approve (or decline). This page only hands
+// the answer to the Outreach page that opened it, which checks it and finishes the connection.
+(function(){
+  var q = new URLSearchParams(location.search);
+  var msg = { type: 'tsg-pipedrive', code: q.get('code') || '', state: q.get('state') || '', error: q.get('error') || '' };
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  try { var ch = new BroadcastChannel('tsg-pipedrive'); ch.postMessage(msg); setTimeout(function(){ ch.close(); }, 500); } catch (e) {}
+  try { if (window.opener && !window.opener.closed) window.opener.postMessage(msg, location.origin); } catch (e) {}
+  var declined = !!msg.error || !msg.code;
+  document.getElementById('title').textContent = declined ? 'Pipedrive was not connected' : 'Pipedrive is connected';
+  document.getElementById('detail').textContent = 'You can close this window and go back to Outreach.';
+  setTimeout(function(){ try { window.close(); } catch (e) {} }, 600);
+})();
+</script>
+</body>
+</html>
