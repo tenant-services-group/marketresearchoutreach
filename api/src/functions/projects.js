@@ -27,8 +27,8 @@
  *
  * Every route needs a signed-in TSG user (shared/auth.js). A project is saved under the
  * signed-in person's email; the list is the whole team's unless ?owner= narrows it.
- * Deleting a project also removes its property records (shared/records.js) and the files kept
- * with them (shared/files.js).
+ * Deleting a project also removes its property records (shared/records.js), the files kept
+ * with them (shared/files.js) and its shares (shared/shares.js).
  *
  * Debug: set DEBUG_RESPONSE=true on the SWA to include error detail in responses.
  */
@@ -37,6 +37,7 @@ const { app } = require('@azure/functions');
 const { getClient, ensureTable, newId, PARTITION } = require('../shared/store');
 const records = require('../shared/records');
 const files = require('../shared/files');
+const shares = require('../shared/shares');
 const { requireUser } = require('../shared/auth');
 const { HttpError } = require('../shared/http');
 
@@ -129,6 +130,8 @@ async function listProjects(request) {
       openedCount: opened,
       propertyCount: e.propertyCount || 0,
       collected: !!e.collected,
+      // Shared with a broker: 'open' while they are choosing, 'finished' once they have marked it so.
+      share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '' } : null,
     });
     if (items.length >= LIMITS.listTop) break;
   }
@@ -284,6 +287,7 @@ async function deleteProject(id) {
   // failure here is not reported as a failed delete.
   try { await records.removeAll(id); } catch (err) { /* left behind; harmless without the project */ }
   try { await files.removeProject(id); } catch (err) { /* likewise */ }
+  try { await shares.removeAll(id); } catch (err) { /* likewise */ }
   return json(200, { ok: true, id });
 }
 

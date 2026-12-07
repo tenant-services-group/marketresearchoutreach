@@ -19,6 +19,9 @@
  *           a value collected from a reply also says whose reply and when: { …, from, date }
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
+ *   broker  what a TSG broker chose in the Broker View of a share (shares.js): { affirmatives,
+ *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
+ *           of the Monday.com columns of the same names.
  *   files   what is kept with the property (a broker's flyer, a file attached by hand):
  *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date? }].
  *           The bytes are in Blob Storage (files.js) and are fetched through the API by id.
@@ -126,6 +129,19 @@ function valuesOf(row, data) {
   return values;
 }
 
+/** A broker's choices as stored: the three labels, the comment, and who made the last change. */
+const BROKER_KEYS = ['affirmatives', 'brokerChoice', 'eliminationReason'];
+function cleanBroker(raw) {
+  const b = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  for (const k of BROKER_KEYS) { const v = sanitizeText(b[k], 60); if (v) out[k] = v; }
+  const comment = sanitizeText(b.comment, 2000);
+  if (comment) out.comment = comment;
+  if (Object.keys(out).length || b.at) { out.by = sanitizeText(b.by, 254); out.at = sanitizeText(b.at, 40); }
+  return out;
+}
+const hasBroker = b => !!b && (BROKER_KEYS.some(k => b[k]) || !!b.comment);
+
 const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
 
 function toRecord(e) {
@@ -140,6 +156,7 @@ function toRecord(e) {
     meta: parse(e.metaJson, {}),
     source: parse(e.sourceJson, {}),
     status: e.status || '',
+    broker: cleanBroker(parse(e.brokerJson, {})),
     files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
@@ -160,6 +177,7 @@ function toEntity(projectId, rec) {
     metaJson: JSON.stringify(rec.meta),
     sourceJson: JSON.stringify(rec.source),
     filesJson: JSON.stringify(rec.files || []),
+    brokerJson: JSON.stringify(rec.broker || {}),
     status: rec.status || '',
     createdAt: rec.createdAt,
     createdBy: rec.createdBy,
@@ -236,7 +254,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, files: old.files, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -252,7 +270,7 @@ async function saveSet(projectId, incoming, user) {
   for (const r of have) {
     if (seen.has(r.pid)) continue;
     // Worked on since, added from a broker's reply, or holding a file: it stays although it is not on the list sent.
-    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length) { kept++; continue; }
+    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length || hasBroker(r.broker)) { kept++; continue; }
     actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
     removed++;
   }
@@ -339,7 +357,7 @@ async function patch(projectId, pid, change, user) {
 
   rec.updatedAt = now; rec.updatedBy = user.email;
   const update = toEntity(projectId, rec);
-  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson; delete update.filesJson;
+  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson; delete update.filesJson; delete update.brokerJson;
   try {
     // The version read above must still be the one stored: two people saving at once do not undo each other silently.
     await client.updateEntity(update, 'Merge', { etag: entity.etag });
@@ -438,7 +456,7 @@ async function applyReply(projectId, items, source, user) {
         entity.order = rec.order;
         await client.createEntity(entity);
       } else {
-        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
         await client.updateEntity(entity, 'Merge', { etag });
       }
       rec.values = valuesOf(rec.row, rec.data);
@@ -497,6 +515,47 @@ async function changeFiles(projectId, pid, user, change) {
   }
 }
 
+/* ── a broker's choices ───────────────────────────────────────────────────── */
+/**
+ * Store what a broker chose for one property in the Broker View. `change` holds any of
+ * affirmatives, brokerChoice, eliminationReason (a label, or '' to clear it) and comment.
+ * Only the keys sent are changed. Two saves at the same moment do not undo each other.
+ * → { broker, changed: [key] }
+ */
+async function setBroker(projectId, pid, change, user) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  const c = change && typeof change === 'object' ? change : {};
+  for (let attempt = 0; ; attempt++) {
+    let entity;
+    try {
+      entity = await client.getEntity(projectId, pid);
+    } catch (err) {
+      if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+      throw err;
+    }
+    const broker = cleanBroker(parse(entity.brokerJson, {}));
+    const changed = [];
+    for (const k of BROKER_KEYS.concat('comment')) {
+      if (typeof c[k] !== 'string') continue;
+      const v = sanitizeText(c[k], k === 'comment' ? 2000 : 60);
+      if (v === (broker[k] || '')) continue;
+      if (v) broker[k] = v; else delete broker[k];
+      changed.push(k);
+    }
+    if (!changed.length) return { broker, changed };
+    const now = new Date().toISOString();
+    broker.by = user.email; broker.at = now;
+    try {
+      await client.updateEntity({ partitionKey: projectId, rowKey: pid, brokerJson: JSON.stringify(broker), updatedAt: now, updatedBy: user.email }, 'Merge', { etag: entity.etag });
+      return { broker, changed };
+    } catch (err) {
+      if (err.statusCode === 412 && attempt < 4) continue;
+      throw err;
+    }
+  }
+}
+
 /** Remove every record of a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -508,4 +567,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

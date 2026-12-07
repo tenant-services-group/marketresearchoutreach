@@ -625,6 +625,180 @@ async function readDocument(file, name, token) {
     eq([offCfg.features.pipedrive, offCfg.pipedrive, offStatus.configured, offStatus.connected, offConnect.status], [false, null, false, false, 503], 'where Pipedrive is not set up, the page is told so and nothing can be connected');
   }
 
+  console.log('Share with Broker: a share, the Broker View, the board and the report');
+  {
+    await fetch(BASE + '/mock/reset');
+    const mondayNow = async (q = '') => (await fetch(`${BASE}/mock/monday${q}`)).json();
+    const pr = (await api('POST', '/api/projects', { name: 'Plano Office', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+
+    for (const [url, method] of [['/api/me', 'GET'], ['/api/me', 'PUT'], [base + '/shares', 'GET'], [base + '/shares', 'POST'],
+      [base + '/shares/9999999999999-abcdef', 'GET'], [base + '/shares/9999999999999-abcdef', 'PATCH'],
+      [base + '/shares/9999999999999-abcdef/properties/abcdefgh', 'PATCH'], [base + '/shares/9999999999999-abcdef/report', 'GET']]) {
+      const r = await api(method, url, method === 'GET' ? null : { x: 1 }, { token: null });
+      ok(r.status === 401 && r.data.code === 'signin', `${method} ${url.replace(pr, '{id}')} needs sign-in`, r);
+    }
+
+    // The signature: name and email from the sign-in, title and phone kept per person.
+    let me = (await api('GET', '/api/me')).data.me;
+    eq(me, { email: 'dev.user@tsgnational.com', name: 'Dev User', title: '', phone: '' }, 'a signature starts with the name and email of the sign-in');
+    me = (await api('PUT', '/api/me', { title: 'Market Research Analyst', phone: '(214) 555-0100' })).data.me;
+    eq([me.title, me.phone, me.name], ['Market Research Analyst', '(214) 555-0100', 'Dev User'], 'title and phone are saved');
+    eq((await api('GET', '/api/me', null, { token: TEAMMATE })).data.me.title, '', 'each person has their own');
+
+    const none = await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], message: 'hi', columns: 'all' });
+    ok(none.status === 400 && /no properties/.test(none.data.error), 'a project with no properties on file cannot be shared', none);
+
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '4100 Meridian Pkwy', propertyName: 'Meridian Park Three', leasingCompany: 'Northfield', firstName: 'Jane', lastName: 'Alvarez', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' },
+        data: { sf: '8,450 SF', rate: '$34.50/SF NNN', flyer: 'https://northfield.example/meridian-4100' }, source: { kind: 'layout' } },
+      { row: { address: '220 Lakeshore Blvd', city: 'Plano', state: 'TX', zip: '75024' }, data: { sf: '12,000 SF' }, source: { kind: 'layout' } },
+      { row: { address: '915 Alder St', city: 'Plano' }, source: { kind: 'layout' } },
+    ] });
+    let [mer, lake, alder] = (await api('GET', base + '/properties')).data.properties.map(x => x.pid);
+
+    const forForm = (await api('GET', base + '/shares')).data;
+    eq([forForm.shares, forForm.properties], [[], 3], 'a project starts with no shares');
+    eq(forForm.columns.map(c => c.key), ['propertyName', 'city', 'state', 'zip', 'leasingCompany', 'firstName', 'lastName', 'email', 'f.sf', 'f.rate', 'f.flyer'], 'the columns offered are the ones that hold something');
+
+    // Who a share may go to: TSG addresses only.
+    for (const [to, why] of [[['broker@gmail.com'], /TSG addresses only/], [['not an address'], /not an email address/], [[], /at least one broker/]]) {
+      const r = await api('POST', base + '/shares', { to, message: 'hi', columns: 'all' });
+      ok(r.status === 400 && why.test(r.data.error), `a share to ${JSON.stringify(to)} is refused`, r);
+    }
+    const noCols = await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: ['nope'] });
+    ok(noCols.status === 400 && /at least one column/.test(noCols.data.error), 'a share needs a column, or all of them', noCols);
+
+    // A share of chosen columns, with no board.
+    const made = await api('POST', base + '/shares', { to: ['Second.User@tsgnational.com', 'second.user@tsgnational.com'], subject: 'Plano Office: for your review', message: 'Please pick your top three.', columns: ['f.rate', 'propertyName', 'f.sf'] });
+    const sid = made.data.share && made.data.share.id;
+    eq([made.status, made.data.share.to, made.data.share.columns, made.data.share.state, made.data.share.createdBy], [200, ['second.user@tsgnational.com'], ['propertyName', 'f.sf', 'f.rate'], 'open', 'dev.user@tsgnational.com'], 'a share is saved: who to, which columns (in the tool\'s order), by whom');
+    eq((await api('GET', '/api/projects')).data.projects[0].share.state, 'open', 'the project list says it is shared');
+    eq((await api('PATCH', `${base}/shares/${sid}`, { email: 'sent' })).data.share.email, 'sent', 'how the email went is recorded');
+
+    // The Broker View, as the broker.
+    const B = { token: TEAMMATE };
+    let view = (await api('GET', `${base}/shares/${sid}`, null, B)).data;
+    eq(view.columns.map(c => c.label), ['Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'the Broker View has the chosen columns');
+    eq(view.properties.map(p => [p.address, p.place, p.cells]), [
+      ['4100 Meridian Pkwy', 'Plano, TX 75024', { propertyName: 'Meridian Park Three', 'f.sf': '8,450 SF', 'f.rate': '$34.50/SF NNN' }],
+      ['220 Lakeshore Blvd', 'Plano, TX 75024', { 'f.sf': '12,000 SF' }],
+      ['915 Alder St', 'Plano', {}]], 'each property shows only those columns');
+    ok(!JSON.stringify(view.properties).includes('jane@cw.example'), 'a column that was not chosen is not sent to the Broker View');
+    eq([view.sharedBy.name, view.sharedBy.title, view.sharedBy.phone, view.share.message], ['Dev User', 'Market Research Analyst', '(214) 555-0100', 'Please pick your top three.'], 'it says who shared it, with their signature details and message');
+    eq(view.choices.map(c => [c.title, c.labels.length, c.onBoard]), [['Affirmatives', 10, false], ['Broker Choice', 4, false], ['Elimination Reason', 9, false]], 'without a board the choices are the template board\'s labels');
+    eq(view.board.state, 'none', 'no board is linked');
+
+    // Choosing: saved on the record, with who and when.
+    let sel = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'Yes', affirmatives: '*Affirmative', comment: 'Best fit. Tour first.' }, B);
+    eq([sel.status, sel.data.broker.brokerChoice, sel.data.broker.affirmatives, sel.data.broker.comment, sel.data.broker.by, sel.data.monday.state], [200, 'Yes', '*Affirmative', 'Best fit. Tour first.', 'second.user@tsgnational.com', 'none'], 'a broker\'s choices are saved');
+    const bad = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'Definitely' }, B);
+    ok(bad.status === 400 && /not one of the choices for Broker Choice/.test(bad.data.error), 'a label that is not one of the choices is refused', bad);
+    ok((await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, {}, B)).status === 400, 'an empty change is refused');
+    ok((await api('PATCH', `${base}/shares/${sid}/properties/zzzzzzzz`, { brokerChoice: 'No' }, B)).status === 404, 'a property that is not there is a 404');
+    await api('PATCH', `${base}/shares/${sid}/properties/${lake}`, { brokerChoice: 'No', eliminationReason: 'Market Mismatch' }, B);
+    sel = await api('PATCH', `${base}/shares/${sid}/properties/${lake}`, { eliminationReason: '' }, B);
+    eq([sel.data.broker.brokerChoice, sel.data.broker.eliminationReason], ['No', undefined], 'a choice can be cleared without touching the others');
+    const rec = (await api('GET', base + '/properties')).data.properties;
+    eq([rec[0].broker.brokerChoice, rec[0].broker.comment, rec[2].broker], ['Yes', 'Best fit. Tour first.', {}], 'the property record carries the choices, for the whole team');
+
+    // Sending the list again keeps them.
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '4100 Meridian Pkwy', zip: '75024' }, source: { kind: 'layout' } }] });
+    const again = (await api('GET', base + '/properties')).data.properties;
+    eq([again.length, again.find(x => x.pid === mer).broker.brokerChoice, again.find(x => x.pid === lake).broker.brokerChoice], [2, 'Yes', 'No'], 'a re-send keeps a broker\'s choices, and the properties that carry them');
+    await api('PUT', base + '/properties', { properties: [
+      { pid: mer, row: { address: '4100 Meridian Pkwy', propertyName: 'Meridian Park Three', city: 'Plano', state: 'TX', zip: '75024' }, data: { sf: '8,450 SF', rate: '$34.50/SF NNN', flyer: 'https://northfield.example/meridian-4100' }, source: { kind: 'layout' } },
+      { pid: lake, row: { address: '220 Lakeshore Blvd', city: 'Plano', state: 'TX', zip: '75024' }, data: { sf: '12,000 SF' }, source: { kind: 'layout' } },
+      { row: { address: '915 Alder St', city: 'Plano' }, source: { kind: 'layout' } }] });
+    alder = (await api('GET', base + '/properties')).data.properties[2].pid;     // it had no choices, so the shorter list took it away
+
+    // Finished Making Selections.
+    const fin = await api('PATCH', `${base}/shares/${sid}`, { state: 'finished', note: 'Two to tour.' }, B);
+    eq([fin.data.share.state, fin.data.share.finishedBy, fin.data.share.finishNote, fin.data.summary], ['finished', 'second.user@tsgnational.com', 'Two to tour.', { properties: 3, brokerChoice: { Yes: 1, No: 1 }, comments: 1 }], 'finishing records who, the note, and a count of the choices');
+    const list = (await api('GET', '/api/projects')).data.projects[0].share;
+    eq([list.state, list.by], ['finished', 'Second User'], 'the project list says the broker has finished, and who');
+    const locked = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'No' }, B);
+    ok(locked.status === 409 && /Reopen/.test(locked.data.error), 'finished selections cannot be changed until reopened', locked);
+    eq((await api('PATCH', `${base}/shares/${sid}`, { state: 'open' }, B)).data.share.state, 'open', 'they can be reopened');
+    await api('PATCH', `${base}/shares/${sid}`, { state: 'finished' }, B);
+
+    // The Excel report.
+    const res = await fetch(`${BASE}${base}/shares/${sid}/report`, { headers: { 'X-TSG-Auth': TEAMMATE } });
+    const bytes = Buffer.from(await res.arrayBuffer());
+    ok(res.status === 200 && /spreadsheetml/.test(res.headers.get('content-type')) && /Plano Office - Broker selections\.xlsx/.test(res.headers.get('content-disposition')), 'the report downloads as an .xlsx named for the project', res.headers.get('content-disposition'));
+    const wb = XLSX.read(bytes, { type: 'buffer' });
+    const grid = XLSX.utils.sheet_to_json(wb.Sheets['Broker selections'], { header: 1, defval: '' });
+    eq(grid[0][0], 'Plano Office', 'the report is headed with the project');
+    ok(/3 properties/.test(grid[1][0]) && /1 Yes, 1 No/.test(grid[1][0]) && /Shared by Dev User/.test(grid[2][0]) && /Finished making selections: Second User/.test(grid[3][0]), 'under it: the counts, who shared it, who finished', grid.slice(1, 4));
+    eq(grid[5], ['Property Address', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comment', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'its columns: the address, the choices and comment, then the shared columns');
+    eq(grid[6], ['4100 Meridian Pkwy', '*Affirmative', 'Yes', '', 'Best fit. Tour first.', 'Meridian Park Three', '8,450 SF', '$34.50/SF NNN'], 'a row of the report');
+    eq(grid.length, 9, 'one row per property');
+    const xml = name => require('zlib').inflateRawSync(bytes.subarray(bytes.indexOf(name) + name.length, bytes.length)).toString('utf8');
+    ok(bytes.includes(Buffer.from('xl/media/image1.png')) && bytes.includes(Buffer.from('xl/drawings/drawing1.xml')), 'the report carries the logo');
+    ok(/state="frozen"/.test(xml('xl/worksheets/sheet1.xml')) && /<autoFilter ref="A6:H9"\/>/.test(xml('xl/worksheets/sheet1.xml')) && /orientation="landscape"/.test(xml('xl/worksheets/sheet1.xml')), 'the header is frozen and filtered, and it prints landscape');
+    ok(/FF00C875/.test(xml('xl/styles.xml')) && /FFDF2F4A/.test(xml('xl/styles.xml')), 'the choices are coloured as on the board');
+
+    // "Include all", with a Monday.com board: the board's labels, its values, and the write-back.
+    await mondayNow('?on=1&items=' + encodeURIComponent('4100 Meridian Pkwy|220 Lakeshore Blvd'));
+    await mondayNow('?set=' + encodeURIComponent('220 Lakeshore Blvd:elim:Pending'));
+    const all = await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], message: '', columns: 'all', boardId: '77', boardName: 'Outreach board' });
+    const sid2 = all.data.share.id;
+    view = (await api('GET', `${base}/shares/${sid2}`, null, B)).data;
+    eq(view.columns.map(c => c.key), ['propertyName', 'city', 'state', 'zip', 'f.sf', 'f.rate', 'f.flyer'], '"include all" shows every column that holds something');
+    eq([view.board.state, view.board.url], ['ok', 'https://tsg.monday.example/boards/77'], 'the board is linked');
+    eq(view.choices.map(c => [c.title, c.onBoard, c.labels.map(l => l.label)]), [
+      ['Affirmatives', true, ['*Affirmative', 'Possible Affirmative', '* Non-Affirmative']],
+      ['Broker Choice', true, ['Yes', 'Maybe', 'No', 'Pending']],
+      ['Elimination Reason', true, ['Landlord Constraints', 'Pending', 'Too Small']]], 'the choices are the board\'s own labels, in its order');
+    eq(view.choices[1].labels[0].color, '#00c875', 'with the board\'s colours');
+    eq(view.properties.map(p => p.broker.eliminationReason), [undefined, 'Pending', undefined], 'where no broker has chosen yet, the board\'s value is shown');
+
+    sel = await api('PATCH', `${base}/shares/${sid2}/properties/${mer}`, { brokerChoice: 'Maybe', eliminationReason: 'Too Small', comment: 'Changed my mind.' }, B);
+    eq(sel.data.monday, { state: 'updated' }, 'a choice is written to the board');
+    let board = await mondayNow();
+    eq([board.items[0].values, board.log.length], [{ choice: 'Maybe', elim: 'Too Small' }, 1], 'the item of that address gets the labels, in the columns of those names');
+    sel = await api('PATCH', `${base}/shares/${sid2}/properties/${mer}`, { comment: 'Only the comment.' }, B);
+    eq([sel.data.monday.state, (await mondayNow()).log.length], ['unchanged', 1], 'a comment alone does not touch the board');
+    sel = await api('PATCH', `${base}/shares/${sid2}/properties/${mer}`, { eliminationReason: '' }, B);
+    eq((await mondayNow()).items[0].values, { choice: 'Maybe' }, 'clearing a choice clears it on the board');
+    const off = await api('PATCH', `${base}/shares/${sid2}/properties/${mer}`, { eliminationReason: 'Market Mismatch' }, B);
+    ok(off.status === 400, 'a label the board does not have is refused', off);
+    sel = await api('PATCH', `${base}/shares/${sid2}/properties/${alder}`, { brokerChoice: 'No' }, B);
+    eq([sel.data.monday.state, sel.data.broker.brokerChoice], ['no-item', 'No'], 'a property the board has no item for is still saved here, and said so');
+    await mondayNow('?fail=1');
+    sel = await api('PATCH', `${base}/shares/${sid2}/properties/${lake}`, { brokerChoice: 'Yes' }, B);
+    ok(sel.data.monday.state === 'failed' && /unauthorized/i.test(sel.data.monday.detail) && sel.data.broker.brokerChoice === 'Yes', 'when the board refuses, the choice is still saved here and the reason is given', sel.data);
+
+    // A board without a Broker Choice column.
+    await mondayNow('?on=1&noChoice=1&items=' + encodeURIComponent('4100 Meridian Pkwy'));
+    sel = await api('PATCH', `${base}/shares/${sid2}/properties/${mer}`, { brokerChoice: 'Yes', affirmatives: 'Possible Affirmative' }, B);
+    eq([sel.data.monday.state, /Broker Choice/.test(sel.data.monday.detail), (await mondayNow()).items[0].values], ['partly', true, { aff: 'Possible Affirmative' }], 'a column the board does not have is skipped, and said so');
+
+    // Monday not set up, or the board gone: the Broker View still works.
+    await fetch(BASE + '/mock/reset');
+  }
+  {
+    const pr = (await api('POST', '/api/projects', { name: 'Gone', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '1 Main St' }, source: { kind: 'layout' } }] });
+    const pid = (await api('GET', base + '/properties')).data.properties[0].pid;
+    const sid = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all', boardId: '77' })).data.share.id;
+    let view = (await api('GET', `${base}/shares/${sid}`)).data;
+    eq([view.board.state, view.choices[1].labels.length], ['not-set-up', 4], 'where Monday is not set up the Broker View uses the template labels');
+    const sel = await api('PATCH', `${base}/shares/${sid}/properties/${pid}`, { brokerChoice: 'Yes' });
+    eq([sel.data.broker.brokerChoice, sel.data.monday.state], ['Yes', 'not-set-up'], 'and a choice is saved here');
+    await fetch(`${BASE}/mock/monday?on=1`);
+    const sid3 = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all', boardId: '123' })).data.share.id;
+    view = (await api('GET', `${base}/shares/${sid3}`)).data;
+    ok(view.board.state === 'unreachable' && view.properties.length === 1, 'a board that cannot be read does not stop the Broker View', view.board);
+    eq((await api('GET', base + '/shares')).data.shares.map(x => x.id), [sid3, sid], 'a project lists its shares, newest first');
+    ok((await api('GET', `/api/projects/9999999999999-abcdef/shares/${sid}`)).status === 404 && (await api('GET', `${base}/shares/9999999999999-abcdef`)).status === 404, 'a share is found only under its own project');
+    await api('DELETE', base);
+    const t = await (await fetch(BASE + '/mock/tables')).json();
+    eq((t.OutreachShares || []).filter(e => e.partitionKey === pr).length, 0, 'deleting a project removes its shares');
+    await fetch(BASE + '/mock/reset');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
