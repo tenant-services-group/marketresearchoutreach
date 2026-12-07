@@ -7,6 +7,10 @@
  *   PUT   /api/projects/{id}/properties          save the list the project was sent to
  *                                                body: { properties: [{ pid?, row, data?, extra?, source? }] }
  *                                                → { ok, saved, kept, removed }
+ *   POST  /api/projects/{id}/properties          add properties that are not on file yet; nothing
+ *                                                on file is replaced or removed
+ *                                                body: { properties: [{ row, source? }] }
+ *                                                → { ok, added, already, propertyCount }
  *   PATCH /api/projects/{id}/properties/{pid}    correct one record
  *                                                body: { row?: { column: text }, data?: { key: text }, status? }
  *                                                → { ok, property: record }
@@ -16,27 +20,15 @@
  */
 const { app } = require('@azure/functions');
 const records = require('../shared/records');
-const { getClient, ensureTable, PARTITION } = require('../shared/store');
+const { getClient, PARTITION } = require('../shared/store');
 const { requireUser } = require('../shared/auth');
 const { HttpError, json, handle, readJson } = require('../shared/http');
 
-const ID_RE = /^[0-9]{13}-[a-z0-9]{1,12}$/;      // a project's id, as store.newId() makes it
-
-async function projectOf(id) {
-  if (!ID_RE.test(String(id || ''))) throw new HttpError(404, 'Project not found.');
-  await ensureTable();
-  try {
-    const e = await getClient().getEntity(PARTITION, id);
-    return { id: e.rowKey, name: e.name || '(unnamed)', owner: e.owner || '' };
-  } catch (err) {
-    if (err.statusCode === 404) throw new HttpError(404, 'Project not found.');
-    throw err;
-  }
-}
+const { projectOf } = require('../shared/project');
 
 app.http('projectProperties', {
   route: 'projects/{id}/properties',
-  methods: ['GET', 'PUT'],
+  methods: ['GET', 'PUT', 'POST'],
   authLevel: 'anonymous',
   handler: handle(async request => {
     const user = await requireUser(request);
@@ -46,6 +38,11 @@ app.http('projectProperties', {
     }
     const body = await readJson(request, 8 * 1024 * 1024);
     if (!Array.isArray(body.properties)) throw new HttpError(400, 'Send the list of properties.');
+    if (request.method === 'POST') {
+      const added = await records.addSet(project.id, body.properties, user);
+      await getClient().updateEntity({ partitionKey: PARTITION, rowKey: project.id, propertyCount: added.total }, 'Merge');
+      return json(200, { ok: true, added: added.added, already: added.already, propertyCount: added.total });
+    }
     const result = await records.saveSet(project.id, body.properties, user);
     // The count on the project is what the Saved projects list shows.
     await getClient().updateEntity({ partitionKey: PARTITION, rowKey: project.id, propertyCount: result.saved + result.kept }, 'Merge');

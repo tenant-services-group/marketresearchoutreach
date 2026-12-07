@@ -258,6 +258,257 @@ async function readDocument(file, name, token) {
     ok((await sheet([['Nothing'], ['here']])).status === 422, 'a sheet with no table of properties: 422');
   }
 
+  console.log('reading replies');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Replies', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, data: { rate: '$36.00 + NNN', yearbuilt: '2001' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '42 Lake Rd', email: 'other@x.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+    ] });
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    const pidOf = a => recs.find(x => x.row.address === a).pid;
+    const reply = (bodyText, over) => Object.assign({ fromEmail: 'Jane@CW.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z', subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText, addresses: ['5700 Granite Pkwy', '1 Main St'] }, over);
+    const read = (bodyText, over, attachments) => api('POST', base + '/replies/read', { reply: reply(bodyText, over), attachments });
+
+    ok((await api('POST', base + '/replies/read', { reply: reply('x') }, { token: '' })).status === 401, 'reading a reply needs the sign-in');
+    ok((await read('   ')).status === 400, 'a reply with no text: 400');
+    ok((await api('POST', '/api/projects/0000000000000-zzzz/replies/read', { reply: reply('x') })).status === 404, 'an unknown project: 404');
+
+    // several properties in one email, each with its own values
+    let r = await read([
+      'Hi,',
+      '5700 Granite Parkway: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. Flyer: https://flyers.example/granite.pdf',
+      '1 Main St: nothing available, the building is fully leased.',
+      'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.',
+      'Thanks,', 'Jane',
+      '', 'From: Me', 'Sent: Monday', 'Is 42 Lake Rd, Frisco, TX 75034 available at $10.00/SF?',
+    ].join('\n'));
+    ok(r.status === 200 && r.data.entries.length === 3, 'a reply about three properties gives three entries', r.data);
+    const g = r.data.entries.find(e => e.pid === pidOf('5700 Granite Pkwy')), m = r.data.entries.find(e => e.pid === pidOf('1 Main St')), o = r.data.entries.find(e => e.isNew);
+    const val = (e, k) => (e.values.find(v => v.key === k) || {});
+    eq([val(g, 'sf').value, val(g, 'rate').value, val(g, 'flyer').value, g.status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property gets its own suites, rate, flyer link and status');
+    eq([val(g, 'rate').state, val(g, 'rate').stored, val(g, 'sf').state, val(g, 'rate').verified], ['changed', '$36.00 + NNN', 'new', true], 'each value says whether it is new or changes what is on file, and its quote is found in the email');
+    eq([m.status, m.values.length, /fully leased/.test(m.statusQuote)], ['non-affirmative', 0, true], 'the second property is non-affirmative and takes none of the first one\'s values');
+    eq([o.row.address, o.row.city, o.row.zip, val(o, 'sf').value, val(o, 'availdate').value, o.pid], ['900 Oak Ave', 'Irving', '75038', '20,000 SF', '2027-03-01', ''], 'a property the broker added is returned as new, with its own values');
+    ok(!r.data.entries.some(e => e.pid === pidOf('42 Lake Rd')), 'the inquiry quoted under the reply is not read as an answer');
+
+    // a value with no clear owner is not guessed
+    r = await read('Both are available. The rate is $28.00/SF NNN.\n');
+    eq([r.data.entries.filter(e => e.values.length).length, r.data.unassigned.length, /\$28/.test(r.data.unassigned[1] ? r.data.unassigned[1].what : r.data.unassigned[0].what)], [0, r.data.unassigned.length, true], 'with several properties, a value that names none is left unassigned', r.data);
+    // one property asked about: its values need no address
+    r = await read('Yes, 4,000 SF available at $30.00/SF FS, 3-5 year term.', { subject: 'RE: 1 Main St', addresses: ['1 Main St'] });
+    eq([r.data.entries.length, r.data.entries[0].pid, val(r.data.entries[0], 'rate').value, val(r.data.entries[0], 'term').value], [1, pidOf('1 Main St'), '$30.00 FS', '3-5 year term'], 'a reply about one property gives that property the values');
+    // a quote that is not in the email
+    r = await read('Available, 1,000 SF. HALLUCINATE', { subject: 'RE: 1 Main St', addresses: ['1 Main St'] });
+    eq([val(r.data.entries[0], 'parking').verified, val(r.data.entries[0], 'sf').verified], [false, true], 'a value whose quote is not in the email is marked unverified');
+    // an attached flyer, and an address written another way
+    r = await read('See attached.', { subject: 'RE: 5700 Granite Pkwy', addresses: ['5700 Granite Pkwy'] }, [{ name: 'flyer.pdf', text: 'Granite Park Three\n5700 Granite Pkwy, Plano, TX 75024\nAvailable: 6,167 SF\nYear Built: 2001\nParking: 4.5/1,000 SF' }]);
+    eq([r.data.entries.length, r.data.entries[0].pid, val(r.data.entries[0], 'parking').value, val(r.data.entries[0], 'yearbuilt').state], [1, pidOf('5700 Granite Pkwy'), '4.5/1,000 SF', 'same'], 'an attached flyer is read with the reply; a value already on file is marked the same');
+    r = await read('We can also offer 5700 Granite Parkway, Plano, TX 75024 - 900 SF available.', { subject: 'RE: 1 Main St', addresses: ['1 Main St'] });
+    eq([r.data.entries.length, r.data.entries[0].pid, r.data.entries[0].isNew], [1, pidOf('5700 Granite Pkwy'), false], '"Parkway" and "Pkwy" are the same property, not a new one', r.data.entries);
+
+    // saving what was confirmed
+    const src = { from: 'jane@cw.example', date: '2026-12-01T15:00:00Z' };
+    ok((await api('POST', base + '/replies/apply', { source: src, items: [{ pid: pidOf('1 Main St'), status: 'non-affirmative' }] }, { token: '' })).status === 401, 'saving needs the sign-in');
+    ok((await api('POST', base + '/replies/apply', { source: src, items: [] })).status === 400, 'nothing chosen: 400');
+    await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { data: { parking: '5/1,000 SF' } });   // a hand correction
+    r = await api('POST', base + '/replies/apply', { source: src, items: [
+      { pid: pidOf('5700 Granite Pkwy'), data: { sf: 'Suite 300 | 6,167 SF', rate: '$38.00/SF NNN', parking: '4.5/1,000 SF', bogus: 'x' }, status: 'affirmative' },
+      { pid: pidOf('1 Main St'), status: 'non-affirmative' },
+      { create: { row: { address: '900 Oak Ave', city: 'Irving', state: 'TX', zip: '75038' } }, likePid: pidOf('5700 Granite Pkwy'), data: { sf: '20,000 SF' }, status: 'possible' },
+      { pid: 'nosuchpid123' },
+    ] });
+    ok(r.status === 200 && r.data.results.length === 4, 'apply answers per property', r.data);
+    const [a, b, c, d] = r.data.results;
+    eq([a.applied.sort(), a.kept, a.property.data.rate, a.property.data.parking, a.property.status], [['rate', 'sf', 'status'], ['parking'], '$38.00 + NNN', '5/1,000 SF', 'affirmative'], 'confirmed values are written; a hand-corrected value is kept');
+    eq([a.property.meta.rate.src, a.property.meta.rate.from, a.property.meta.rate.date, a.property.meta.rate.by], ['reply', 'jane@cw.example', '2026-12-01T15:00:00Z', 'dev.user@tsgnational.com'], 'each value records whose reply it came from, its date, and who saved it');
+    eq([b.applied, b.property.status], [['status'], 'non-affirmative'], 'a status alone is saved');
+    eq([c.created, c.property.row.email, c.property.row.leasingCompany, c.property.data.sf, c.property.source.kind, c.property.status], [true, 'jane@cw.example', 'C&W', '20,000 SF', 'reply', 'possible'], 'the added property is created with the contact of the property the reply was about');
+    ok(d.error && !d.property, 'a property that is gone is reported, the rest still saved', d);
+    eq(r.data.propertyCount, 4, 'the project\'s count follows');
+    // forcing a hand-corrected value, and saving twice
+    r = await api('POST', base + '/replies/apply', { source: src, items: [
+      { pid: pidOf('5700 Granite Pkwy'), data: { parking: '4.5/1,000 SF', rate: '$38.00 + NNN' }, force: ['parking'] },
+      { create: { row: { address: '900 Oak Ave', city: 'Irving', state: 'TX', zip: '75038' } }, data: { rate: '$22.00/SF NNN' } },
+    ] });
+    eq([r.data.results[0].applied, r.data.results[0].property.data.parking, r.data.results[0].property.meta.parking.src], [['parking'], '4.5/1,000 SF', 'reply'], 'a hand-corrected value is replaced only when the person ticks it; an unchanged value is not rewritten');
+    eq([r.data.results[1].created, r.data.results[1].pid === c.pid, r.data.results[1].property.data.sf], [false, true, '20,000 SF'], 'adding the same property twice updates the one record');
+    // the list sent again: reply values and the added property stay
+    r = await api('PUT', base + '/properties', { properties: recs.slice(0, 3).map(x => ({ pid: x.pid, row: x.row, data: { rate: '$36.00 + NNN' }, source: { kind: 'layout', file: 'r.pdf' } })) });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs.length, recs.find(x => x.row.address === '5700 Granite Pkwy').data.rate, recs.some(x => x.row.address === '900 Oak Ave'), r.data.kept], [4, '$38.00 + NNN', true, 1], 'sending the list again keeps what the replies gave and the added property');
+    // read again: only what changed is new
+    r = await read('5700 Granite Parkway: Suite 300 at 6,167 SF available at $39.00/SF NNN.');
+    const again = r.data.entries[0];
+    eq([val(again, 'sf').state, val(again, 'rate').state, val(again, 'rate').stored, val(again, 'rate').storedBy.src], ['same', 'changed', '$38.00 + NNN', 'reply'], 'reading a newer reply shows only what changed');
+
+    // minute notes: facts no field holds, a line each
+    r = await read([
+      '5700 Granite Parkway: Suite 300 at 6,167 SF available at $39.00/SF NNN. The landlord prefers a single tenant for the floor. Ownership requires board approval for any sublease. The flyer is attached for your review. REPEATNOTE HALLUCINATE',
+      '1 Main St: nothing available. The owner prefers to hold the space for an existing tenant.',
+    ].join('\n'));
+    const gn = r.data.entries.find(e => e.pid === pidOf('5700 Granite Pkwy')), mn = r.data.entries.find(e => e.pid === pidOf('1 Main St'));
+    eq([val(gn, 'notes').value, val(gn, 'notes').label, val(gn, 'notes').state, val(gn, 'notes').verified], ['The landlord prefers a single tenant for the floor.\nOwnership requires board approval for any sublease.', 'Notes', 'new', true], 'notes are short statements of fact, a line each, under the property they are about', val(gn, 'notes'));
+    ok(!/attach|flyer/i.test(val(gn, 'notes').value), 'a note never says that something was attached');
+    ok(!/\$39|6,167/.test(val(gn, 'notes').value) && val(gn, 'rate').value === '$39.00 + NNN', 'what is already in a field is not repeated in the notes');
+    eq(gn.notesLeftOut, 1, 'a note that rests on words not in the email is left out, and counted');
+    eq(val(mn, 'notes').value, 'The owner prefers to hold the space for an existing tenant.', 'each property has its own notes');
+    ok(!Object.prototype.hasOwnProperty.call(gn, 'rec') && !Object.prototype.hasOwnProperty.call(gn, 'notes'), 'nothing internal is handed to the page');
+    r = await api('POST', base + '/replies/apply', { source: src, items: [{ pid: pidOf('5700 Granite Pkwy'), data: { notes: val(gn, 'notes').value } }] });
+    eq([r.data.results[0].applied, r.data.results[0].property.data.notes.split('\n').length, r.data.results[0].property.meta.notes.src], [['notes'], 2, 'reply'], 'confirmed notes are kept in the record\'s Comments field, line by line');
+    // a later reply adds to the notes and repeats none
+    r = await read('5700 Granite Parkway: The landlord prefers a single tenant for the floor. The landlord requires a tour before any proposal.');
+    const later = val(r.data.entries[0], 'notes');
+    eq([later.state, later.added, later.value.split('\n').length, later.stored.split('\n').length], ['changed', ['The landlord requires a tour before any proposal.'], 3, 2], 'a later reply adds its notes under the earlier ones and repeats none', later);
+    r = await read('5700 Granite Parkway: The landlord prefers a single tenant for the floor.');
+    eq(val(r.data.entries[0], 'notes').state, 'same', 'a note already on file is not offered again');
+    r = await read('1 Main St: we have 2,000 SF available at $20.00/SF NNN.');
+    ok(r.data.entries.length === 1 && val(r.data.entries[0], 'notes').value === undefined, 'a reply with nothing to note has no notes', r.data);
+
+    // one street under two spellings, and two streets that only share a number
+    const { looseStreet } = require('../api/src/shared/replymap');
+    eq(['123 Elm Street, Suite 400', '123 Elm St #200', '9 Main St Ste. 4B', '100 Main St, 3rd Floor', '42 Lake Rd Unit A'].map(looseStreet), ['123 elm st', '123 elm st', '9 main st', '100 main st', '42 lake rd'], 'a suite, unit or floor is not part of the street');
+    eq(['100 Flamingo Rd', '100 Stemmons Fwy', '5 United Way', '77 Floor Covering Ln'].map(looseStreet), ['100 flamingo rd', '100 stemmons fwy', '5 united way', '77 floor covering ln'], 'a street name that starts like "Fl", "Ste" or "Unit" is kept whole');
+
+    // where the model is not set up
+    const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
+    const offMe = (await (await fetch(off + '/mock/token')).json()).token;
+    const pr2 = await (await fetch(off + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: JSON.stringify({ name: 'Off', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] }) })).json();
+    const offRes = await fetch(`${off}/api/projects/${pr2.id}/replies/read`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: JSON.stringify({ reply: reply('hello') }) });
+    eq([offRes.status, /not set up/.test((await offRes.json()).error)], [503, true], 'where the reader is not set up, reading a reply says so');
+  }
+
+  console.log('a project collected from a mailbox');
+  {
+    await fetch(BASE + '/mock/reset');
+    const threads = [
+      { email: 'Jane@CW.example', name: 'Jane Smith', subject: 'RE: Availability at 5700 Granite Pkwy' },
+      { email: 'jane@cw.example', name: 'Jane Smith', subject: 'Availability at 5700 Granite Pkwy' },      // the same thread
+      { email: 'omar@stream.example', name: 'Omar Reyes', subject: 'FW: 42 Lake Rd flyer' },
+    ];
+    ok((await api('POST', '/api/projects', { name: 'Plano search', drafts: threads, collect: { since: 'not a date' } })).status === 400, 'collecting needs a date to look from');
+    let r = await api('POST', '/api/projects', { name: 'Plano search', drafts: threads, collect: { since: '2026-11-01T06:00:00Z', until: '2026-12-05T05:59:59Z', folder: 'Inbox', words: 'Plano, availability' } });
+    ok(r.status === 200 && r.data.id, 'a project is saved from ticked emails', r.data);
+    const base = `/api/projects/${r.data.id}`;
+    let p = (await api('GET', base)).data.project;
+    eq([p.drafts.length, p.drafts.map(d => d.email), p.collect.since, p.collect.folder, p.collect.words, p.owner], [2, ['jane@cw.example', 'omar@stream.example'], '2026-11-01T06:00:00.000Z', 'Inbox', 'Plano, availability', 'dev.user@tsgnational.com'], 'one thread per sender and subject, with where and when it was looked for');
+    let list = (await api('GET', '/api/projects')).data.projects;
+    eq([list[0].collected, list[0].draftCount], [true, 2], 'the list says the project was collected');
+
+    // more emails later
+    r = await api('PATCH', base, { addThreads: [{ email: 'omar@stream.example', name: 'Omar', subject: 'RE: 42 Lake Rd flyer' }, { email: 'ann@cbre.example', name: 'Ann Lee', subject: '77 Hand St' }], since: '2026-10-15T05:00:00Z' });
+    eq([r.status, r.data.added, r.data.threadCount], [200, 1, 3], 'emails added later join the project; a thread already there is not doubled');
+    p = (await api('GET', base)).data.project;
+    eq([p.drafts.length, p.collect.since, p.collect.words], [3, '2026-10-15T05:00:00.000Z', 'Plano, availability'], 'looking further back moves the start date');
+    r = await api('PATCH', base, { addThreads: [{ email: 'new@x.example', name: 'N', subject: 'Later' }], since: '2026-11-20T00:00:00Z' });
+    eq((await api('GET', base)).data.project.collect.since, '2026-10-15T05:00:00.000Z', 'a later date does not move it forward');
+    const many = Array.from({ length: 100 }, (_, i) => ({ email: `b${i}@x.example`, name: 'B', subject: 'S' + i }));
+    r = await api('PATCH', base, { addThreads: many });
+    ok(r.status === 400 && /100 email threads/.test(r.data.error), 'a project holds up to 100 threads', r.data);
+    ok((await api('POST', '/api/projects', { name: 'Big', drafts: many.concat(threads), collect: { since: '2026-11-01' } })).status === 400, 'so does a new one');
+    const sent = (await api('POST', '/api/projects', { name: 'Sent', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] })).data.id;
+    r = await api('PATCH', `/api/projects/${sent}`, { addThreads: [{ email: 'c@d.example', name: 'C', subject: 't' }] });
+    ok(r.status === 400 && /collected from a mailbox/.test(r.data.error), 'a project sent from the tool does not take mailbox emails', r.data);
+    eq((await api('GET', `/api/projects/${sent}`)).data.project.collect, null, 'and is not marked as collected');
+
+    // its property list: added to, never replaced
+    r = await api('POST', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'manual' } },
+      { row: { address: '42 Lake Rd' }, source: { kind: 'manual' } },
+      { row: { address: '5700 granite pkwy' }, source: { kind: 'manual' } },
+      { row: {} },
+    ] });
+    eq([r.status, r.data.added, r.data.already, r.data.propertyCount], [200, 2, 1, 2], 'a typed list becomes records; an address given twice is one property', r.data);
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    await api('PATCH', `${base}/properties/${recs[0].pid}`, { data: { rate: '$30.00/SF NNN' } });
+    r = await api('POST', base + '/properties', { properties: [{ row: { address: '42 Lake Rd' } }, { row: { address: '77 Hand St', city: 'Dallas' } }] });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([r.data.added, r.data.already, r.data.propertyCount, recs.map(x => x.row.address), !!recs[0].data.rate, recs[2].source.kind], [1, 1, 3, ['5700 Granite Pkwy', '42 Lake Rd', '77 Hand St'], true, 'manual'], 'adding again leaves what is on file as it is');
+    ok((await api('POST', base + '/properties', { properties: [{ row: { address: 'x' } }] }, { token: '' })).status === 401, 'adding properties needs the sign-in');
+    eq((await api('GET', '/api/projects')).data.projects.find(x => x.id === p.id).propertyCount, 3, 'the project\'s count follows');
+
+    // a property found in a reply, with no property of the sender on file: the sender is the contact
+    r = await api('POST', base + '/replies/apply', { source: { from: 'Ann@CBRE.example', date: '2026-12-02T10:00:00Z', name: 'Ann Lee Park' }, items: [
+      { create: { row: { address: '900 Oak Ave', city: 'Irving', state: 'TX', zip: '75038' } }, data: { sf: '20,000 SF' }, status: 'affirmative' },
+    ] });
+    const made = r.data.results[0];
+    eq([made.created, made.property.row.email, made.property.row.firstName, made.property.row.lastName, made.property.source.kind], [true, 'ann@cbre.example', 'Ann', 'Lee Park', 'reply'], 'a property added from a reply takes the sender as its contact when none is on file', made);
+    r = await api('POST', base + '/replies/apply', { source: { from: 'x@y.example', date: '2026-12-02T10:00:00Z', name: 'x@y.example' }, items: [{ create: { row: { address: '1 Elm St' } } }] });
+    eq([r.data.results[0].property.row.email, r.data.results[0].property.row.firstName], ['x@y.example', ''], 'an email address is not taken for a name');
+  }
+
+  console.log('files kept with a property');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Files', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '5700 Granite Pkwy', zip: '75024' }, source: { kind: 'layout' } }, { row: { address: '1 Main St' }, source: { kind: 'layout' } }] });
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    const [g, m] = recs.map(x => x.pid);
+    eq(recs[0].files, [], 'a record starts with no files');
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);
+    const up = (pid, buf, name, q = '', opts = {}) => api('POST', `${base}/properties/${pid}/files${q}`, buf, Object.assign({ headers: { 'x-file-name': encodeURIComponent(name) } }, opts));
+    const blobsNow = async () => (await fetch(BASE + '/mock/blobs')).json();
+
+    ok((await up(g, flyer, 'flyer.pdf', '', { token: '' })).status === 401, 'keeping a file needs the sign-in');
+    ok((await up(g, flyer, 'page.html')).status === 415 && (await up(g, flyer, 'pic.svg')).status === 415 && (await up(g, flyer, 'run.exe')).status === 415, 'only documents and images are kept, nothing a browser would run');
+    ok((await up(g, Buffer.from('<html><script>1</script></html>'), 'flyer.pdf')).status === 415, 'a file that is not what its name says is refused');
+    ok((await up(g, Buffer.alloc(10 * 1024 * 1024 + 1, 1), 'big.pdf')).status === 413, 'a file over 10 MB is refused');
+    ok((await up('nosuchproperty', flyer, 'flyer.pdf')).status === 404, 'an unknown property: 404');
+    eq((await blobsNow()).length, 0, 'none of those stored anything');
+
+    let r = await up(g, flyer, '../Granite Flyer (final).pdf', '?from=Jane%40CW.example&date=2026-12-02T15:00:00Z');
+    const f = r.data.file;
+    eq([r.status, f.name, f.type, f.size, f.src, f.from, f.date, f.by, r.data.already, r.data.files.length], [200, 'Granite Flyer (final).pdf', 'application/pdf', flyer.length, 'reply', 'jane@cw.example', '2026-12-02T15:00:00Z', 'dev.user@tsgnational.com', false, 1], 'a flyer from a reply is kept with whose reply it came from', r.data);
+    eq(await blobsNow(), [{ name: `${pr}/${g}/${f.id}`, size: flyer.length, contentType: 'application/pdf' }], 'the bytes go to the project\'s own folder in file storage');
+    r = await up(g, flyer, 'same-again.pdf');
+    eq([r.data.already, r.data.file.id, r.data.files.length, (await blobsNow()).length], [true, f.id, 1, 1], 'the same file a second time is not stored twice');
+    r = await up(g, png, 'photo.png');
+    eq([r.data.file.src, r.data.file.type, r.data.files.length], ['upload', 'image/png', 2], 'a file attached by hand');
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs[0].files.map(x => x.name), recs[1].files], [['Granite Flyer (final).pdf', 'photo.png'], []], 'the record lists its files');
+
+    // handed back as a download, to signed-in people only
+    const dl = await fetch(`${BASE}${base}/properties/${g}/files/${f.id}`, { headers: { 'X-TSG-Auth': ME } });
+    const got = Buffer.from(await dl.arrayBuffer());
+    eq([dl.status, dl.headers.get('content-type'), dl.headers.get('content-disposition'), dl.headers.get('x-content-type-options'), got.equals(flyer)], [200, 'application/pdf', 'attachment; filename="Granite Flyer (final).pdf"', 'nosniff', true], 'the file comes back byte for byte, as a download');
+    ok((await fetch(`${BASE}${base}/properties/${g}/files/${f.id}`)).status === 401, 'not without the sign-in');
+    ok((await api('GET', `${base}/properties/${m}/files/${f.id}`)).status === 404 && (await api('GET', `${base}/properties/${g}/files/nosuchfile`)).status === 404, 'a file is found only under its own property');
+
+    // the rest of the record's life leaves the files alone
+    await api('PATCH', `${base}/properties/${g}`, { data: { rate: '$30.00/SF NNN' } });
+    await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', date: '2026-12-03T10:00:00Z' }, items: [{ pid: g, data: { sf: '6,167 SF' } }] });
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '5700 Granite Pkwy', zip: '75024' }, data: { yearbuilt: '2001' }, source: { kind: 'layout' } }] });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs.length, recs[0].files.length, recs[0].data.sf, recs[0].data.yearbuilt], [1, 2, '6,167 SF', '2001'], 'a correction, a reply and the list sent again all keep the files');
+    await up(g, Buffer.from('a,b\n1,2\n'), 'rents.csv');
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '9 New St' }, source: { kind: 'layout' } }] });
+    recs = (await api('GET', base + '/properties')).data.properties;
+    ok(recs.some(x => x.row.address === '5700 Granite Pkwy' && x.files.length === 3), 'a property holding files is not removed when it is left off the list');
+
+    // ten at most; removing one
+    for (let i = 0; i < 7; i++) await up(g, Buffer.from('note ' + i), `n${i}.txt`);
+    r = await up(g, Buffer.from('one too many'), 'n8.txt');
+    ok(r.status === 400 && /up to 10 files/.test(r.data.error) && (await blobsNow()).length === 10, 'a property holds up to 10 files', r.data);
+    r = await api('DELETE', `${base}/properties/${g}/files/${f.id}`);
+    eq([r.status, r.data.files.length, (await blobsNow()).some(b => b.name.endsWith(f.id))], [200, 9, false], 'removing a file takes it off the record and out of storage');
+    ok((await api('DELETE', `${base}/properties/${g}/files/${f.id}`)).status === 404 && (await api('GET', `${base}/properties/${g}/files/${f.id}`)).status === 404, 'and it is gone');
+
+    // deleting the project takes its files with it
+    const other = (await api('POST', '/api/projects', { name: 'Other', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] })).data.id;
+    await api('PUT', `/api/projects/${other}/properties`, { properties: [{ row: { address: '2 Keep St' } }] });
+    const keepPid = (await api('GET', `/api/projects/${other}/properties`)).data.properties[0].pid;
+    await api('POST', `/api/projects/${other}/properties/${keepPid}/files`, flyer, { headers: { 'x-file-name': 'keep.pdf' } });
+    await api('DELETE', base);
+    const left = await blobsNow();
+    eq([left.length, left[0].name.startsWith(other + '/')], [1, true], 'deleting a project removes its files, and only its own');
+    eq((await (await fetch(BASE + '/api/config')).json()).features.files, true, 'the page is told that files can be kept');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -15,9 +15,13 @@
  *           (sf, rate, expenses, ltype, yearbuilt, brokerphone, owner, …; see fields.js).
  *           Stored, and not shown in the Outreach steps.
  *   extra   spreadsheet columns that matched no field, under their own titles
- *   meta    for a value changed after the import: { key: { src: 'edit' | 'reply', by, at } }
+ *   meta    for a value changed after the import: { key: { src: 'edit' | 'reply', by, at } };
+ *           a value collected from a reply also says whose reply and when: { …, from, date }
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
+ *   files   what is kept with the property (a broker's flyer, a file attached by hand):
+ *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date? }].
+ *           The bytes are in Blob Storage (files.js) and are fetched through the API by id.
  *
  * and is handed out with `values`: `data` plus the five survey fields written from the row
  * (name, address in full, brokerco, brokername, brokeremail), so a reader that knows the survey's
@@ -39,7 +43,7 @@ const { FIELDS, BY_KEY, ROW_KEYS, ROW_LIMITS } = require('./fields');
 const TABLE = process.env.PROPERTIES_TABLE || 'OutreachProperties';
 const PID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const JSON_BUDGET = 30000;          // Table Storage holds about 32,000 characters in one text property
-const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual'];
+const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual', 'reply'];
 const STATUSES = ['', 'affirmative', 'possible', 'non-affirmative'];
 const KEEP = new Set(['edit', 'reply']);     // sources a re-send does not overwrite
 
@@ -122,6 +126,8 @@ function valuesOf(row, data) {
   return values;
 }
 
+const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
+
 function toRecord(e) {
   const row = cleanRow(parse(e.rowJson, {}));
   const data = parse(e.dataJson, {});
@@ -134,6 +140,7 @@ function toRecord(e) {
     meta: parse(e.metaJson, {}),
     source: parse(e.sourceJson, {}),
     status: e.status || '',
+    files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
     updatedAt: e.updatedAt || '',
@@ -152,6 +159,7 @@ function toEntity(projectId, rec) {
     extraJson: JSON.stringify(rec.extra),
     metaJson: JSON.stringify(rec.meta),
     sourceJson: JSON.stringify(rec.source),
+    filesJson: JSON.stringify(rec.files || []),
     status: rec.status || '',
     createdAt: rec.createdAt,
     createdBy: rec.createdBy,
@@ -228,7 +236,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, files: old.files, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -243,12 +251,44 @@ async function saveSet(projectId, incoming, user) {
   let kept = 0, removed = 0;
   for (const r of have) {
     if (seen.has(r.pid)) continue;
-    if (Object.keys(r.meta || {}).length || r.status) { kept++; continue; }
+    // Worked on since, added from a broker's reply, or holding a file: it stays although it is not on the list sent.
+    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length) { kept++; continue; }
     actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
     removed++;
   }
   await send(client, actions);
   return { saved: seen.size, kept, removed };
+}
+
+/* ── adding to a project's list ───────────────────────────────────────────── */
+/**
+ * Add properties that are not on file yet. What is on file is left exactly as it is: nothing is
+ * replaced and nothing is removed. `incoming`: [{ row, source? }]. → { added, already, total }.
+ */
+async function addSet(projectId, incoming, user) {
+  const client = await store.table(TABLE);
+  const now = new Date().toISOString();
+  const have = await listOrdered(projectId);
+  const streets = new Set(have.map(r => addressKey({ address: r.row.address })));
+  let order = have.reduce((m, r) => Math.max(m, r.order || 0), 0);
+  const actions = [];
+  let already = 0;
+  for (const raw of (Array.isArray(incoming) ? incoming : []).slice(0, config.survey.maxProps)) {
+    if (have.length + actions.length >= config.survey.maxProps) break;
+    const row = cleanRow(raw && raw.row);
+    if (!row.address && !row.propertyName) continue;
+    // A typed list seldom has zips: one street is one property here.
+    const k = row.address ? addressKey({ address: row.address }) : '';
+    if (k && streets.has(k)) { already++; continue; }
+    if (k) streets.add(k);
+    const rec = {
+      pid: newPid(), row, data: {}, extra: {}, meta: {}, source: cleanSource(raw.source, user, now),
+      status: '', createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
+    };
+    actions.push(['create', Object.assign(toEntity(projectId, rec), { order: ++order })]);
+  }
+  await send(client, actions);
+  return { added: actions.length, already, total: have.length + actions.length };
 }
 
 /* ── correcting one record ────────────────────────────────────────────────── */
@@ -299,7 +339,7 @@ async function patch(projectId, pid, change, user) {
 
   rec.updatedAt = now; rec.updatedBy = user.email;
   const update = toEntity(projectId, rec);
-  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson;
+  delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson; delete update.filesJson;
   try {
     // The version read above must still be the one stored: two people saving at once do not undo each other silently.
     await client.updateEntity(update, 'Merge', { etag: entity.etag });
@@ -309,6 +349,152 @@ async function patch(projectId, pid, change, user) {
   }
   rec.values = valuesOf(rec.row, rec.data);
   return rec;
+}
+
+/* ── values collected from a reply ────────────────────────────────────────── */
+/**
+ * Store what a person confirmed from a broker's reply.
+ *   items: [{ pid } | { create: { row }, likePid? }] each with { data?: { key: text }, status?, force?: [key | 'status'] }
+ *   source: { from, date } — whose reply, and when it was received
+ * A value corrected by hand is left alone unless its key is in `force` (the person ticked it
+ * on purpose). A property the broker added is created, with the leasing contact of the property
+ * the reply was about (`likePid`) where it has none of its own.
+ * → [{ pid, created, applied: [key], kept: [key], property } | { pid, error }]
+ */
+async function applyReply(projectId, items, source, user) {
+  const client = await store.table(TABLE);
+  const now = new Date().toISOString();
+  const mark = {
+    src: 'reply', by: user.email, at: now,
+    from: sanitizeText(source && source.from, 254).toLowerCase(),
+    date: sanitizeText(source && source.date, 40),
+  };
+  const senderName = sanitizeText(source && source.name, 120);
+  const out = [];
+  let all = null;
+  for (const item of (Array.isArray(items) ? items : []).slice(0, 60)) {
+    const force = new Set(Array.isArray(item && item.force) ? item.force.map(String) : []);
+    let rec = null, etag = null, created = false;
+    try {
+      if (item && PID_RE.test(String(item.pid || ''))) {
+        const e = await client.getEntity(projectId, item.pid);
+        rec = toRecord(e); etag = e.etag;
+      } else if (item && item.create && typeof item.create === 'object') {
+        const row = cleanRow(item.create.row);
+        if (!row.address && !row.propertyName) { out.push({ pid: '', error: 'A property needs an address or a name.' }); continue; }
+        if (!all) all = await listOrdered(projectId);
+        // Saved twice (a second click, a second person): the same property, not a second record.
+        const same = row.address ? all.find(r => addressKey(r.row) === addressKey(row)) : null;
+        if (same) {
+          const e = await client.getEntity(projectId, same.pid);
+          rec = toRecord(e); etag = e.etag;
+        } else {
+          // The leasing contact comes from the property the reply was about, or else from the sender's own property.
+          const like = (PID_RE.test(String(item.likePid || '')) && all.find(r => r.pid === item.likePid))
+            || (mark.from && all.find(r => (r.row.email || '').toLowerCase() === mark.from)) || null;
+          if (like) for (const k of ['leasingCompany', 'firstName', 'lastName', 'email']) if (!row[k]) row[k] = like.row[k];
+          // No property of theirs on file (a project collected from a mailbox): the sender is the contact.
+          if (!like && !row.email && mark.from) {
+            row.email = mark.from;
+            const words = senderName.includes('@') ? [] : senderName.split(/\s+/).filter(Boolean);
+            if (!row.firstName && !row.lastName && words.length) {
+              row.firstName = sanitizeText(words[0], ROW_LIMITS.firstName);
+              row.lastName = sanitizeText(words.slice(1).join(' '), ROW_LIMITS.lastName);
+            }
+          }
+          rec = {
+            pid: newPid(), row, data: {}, extra: {}, meta: {}, status: '',
+            source: { kind: 'reply', file: '', page: null, by: user.email, at: now, from: mark.from, date: mark.date },
+            createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
+            order: all.reduce((m, r) => Math.max(m, r.order || 0), 0) + 1,
+          };
+          created = true;
+          all.push(rec);
+        }
+      } else {
+        continue;
+      }
+
+      const applied = [], kept = [];
+      const dataIn = item.data && typeof item.data === 'object' ? item.data : {};
+      for (const key of Object.keys(dataIn)) {
+        const f = BY_KEY.get(key);
+        if (!f) continue;
+        const text = sanitizeText(dataIn[key], 2000);
+        const v = text ? (mapping.normalizeValue(f, text) || text) : '';
+        if (!v || v === (rec.data[key] || '')) continue;
+        if (rec.meta[key] && rec.meta[key].src === 'edit' && !force.has(key)) { kept.push(key); continue; }
+        rec.data[key] = v; rec.meta[key] = mark; applied.push(key);
+      }
+      if (typeof item.status === 'string' && STATUSES.includes(item.status) && item.status && item.status !== rec.status) {
+        if (rec.meta.status && rec.meta.status.src === 'edit' && !force.has('status')) kept.push('status');
+        else { rec.status = item.status; rec.meta.status = mark; applied.push('status'); }
+      }
+      if (!created && !applied.length) { rec.values = valuesOf(rec.row, rec.data); out.push({ pid: rec.pid, created: false, applied, kept, property: rec }); continue; }
+      fit(rec.data);
+      rec.updatedAt = now; rec.updatedBy = user.email;
+      const entity = toEntity(projectId, rec);
+      if (created) {
+        entity.order = rec.order;
+        await client.createEntity(entity);
+      } else {
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
+        await client.updateEntity(entity, 'Merge', { etag });
+      }
+      rec.values = valuesOf(rec.row, rec.data);
+      out.push({ pid: rec.pid, created, applied, kept, property: rec });
+    } catch (err) {
+      const msg = err.statusCode === 404 ? 'That property is no longer on file.'
+        : err.statusCode === 412 ? 'Someone else changed this property a moment ago. Read the reply again to see the current values.'
+        : 'This property could not be saved.';
+      out.push({ pid: (item && item.pid) || '', error: msg });
+    }
+  }
+  return out;
+}
+
+/* ── the files kept with a record ─────────────────────────────────────────── */
+/** What a record says about its files; a 404 when the property is not there. */
+async function filesOf(projectId, pid) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  try {
+    return fileList((await client.getEntity(projectId, pid)).filesJson);
+  } catch (err) {
+    if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+    throw err;
+  }
+}
+
+/**
+ * Change a record's list of files. `change(list)` returns the new list, or null to leave it.
+ * Two saves at the same moment do not undo each other: the change is made again on the newer list.
+ */
+async function changeFiles(projectId, pid, user, change) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  for (let attempt = 0; ; attempt++) {
+    let entity;
+    try {
+      entity = await client.getEntity(projectId, pid);
+    } catch (err) {
+      if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+      throw err;
+    }
+    const list = fileList(entity.filesJson);
+    const next = change(list.slice());
+    if (!next) return list;
+    try {
+      await client.updateEntity({
+        partitionKey: projectId, rowKey: pid, filesJson: JSON.stringify(next),
+        updatedAt: new Date().toISOString(), updatedBy: user.email,
+      }, 'Merge', { etag: entity.etag });
+      return next;
+    } catch (err) {
+      if (err.statusCode === 412 && attempt < 4) continue;
+      throw err;
+    }
+  }
 }
 
 /** Remove every record of a project (when the project is deleted). */
@@ -322,4 +508,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, patch, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

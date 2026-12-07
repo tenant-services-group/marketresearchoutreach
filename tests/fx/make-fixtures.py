@@ -54,6 +54,16 @@ for i in range(0, len(BLOCKS), 2):
     c.showPage()
 c.save()
 
-# 3. A file that is a PDF by name only.
+# 3. A one-property flyer, as a broker attaches to a reply.
+c = canvas.Canvas("fx/flyer.pdf", pagesize=letter)
+y = H - 60
+c.setFont("Helvetica-Bold", 14); c.drawString(50, y, "Lakeside Center"); y -= 18
+c.setFont("Helvetica", 10)
+for line in ["42 Lake Rd, Frisco, TX 75034", "Available: 3,000 SF", "Asking Rate: $24.00/SF NNN", "Year Built: 1999", "Parking: 5/1,000 SF"]:
+    c.drawString(50, y, line); y -= 14
+c.showPage()
+c.save()
+
+# 4. A file that is a PDF by name only.
 open("fx/not-a-pdf.pdf", "w").write("this is plain text")
 print("fixtures written")

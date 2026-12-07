@@ -555,6 +555,389 @@ async function propertyData() {
   await s4.close();
 }
 
+async function replies() {
+  console.log('Project Follow-up: reading replies with AI');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'North Dallas', subjects: ['5700 Granite Pkwy, 1 Main St', '42 Lake Rd', '77 Hand St'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' },
+    { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' },
+    { email: 'ann@cbre.example', name: 'Ann', subject: '77 Hand St' },
+  ] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', leasingCompany: 'Stream', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '77 Hand St', firstName: 'Ann', lastName: 'Lee', email: 'ann@cbre.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  let recs = (await call('GET', `/api/projects/${pr}/properties`)).properties;
+  const granitePid = recs.find(x => x.row.address === '5700 Granite Pkwy').pid;
+  await call('PATCH', `/api/projects/${pr}/properties/${granitePid}`, { data: { rate: '$36.00/SF NNN' } });   // corrected by hand earlier
+
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'Jane@CW.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF and Suite 450 at 2,100 SF available at $38.00/SF NNN. The landlord prefers a single tenant for the floor. The brochure is attached. Flyer: https://flyers.example/granite.pdf', '1 Main St: nothing available, the building is fully leased.', 'We also have 900 Oak Ave, Irving, TX 75038 with 20,000 SF available 2027-03-01.', 'The rate is $28.00/SF on the other one.', 'Thanks,', 'Jane'].join('\n') } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: 'See the attached flyer.\nAlso 88 Pine St, Frisco, TX 75034 has 1,000 SF available.' } },
+    { id: 'm3', from: { emailAddress: { address: 'ann@cbre.example', name: 'Ann Lee' } }, subject: 'RE: 77 Hand St', receivedDateTime: '2026-12-03T11:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Yes, 2,500 SF available.' } },
+    { id: 'm4', from: { emailAddress: { address: 'stranger@else.example', name: 'X' } }, subject: 'Lunch', receivedDateTime: '2026-12-03T12:00:00Z', hasAttachments: false, webLink: '', body: { content: 'hi' } },
+  ];
+  const sentToMonday = [];
+  const openFollowup = async port => {
+    const s = await open(port, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'flyer.pdf', isInline: false, size: 2000, contentBytes: fs.readFileSync(path.join(FX, 'flyer.pdf')).toString('base64') }, { name: 'terms.docx', isInline: false, size: 10, contentBytes: Buffer.from('PK\x03\x04 terms', 'latin1').toString('base64') }, { name: 'broken.png', isInline: false, size: 3, contentBytes: 'AAAA' }] } });
+      if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: { value: messages } });
+    });
+    await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [{ id: '77', name: 'Outreach board', groups: [] }] } }));
+    await s.context.route('**/api/respond', route => {
+      const body = JSON.parse(route.request().postData());
+      sentToMonday.push(body);
+      return route.fulfill({ json: { ok: true, boardId: '77', boardUrl: '', updated: body.replies.length, createdItems: 0, unmatched: [], results: [], failed: [] } });
+    });
+    return s;
+  };
+
+  const s = await openFollowup(4380);
+  const { page } = s;
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3);
+  eq(await statusOf(page, 'respStatus').then(x => x.text), '', 'replies are found as before (only the project\'s contacts)');
+  eq(await page.locator('#respList .resp-read').count(), 3, 'each reply has a Read with AI button');
+  const row = i => page.locator('#respList .result-row').nth(i);
+
+  // One email, several properties.
+  await row(0).locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 3, null, { timeout: 20000 });
+  const card = (i, j) => row(i).locator('.rr-prop').nth(j);
+  ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await card(0, 0).locator('.rr-addr').innerText()), 'the first property has its own card');
+  const g = card(0, 0);
+  eq(await g.locator('.rr-val').count(), 4, 'its card lists the three values found for it, and its notes');
+  eq(await g.locator('.rr-val', { hasText: 'SF Available' }).locator('textarea').inputValue(), 'Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', 'two suites are one property, a line each');
+  const notes = g.locator('.rr-val', { hasText: 'Notes' });
+  eq([await notes.locator('textarea').inputValue(), await notes.locator('input[type=checkbox]').isChecked()], ['The landlord prefers a single tenant for the floor.', true], 'the notes hold what no field does: no figures, and nothing about an attachment');
+  eq(await text(page, '#respReadAllBtn'), 'Read all with AI', 'one button reads every reply');
+  eq(await g.locator('.rr-status').inputValue(), 'affirmative', 'a status is suggested from the reply');
+  ok(/we have Suite 300 at 6,167 SF/.test(await g.innerText()), 'each value shows the words it was taken from');
+  const rate = g.locator('.rr-val', { hasText: 'Rate' });
+  eq([await rate.locator('input[type=text]').inputValue(), await rate.locator('input[type=checkbox]').isChecked()], ['$38.00 + NNN', false], 'a value that would replace a hand correction is not ticked');
+  ok(/On file: \$36\.00 \+ NNN — corrected by hand by ben@tsgtest\.com/.test(await g.innerText()), 'and says what is on file and who corrected it', await g.innerText());
+  ok(await g.locator('.rr-val', { hasText: 'SF Available' }).locator('input[type=checkbox]').isChecked(), 'a new value found word for word is ticked');
+  const mainSt = card(0, 1);
+  eq([await mainSt.locator('.rr-status').inputValue(), await mainSt.locator('.rr-val').count()], ['non-affirmative', 0], 'the second property is non-affirmative and has none of the first one\'s values');
+  const oak = card(0, 2);
+  ok(/900 Oak Ave, Irving, TX 75038/.test(await oak.innerText()) && /Not on this project/.test(await oak.innerText()), 'a property the broker added is flagged as not on the list');
+  ok(!(await oak.locator('.rr-new input').isChecked()), 'and is not added until ticked');
+  ok(/Not assigned to a property/.test(await row(0).locator('.rr-unassigned').innerText()) && /\$28\.00/.test(await row(0).locator('.rr-unassigned').innerText()), 'a value with no clear owner is listed apart, not guessed');
+  let t = await tables(4380);
+  eq(t.OutreachProperties.length, 4, 'reading stores nothing');
+  await shot(page, 'followup-reply-read');
+
+  // Confirm and save.
+  await rate.locator('input[type=checkbox]').check();
+  await oak.locator('.rr-new input').check();
+  await row(0).locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  ok(/Saved ✓ 6 values to the property records, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
+  t = await tables(4380);
+  const rec = a => t.OutreachProperties.find(e => e.address === a);
+  const gd = parse(rec('5700 Granite Pkwy'), 'dataJson'), gm = parse(rec('5700 Granite Pkwy'), 'metaJson');
+  eq([gd.sf, gd.rate, gd.flyer, rec('5700 Granite Pkwy').status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property holds its own values and status');
+  eq([gd.notes, gm.notes.src, Object.values(JSON.parse((await tables(4380)).OutreachProjects[0].notesJson || '{}'))], ['The landlord prefers a single tenant for the floor.', 'reply', ['The landlord prefers a single tenant for the floor.']], 'the notes are on the record, and saved as the reply\'s note');
+  eq([gm.rate.src, gm.rate.from, gm.rate.by], ['reply', 'jane@cw.example', 'ben@tsgtest.com'], 'each value records whose reply it came from and who saved it');
+  eq([rec('1 Main St').status, parse(rec('1 Main St'), 'dataJson')], ['non-affirmative', {}], 'the second property got its status and none of the first one\'s values');
+  const od = parse(rec('900 Oak Ave'), 'dataJson'), orow = parse(rec('900 Oak Ave'), 'rowJson');
+  eq([od.sf, od.availdate, orow.email, orow.leasingCompany, parse(rec('900 Oak Ave'), 'sourceJson').kind], ['20,000 SF', '2027-03-01', 'jane@cw.example', 'C&W', 'reply'], 'the added property is created with its own values and the sender\'s contact');
+  ok(/900 Oak Ave/.test(await row(0).locator('.result-meta .subj').first().innerText()), 'the added property joins the reply\'s addresses', await row(0).locator('.result-meta .subj').first().innerText());
+  ok(/5 properties on file/.test(await text(page, '#projectsList')), 'the saved project\'s count follows');
+  eq(await row(0).locator('.rr-val').count(), 0, 'after saving, nothing is left to confirm on that reply');
+
+  // The rest in one go; an attached flyer is read with its reply.
+  await page.click('#respReadAllBtn');
+  await page.waitForFunction(() => /^Read 2 replies/.test(document.getElementById('respReadStatus').textContent), null, { timeout: 40000 });
+  const lake = row(1).locator('.rr-prop', { hasText: '42 Lake Rd' }), pine = row(1).locator('.rr-prop', { hasText: '88 Pine St' });
+  ok(/42 Lake Rd/.test(await lake.locator('.rr-addr').innerText()), 'the reply with a flyer is about its property');
+  eq(await lake.locator('.rr-val').count(), 4, 'the flyer\'s values are read (size, rate, year built, parking)');
+  ok(/terms\.docx was not read/.test(await row(1).innerText()), 'an attachment that is not a PDF or image is named as not read');
+
+  // The attachments can be kept with a property: the flyer goes with the one it names.
+  const keeps = c => c.locator('.rr-keep').evaluateAll(ls => ls.map(l => [l.textContent, l.querySelector('input').checked]));
+  eq(await keeps(lake), [['Keep flyer.pdf with this property', true], ['Keep terms.docx with this property', false], ['Keep broken.png with this property', false]], 'a flyer is ticked for the property its text names; other attachments wait for a tick');
+  eq((await keeps(pine)).map(k => k[1]), [false, false, false], 'and not for another property in the same reply');
+  eq(await row(0).locator('.rr-keep').count(), 0, 'a reply with no attachments offers none');
+  await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
+  await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
+  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
+  eq((await blobsNow()).length, 0, 'nothing is stored before Save');
+  await row(1).locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
+  ok(/Saved ✓ 4 values to the property records, 2 files kept\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg), 'saving keeps the ticked files and says which one could not be kept', savedMsg);
+  ok(/flyer\.pdf is kept with this property ✓/.test(await lake.innerText()) && (await lake.locator('.rr-keep').count()) === 1, 'a kept file shows as kept; the one that failed can be tried again');
+  t = await tables(4380);
+  const lakeRec = t.OutreachProperties.find(e => e.address === '42 Lake Rd');
+  const lakeFiles = JSON.parse(lakeRec.filesJson);
+  eq(lakeFiles.map(f => [f.name, f.type, f.src, f.from, f.date, f.by]), [['flyer.pdf', 'application/pdf', 'reply', 'omar@stream.example', '2026-12-03T10:00:00Z', 'ben@tsgtest.com'], ['terms.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'reply', 'omar@stream.example', '2026-12-03T10:00:00Z', 'ben@tsgtest.com']], 'the record lists the files with whose reply they came with');
+  eq((await blobsNow()).map(b => [b.name, b.size]), lakeFiles.map(f => [`${pr}/${lakeRec.rowKey}/${f.id}`, f.size]), 'the files themselves are in file storage, under the project and property');
+  ok(!t.OutreachProperties.some(e => e.address === '88 Pine St'), 'a property that was not ticked gets nothing');
+  eq(parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd'), 'dataJson'), { sf: '3,000 SF', rate: '$24.00 + NNN', yearbuilt: '1999', parking: '5/1,000 SF' }, 'the flyer\'s values are on the property\'s record');
+
+  // The Monday step: each address its own values; a reply that was not saved goes as before.
+  await page.click('#respGoBtn');
+  await page.waitForFunction(() => /Updated/.test(document.getElementById('respGoStatus').textContent));
+  const sent = sentToMonday.flatMap(b => b.replies);
+  const m1 = sent.find(r => r.fromEmail === 'jane@cw.example'), m2 = sent.find(r => r.fromEmail === 'omar@stream.example'), m3 = sent.find(r => r.fromEmail === 'ann@cbre.example');
+  eq(m1.fields, { '5700 granite pkwy': { squareFootage: 'Suite 300 | 6,167 SF; Suite 450 | 2,100 SF', flyerLink: 'https://flyers.example/granite.pdf' }, '1 main st': { squareFootage: '', flyerLink: '' }, '900 oak ave': { squareFootage: '20,000 SF', flyerLink: '' } }, 'Monday gets each address its own square footage and flyer link');
+  eq(m1.addresses, ['5700 Granite Pkwy', '1 Main St', '900 Oak Ave'], 'and a row for the added property');
+  eq([m1.note, m2.note], ['The landlord prefers a single tenant for the floor.', ''], 'the notes go to the Monday Notes column; a reply without notes sends none');
+  eq(m2.fields, { '42 lake rd': { squareFootage: '3,000 SF', flyerLink: '' } }, 'the flyer reply likewise');
+  ok(m3 && m3.fields === undefined && m3.addresses.length === 1, 'a reply read but not saved goes to Monday exactly as before', m3 && Object.keys(m3));
+
+  // Property data shows where a value came from, and the status.
+  await page.click('#projectsList .proj-data');
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 5);
+  ok(/Non-affirmative/.test(await page.locator('#propsList .pd-item', { hasText: '1 Main St' }).locator('summary').innerText()), 'the status shows on the property');
+  const gi = page.locator('#propsList .pd-item', { hasText: '5700 Granite Pkwy' });
+  await gi.locator('summary').click();
+  const mark = gi.locator('.pd-field', { has: page.locator('[data-key="rate"]') }).locator('.pd-mark');
+  eq([await mark.innerText(), /From the reply of jane@cw\.example/.test(await mark.getAttribute('title'))], ['from a reply', true], 'a value from a reply says so, and whose');
+  await gi.locator('select[data-key="status"]').selectOption('possible');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#propsList .pd-item[open] .note-save').textContent));
+  t = await tables(4380);
+  eq(t.OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status, 'possible', 'the status can be set by hand in Property data');
+
+  // Files in Property data: what a reply left, and what is attached by hand.
+  const li = page.locator('#propsList .pd-item', { hasText: '42 Lake Rd' });
+  ok(/— 2 files/.test(await li.locator('summary').innerText()), 'the property shows how many files it holds', await li.locator('summary').innerText());
+  await li.locator('summary').click();
+  const fileLine = name => li.locator('.pd-file', { hasText: name });
+  ok(/from the reply of omar@stream\.example received/.test(await fileLine('flyer.pdf').innerText()), 'a file says whose reply it came with', await fileLine('flyer.pdf').innerText());
+  const [dl] = await Promise.all([page.waitForEvent('download'), fileLine('flyer.pdf').locator('.pd-file-name').click()]);
+  const dlPath = path.join(TMP, 'dl-flyer.pdf');
+  await dl.saveAs(dlPath);
+  eq([dl.suggestedFilename(), fs.readFileSync(dlPath).equals(fs.readFileSync(path.join(FX, 'flyer.pdf')))], ['flyer.pdf', true], 'a kept file downloads byte for byte');
+  const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(2000, 5)]);
+  await li.locator('.pd-file-input').setInputFiles([
+    { name: 'Site photo.png', mimeType: 'image/png', buffer: png },
+    { name: 'page.html', mimeType: 'text/html', buffer: Buffer.from('<p>x</p>') },
+    { name: 'flyer-copy.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(FX, 'flyer.pdf')) },
+  ]);
+  await li.locator('.pd-foot .note-save', { hasText: 'Kept ✓' }).waitFor();
+  const attachMsg = await li.locator('.pd-foot .note-save').innerText();
+  ok(/Kept ✓ 1 file\. page\.html is not a kind of file that is kept\. flyer-copy\.pdf is already kept with this property\./.test(attachMsg), 'a file is attached by hand; one of the wrong kind and one already there are named', attachMsg);
+  ok(/attached by ben@tsgtest\.com on/.test(await fileLine('Site photo.png').innerText()) && /— 3 files/.test(await li.locator('summary').innerText()), 'the attached file is listed with who attached it');
+  await fileLine('terms.docx').locator('.pd-file-del').click();
+  eq(await li.locator('.pd-file').count(), 3, 'removing a file asks first');
+  await fileLine('terms.docx').locator('.pd-file-del').click();
+  await li.locator('.pd-foot .note-save', { hasText: 'Removed terms.docx.' }).waitFor();
+  eq(await li.locator('.pd-file').count(), 2, 'and then removes it');
+  t = await tables(4380);
+  eq([JSON.parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd').filesJson).map(f => f.name), (await blobsNow()).length], [['flyer.pdf', 'Site photo.png'], 2], 'removed from the record and from file storage');
+  await shot(page, 'followup-property-files');
+  await shot(page, 'followup-reply-saved');
+
+  // Reading the same reply again: the hand-set status is kept, nothing else is new.
+  await row(0).locator('.resp-read').click();
+  await page.waitForFunction(() => /already on file/.test(document.querySelectorAll('#respList .result-row')[0].querySelector('.rr').textContent), null, { timeout: 20000 });
+  eq([await card(0, 0).locator('.rr-val').count(), await card(0, 0).locator('.rr-status').inputValue()], [0, 'possible'], 'reading again offers nothing already on file and keeps a status set by hand');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Where the reply reader is not set up, the response report is as it was.
+  await reset(4381);
+  const tok2 = (await (await fetch(base(4381) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const pr2 = (await (await fetch(base(4381) + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok2 }, body: JSON.stringify({ name: 'Plain', subjects: ['77 Hand St'], drafts: [{ email: 'ann@cbre.example', name: 'Ann', subject: '77 Hand St' }] }) })).json()).id;
+  sentToMonday.length = 0;
+  const s2 = await openFollowup(4381);
+  await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s2.page.selectOption('#respProject', pr2);
+  await s2.page.click('#respFetchBtn');
+  await s2.page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1);
+  eq([await s2.page.locator('#respList .resp-read').count(), await s2.page.locator('#respReadAllBtn').isVisible()], [0, false], 'no Read with AI where the reader is not set up');
+  await s2.page.click('#respGoBtn');
+  await s2.page.waitForFunction(() => /Updated/.test(document.getElementById('respGoStatus').textContent));
+  eq(Object.keys(sentToMonday[0].replies[0]).includes('fields'), false, 'and Monday gets what it got before');
+  eq(s2.errors, [], 'no script errors');
+  await s2.close();
+}
+
+async function collectFromMailbox() {
+  console.log('Project Follow-up: collect from my mailbox');
+  await reset(4380);
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const msg = (id, from, subject, when, body, more) => Object.assign({ id, from, subject, receivedDateTime: when, hasAttachments: false, isDraft: false, body: { content: body } }, more);
+  const jane = person('Jane@CW.example', 'Jane Smith'), omar = person('omar@stream.example', 'Omar Reyes');
+  const mailbox = [
+    msg('c2', omar, 'Options near Legacy', '2026-12-03T10:00:00Z', 'Hi,\nFor your Plano search:\n42 Lake Rd, Frisco, TX 75034 has 9,000 SF available at $31.00/SF NNN.\nThanks,\nOmar', { folder: 'plano-id' }),
+    msg('c3', person('stranger@else.example', 'Sam Else'), 'Lunch on Friday', '2026-12-03T09:00:00Z', 'Are you free?'),
+    msg('c1', jane, 'RE: Tenant requirement', '2026-12-02T15:00:00Z', 'Hi,\n5700 Granite Parkway: we have Suite 300 at 6,167 SF available at $38.00/SF NNN.\nThanks,\nJane', { folder: 'plano-id' }),
+    msg('c4', person('ben@tsgtest.com', 'Ben'), 'Tenant requirement', '2026-12-02T09:00:00Z', 'Is anything available at 5700 Granite Pkwy in Plano?'),
+    msg('c7', person('', ''), 'Half-written about Plano', '2026-12-01T12:00:00Z', 'Plano', { isDraft: true }),
+    msg('c5', person('ann@cbre.example', 'Ann Lee'), 'Newsletter: the Plano office market', '2026-12-01T08:00:00Z', 'Our quarterly report.'),
+    msg('c1b', jane, 'Tenant requirement', '2026-11-28T15:00:00Z', 'Let me check on 5700 Granite Pkwy and come back to you.'),
+    msg('c6', jane, 'Plano last quarter', '2026-10-01T15:00:00Z', 'Old news about Plano.'),
+  ];
+  const asked = [];
+  const openFollowup = async () => {
+    const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = decodeURIComponent(route.request().url());
+      asked.push(u);
+      if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+      if (/\/mailFolders\/inbox-id\/childFolders/.test(u)) return route.fulfill({ json: { value: [{ id: 'plano-id', displayName: 'Plano search' }] } });
+      if (/\/mailFolders\?/.test(u)) return route.fulfill({ json: { value: [{ id: 'inbox-id', displayName: 'Inbox', childFolderCount: 1 }, { id: 'sent-id', displayName: 'Sent Items', childFolderCount: 0 }] } });
+      const folder = (/\/mailFolders\/([^/]+)\/messages/.exec(u) || [])[1];
+      const ge = (/receivedDateTime ge (\S+?)(?:&| |$)/.exec(u) || [])[1], le = (/receivedDateTime le (\S+?)(?:&| |$)/.exec(u) || [])[1];
+      return route.fulfill({ json: { value: mailbox.filter(m => (!folder || m.folder === folder) && (!ge || m.receivedDateTime >= ge) && (!le || m.receivedDateTime <= le)) } });
+    });
+    await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [{ id: '77', name: 'Outreach board', groups: [] }] } }));
+    return s;
+  };
+  const s = await openFollowup();
+  const { page } = s;
+  const rowsOf = sel => page.locator(sel + ' .result-row');
+  const search = async () => {
+    await page.click('#collectSearchBtn');
+    await page.waitForFunction(() => !document.getElementById('collectSearchBtn').disabled);
+  };
+  const saved = n => page.waitForFunction(k => document.querySelectorAll('#respList .result-row').length === k && document.getElementById('respFound').style.display === 'block', n, { timeout: 15000 });
+
+  ok(!(await page.locator('#collectCard').isVisible()), 'the collect card stays out of the way until asked for');
+  await page.click('#collectOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#collectFolder option').length === 4);
+  eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders', 'Inbox', 'Inbox / Plano search', 'Sent Items'], 'the person\'s Outlook folders are offered');
+  ok(/^\d{4}-\d{2}-\d{2}$/.test(await page.inputValue('#collectFrom')) && (await page.inputValue('#collectTo')) > (await page.inputValue('#collectFrom')), 'the dates start at the last 30 days');
+
+  // A search by words and by a typed list of addresses.
+  await page.fill('#collectFrom', '');
+  await search();
+  eq((await statusOf(page, 'collectStatus')).cls, 'status error', 'a date to look from is required');
+  await page.fill('#collectFrom', '2026-11-15');
+  await page.fill('#collectTo', '2026-12-05');
+  await page.fill('#collectWords', 'Plano, legacy');
+  await page.fill('#collectProps', '5700 Granite Pkwy, Plano, TX 75024\n5700 granite pkwy\n');
+  await search();
+  await page.waitForFunction(() => document.getElementById('collectFound').style.display === 'block');
+  const filter = asked.filter(u => /\/me\/messages\?/.test(u)).pop();
+  ok(/receivedDateTime ge 2026-11-1\dT\d\d:00:00Z and receivedDateTime le 2026-12-0\dT\d\d:59:59Z/.test(filter), 'the mailbox is asked for the date range only', filter);
+  eq(await rowsOf('#collectList').count(), 3, 'emails that have a word or mention a listed address are found; own mail, drafts and the rest are not');
+  ok(/^3 email threads from 3 senders, out of 7 emails looked through\. Untick/.test(await text(page, '#collectSummary')), 'the summary says what was looked through', await text(page, '#collectSummary'));
+  const crow = i => rowsOf('#collectList').nth(i);
+  ok(/Omar Reyes/.test(await crow(0).innerText()) && /Options near Legacy/.test(await crow(0).innerText()), 'newest first');
+  const janeRow = await crow(1).innerText();
+  ok(/Jane Smith/.test(janeRow) && /2 emails in this thread/.test(janeRow) && /\nTenant requirement\n/.test(janeRow), 'a reply and the email before it are one thread, under its subject', janeRow);
+  ok(/Mentions 5700 Granite Pkwy/.test(janeRow), 'an address is found although the email spells it "Parkway"');
+  eq(await text(page, '#collectTicked'), '3 ticked', 'everything found starts ticked');
+  let t = await tables(4380);
+  eq([(t.OutreachProjects || []).length, (t.OutreachProperties || []).length], [0, 0], 'searching saves nothing');
+  await shot(page, 'followup-collect-found');
+
+  // Untick what does not belong, then save.
+  await crow(2).locator('input[type=checkbox]').uncheck();
+  eq(await text(page, '#collectTicked'), '2 ticked', 'an email can be left out');
+  await page.click('#collectSaveBtn');
+  eq((await statusOf(page, 'collectSaveStatus')).text, 'Enter a project name.', 'a new project needs a name');
+  await page.fill('#collectName', 'Plano search');
+  await page.click('#collectSaveBtn');
+  await saved(2);
+  ok(/Project “Plano search” saved with 2 email threads and 1 property\. Its emails are listed in the response report below\./.test((await statusOf(page, 'collectSaveStatus')).text), 'saving says what was kept', (await statusOf(page, 'collectSaveStatus')).text);
+  t = await tables(4380);
+  const pe = t.OutreachProjects[0];
+  eq([pe.name, pe.owner, pe.collected, pe.draftCount, JSON.parse(pe.draftsJson).map(d => [d.email, d.name, d.subject])],
+    ['Plano search', 'ben@tsgtest.com', true, 2, [['omar@stream.example', 'Omar Reyes', 'Options near Legacy'], ['jane@cw.example', 'Jane Smith', 'Tenant requirement']]], 'the project holds one thread per sender and subject');
+  ok(!/available|Thanks/.test(JSON.stringify(pe)), 'the emails themselves are not stored');
+  eq(parse(pe, 'collectJson').words, 'Plano, legacy', 'with where and when it was looked for');
+  eq([t.OutreachProperties.length, parse(t.OutreachProperties[0], 'rowJson'), parse(t.OutreachProperties[0], 'sourceJson').kind],
+    [1, { address: '5700 Granite Pkwy', propertyName: '', leasingCompany: '', firstName: '', lastName: '', email: '', city: 'Plano', state: 'TX', zip: '75024' }, 'manual'], 'the typed list becomes property records, an address given twice once');
+  ok(/2 email threads collected from the mailbox — 1 property on file/.test(await text(page, '#projectsList')), 'Saved projects shows it as collected', await text(page, '#projectsList'));
+  eq(await page.inputValue('#respProject'), pe.rowKey, 'the response report opens on the new project');
+
+  // The same report as any project.
+  const row = i => rowsOf('#respList').nth(i);
+  ok(/Omar Reyes/.test(await row(0).innerText()) && /\(no address matched\)/.test(await row(0).innerText()), 'an email about no listed property says so');
+  ok(/5700 Granite Pkwy/.test(await row(1).locator('.result-meta .subj').first().innerText()), 'an email is matched to the listed property it mentions');
+  await row(1).locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[1].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
+  ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await row(1).locator('.rr-addr').innerText()) && (await row(1).locator('.rr-new').count()) === 0, 'Read with AI sorts the reply under the listed property');
+  await row(1).locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await row(0).locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
+  const lake = row(0).locator('.rr-prop');
+  ok(/Not on this project’s list/.test(await lake.innerText()) && !(await lake.locator('.rr-new input').isChecked()), 'with a list on file, a property outside it waits for a tick');
+  await lake.locator('.rr-new input').check();
+  await row(0).locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  t = await tables(4380);
+  const rec = a => t.OutreachProperties.find(e => e.address === a);
+  eq([parse(rec('5700 Granite Pkwy'), 'dataJson').rate, rec('5700 Granite Pkwy').status], ['$38.00 + NNN', 'affirmative'], 'the values go to the listed property');
+  const lr = parse(rec('42 Lake Rd'), 'rowJson');
+  eq([lr.email, lr.firstName, lr.lastName, lr.city, parse(rec('42 Lake Rd'), 'dataJson').sf], ['omar@stream.example', 'Omar', 'Reyes', 'Frisco', '9,000 SF'], 'a property found in a reply takes the sender as its contact');
+  ok(/42 Lake Rd/.test(await row(0).locator('.result-meta .subj').first().innerText()), 'and joins that reply\'s addresses');
+
+  // More emails for the same project, later.
+  await page.selectOption('#collectTarget', pe.rowKey);
+  ok(!(await page.locator('#collectNameField').isVisible()) && /^Add the ticked emails/.test(await text(page, '#collectSaveBtn')), 'a collected project can be added to; no name is asked for');
+  eq(await page.$$eval('#collectTarget option', os => os.map(o => o.textContent)), ['A new project', 'Add to: Plano search (2 threads)'], 'only collected projects are offered');
+  await page.fill('#collectFrom', '2026-09-15');
+  await page.fill('#collectWords', 'newsletter, legacy, last quarter');
+  await page.fill('#collectProps', '5700 Granite Pkwy\n1 Main St, Dallas');
+  await search();
+  await page.waitForFunction(() => document.querySelectorAll('#collectList .result-row').length === 4);
+  await rowsOf('#collectList').nth(3).locator('input[type=checkbox]').uncheck();     // "Plano last quarter" mentions nothing wanted
+  await page.click('#collectSaveBtn');
+  await saved(3);
+  ok(/1 email thread added to the project \(2 were already in it\) and 1 property added\./.test((await statusOf(page, 'collectSaveStatus')).text), 'adding says what was new', (await statusOf(page, 'collectSaveStatus')).text);
+  t = await tables(4380);
+  eq([t.OutreachProjects.length, t.OutreachProjects[0].draftCount, parse(t.OutreachProjects[0], 'collectJson').since.slice(0, 7), t.OutreachProperties.length, parse(rec('5700 Granite Pkwy'), 'dataJson').rate],
+    [1, 3, '2026-09', 3, '$38.00 + NNN'], 'the project grows; what was on file is untouched');
+  ok(/Ann Lee/.test(await text(page, '#respList')) && !/Plano last quarter/.test(await text(page, '#respList')), 'the report lists the project\'s threads only, not everything from its senders');
+  await s.close();
+
+  // A folder, no words, no list: everything in it is a candidate, and so is every property found.
+  const s2 = await openFollowup();
+  const p2 = s2.page;
+  await p2.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await p2.click('#collectOpenBtn');
+  await p2.waitForFunction(() => document.querySelectorAll('#collectFolder option').length === 4);
+  await p2.selectOption('#collectFolder', 'plano-id');
+  await p2.fill('#collectFrom', '2026-11-15');
+  await p2.fill('#collectTo', '2026-12-05');
+  await p2.fill('#collectName', 'Folder only');
+  await p2.click('#collectSearchBtn');
+  await p2.waitForFunction(() => document.querySelectorAll('#collectList .result-row').length === 2);
+  ok(asked.some(u => /\/me\/mailFolders\/plano-id\/messages\?/.test(u)), 'a chosen folder is the only one searched');
+  await p2.click('#collectSaveBtn');
+  await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && document.getElementById('respFound').style.display === 'block', null, { timeout: 15000 });
+  const r2 = i => p2.locator('#respList .result-row').nth(i);
+  await r2(0).locator('.resp-read').click();
+  await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
+  ok(/Not on file yet — untick to leave it out/.test(await r2(0).locator('.rr-prop').innerText()) && await r2(0).locator('.rr-new input').isChecked(), 'with no list, a property found in a reply starts ticked');
+  await r2(0).locator('.rr-save').click();
+  await p2.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  t = await tables(4380);
+  const fo = t.OutreachProjects.find(e => e.name === 'Folder only');
+  eq([parse(fo, 'collectJson').folder, t.OutreachProperties.filter(e => e.partitionKey === fo.rowKey).map(e => e.address)], ['Inbox / Plano search', ['42 Lake Rd']], 'the property is created from the reply alone');
+  // Coming back later: the stored threads are found again, matched to what is now on file.
+  await p2.reload();
+  await p2.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 2);
+  await p2.selectOption('#respProject', fo.rowKey);
+  await p2.click('#respFetchBtn');
+  await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2);
+  ok(/42 Lake Rd/.test(await r2(0).locator('.result-meta .subj').first().innerText()) && /\(no address matched\)/.test(await r2(1).innerText()), 'on a later visit the emails are found again and matched to the properties on file');
+  const since = asked.filter(u => /\/me\/messages\?/.test(u)).pop();
+  ok(/receivedDateTime ge 2026-11-1\dT/.test(since), 'a later check looks from the date the project was collected from', since);
+  await shot(p2, 'followup-collected-report');
+  eq(s.errors.concat(s2.errors), [], 'no script errors');
+  await s2.close();
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
@@ -564,6 +947,8 @@ async function propertyData() {
     await aiSheet();
     await readerNotSetUp();
     await propertyData();
+    await replies();
+    await collectFromMailbox();
   } catch (err) {
     failed++;
     console.log('  FAIL (stopped) ' + (err && err.stack || err));

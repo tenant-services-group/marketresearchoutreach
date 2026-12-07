@@ -527,6 +527,7 @@
   .note-save{ font-size:11.5px; color:var(--text-soft); }
   .note-save.ok{ color:var(--ok-t); }
   .note-save.error{ color:var(--err-t); }
+  .note-save.warn{ color:var(--warn-t); }
   textarea.resp-note{
     width:100%;
     min-height:58px;
@@ -660,6 +661,50 @@
   .setup-note.visible{ display:block; }
   .stored-note{ display:none; font-size:12.5px; color:var(--text-soft); margin:-4px 0 10px; }
   .stored-note.visible{ display:block; }
+  /* ---- a reply read with AI (follow-up) ---- */
+  .rr{ margin-top:10px; border-top:1px solid var(--glass-line); padding-top:10px; }
+  .rr-msg{ font-size:13px; color:var(--text-soft); margin:0 0 8px; }
+  .rr-msg.error{ color:var(--err-t); }
+  .rr-msg.ok{ color:var(--ok-t); }
+  .rr-prop{ border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-3); padding:10px 12px; margin-bottom:8px; }
+  .rr-head{ display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+  .rr-addr{ font-weight:700; font-size:13.5px; color:var(--primary); overflow-wrap:anywhere; }
+  .rr-head select{ width:auto; padding:5px 8px; font-size:13px; }
+  .rr-new{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--accent-text); font-weight:600; margin-top:6px; cursor:pointer; }
+  .rr-keep{ display:flex; align-items:center; gap:6px; font-size:12.5px; margin-top:6px; cursor:pointer; overflow-wrap:anywhere; }
+  .rr-new input, .rr-keep input, .rr-val input[type=checkbox]{ accent-color:var(--orange); }
+  .rr-val{ display:grid; grid-template-columns:auto minmax(110px, 180px) 1fr; gap:8px; align-items:center; margin-top:8px; }
+  .rr-val .rr-label{ font-size:12.5px; font-weight:600; color:var(--text-soft); }
+  .rr-val input[type=text], .rr-val textarea{
+    width:100%; padding:6px 9px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:13px; font-family:inherit; background:var(--glass-3); color:var(--text);
+  }
+  .rr-val textarea{ resize:vertical; min-height:52px; line-height:1.4; }
+  .rr-sub{ font-size:12px; color:var(--text-soft); margin:3px 0 0 26px; line-height:1.45; overflow-wrap:anywhere; }
+  .rr-sub.quote{ font-style:italic; }
+  .rr-sub.check{ color:var(--accent-text); font-weight:600; }
+  .rr-unassigned{ border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); padding:10px 12px; margin-bottom:8px; font-size:12.5px; line-height:1.5; }
+  .rr-unassigned b{ color:var(--accent-text); }
+  .rr-unassigned ul{ margin:4px 0 0; padding-left:18px; }
+  .rr-foot{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px; }
+  @media (max-width:640px){ .rr-val{ grid-template-columns:auto 1fr; } .rr-val .rr-label{ grid-column:2; } .rr-val input[type=text], .rr-val textarea{ grid-column:1 / -1; } }
+  /* ---- collect from my mailbox ---- */
+  .field-item input[type=date]{
+    width:100%; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:14px; font-family:inherit; background:var(--glass-3); color:var(--text);
+  }
+  .field-item input[type=date]:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  textarea.collect-props{
+    width:100%; min-height:74px; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:14px; font-family:inherit; line-height:1.45; resize:vertical; background:var(--glass-3); color:var(--text);
+  }
+  textarea.collect-props:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .collect-row{ justify-content:flex-start; cursor:pointer; }
+  .collect-row > input[type=checkbox]{ accent-color:var(--orange); margin-top:3px; flex:none; }
+  .collect-row.off{ opacity:.6; }
+  .pd-status{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); margin-left:8px; white-space:nowrap; }
+  .pd-status.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
+  .pd-status.non-affirmative{ color:var(--text-soft); }
   /* ---- property data (follow-up) ---- */
   .pd-item{ border:1px solid var(--glass-line); border-radius:var(--r); margin-bottom:8px; background:var(--glass-2); }
   .pd-item[open]{ border-color:rgba(244,125,72,.55); }
@@ -684,6 +729,10 @@
   .pd-field.wide{ grid-column:1 / -1; }
   .pd-add{ display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
   .pd-add select{ width:auto; min-width:220px; max-width:100%; }
+  .pd-file{ display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; font-size:13px; padding:5px 0; border-bottom:1px solid var(--glass-line); }
+  .pd-file-name{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:var(--accent-text); cursor:pointer; text-decoration:underline; text-align:left; overflow-wrap:anywhere; }
+  .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .pd-files-add{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-soft); }
   .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
   .pd-extra b{ color:var(--text); font-weight:600; }
   .pd-foot{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-soft); }
@@ -833,6 +882,7 @@
       <ul>
         <li>Search every project you've saved</li>
         <li>Pull broker replies straight from your mailbox</li>
+        <li>Bring in outreach that was sent from Outlook</li>
         <li>Process replies and update Monday.com</li>
       </ul>
       <span class="home-open">Open &rarr;</span>
@@ -1086,12 +1136,13 @@
 
   <div class="card" id="projectsCard">
     <h2 style="margin-bottom:4px;">Saved projects</h2>
-    <p class="hint">Sends saved with a project name. The response report below builds on these. Regenerating drafts updates the project you just saved instead of adding a second one &mdash; and Delete removes a project you no longer need.</p>
+    <p class="hint">Sends saved with a project name. The response report below builds on these. Regenerating drafts updates the project you just saved instead of adding a second one &mdash; and Delete removes a project you no longer need. Outreach that was not sent from this tool can be brought in with <b>Collect from my mailbox</b>.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
       </span>
       <button type="button" class="link-btn" id="loadProjectsBtn">Refresh</button>
+      <button type="button" class="link-btn" id="collectOpenBtn">Collect from my mailbox</button>
       <label style="font-size:13px; cursor:pointer; white-space:nowrap;"><input type="checkbox" id="showAllProjects" style="accent-color:var(--orange);"> Show everyone's projects</label>
     </div>
     <p class="proj-count" id="projectsCount" style="display:none;"></p>
@@ -1102,9 +1153,61 @@
     <div class="status" id="projectsStatus"></div>
   </div>
 
+  <div class="card" id="collectCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Collect from my mailbox</h2>
+    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. From then on the project works like any other: replies, notes, Read with AI, property data and Monday. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <div class="fields-grid">
+      <div class="field-item">
+        <label for="collectTarget">Save to</label>
+        <select id="collectTarget"><option value="">A new project</option></select>
+      </div>
+      <div class="field-item" id="collectNameField">
+        <label for="collectName">Project name</label>
+        <input type="text" id="collectName" placeholder="e.g. Plano Office &mdash; Dec 2026" maxlength="120">
+      </div>
+      <div class="field-item">
+        <label for="collectFolder">Outlook folder</label>
+        <select id="collectFolder"><option value="">All folders</option></select>
+      </div>
+      <div class="field-item">
+        <label for="collectWords">Words to look for (optional)</label>
+        <input type="text" id="collectWords" placeholder="e.g. Plano, Granite Park, availability" maxlength="300">
+      </div>
+      <div class="field-item">
+        <label for="collectFrom">Received from</label>
+        <input type="date" id="collectFrom">
+      </div>
+      <div class="field-item">
+        <label for="collectTo">Received to</label>
+        <input type="date" id="collectTo">
+      </div>
+    </div>
+    <div class="field-item" style="margin-bottom:12px;">
+      <label for="collectProps">Property list (optional) &mdash; one address per line</label>
+      <textarea class="collect-props" id="collectProps" placeholder="5700 Granite Pkwy, Plano, TX 75024&#10;42 Lake Rd, Frisco, TX"></textarea>
+    </div>
+    <p class="fields-note">An email is listed when it contains any of the words, or mentions an address on the list. With neither, every email received in the date range is listed.</p>
+    <div class="btn-row">
+      <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailbox</button>
+      <button type="button" class="link-btn" id="collectCloseBtn">Close</button>
+    </div>
+    <div class="status" id="collectStatus"></div>
+    <div id="collectFound" style="display:none; margin-top:12px;">
+      <div class="review-summary" id="collectSummary"></div>
+      <div class="resp-toolbar">
+        <button type="button" class="link-btn" id="collectAllBtn">Tick all</button>
+        <button type="button" class="link-btn" id="collectNoneBtn">Untick all</button>
+        <span class="note-save" id="collectTicked"></span>
+      </div>
+      <div id="collectList"></div>
+      <button type="button" class="primary" id="collectSaveBtn" style="width:auto;">Save the ticked emails as a project</button>
+    </div>
+    <div class="status" id="collectSaveStatus"></div>
+  </div>
+
   <div class="card" id="propsCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Property data <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again.</p>
+    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
@@ -1119,7 +1222,7 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review.</p>
+    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data. It also writes short notes on anything the fields do not hold, and an attached flyer can be kept with its property at the same time. <b>Read all with AI</b> does this for every reply that is not completed.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="respProject">Project</label>
@@ -1136,7 +1239,9 @@
       <div class="review-summary" id="respSummary"></div>
       <div class="resp-toolbar">
         <button type="button" class="link-btn" id="respAllDoneBtn">Mark all completed</button>
+        <button type="button" class="link-btn" id="respReadAllBtn">Read all with AI</button>
         <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
+        <span class="note-save" id="respReadStatus"></span>
       </div>
       <div id="respList"></div>
       <div class="monday-choice" style="margin-top:14px;">
@@ -1589,11 +1694,11 @@ function mergeAiRows(sectionRows){
   return out;
 }
 
-async function aiReadDocument(file, say){
-  say('Sending the report to the reader…');
+// Hands a document to the reader and waits for its text, in sections.
+async function aiDocumentText(file, name, say){
   const start = await aiJson('/api/extract/start', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) },
+    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
     body: file
   });
   let result = null;
@@ -1606,6 +1711,12 @@ async function aiReadDocument(file, say){
     if (r.status === 'succeeded') result = r;
     else say('Reading the report… ' + Math.round((Date.now() - began) / 1000) + ' s');
   }
+  return result;
+}
+
+async function aiReadDocument(file, say){
+  say('Sending the report to the reader…');
+  const result = await aiDocumentText(file, file.name, say);
   const sections = result.sections || [];
   if (!sections.length) throw new Error('No text was found in this file.');
   const perSection = sections.map(() => []);
@@ -2569,7 +2680,9 @@ function renderProjects(){
     row.innerHTML = '<div class="result-meta">' +
       '<div class="name">' + escapeHtml(pr.name) + '</div>' +
       '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
-      '<div class="subj">' + pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened' +
+      '<div class="subj">' + (pr.collected
+        ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
+        : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
         (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
@@ -2650,8 +2763,9 @@ async function loadProjects(){
     const sel = document.getElementById('respProject');
     const keep = sel.value;
     sel.innerHTML = '<option value="">Choose a project\u2026</option>' +
-      allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + ' drafts)</option>').join('');
+      allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' threads' : ' drafts') + ')</option>').join('');
     if (keep && allProjects.some(pr => pr.id === keep)) sel.value = keep;
+    fillCollectTargets();
     updateRespReady();
     renderProjects();
     if (!allProjects.length){
@@ -2878,6 +2992,8 @@ function setAccount(account, quiet){
   btn.title = 'Signed in as ' + who;
   document.getElementById('respSignInHint').textContent = 'Signed in as ' + who + '.';
   updateRespReady();
+  // The Outlook folder list of "Collect from my mailbox", if that card is waiting for it.
+  if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
@@ -2971,6 +3087,324 @@ function addressesFromSubject(subject){
   return s.trim() ? [s.trim()] : [];
 }
 
+// ================= Collect from my mailbox =================
+// For outreach that was not sent from this tool. The mailbox is searched from this browser
+// (folder, dates, words, addresses) and the person ticks the emails that belong to the project.
+// What is saved is one "thread" per sender and subject, never the emails themselves. From there
+// the project goes down the same path as one sent from here: "Check for replies" finds those
+// threads again, and whatever arrives in them later, in the mailbox of whoever is signed in.
+const COLLECT_PAGES = 20;     // × 50 emails looked through per search
+const COLLECT_MAX = 100;      // threads in one project (the API holds the same line)
+const COLLECT_SHOWN = 300;
+const collectState = { rows: [], looked: 0, cutShort: false, since: '', until: '', folderName: '', words: '', foldersLoaded: false };
+
+// "Suite 400", "#200", "3rd Floor" and what follows (the same rule as the reply reader's).
+const SUITE_RE = /[,;]?\s*(?:(?:\b(?:suite|ste|unit|bldg|building|floor|fl)\b\.?\s*#?|#)\s*(?=[\w-]*\d|[a-z]\b)[\w-]+|\b\d+(?:st|nd|rd|th)\s+(?:floor|fl)\b).*$/i;
+function stripReplyPrefix(s){
+  return (s || '').replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').trim();
+}
+// Which of these street addresses a text mentions: "5700 Granite Pkwy" is found in an email
+// that says "5700 Granite Parkway, Suite 300".
+function addressesInText(streets, text){
+  const hay = ' ' + looseAddr(text) + ' ';
+  const out = [], seen = new Set();
+  streets.forEach(s => {
+    const want = looseAddr(String(s).replace(SUITE_RE, ''));
+    if (!want || seen.has(want) || hay.indexOf(' ' + want + ' ') === -1) return;
+    seen.add(want);
+    out.push(s);
+  });
+  return out;
+}
+// The typed list: "5700 Granite Pkwy, Plano, TX 75024", one property per line. The street is
+// what comes first; a city, a state and a zip are taken from the end when they are there.
+function collectPropRows(text){
+  const rows = [], seen = new Set();
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const parts = line.split(',').map(x => x.trim()).filter(Boolean);
+    if (!parts.length) return;
+    const row = {};
+    if (parts.length > 1){
+      const m = /^([A-Za-z]{2})\.?(?:\s+(\d{5})(?:-\d{4})?)?$/.exec(parts[parts.length - 1]);
+      if (m){ row.state = m[1].toUpperCase(); if (m[2]) row.zip = m[2]; parts.pop(); }
+    }
+    if (parts.length > 1){
+      const city = parts[parts.length - 1];
+      if (!/\d|^(suite|ste|unit|bldg|building|floor)\b/i.test(city)){ row.city = city.slice(0, 100); parts.pop(); }
+    }
+    row.address = parts.join(', ').slice(0, 255);
+    const k = looseAddr(row.address.replace(SUITE_RE, ''));
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    rows.push(row);
+  });
+  return rows.slice(0, PROPS_MAX);
+}
+function localDay(d){
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function fillCollectTargets(){
+  const sel = document.getElementById('collectTarget');
+  const keep = sel.value;
+  const mine = allProjects.filter(pr => pr.collected);
+  sel.innerHTML = '<option value="">A new project</option>' +
+    mine.map(pr => '<option value="' + escapeHtml(pr.id) + '">Add to: ' + escapeHtml(pr.name) + ' (' + pr.draftCount + ' threads)</option>').join('');
+  if (keep && mine.some(pr => pr.id === keep)) sel.value = keep;
+  collectTargetChanged();
+}
+function collectTargetChanged(){
+  const adding = !!document.getElementById('collectTarget').value;
+  document.getElementById('collectNameField').style.display = adding ? 'none' : '';
+  document.getElementById('collectSaveBtn').textContent = adding ? 'Add the ticked emails to the project' : 'Save the ticked emails as a project';
+}
+document.getElementById('collectTarget').addEventListener('change', collectTargetChanged);
+
+// The folder list is the person's own, read once they are signed in. Without it the search
+// still runs over all folders.
+async function loadCollectFolders(){
+  if (collectState.foldersLoaded || !msalAccount) return;
+  collectState.foldersLoaded = true;
+  try {
+    const token = await graphToken();
+    const get = async url => {
+      const d = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } })).json();
+      if (d.error) throw new Error(d.error.message);
+      return d.value || [];
+    };
+    const root = 'https://graph.microsoft.com/v1.0/me/mailFolders';
+    const opts = [];
+    for (const f of await get(root + '?$top=100&$select=id,displayName,childFolderCount')){
+      opts.push({ id: f.id, name: f.displayName || '' });
+      if (!f.childFolderCount || opts.length > 150) continue;
+      try {
+        (await get(root + '/' + encodeURIComponent(f.id) + '/childFolders?$top=100&$select=id,displayName'))
+          .forEach(c => opts.push({ id: c.id, name: (f.displayName || '') + ' / ' + (c.displayName || '') }));
+      } catch (err) { /* the folder itself is still offered */ }
+    }
+    const sel = document.getElementById('collectFolder');
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">All folders</option>' +
+      opts.filter(o => o.id && o.name).map(o => '<option value="' + escapeHtml(o.id) + '">' + escapeHtml(o.name) + '</option>').join('');
+    if (keep) sel.value = keep;
+  } catch (err) {
+    collectState.foldersLoaded = false;   // tried again the next time the card is used
+  }
+}
+
+function openCollect(){
+  const card = document.getElementById('collectCard');
+  card.style.display = '';
+  const from = document.getElementById('collectFrom'), to = document.getElementById('collectTo');
+  if (!from.value){ const d = new Date(); d.setDate(d.getDate() - 30); from.value = localDay(d); }
+  if (!to.value) to.value = localDay(new Date());
+  fillCollectTargets();
+  loadCollectFolders();
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function closeCollect(){
+  document.getElementById('collectCard').style.display = 'none';
+}
+document.getElementById('collectOpenBtn').addEventListener('click', openCollect);
+document.getElementById('collectCloseBtn').addEventListener('click', closeCollect);
+
+function updateCollectTicked(){
+  const n = collectState.rows.filter(x => x.tick).length;
+  document.getElementById('collectTicked').textContent = n + ' ticked' + (n > COLLECT_MAX ? ' — a project holds up to ' + COLLECT_MAX : '');
+}
+function renderCollect(){
+  const rows = collectState.rows;
+  const senders = new Set(rows.map(x => x.email)).size;
+  document.getElementById('collectSummary').innerHTML =
+    '<b>' + rows.length + '</b> email thread' + (rows.length === 1 ? '' : 's') + ' from <b>' + senders + '</b> sender' + (senders === 1 ? '' : 's') +
+    ', out of ' + collectState.looked.toLocaleString() + ' email' + (collectState.looked === 1 ? '' : 's') + ' looked through.' +
+    (collectState.cutShort ? ' Only the most recent ' + collectState.looked.toLocaleString() + ' in that range were looked through — narrow the dates to reach the older ones.' : '') +
+    (rows.length > COLLECT_MAX ? ' A project holds up to ' + COLLECT_MAX + ' threads — tick the ones to keep.' : ' Untick any that do not belong to this project.');
+  const list = document.getElementById('collectList');
+  list.innerHTML = '';
+  rows.forEach((x, i) => {
+    const row = document.createElement('div');
+    row.className = 'result-row collect-row' + (x.tick ? '' : ' off');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = 'collectTick' + i;
+    cb.checked = x.tick;
+    cb.addEventListener('change', function(){
+      x.tick = this.checked;
+      row.classList.toggle('off', !x.tick);
+      updateCollectTicked();
+    });
+    const meta = document.createElement('div');
+    meta.className = 'result-meta';
+    meta.innerHTML =
+      '<label class="name" for="collectTick' + i + '" style="cursor:pointer;">' + escapeHtml(x.name || x.email) + '</label>' +
+      '<div class="email">' + escapeHtml(x.email) + ' — ' + escapeHtml(shortDate(x.receivedAt)) +
+        (x.count > 1 ? ' — ' + x.count + ' emails in this thread' : '') + (x.hasAttachments ? ' — &#128206;' : '') + '</div>' +
+      '<div class="subj">' + escapeHtml(x.subject || '(no subject)') + '</div>' +
+      (x.mentions.length ? '<div class="subj">Mentions ' + escapeHtml(x.mentions.join(' | ')) + '</div>' : '') +
+      '<details><summary>Preview</summary><pre>' + escapeHtml(x.preview) + '</pre></details>';
+    row.appendChild(cb);
+    row.appendChild(meta);
+    list.appendChild(row);
+  });
+  updateCollectTicked();
+}
+function tickAllCollect(on){
+  collectState.rows.forEach(x => { x.tick = on; });
+  renderCollect();
+}
+document.getElementById('collectAllBtn').addEventListener('click', function(){ tickAllCollect(true); });
+document.getElementById('collectNoneBtn').addEventListener('click', function(){ tickAllCollect(false); });
+
+document.getElementById('collectSearchBtn').addEventListener('click', async function(){
+  const from = document.getElementById('collectFrom').value, to = document.getElementById('collectTo').value;
+  setStatus('collectSaveStatus', '', '');
+  if (!from){ setStatus('collectStatus', 'Choose the date to look from.', 'error'); return; }
+  if (to && to < from){ setStatus('collectStatus', 'The “Received to” date is before the “Received from” date.', 'error'); return; }
+  if (!(await ensureSignedIn())){ setStatus('collectStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return; }
+  const btn = this;
+  btn.disabled = true;
+  document.getElementById('collectFound').style.display = 'none';
+  setStatus('collectStatus', 'Searching your mailbox…', '');
+  try {
+    const since = new Date(from + 'T00:00:00'), until = to ? new Date(to + 'T23:59:59') : new Date();
+    const stamp = d => d.toISOString().slice(0, 19) + 'Z';
+    const folderSel = document.getElementById('collectFolder');
+    const folder = folderSel.value;
+    const wordsText = document.getElementById('collectWords').value.trim();
+    const words = wordsText.split(',').map(w => w.trim().toLowerCase()).filter(w => w.length > 1);
+    const streets = collectPropRows(document.getElementById('collectProps').value).map(r => r.address);
+
+    const token = await graphToken();
+    let url = 'https://graph.microsoft.com/v1.0/me/' + (folder ? 'mailFolders/' + encodeURIComponent(folder) + '/' : '') +
+      'messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,isDraft&$orderby=receivedDateTime desc&$top=50&$filter=' +
+      encodeURIComponent('receivedDateTime ge ' + stamp(since) + ' and receivedDateTime le ' + stamp(until));
+    const messages = [];
+    for (let page = 0; page < COLLECT_PAGES && url; page++){
+      const gdata = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } })).json();
+      if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
+      (gdata.value || []).forEach(m => messages.push(m));
+      url = gdata['@odata.nextLink'] || null;
+      setStatus('collectStatus', 'Searching your mailbox… ' + messages.length.toLocaleString() + ' emails so far', '');
+    }
+
+    // One row per sender and subject. The list arrives newest first, so the first email seen
+    // of a thread is its latest. The person's own sent mail and drafts are left out.
+    const me = currentUser();
+    const byKey = new Map();
+    messages.forEach(m => {
+      const fromAddr = (m.from && m.from.emailAddress) || {};
+      const sender = (fromAddr.address || '').toLowerCase();
+      if (m.isDraft || !sender || sender === me) return;
+      const body = ((m.body && m.body.content) || '').slice(0, 16000);
+      const text = (m.subject || '') + '\n' + body;
+      const mentions = addressesInText(streets, text);
+      const low = (text + '\n' + (fromAddr.name || '') + '\n' + sender).toLowerCase();
+      if ((words.length || streets.length) && !mentions.length && !words.some(w => low.indexOf(w) !== -1)) return;
+      const key = sender + '|' + normalizeSubject(m.subject);
+      const have = byKey.get(key);
+      if (have){
+        have.count++;
+        mentions.forEach(a => { if (have.mentions.indexOf(a) === -1) have.mentions.push(a); });
+        if (m.hasAttachments) have.hasAttachments = true;
+        return;
+      }
+      byKey.set(key, {
+        email: sender, name: fromAddr.name || '', subject: stripReplyPrefix(m.subject), receivedAt: m.receivedDateTime || '',
+        preview: body.slice(0, 800), mentions, count: 1, hasAttachments: !!m.hasAttachments, tick: true
+      });
+    });
+    const rows = Array.from(byKey.values()).slice(0, COLLECT_SHOWN);
+    if (rows.length > COLLECT_MAX) rows.forEach(x => { x.tick = false; });
+    Object.assign(collectState, {
+      rows, looked: messages.length, cutShort: !!url, since: since.toISOString(), until: until.toISOString(),
+      folderName: folder ? folderSel.options[folderSel.selectedIndex].text : '', words: wordsText
+    });
+    if (!rows.length){
+      setStatus('collectStatus', messages.length
+        ? 'None of the ' + messages.length.toLocaleString() + ' emails received in that range matched. Try other words, a wider range, or another folder.'
+        : 'No emails were received in that range' + (folder ? ' in that folder' : '') + '.', 'warn');
+      return;
+    }
+    renderCollect();
+    document.getElementById('collectFound').style.display = 'block';
+    setStatus('collectStatus', '', '');
+    loadCollectFolders();   // signed in during this click: the folder list is there for the next search
+  } catch (err) {
+    setStatus('collectStatus', err.message || 'The mailbox could not be searched.', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('collectSaveBtn').addEventListener('click', async function(){
+  const picked = collectState.rows.filter(x => x.tick);
+  const target = document.getElementById('collectTarget').value;
+  const name = document.getElementById('collectName').value.trim();
+  if (!picked.length){ setStatus('collectSaveStatus', 'Tick at least one email.', 'error'); return; }
+  if (picked.length > COLLECT_MAX){ setStatus('collectSaveStatus', 'A project holds up to ' + COLLECT_MAX + ' email threads — ' + picked.length + ' are ticked.', 'error'); return; }
+  if (!target && !name){ setStatus('collectSaveStatus', 'Enter a project name.', 'error'); return; }
+  if (!(await ensureSignedIn())){ setStatus('collectSaveStatus', 'Sign in (top of the page) to save the project.', 'warn'); return; }
+  const btn = this;
+  btn.disabled = true;
+  setStatus('collectSaveStatus', 'Saving…', '');
+  const send = async (url, method, body) => {
+    const data = await readApiJson(await apiFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+    if (!data.ok) throw new Error(data.error || 'unknown error');
+    return data;
+  };
+  try {
+    const threads = picked.map(x => ({ email: x.email, name: x.name, subject: x.subject }));
+    let id = target, said;
+    if (target){
+      const data = await send('/api/projects/' + encodeURIComponent(target), 'PATCH', { addThreads: threads, since: collectState.since });
+      const had = threads.length - data.added;
+      said = data.added + ' email thread' + (data.added === 1 ? '' : 's') + ' added to the project' +
+        (had ? ' (' + had + ' ' + (had === 1 ? 'was' : 'were') + ' already in it)' : '');
+    } else {
+      const data = await send('/api/projects', 'POST', {
+        name, subjects: [], drafts: threads,
+        collect: { since: collectState.since, until: collectState.until, folder: collectState.folderName, words: collectState.words }
+      });
+      id = data.id;
+      said = 'Project “' + name + '” saved with ' + threads.length + ' email thread' + (threads.length === 1 ? '' : 's');
+    }
+    // The typed list becomes property records. A failure here leaves the project as saved.
+    let warn = '';
+    const props = collectPropRows(document.getElementById('collectProps').value);
+    if (props.length){
+      try {
+        const pdata = await send('/api/projects/' + encodeURIComponent(id) + '/properties', 'POST',
+          { properties: props.map(row => ({ row, source: { kind: 'manual' } })) });
+        said += ' and ' + pdata.added + ' propert' + (pdata.added === 1 ? 'y' : 'ies') + (target ? ' added' : '');
+      } catch (err) {
+        warn = ' The property list didn’t save: ' + err.message;
+      }
+    }
+    collectState.rows = [];
+    document.getElementById('collectFound').style.display = 'none';
+    document.getElementById('collectName').value = '';
+    setStatus('collectSaveStatus', said + '. Its emails are listed in the response report below.' + warn, warn ? 'warn' : 'ok');
+    // Straight on to the same report every project uses.
+    await loadProjects();
+    const sel = document.getElementById('respProject');
+    if (!Array.from(sel.options).some(o => o.value === id)){
+      const o = document.createElement('option');
+      o.value = id;
+      o.textContent = name || 'This project';
+      sel.appendChild(o);
+    }
+    sel.value = id;
+    updateRespReady();
+    document.getElementById('respFetchBtn').click();
+    document.getElementById('responseCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    setStatus('collectSaveStatus', 'Not saved — ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 document.getElementById('respFetchBtn').addEventListener('click', async function(){
   const projectId = document.getElementById('respProject').value;
   if (!projectId || !msalAccount) return;
@@ -2982,22 +3416,27 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     const pdata = await readApiJson(pres);
     if (!pdata.ok) throw new Error(pdata.error || 'Failed to load the project.');
     respProjectDetail = pdata.project;
+    // Collected from a mailbox: its "drafts" are the email threads that were ticked, and the
+    // search starts from the date that was looked from rather than the day it was saved.
+    const collect = respProjectDetail.collect || null;
+    const threads = collect ? new Set(respProjectDetail.drafts.map(d => d.email.toLowerCase() + '|' + normalizeSubject(d.subject))) : null;
     const senderSet = new Set(respProjectDetail.drafts.map(d => d.email.toLowerCase()));
     const subjectMap = {};
     respProjectDetail.drafts.forEach(d => { subjectMap[normalizeSubject(d.subject)] = d; });
 
     const token = await graphToken();
-    const since = (respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
+    const since = ((collect && collect.since) || respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
     let url = 'https://graph.microsoft.com/v1.0/me/messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,webLink' +
       '&$orderby=receivedDateTime desc&$top=50&$filter=receivedDateTime ge ' + encodeURIComponent(since);
     const messages = [];
-    for (let page = 0; page < 8 && url; page++){
+    for (let page = 0; page < (collect ? COLLECT_PAGES : 8) && url; page++){
       const gres = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } });
       const gdata = await gres.json();
       if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
       (gdata.value || []).forEach(m => messages.push(m));
       url = gdata['@odata.nextLink'] || null;
     }
+    const cutShort = !!(collect && url);   // more mail since that date than was looked through
 
     respReplies = [];
     messages.forEach(m => {
@@ -3005,6 +3444,7 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
       const sender = (from.address || '').toLowerCase();
       if (!senderSet.has(sender)) return;
       const norm = normalizeSubject(m.subject);
+      if (threads && !threads.has(sender + '|' + norm)) return;
       let draft = subjectMap[norm] || null;
       if (!draft){
         // fall back: any draft from this sender whose subject the reply subject contains
@@ -3017,7 +3457,7 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
         receivedAt: m.receivedDateTime || '',
         subject: m.subject || '',
         bodyText: ((m.body && m.body.content) || '').slice(0, 16000),
-        addresses: draft ? addressesFromSubject(draft.subject) : [],
+        addresses: collect ? [] : (draft ? addressesFromSubject(draft.subject) : []),
         hasAttachments: !!m.hasAttachments,
         webLink: m.webLink || '',
         attachments: [],
@@ -3031,7 +3471,17 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    }).slice(0, 50);
+    }).slice(0, collect ? COLLECT_MAX : 50);
+
+    // A collected project has no subject built from addresses: each email is matched to the
+    // properties on file that it mentions.
+    if (collect && respReplies.length){
+      try {
+        const rdata = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties'));
+        const streets = (rdata.properties || []).map(p => p.row.address).filter(Boolean);
+        respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
+      } catch (err) { /* the replies still list; Read with AI finds the properties */ }
+    }
 
     // Attachments: names + file bytes (\u226410MB, \u22643 per reply) so PDFs can be
     // uploaded straight into the Monday item's File column
@@ -3058,26 +3508,438 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     // survive page exits and re-fetches of the mailbox
     const completedSet = new Set(respProjectDetail.completed || []);
     const savedNotes = respProjectDetail.notes || {};
+    if (respAiProject !== respProjectDetail.id){
+      respAiProject = respProjectDetail.id;
+      Object.keys(respAi).forEach(k => { delete respAi[k]; });
+    }
     respReplies.forEach(r => {
       r.key = r.fromEmail + '|' + normalizeSubject(r.subject);
       r.completed = completedSet.has(r.key);
       r.note = savedNotes[r.key] || '';
+      const ai = respAi[r.key];
+      if (ai && ai.fields){ r.fields = ai.fields; mergeAddresses(r, ai.addAddresses || []); }
     });
 
     if (!respReplies.length){
-      setStatus('respStatus', 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
+      setStatus('respStatus', collect
+        ? 'None of this project\u2019s emails were found in your mailbox since ' + shortDate(since) + '. They are searched for in the mailbox of whoever is signed in.'
+        : 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
       document.getElementById('respFound').style.display = 'none';
       return;
     }
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
-    setStatus('respStatus', '', '');
+    setStatus('respStatus', cutShort
+      ? 'Only the ' + messages.length.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older thread of this project may be missing.'
+      : '', cutShort ? 'warn' : '');
     if (!mondayLoaded) await loadMondayLists();
     syncRespBoardLists();
   } catch (err) {
     setStatus('respStatus', err.message, 'error');
   } finally {
     btn.disabled = false;
+  }
+});
+
+// ---- a reply read with AI: one entry per property, confirmed before it is kept ----
+// "Read with AI" sends the reply's text, and the text of its attached flyers, to the reply
+// reader. What comes back is sorted by property, each value with the words it was taken from.
+// Nothing is stored until "Save to property records": ticked values go to the project's
+// records (marked as coming from this reply), a property the broker added is created, and the
+// Monday step then writes each address its own Square footage and Flyer Link.
+const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
+let respAiProject = '';
+const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'non-affirmative': 'Non-affirmative' };
+
+function replyReaderReady(){
+  return !!(appConfig && appConfig.features && appConfig.features.sheetAi);
+}
+// "123 Elm Street" and "123 Elm St." are one address: the row on the board is not doubled.
+const ADDR_WORDS = { street:'st', avenue:'ave', boulevard:'blvd', road:'rd', drive:'dr', parkway:'pkwy', lane:'ln', highway:'hwy', court:'ct', place:'pl', north:'n', south:'s', east:'e', west:'w' };
+function looseAddr(a){
+  return (a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => ADDR_WORDS[w] || w).join(' ');
+}
+function addressOnReply(r, address){
+  const want = looseAddr(address);
+  return r.addresses.find(a => looseAddr(a) === want) || '';
+}
+function mergeAddresses(r, more){
+  more.forEach(a => { if (a && !addressOnReply(r, a)) r.addresses.push(a); });
+}
+function rowLine(row){
+  const tail = [row.city, [row.state, row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [row.address, tail].filter(Boolean).join(', ') || row.propertyName || '(no address)';
+}
+function base64Blob(b64){
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes]);
+}
+
+async function readReply(idx){
+  const r = respReplies[idx];
+  if (!r || !respProjectDetail) return;
+  const ai = respAi[r.key] = { state: 'reading', msg: 'Reading the reply…', fields: (respAi[r.key] || {}).fields, addAddresses: (respAi[r.key] || {}).addAddresses };
+  const say = msg => { ai.msg = msg; renderReplyAi(respReplies.indexOf(r)); };
+  say(ai.msg);
+  try {
+    // Attached flyers (PDFs and images) are read first; other kinds of file are left as they are.
+    const notes = [];
+    const attachments = [];
+    for (const a of r.attachments){
+      if (AI_DOC_EXT.indexOf(fileExt(a.name)) === -1){ notes.push(a.name + ' was not read (only PDFs and images are).'); continue; }
+      if (!(appConfig.features && appConfig.features.reader)){ notes.push(a.name + ' was not read (the document reader isn’t set up on this site).'); continue; }
+      try {
+        say('Reading ' + a.name + '…');
+        const result = await aiDocumentText(base64Blob(a.contentBytes), a.name, () => {});
+        const text = (result.sections || []).map(sec => sec.text).join('\n');
+        if (text.trim()) attachments.push({ name: a.name, text });
+        else notes.push(a.name + ' had no readable text.');
+      } catch (err) {
+        notes.push(a.name + ' could not be read: ' + err.message);
+      }
+    }
+    (r.skippedAttachments || []).forEach(n => notes.push(n + ' was too large to read here — open it in Outlook.'));
+    say('Sorting what the reply says by property…');
+    const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reply: { fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText, addresses: r.addresses },
+        attachments
+      })
+    });
+    ai.entries = (data.entries || []).map(e => {
+      // Ticked from the start: a value that is new or changed, was found word for word in the
+      // email, and would not replace something a person corrected by hand.
+      e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected; v.edited = v.value; });
+      // A property the broker added waits for a tick. Where the project has no list at all
+      // (collected from a mailbox), every property found is a candidate and starts ticked.
+      e.include = !e.isNew || data.listed === false;
+      e.pick = e.statusProtected ? e.storedStatus : (e.status || e.storedStatus);
+      return e;
+    });
+    // A reply's attachments can be kept with a property. Ticked from the start: a flyer whose
+    // text names the property, or any attachment when the reply is about one property only.
+    const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
+    ai.entries.forEach(e => {
+      e.keep = storable.map(a => {
+        const read = attachments.find(x => x.name === a.name);
+        const about = !!(read && e.row.address && addressesInText([e.row.address], read.text).length);
+        return { name: a.name, tick: about || ai.entries.length === 1, saved: false };
+      });
+    });
+    ai.unassigned = data.unassigned || [];
+    ai.listed = data.listed !== false;
+    ai.notes = notes;
+    ai.state = 'done';
+    ai.msg = '';
+  } catch (err) {
+    ai.state = 'error';
+    ai.msg = err.message || 'The reply could not be read.';
+  }
+  // Only this reply's panel is redrawn, so a note being typed on another reply keeps its place.
+  const at = respReplies.indexOf(r);
+  renderReplyAi(at);
+  const again = document.querySelector('.resp-read[data-idx="' + at + '"]');
+  if (again) again.textContent = ai.entries ? 'Read again' : 'Read with AI';
+}
+
+function renderReplyAi(idx){
+  const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
+  const r = respReplies[idx];
+  const ai = r && respAi[r.key];
+  if (!slot) return;
+  slot.innerHTML = '';
+  if (!ai || (!ai.msg && !ai.entries)) return;
+  const box = document.createElement('div');
+  box.className = 'rr';
+  const msg = (text, cls) => { const p = document.createElement('p'); p.className = 'rr-msg' + (cls ? ' ' + cls : ''); p.textContent = text; box.appendChild(p); return p; };
+  if (ai.state === 'reading'){ msg(ai.msg); slot.appendChild(box); return; }
+  if (ai.state === 'error'){ msg(ai.msg, 'error'); slot.appendChild(box); return; }
+
+  const entries = ai.entries || [];
+  const open = e => e.values.filter(v => v.state !== 'same');
+  const anything = entries.some(e => open(e).length || e.isNew || (e.pick && e.pick !== e.storedStatus)) || (ai.unassigned || []).length;
+  if (ai.state === 'saved' && ai.msg) msg(ai.msg, 'ok');
+  if (!entries.length && !(ai.unassigned || []).length) msg('Nothing about a property was found in this reply.');
+  else if (!anything && ai.state !== 'saved') msg('Nothing new — what this reply says is already on file.');
+
+  entries.forEach(e => {
+    const card = document.createElement('div');
+    card.className = 'rr-prop';
+    const head = document.createElement('div');
+    head.className = 'rr-head';
+    const addr = document.createElement('span');
+    addr.className = 'rr-addr';
+    addr.textContent = rowLine(e.row);
+    const sel = document.createElement('select');
+    sel.className = 'rr-status';
+    sel.setAttribute('aria-label', 'Status of ' + rowLine(e.row));
+    sel.innerHTML = '<option value="">No status</option>' + Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '">' + STATUS_LABELS[k] + '</option>').join('');
+    sel.value = e.pick || '';
+    sel.addEventListener('change', function(){ e.pick = this.value; e.pickedByHand = true; });
+    head.appendChild(addr);
+    head.appendChild(sel);
+    card.appendChild(head);
+    const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; card.appendChild(d); return d; };
+    if (e.status && e.statusQuote) sub('Suggested ' + STATUS_LABELS[e.status] + ': “' + e.statusQuote + '”', 'quote').style.marginLeft = '0';
+    if (e.storedStatus && e.status && e.status !== e.storedStatus){
+      sub('On file: ' + STATUS_LABELS[e.storedStatus] + (e.statusProtected ? ' (set by hand — kept unless you change it here)' : ''), '').style.marginLeft = '0';
+    }
+    if (e.isNew){
+      const lab = document.createElement('label');
+      lab.className = 'rr-new';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!e.include;
+      cb.addEventListener('change', function(){ e.include = this.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(ai.listed === false
+        ? 'Not on file yet — untick to leave it out'
+        : 'Not on this project’s list — tick to add it as a property'));
+      card.appendChild(lab);
+    }
+    let lastQuote = e.status ? e.statusQuote : '';
+    open(e).forEach(v => {
+      const line = document.createElement('label');
+      line.className = 'rr-val';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!v.tick;
+      cb.addEventListener('change', function(){ v.tick = this.checked; });
+      const lab = document.createElement('span');
+      lab.className = 'rr-label';
+      lab.textContent = v.label;
+      const multi = v.key === 'notes' || v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
+      const input = document.createElement(multi ? 'textarea' : 'input');
+      if (!multi) input.type = 'text';
+      input.value = v.edited;
+      input.maxLength = 2000;
+      input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
+      input.addEventListener('input', function(){ v.edited = this.value; });
+      line.appendChild(cb);
+      line.appendChild(lab);
+      line.appendChild(input);
+      card.appendChild(line);
+      if (v.key === 'notes'){
+        // Minute notes: this reply's lines are added under the ones already on file.
+        if (v.state === 'changed'){
+          const had = v.stored.split('\n').filter(Boolean).length, more = (v.added || []).length;
+          sub(had + ' note' + (had === 1 ? '' : 's') + ' on file; this reply adds ' + more + '.' + (v.protected ? ' The notes were edited by hand — tick to replace them with this list.' : ''));
+        }
+      } else if (v.state === 'changed'){
+        const by = v.storedBy;
+        sub('On file: ' + v.stored.replace(/\n/g, '; ') + (v.protected ? ' — corrected by hand' + (by && by.by ? ' by ' + by.by : '') + '; tick to replace it' : by && by.src === 'reply' ? ' (from an earlier reply)' : ''));
+      }
+      // One sentence often gives several values: it is quoted once, under the first.
+      if (v.quote && v.quote !== lastQuote) sub('“' + v.quote + '”', 'quote');
+      lastQuote = v.quote;
+      if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
+    });
+    if (e.notesLeftOut) sub(e.notesLeftOut + ' note' + (e.notesLeftOut === 1 ? ' was' : 's were') + ' left out: the wording ' + (e.notesLeftOut === 1 ? 'it rests' : 'they rest') + ' on was not found in the email.').style.marginLeft = '0';
+    (e.keep || []).forEach(k => {
+      if (k.saved){ sub(k.name + ' is kept with this property ✓').style.marginLeft = '0'; return; }
+      const lab = document.createElement('label');
+      lab.className = 'rr-keep';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!k.tick;
+      cb.addEventListener('change', function(){ k.tick = this.checked; });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode('Keep ' + k.name + ' with this property'));
+      card.appendChild(lab);
+    });
+    const same = e.values.length - open(e).length;
+    if (same) sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
+    card.appendChild(document.createElement('span'));
+    box.appendChild(card);
+  });
+
+  if ((ai.unassigned || []).length){
+    const u = document.createElement('div');
+    u.className = 'rr-unassigned';
+    u.innerHTML = '<b>Not assigned to a property</b> — the reply does not say which one these belong to. Check the email and add them by hand where they apply:' +
+      '<ul>' + ai.unassigned.map(x => '<li>' + escapeHtml(x.what) + (x.quote && x.quote !== x.what ? ' — <i>“' + escapeHtml(x.quote) + '”</i>' : '') + '</li>').join('') + '</ul>';
+    box.appendChild(u);
+  }
+  (ai.notes || []).forEach(n => msg(n));
+
+  if (entries.length){
+    const foot = document.createElement('div');
+    foot.className = 'rr-foot';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'copy-btn rr-save';
+    save.textContent = 'Save to property records';
+    const ind = document.createElement('span');
+    ind.className = 'note-save';
+    save.addEventListener('click', function(){ saveReplyAi(respReplies.indexOf(r), save, ind); });
+    foot.appendChild(save);
+    foot.appendChild(ind);
+    box.appendChild(foot);
+  }
+  slot.appendChild(box);
+}
+
+async function saveReplyAi(idx, btn, ind){
+  const r = respReplies[idx];
+  const ai = r && respAi[r.key];
+  if (!ai || !ai.entries || !respProjectDetail) return;
+  const likePid = (ai.entries.find(e => e.pid) || {}).pid || '';
+  const items = [];
+  const sent = [];
+  ai.entries.forEach(e => {
+    if (e.isNew && !e.include) return;
+    const data = {}, force = [];
+    e.values.forEach(v => {
+      if (!v.tick || v.state === 'same' || !v.edited.trim()) return;
+      data[v.key] = v.edited;
+      if (v.protected) force.push(v.key);
+    });
+    const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
+    if (Object.keys(data).length) item.data = data;
+    if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
+    if (force.length) item.force = force;
+    if (!item.create && !item.data && !item.status) return;
+    items.push(item);
+    sent.push(e);
+  });
+  // Attachments ticked to be kept: on a property already on file, or on one being added now.
+  const withFiles = ai.entries.filter(e => !(e.isNew && !e.include) && (e.keep || []).some(k => k.tick && !k.saved));
+  if (!items.length && !withFiles.length){
+    ind.textContent = 'Nothing is ticked to save.';
+    ind.className = 'note-save';
+    return;
+  }
+  btn.disabled = true;
+  ind.textContent = 'Saving…';
+  ind.className = 'note-save';
+  try {
+    const data = !items.length ? { results: [] } : await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt, name: r.fromName }, items })
+    });
+    let values = 0, added = 0, kept = 0;
+    const problems = [];
+    const minuted = [];     // this reply's notes as saved, by property
+    (data.results || []).forEach((res, i) => {
+      const e = sent[i];
+      if (!e) return;
+      if (res.error){ problems.push(rowLine(e.row) + ': ' + res.error); return; }
+      if (res.created) added++;
+      const nv = e.values.find(v => v.key === 'notes');
+      if (nv && res.applied.indexOf('notes') !== -1){
+        const had = (nv.stored || '').split('\n').map(x => x.trim().toLowerCase());
+        const lines = nv.edited.split('\n').map(x => x.trim()).filter(x => x && had.indexOf(x.toLowerCase()) === -1);
+        if (lines.length) minuted.push({ where: e.row.address || e.row.propertyName || '', lines });
+      }
+      values += res.applied.filter(k => k !== 'status').length;
+      kept += res.kept.length;
+      // What was saved is now what is on file: the entry shows only what is still open.
+      const rec = res.property;
+      e.pid = rec.pid; e.isNew = false; e.include = true; e.row = rec.row;
+      e.storedStatus = rec.status || ''; e.pick = e.storedStatus || e.pick;
+      e.values.forEach(v => {
+        const now = (rec.data || {})[v.key] || '';
+        if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; }
+      });
+    });
+    // The ticked attachments, each to its property's record (a property that was not saved has no record).
+    let filesKept = 0;
+    for (const e of withFiles){
+      if (!e.pid) continue;
+      for (const k of e.keep){
+        const a = k.tick && !k.saved && r.attachments.find(x => x.name === k.name);
+        if (!a) continue;
+        ind.textContent = 'Keeping ' + k.name + '…';
+        try {
+          await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt });
+          k.saved = true;
+          filesKept++;
+        } catch (err) {
+          problems.push(k.name + ' was not kept: ' + err.message);
+        }
+      }
+    }
+    // For the Monday step: each property's own Square footage and Flyer Link, as now on file.
+    const fields = {}, addAddresses = [];
+    ai.entries.forEach(e => {
+      if (!e.pid || !e.row.address) return;
+      const onFile = key => { const v = e.values.find(x => x.key === key && x.state === 'same'); return v ? v.stored : ''; };
+      // Under the address as the reply already lists it (that is the row's name on the board).
+      const name = addressOnReply(r, e.row.address) || e.row.address;
+      fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer') };
+      addAddresses.push(name);
+    });
+    // The note that goes to the Monday Notes column: filled from the saved notes when nothing
+    // was typed there. A note the person typed is never replaced.
+    let noteFilled = false;
+    if (minuted.length && !(r.note || '').trim()){
+      r.note = (minuted.length === 1
+        ? minuted[0].lines.join('\n')
+        : minuted.map(m => (m.where ? m.where + ': ' : '') + m.lines.join(' ')).join('\n')).slice(0, 1000);
+      noteFilled = true;
+    }
+    ai.fields = fields;
+    ai.addAddresses = addAddresses;
+    r.fields = fields;
+    mergeAddresses(r, addAddresses);
+    ai.state = 'saved';
+    const what = [];
+    if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the property records');
+    if (added) what.push(added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added');
+    if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' kept');
+    ai.msg = 'Saved ✓ ' + what.join(', ') +
+      (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
+      (noteFilled ? ' The notes were copied to your note below.' : '') +
+      (problems.length ? ' Not saved: ' + problems.join(' ') : '');
+    // An added property shows in the saved-projects count and the Property data card.
+    if (data.propertyCount !== undefined){
+      const pr = allProjects.find(p => p.id === respProjectDetail.id);
+      if (pr){ pr.propertyCount = data.propertyCount; renderProjects(); }
+    }
+    if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
+    renderRespList();
+    if (noteFilled) flushNoteSave(respReplies.indexOf(r));
+  } catch (err) {
+    ind.textContent = 'Not saved — ' + err.message;
+    ind.className = 'note-save error';
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('respReadAllBtn').addEventListener('click', async function(){
+  const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].entries));
+  const ind = document.getElementById('respReadStatus');
+  if (!todo.length){ ind.textContent = 'Every pending reply has been read.'; return; }
+  this.disabled = true;
+  try {
+    // Two at a time: a long list goes faster, without crowding the reader. A reply the reader
+    // was too busy for is tried once more after a pause.
+    let at = 0, done = 0;
+    const tell = () => { ind.textContent = 'Reading ' + todo.length + ' repl' + (todo.length === 1 ? 'y' : 'ies') + '… ' + done + ' done'; };
+    const worker = async () => {
+      while (at < todo.length){
+        const r = todo[at++];
+        await readReply(respReplies.indexOf(r));
+        const ai = respAi[r.key];
+        if (ai && ai.state === 'error' && /busy|too long/i.test(ai.msg || '')){
+          await sleep(15000);
+          await readReply(respReplies.indexOf(r));
+        }
+        done++;
+        tell();
+      }
+    };
+    tell();
+    await Promise.all([worker(), worker()]);
+    const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
+    ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Review each one and save what is right.';
+  } finally {
+    this.disabled = false;
   }
 });
 
@@ -3138,14 +4000,22 @@ function renderRespList(){
       (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Too large to upload (kept in Outlook): ' + escapeHtml(r.skippedAttachments.join(', ')) + '</div>' : '') +
       '<details><summary>Preview reply</summary><pre>' + escapeHtml(r.bodyText.slice(0, 1200)) + '</pre></details>' +
+      '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note \u2014 goes to the Monday Notes column</span>' +
         '<span class="note-save" data-idx="' + idx + '"></span></div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms\u2026 saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
       '</div>' +
-      '<div class="result-actions"><button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button></div>';
+      '<div class="result-actions">' +
+        (replyReaderReady() ? '<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].entries ? 'Read again' : 'Read with AI') + '</button>' : '') +
+        '<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button></div>';
     list.appendChild(row);
+    renderReplyAi(idx);
+  });
+  document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
+  list.querySelectorAll('.resp-read').forEach(btn => {
+    btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx)); });
   });
   list.querySelectorAll('.resp-done').forEach(btn => {
     btn.addEventListener('click', async function(){
@@ -3313,7 +4183,8 @@ const SOURCE_LABELS = {
   'ai-sheet': 'Spreadsheet',
   'costar-sheet': 'CoStar export',
   'excel': 'Excel upload',
-  'manual': 'Added by hand'
+  'manual': 'Added by hand',
+  'reply': 'Added from a broker\u2019s reply'
 };
 
 function shortDate(iso){
@@ -3340,7 +4211,9 @@ function fillPropSummary(rec, summary){
   const n = propDetailCount(rec);
   summary.innerHTML = '<div><div class="pd-addr">' + escapeHtml(propAddress(rec)) + '</div>' +
     (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') + '</div>' +
-    '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') + '</span>';
+    '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
+    ((rec.files || []).length ? ' — ' + rec.files.length + ' file' + (rec.files.length === 1 ? '' : 's') : '') +
+    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
   const src = rec.source || {};
@@ -3354,7 +4227,9 @@ function propFootText(rec){
 function setPropMark(rec, key, mark){
   const m = (rec.meta || {})[key];
   mark.textContent = m ? (m.src === 'reply' ? 'from a reply' : 'edited') : '';
-  mark.title = m ? ((m.src === 'reply' ? 'Collected from a reply' : 'Edited') + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '')) : '';
+  mark.title = !m ? '' : m.src === 'reply'
+    ? 'From the reply of ' + (m.from || 'a broker') + (m.date ? ' received ' + shortDate(m.date) : '') + (m.by ? ', saved by ' + m.by : '')
+    : 'Edited' + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '');
 }
 
 // One labelled value that saves itself when the field is left.
@@ -3393,8 +4268,8 @@ async function savePropValue(rec, part, key, input, mark, item){
   ind.className = 'note-save';
   try {
     const change = {};
-    change[part] = {};
-    change[part][key] = input.value;
+    if (part === 'status') change.status = input.value;
+    else { change[part] = {}; change[part][key] = input.value; }
     const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties/' + encodeURIComponent(rec.pid), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -3404,7 +4279,7 @@ async function savePropValue(rec, part, key, input, mark, item){
     if (!data.ok) throw new Error(data.error || 'The change was not saved.');
     Object.assign(rec, data.property);
     // Show the value as it was stored (a rate or a date is tidied on the way in).
-    const stored = (part === 'row' ? rec.row[key] : rec.data[key]) || '';
+    const stored = (part === 'status' ? rec.status : part === 'row' ? rec.row[key] : rec.data[key]) || '';
     if (document.activeElement !== input) input.value = stored;
     setPropMark(rec, key, mark);
     fillPropSummary(rec, item.querySelector('summary'));
@@ -3435,6 +4310,26 @@ function buildPropBody(rec, item){
 
   const g0 = group('Outreach columns');
   REVIEW_COLS.forEach(c => g0.appendChild(propField(rec, 'row', c.key, c.label, (rec.row || {})[c.key], 'text', item)));
+
+  // How the property stands: decides later which properties go on to a survey.
+  const gs = group('Status');
+  const sw = document.createElement('div');
+  sw.className = 'pd-field';
+  const sl = document.createElement('label');
+  sl.textContent = 'Status';
+  const sm = document.createElement('span');
+  sm.className = 'pd-mark';
+  setPropMark(rec, 'status', sm);
+  sl.appendChild(sm);
+  const ss = document.createElement('select');
+  ss.setAttribute('aria-label', 'Status');
+  ss.dataset.key = 'status';
+  ss.innerHTML = '<option value="">No status</option>' + Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '">' + STATUS_LABELS[k] + '</option>').join('');
+  ss.value = rec.status || '';
+  ss.addEventListener('change', function(){ queuePropSave(rec, 'status', 'status', ss, sm, item); });
+  sw.appendChild(sl);
+  sw.appendChild(ss);
+  gs.appendChild(sw);
 
   const data = rec.data || {};
   const shown = {};
@@ -3488,6 +4383,17 @@ function buildPropBody(rec, item){
     body.appendChild(add);
   }
 
+  if (filesReady()){
+    const h = document.createElement('div');
+    h.className = 'pd-group';
+    h.textContent = 'Files';
+    const box = document.createElement('div');
+    box.className = 'pd-files';
+    body.appendChild(h);
+    body.appendChild(box);
+    buildPropFiles(rec, item, box);
+  }
+
   const extra = rec.extra || {};
   if (Object.keys(extra).length){
     const h = document.createElement('div');
@@ -3505,6 +4411,149 @@ function buildPropBody(rec, item){
   foot.innerHTML = '<span class="pd-source"></span><span class="note-save"></span>';
   foot.querySelector('.pd-source').textContent = propFootText(rec);
   body.appendChild(foot);
+}
+
+// ---- the files kept with a property: a broker's flyer from a reply, or a file attached here ----
+const FILE_EXT = ['pdf','jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif','doc','docx','xls','xlsx','xlsm','ppt','pptx','csv','txt'];
+const FILE_MAX = 10 * 1024 * 1024;
+function filesReady(){
+  return !!(appConfig && appConfig.features && appConfig.features.files);
+}
+function fileSize(n){
+  return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB';
+}
+function fileUrl(projectId, pid, fid){
+  return '/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(pid) + '/files' + (fid ? '/' + encodeURIComponent(fid) : '');
+}
+// Stores one file with a property. `source` says whose reply it came with; none for a file attached by hand.
+async function keepFile(projectId, pid, blob, name, source){
+  const q = source && source.from ? '?from=' + encodeURIComponent(source.from) + '&date=' + encodeURIComponent(source.date || '') : '';
+  const res = await apiFetch(fileUrl(projectId, pid) + q, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
+    body: blob
+  });
+  const data = await readApiJson(res);
+  if (!data.ok) throw new Error(data.error || 'the file could not be kept');
+  return data;
+}
+// A stored file is fetched with the sign-in and handed to the browser as a download.
+async function downloadFile(projectId, pid, f){
+  const res = await apiFetch(fileUrl(projectId, pid, f.id));
+  if (!res.ok){
+    let msg = 'The file could not be opened (HTTP ' + res.status + ').';
+    try { msg = (await res.json()).error || msg; } catch (err) {}
+    throw new Error(msg);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = f.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function buildPropFiles(rec, item, box){
+  box.innerHTML = '';
+  const say = (text, cls) => {
+    const el = item.querySelector('.pd-foot .note-save');
+    if (el){ el.textContent = text; el.className = 'note-save' + (cls ? ' ' + cls : ''); }
+  };
+  const refresh = () => {
+    buildPropFiles(rec, item, box);
+    fillPropSummary(rec, item.querySelector('summary'));
+  };
+  (rec.files || []).forEach(f => {
+    const line = document.createElement('div');
+    line.className = 'pd-file';
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'pd-file-name';
+    name.textContent = f.name;
+    name.title = 'Download ' + f.name;
+    name.addEventListener('click', async function(){
+      say('Getting ' + f.name + '…');
+      try { await downloadFile(propsProject.id, rec.pid, f); say(''); }
+      catch (err) { say(err.message, 'error'); }
+    });
+    const meta = document.createElement('span');
+    meta.className = 'pd-file-meta';
+    meta.textContent = fileSize(f.size) + ' — ' + (f.src === 'reply'
+      ? 'from the reply of ' + (f.from || 'a broker') + (f.date ? ' received ' + shortDate(f.date) : '')
+      : 'attached' + (f.by ? ' by ' + f.by : '') + (f.at ? ' on ' + shortDate(f.at) : ''));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'copy-btn pd-file-del';
+    del.textContent = 'Remove';
+    del.addEventListener('click', async function(){
+      if (this.dataset.confirm !== '1'){
+        this.dataset.confirm = '1';
+        this.textContent = 'Confirm remove?';
+        setTimeout(() => { if (!this.disabled){ this.dataset.confirm = ''; this.textContent = 'Remove'; } }, 4000);
+        return;
+      }
+      this.disabled = true;
+      try {
+        const data = await readApiJson(await apiFetch(fileUrl(propsProject.id, rec.pid, f.id), { method: 'DELETE' }));
+        if (!data.ok) throw new Error(data.error || 'the file could not be removed');
+        rec.files = data.files;
+        refresh();
+        say('Removed ' + f.name + '.', 'ok');
+      } catch (err) {
+        say('Not removed — ' + err.message, 'error');
+        this.disabled = false;
+        this.dataset.confirm = '';
+        this.textContent = 'Remove';
+      }
+    });
+    line.appendChild(name);
+    line.appendChild(meta);
+    line.appendChild(del);
+    box.appendChild(line);
+  });
+
+  const add = document.createElement('div');
+  add.className = 'pd-files-add';
+  const pick = document.createElement('input');
+  pick.type = 'file';
+  pick.multiple = true;
+  pick.hidden = true;
+  pick.className = 'pd-file-input';
+  pick.accept = FILE_EXT.map(x => '.' + x).join(',');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'copy-btn pd-file-add';
+  btn.textContent = 'Attach a file';
+  btn.addEventListener('click', function(){ pick.click(); });
+  pick.addEventListener('change', async function(){
+    const chosen = Array.from(this.files || []);
+    this.value = '';
+    if (!chosen.length) return;
+    btn.disabled = true;
+    let kept = 0;
+    const problems = [];
+    for (const file of chosen){
+      if (FILE_EXT.indexOf(fileExt(file.name)) === -1){ problems.push(file.name + ' is not a kind of file that is kept.'); continue; }
+      if (file.size > FILE_MAX){ problems.push(file.name + ' is over 10 MB.'); continue; }
+      say('Keeping ' + file.name + '…');
+      try {
+        const data = await keepFile(propsProject.id, rec.pid, file, file.name);
+        rec.files = data.files;
+        if (data.already) problems.push(file.name + ' is already kept with this property.'); else kept++;
+      } catch (err) {
+        problems.push(file.name + ': ' + err.message);
+      }
+    }
+    refresh();
+    say((kept ? 'Kept ✓ ' + kept + ' file' + (kept === 1 ? '' : 's') + '. ' : '') + problems.join(' '), problems.length ? (kept ? 'warn' : 'error') : 'ok');
+  });
+  const note = document.createElement('span');
+  note.textContent = (rec.files || []).length ? '' : 'No files kept yet. PDFs, images and Office files up to 10 MB.';
+  add.appendChild(btn);
+  add.appendChild(pick);
+  add.appendChild(note);
+  box.appendChild(add);
 }
 
 function renderProps(){

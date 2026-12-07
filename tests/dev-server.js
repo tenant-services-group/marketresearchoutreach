@@ -89,12 +89,29 @@ class TableClient {
   }
 }
 
-/* ── stub the two Azure packages ── */
+/* ── Blob Storage, in memory: the calls shared/files.js makes ── */
+const blobs = new Map();   // name → { buffer, contentType }
+const BlobServiceClient = {
+  fromConnectionString: () => ({
+    getContainerClient: () => ({
+      createIfNotExists: async () => {},
+      getBlockBlobClient: name => ({
+        uploadData: async (buf, o) => { blobs.set(name, { buffer: Buffer.from(buf), contentType: (o && o.blobHTTPHeaders && o.blobHTTPHeaders.blobContentType) || '' }); },
+        downloadToBuffer: async () => { const b = blobs.get(name); if (!b) throw fail(404, 'BlobNotFound'); return b.buffer; },
+        deleteIfExists: async () => { blobs.delete(name); },
+      }),
+      listBlobsFlat: ({ prefix }) => (async function* () { for (const name of Array.from(blobs.keys())) if (name.startsWith(prefix || '')) yield { name }; })(),
+    }),
+  }),
+};
+
+/* ── stub the Azure packages ── */
 const routes = [];
 const realLoad = Module._load;
 Module._load = function (request) {
   if (request === '@azure/functions') return { app: { http: (name, opts) => routes.push(Object.assign({ name }, opts, { re: toRe(opts.route) })) } };
   if (request === '@azure/data-tables') return { TableClient };
+  if (request === '@azure/storage-blob') return { BlobServiceClient };
   return realLoad.apply(this, arguments);
 };
 function toRe(route) {
@@ -196,6 +213,63 @@ function readBlocks(text) {
   }
   return out;
 }
+/* A reply, read the way a model would: a line that starts with a property's street and a colon
+   is about that property; with one property asked about, the other lines are about it; with
+   several, a line that names none has no clear owner. */
+function readReply(user) {
+  const known = [...user.matchAll(/^(\d+): ([^,\n]+)/gm)].map(m => ({ n: +m[1], street: m[2].trim() }));
+  const email = user.slice(user.indexOf('<email>') + 7, user.lastIndexOf('</email>'));
+  const attAt = email.indexOf('<attachment');
+  const body = (attAt === -1 ? email : email.slice(0, attAt)).split(/\nFrom: .*\nSent: /)[0];
+  const subject = (/^Subject: (.*)$/m.exec(body) || [])[1] || '';
+  const asked = known.filter(k => subject.toLowerCase().includes(k.street.toLowerCase()));
+  const entries = new Map();
+  const unassigned = [];
+  const entry = (key, init) => { if (!entries.has(key)) entries.set(key, Object.assign({ known: null, street: null, city: null, state: null, zip: null, name: null, status: 'unknown', status_quote: null, data: [], notes: [] }, init)); return entries.get(key); };
+  const facts = (e, line) => {
+    const add = (key, value) => { if (value && !e.data.some(d => d.key === key)) e.data.push({ key, value, quote: line }); };
+    const suites = [...line.matchAll(/Suite (\w+)[^;.]*?([\d,]+ SF)/g)].map(m => `Suite ${m[1]} | ${m[2]}`);
+    add('sf', suites.length ? suites.join('\n') : (/([\d,]+ SF)\b/.exec(line) || [])[1]);
+    add('rate', (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || [])[1]);
+    add('availdate', (/available (\d{4}-\d{2}-\d{2})/i.exec(line) || [])[1]);
+    add('flyer', (/(https?:\/\/\S+?)[.)]?(?:\s|$)/.exec(line) || [])[1]);
+    add('term', (/(\d+-\d+ year term)/i.exec(line) || [])[1]);
+    if (/HALLUCINATE/.test(line)) e.data.push({ key: 'parking', value: '9/1,000 SF', quote: 'parking is nine per thousand' });
+    // minute notes: a statement with no figure in it; plus the mistakes a model can make
+    for (const sent of line.split(/(?<=[.!?])\s+/)) {
+      const said = sent.replace(/^\d[^:]*:\s*/, '');
+      if (/\b(landlord|owner|ownership|sublease|tours?|prefers?|requires?)\b/i.test(said) && !/[\d$]/.test(said)) e.notes.push({ text: '- ' + said, quote: said });
+    }
+    if (/attached/i.test(line)) e.notes.push({ text: 'A flyer is attached to the email.', quote: line });
+    if (/REPEATNOTE/.test(line)) e.notes.push({ text: (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || [])[1] || '', quote: line });
+    if (/HALLUCINATE/.test(line)) e.notes.push({ text: 'The landlord is very motivated.', quote: 'the landlord told us he is motivated' });
+    if (e.status === 'unknown') {
+      const st = /nothing available|fully leased|no space|not available/i.test(line) ? 'non-affirmative' : /may |might |could /i.test(line) ? 'possible' : /available|we have|offering/i.test(line) ? 'affirmative' : 'unknown';
+      if (st !== 'unknown') { e.status = st; e.status_quote = line; }
+    }
+  };
+  for (const raw of body.split('\n')) {
+    const line = raw.trim();
+    if (!line || /^Subject:/.test(line) || /^(hi|hello|thanks|regards|best)\b/i.test(line)) continue;
+    const k = known.find(x => line.toLowerCase().startsWith(x.street.toLowerCase() + ':') || line.toLowerCase().startsWith(x.street.toLowerCase().replace(/\bpkwy\b/, 'parkway') + ':'));
+    if (k) { facts(entry('k' + k.n, { known: k.n }), line); continue; }
+    const am = /(\d+ [A-Za-z0-9 .]+?), ([A-Za-z .]+), ([A-Z]{2}) (\d{5})/.exec(line);
+    if (am && !known.some(x => x.street.toLowerCase() === am[1].toLowerCase())) { facts(entry('n' + am[1], { street: am[1], city: am[2], state: am[3], zip: am[4] }), line); continue; }
+    if (am) { facts(entry('k' + known.find(x => x.street.toLowerCase() === am[1].toLowerCase()).n, { known: known.find(x => x.street.toLowerCase() === am[1].toLowerCase()).n }), line); continue; }
+    if (!/[\d$]|available|leased|http/i.test(line)) continue;
+    if (asked.length === 1) facts(entry('k' + asked[0].n, { known: asked[0].n }), line);
+    else unassigned.push({ what: line.slice(0, 80), quote: line });
+  }
+  // attached flyers: the same blocks the report reader's stand-in understands
+  for (const m of email.matchAll(/<attachment name="[^"]*">\n([\s\S]*?)\n<\/attachment>/g)) {
+    for (const b of readBlocks(m[1])) {
+      const k = known.find(x => x.street.toLowerCase() === b.street.toLowerCase());
+      const e = k ? entry('k' + k.n, { known: k.n }) : entry('n' + b.street, { street: b.street, city: b.city, state: b.state, zip: b.zip, name: b.name });
+      for (const d of b.data) if (d.key !== 'notes' && !e.data.some(x => x.key === d.key)) e.data.push({ key: d.key, value: d.value, quote: d.value.split('\n')[0] });
+    }
+  }
+  return { properties: Array.from(entries.values()), unassigned };
+}
 function mockOpenAI(req, res, body) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
   let p; try { p = JSON.parse(body.toString('utf8')); } catch (e) { return send(400, { error: { code: 'bad', message: 'json' } }); }
@@ -203,7 +277,9 @@ function mockOpenAI(req, res, body) {
   mockLog.push({ svc: 'aoai', schema: schema.name, chars: user.length, strict: schema.strict });
   if (/AIDOWN/.test(user)) return send(500, { error: { code: 'InternalServerError', message: 'down' } });
   let out;
-  if (schema.name === 'outreach_properties') {
+  if (schema.name === 'reply_properties') {
+    out = readReply(user);
+  } else if (schema.name === 'outreach_properties') {
     out = { properties: readBlocks(user.slice(user.indexOf('<document>'))) };
   } else {
     // column matching: the titles the rules cannot place, placed the way a model would
@@ -253,7 +329,11 @@ const server = http.createServer((req, res) => {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
         res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(dump));
       }
-      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); mockLog.length = 0; res.writeHead(200); return res.end('ok'); }
+      if (url.pathname === '/mock/blobs') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
+      }
+      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; res.writeHead(200); return res.end('ok'); }
 
       if (url.pathname.startsWith('/api/')) {
         const route = routes.find(r => r.re.re.test(url.pathname) && r.methods.includes(req.method));
