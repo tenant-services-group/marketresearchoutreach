@@ -1,4 +1,4 @@
-# TSG Market Research Outreach
+# TSG Outreach
 
 Tool covering the full Market Research outreach process: get a contact list from a property report (the standard PDF layout, or any other report read with AI), review and finalize the list, generate one Outlook draft per contact — then come back later to work the replies. What is read about each property is kept as a team record for the stages that follow.
 

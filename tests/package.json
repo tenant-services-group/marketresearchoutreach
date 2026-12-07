@@ -1,7 +1,7 @@
 {
   "name": "outreach-tests",
   "private": true,
-  "description": "Checks for the Market Research Outreach tool, run against a local copy of it. Not deployed.",
+  "description": "Checks for the Outreach tool, run against a local copy of it. Not deployed.",
   "scripts": {
     "test": "bash run.sh"
   },
