@@ -84,7 +84,24 @@ A property record can hold files: a flyer a broker attached to a reply, or anyth
 - **Where**: Blob Storage, container `outreach-files` (override with `FILES_CONTAINER`) in the account behind `STORAGE_CONNECTION_STRING`, created on first use, under `{projectId}/{propertyId}/{fileId}`. The container is private; there are no public links.
 - The Monday step is unchanged: attachments still go to the item's File column.
 
-API routes: `POST /api/projects/{id}/properties/{pid}/files` (raw bytes; name in `x-file-name`; `?from=&date=` for a file that came with a reply) → `{ ok, file, files, already }`; `GET …/files/{fid}` (the file, as a download); `DELETE …/files/{fid}`. The Market Survey tool reads a property's files from the same routes.
+API routes: `POST /api/projects/{id}/properties/{pid}/files` (raw bytes; name in `x-file-name`; `?from=&date=` for a file that came with a reply) → `{ ok, file, files, already }`; `GET …/files/{fid}` (the file, as a download); `DELETE …/files/{fid}`.
+
+### Hand-off to the Market Survey tool
+
+A survey takes these records, so that a report or a flyer is never attached twice: in the Market Survey tool, Import from Reports → **Pull from Outreach** lists every outreach project (whoever ran it), shows each property with its status and what it would bring, and brings the chosen ones into the survey with their values and flyer.
+
+The Market Survey tool reads this tool's storage directly and read-only (its `OUTREACH_STORAGE_CONNECTION_STRING`, the same account as `STORAGE_CONNECTION_STRING` here). Nothing here calls it, and it writes nothing here. It depends on this layout, **which must not change**:
+
+| Where | What it reads |
+|---|---|
+| table `OutreachProjects` | PartitionKey `project`, RowKey the project's id; `name`, `owner`, `createdAt`, `propertyCount`, `collected`. The emails and subjects in the same row are not read |
+| table `OutreachProperties` | PartitionKey the project's id, RowKey the property's id; `rowJson` (the nine columns, under the names above), `dataJson` (the Market Survey field keys), `status`, `filesJson` (`id`, `name`, `type`, `size`), `order` |
+| container `outreach-files` | `{projectId}/{propertyId}/{fileId}`: the bytes of a file a record lists |
+
+- `status` decides where a property goes in a survey: `affirmative` and `possible` to the comparison, `non-affirmative` to Not Meeting Requirements, empty left for the researcher. A Monday.com board's statuses can be laid over them there.
+- A survey copies a property's flyer (a PDF, or else a JPG, PNG or WebP) into its own files; other kinds of file stay here.
+- `PROJECTS_TABLE`, `PROPERTIES_TABLE` or `FILES_CONTAINER`, if ever set here, have to be matched by `OUTREACH_PROJECTS_TABLE`, `OUTREACH_PROPERTIES_TABLE` and `OUTREACH_FILES_CONTAINER` there.
+- `tests/api-test.js` ends with "the layout the Market Survey tool reads", which fails if a stored name changes.
 
 ## Projects (saved sends)
 
