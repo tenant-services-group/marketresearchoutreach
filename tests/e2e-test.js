@@ -322,6 +322,15 @@ async function signInButton() {
   ok(n.shown && /closed before sign-in finished/.test(n.text), 'a closed sign-in window is explained', n);
   await s.close();
 
+  // The address is registered under the wrong kind in the Microsoft app registration.
+  s = await open(4380, { loginError: "invalid_request: 9002326 - AADSTS9002326: Cross-origin token redemption is permitted only for the 'Single-Page Application' client-type. Request origin: 'https://outreach.example'." });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  n = await note(page);
+  ok(n.shown && /isn’t set up for this address \(http:\/\/(localhost|127\.0\.0\.1):4380\)/.test(n.text) && /Single-page application redirect URI/.test(n.text) && /AADSTS9002326/.test(n.text), 'an address registered as the wrong kind is explained, with the address and the code', n);
+  await s.close();
+
   // The sign-in library does not download.
   s = await open(4380, { noMsal: true, login: 'ana@tsgtest.com' });
   page = s.page;

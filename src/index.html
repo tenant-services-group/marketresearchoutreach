@@ -3339,6 +3339,9 @@ function signInProblem(err){
   if (/user_cancelled/.test(all)) return 'The sign-in window was closed before sign-in finished. Click Sign in to try again.';
   if (/interaction_in_progress/.test(all)) return 'A Microsoft sign-in window is already open. Finish there, or close it and click Sign in again.';
   if (/monitor_window_timeout|monitor_popup_timeout/.test(all)) return 'The Microsoft sign-in window did not answer in time. Click Sign in to try again.';
+  // The address this page is opened at is not registered for sign-in as it needs to be (see README, setup step 4).
+  if (/AADSTS9002326/.test(all)) return 'Sign-in isn’t set up for this address (' + location.origin + ') yet. In the Microsoft app registration it has to be listed as a Single-page application redirect URI. (AADSTS9002326)';
+  if (/AADSTS50011/.test(all)) return 'Sign-in isn’t set up for this address (' + location.origin + ') yet. It has to be added to the Microsoft app registration as a Single-page application redirect URI. (AADSTS50011)';
   if (/isn’t reachable/.test(all)) return 'The site could not be reached to start the sign-in. Check your connection and click Sign in again.';
   return 'Sign-in failed: ' + ((err && err.message) || m);
 }
