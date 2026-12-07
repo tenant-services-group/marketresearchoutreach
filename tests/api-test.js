@@ -509,6 +509,122 @@ async function readDocument(file, name, token) {
     eq((await (await fetch(BASE + '/api/config')).json()).features.files, true, 'the page is told that files can be kept');
   }
 
+  console.log('Pipedrive: connecting an account and reading the people it owns');
+  {
+    const CALLBACK = BASE + '/pipedrive-callback.html';
+    const pdSet = q => fetch(`${BASE}/mock/pd/set?${q}`);
+    const pdLog = async () => (await fetch(BASE + '/mock/pd/log')).json();
+    const pdRows = async () => ((await (await fetch(BASE + '/mock/tables')).json()).OutreachPipedrive || []);
+    // What the browser does: go to Pipedrive's approval page and come back with a one-time code.
+    const approve = async (redirect = CALLBACK) => {
+      const cfg = (await api('GET', '/api/config', null, { token: null })).data.pipedrive;
+      const res = await fetch(`${cfg.authorizeUrl}?client_id=${encodeURIComponent(cfg.clientId)}&redirect_uri=${encodeURIComponent(redirect)}&state=s1`, { redirect: 'manual' });
+      return new URL(res.headers.get('location')).searchParams;
+    };
+    const everyone = async token => {
+      const out = { people: [], noEmail: 0, unsubscribed: 0, pages: 0, missing: false };
+      let cursor = '';
+      for (let i = 0; i < 10; i++) {
+        const r = await api('GET', '/api/pipedrive/people' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), null, { token });
+        if (r.status !== 200) return r;
+        out.pages++; out.people.push(...r.data.people); out.noEmail += r.data.noEmail; out.unsubscribed += r.data.unsubscribed;
+        out.missing = out.missing || r.data.companiesMissing;
+        cursor = r.data.next;
+        if (!cursor) break;
+      }
+      return out;
+    };
+
+    for (const [url, method] of [['/api/pipedrive/status', 'GET'], ['/api/pipedrive/people', 'GET'], ['/api/pipedrive/connect', 'POST'], ['/api/pipedrive/disconnect', 'POST']]) {
+      const r = await api(method, url, method === 'GET' ? null : { x: 1 }, { token: null });
+      ok(r.status === 401 && r.data.code === 'signin', `${method} ${url} needs sign-in`, r);
+    }
+    const cfg = await api('GET', '/api/config', null, { token: null });
+    eq([cfg.data.features.pipedrive, cfg.data.pipedrive.clientId, /\/oauth\/authorize$/.test(cfg.data.pipedrive.authorizeUrl)], [true, 'pd-client-id', true], 'the page is told Pipedrive is set up, and where to send the person');
+    ok(!JSON.stringify(cfg.data).includes('pd-client-secret'), 'the app\'s secret is not in what the page is told');
+
+    let r = await api('GET', '/api/pipedrive/status');
+    eq([r.status, r.data.configured, r.data.connected], [200, true, false], 'not connected to begin with');
+    r = await api('GET', '/api/pipedrive/people');
+    eq([r.status, r.data.code], [409, 'pipedrive_reconnect'], 'people cannot be read before connecting');
+
+    // connecting
+    r = await api('POST', '/api/pipedrive/connect', { code: 'made-up', redirectUri: CALLBACK });
+    ok(r.status === 400 && /did not accept/.test(r.data.error), 'a code Pipedrive did not hand out is refused', r.data);
+    let back = await approve();
+    r = await api('POST', '/api/pipedrive/connect', { code: back.get('code'), redirectUri: 'https://elsewhere.example/steal' });
+    ok(r.status === 400 && (await pdRows()).length === 0, 'only this site\'s own callback page is accepted as the return address', r.data);
+    r = await api('POST', '/api/pipedrive/connect', { code: back.get('code'), redirectUri: CALLBACK });
+    eq([r.status, r.data.connected, r.data.account.name, r.data.account.email, r.data.account.company], [200, true, 'Dana Broker', 'dana.broker@tsgtest.com', 'TSG Test Co'], 'the code is exchanged and the Pipedrive account is named');
+    r = await api('POST', '/api/pipedrive/connect', { code: back.get('code'), redirectUri: CALLBACK });
+    eq(r.status, 400, 'a code works once');
+    r = await api('GET', '/api/pipedrive/status');
+    eq([r.data.connected, r.data.account.name], [true, 'Dana Broker'], 'the status says who is connected');
+    let rows = await pdRows();
+    ok(rows.length === 1 && rows[0].email === 'dev.user@tsgnational.com' && !/\b(at|rt)-\d/.test(JSON.stringify(rows[0])) && !JSON.stringify(r.data).includes('at-'),
+      'the tokens are stored for that person only, unreadable as stored, and never sent to the page', rows[0]);
+    r = await api('GET', '/api/pipedrive/status', null, { token: TEAMMATE });
+    eq([r.data.connected, (await api('GET', '/api/pipedrive/people', null, { token: TEAMMATE })).status], [false, 409], 'a colleague is not connected through someone else\'s approval');
+
+    // the people the connected person owns
+    let all = await everyone();
+    eq(all.people.map(p => [p.firstName, p.lastName, p.company, p.email]), [
+      ['Ana', 'Lopez', 'Acme Logistics', 'ana.lopez@acme.example'],
+      ['Ben', 'Okafor', 'Borealis Health', 'ben.okafor@borealis.example'],
+      ['Eli', 'Van Der Berg', '', 'eli@solo.example'],
+      ['Fay', 'Ng', 'Cedar Retail Group', 'fay.ng@cedar.example'],
+      ['Ana', 'Lopez', 'Acme Logistics', 'ana.lopez@acme.example'],
+    ], 'name, company and primary email of every person owned, page after page');
+    eq([all.pages, all.noEmail, all.unsubscribed, all.missing], [3, 1, 1, false], 'people without an email, and people who unsubscribed, are counted and left out');
+    let log = await pdLog();
+    ok(log.filter(l => l.what === 'persons').every(l => l.owner === '7' && l.limit === '3'), 'only the connected person\'s own contacts are asked for', log.filter(l => l.what === 'persons'));
+
+    // what Pipedrive can answer along the way
+    await pdSet('expire=1');
+    all = await everyone();
+    log = await pdLog();
+    ok(all.people && all.people.length === 5 && log.some(l => l.what === 'token' && l.grant === 'refresh_token'), 'a token Pipedrive no longer accepts is renewed and the call repeated', all);
+    ok(!/\b(at|rt)-\d/.test(JSON.stringify(await pdRows())), 'the renewed tokens are stored the same way');
+    await pdSet('noConsent=1');
+    all = await everyone();
+    eq([all.people.length, all.unsubscribed], [6, 0], 'an account without the consent field is still read');
+    await pdSet('noConsent=0&ignoreOwner=1');
+    all = await everyone();
+    ok(all.people.length === 5 && !all.people.some(p => p.lastName === 'Else'), 'a contact owned by someone else is left out even if Pipedrive sends it', all.people);
+    await pdSet('ignoreOwner=0&orgsDown=1');
+    all = await everyone();
+    eq([all.people.length, all.people[0].company, all.missing], [5, '', true], 'when company names cannot be read, the people still come, and the page is told');
+    await pdSet('orgsDown=0&busy=1');
+    r = await api('GET', '/api/pipedrive/people');
+    ok(r.status === 429 && /limiting requests/.test(r.data.error), 'Pipedrive\'s rate limit is reported as such', r.data);
+    await pdSet('busy=0');
+
+    // the approval withdrawn in Pipedrive
+    await pdSet('revoke=1');
+    r = await api('GET', '/api/pipedrive/people');
+    eq([r.status, r.data.code, (await api('GET', '/api/pipedrive/status')).data.connected, (await pdRows()).length], [409, 'pipedrive_reconnect', false, 0], 'an approval withdrawn in Pipedrive asks the person to connect again, and the stored tokens are dropped');
+
+    // disconnecting
+    back = await approve();
+    await api('POST', '/api/pipedrive/connect', { code: back.get('code'), redirectUri: CALLBACK });
+    eq((await api('GET', '/api/pipedrive/status')).data.connected, true, 'connected again');
+    r = await api('POST', '/api/pipedrive/disconnect');
+    log = await pdLog();
+    const revoke = log.filter(l => l.what === 'revoke').pop();
+    eq([r.status, r.data.connected, (await pdRows()).length, revoke && revoke.known, revoke && revoke.basic], [200, false, 0, true, true], 'Disconnect deletes the stored tokens and tells Pipedrive to cancel them');
+    eq((await api('GET', '/api/pipedrive/people')).status, 409, 'and nothing can be read afterwards');
+    eq((await api('POST', '/api/pipedrive/disconnect')).status, 200, 'disconnecting twice is harmless');
+    eq((await api('GET', '/api/pipedrive/nonsense')).status, 404, 'an unknown action is a 404');
+
+    // a site where Pipedrive is not set up
+    const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
+    const offTok = (await (await fetch(`${off}/mock/token?email=dev.user@tsgnational.com`)).json()).token;
+    const offCfg = await (await fetch(off + '/api/config')).json();
+    const offStatus = await (await fetch(off + '/api/pipedrive/status', { headers: { 'X-TSG-Auth': offTok } })).json();
+    const offConnect = await fetch(off + '/api/pipedrive/connect', { method: 'POST', headers: { 'X-TSG-Auth': offTok, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x', redirectUri: off + '/pipedrive-callback.html' }) });
+    eq([offCfg.features.pipedrive, offCfg.pipedrive, offStatus.configured, offStatus.connected, offConnect.status], [false, null, false, false, 503], 'where Pipedrive is not set up, the page is told so and nothing can be connected');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

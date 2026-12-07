@@ -2,7 +2,7 @@
 /* Local copy of the tool for the checks: serves src/, runs the API handlers in-process, and stands in
    for every outside service (Table Storage, Microsoft sign-in, Document Intelligence, Azure OpenAI).
    No keys, no cost, no real data.   node tests/dev-server.js   (PORT, default 4380; NO_AI=1 leaves the
-   reader unconfigured) */
+   reader unconfigured, NO_PD=1 leaves Pipedrive unconfigured) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +29,14 @@ if (!process.env.NO_AI) {
   process.env.AZURE_OPENAI_DEPLOYMENT = 'mock-mini';
 }
 if (process.env.PAGE_LIMIT) process.env.DAILY_PAGE_LIMIT_PER_USER = process.env.PAGE_LIMIT;
+const PD_APP = { id: 'pd-client-id', secret: 'pd-client-secret' };
+if (!process.env.NO_PD) {
+  process.env.PIPEDRIVE_CLIENT_ID = PD_APP.id;
+  process.env.PIPEDRIVE_CLIENT_SECRET = PD_APP.secret;
+  process.env.PIPEDRIVE_OAUTH_BASE = `${BASE}/mock/pd`;
+  process.env.PIPEDRIVE_API_BASE = `${BASE}/mock/pd`;
+  process.env.PIPEDRIVE_PAGE_SIZE = '3';        // small, so the checks see more than one page
+}
 
 /* ── Table Storage, in memory, with the real service's limits ── */
 const tables = new Map();
@@ -300,6 +308,91 @@ function mockOpenAI(req, res, body) {
   send(200, { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(out) } }] });
 }
 
+/* ── Pipedrive: the approval page, the token service, and the lists the API reads ── */
+const PD_ME = { id: 7, name: 'Dana Broker', email: 'Dana.Broker@tsgtest.com', company_name: 'TSG Test Co' };
+const PD_ORGS = { 11: 'Acme Logistics', 12: 'Borealis Health', 13: 'Cedar Retail Group' };
+const PD_PEOPLE = [
+  { id: 101, name: 'Ana Lopez', first_name: 'Ana', last_name: 'Lopez', owner_id: 7, org_id: 11, emails: [{ value: 'ana.lopez@acme.example', primary: true, label: 'work' }], marketing_status: 'subscribed' },
+  { id: 102, name: 'Ben Okafor', first_name: 'Ben', last_name: 'Okafor', owner_id: 7, org_id: 12, emails: [{ value: 'ben.home@mail.example', primary: false }, { value: 'ben.okafor@borealis.example', primary: true }], marketing_status: 'no_consent' },
+  { id: 103, name: 'Cy Tran', first_name: 'Cy', last_name: 'Tran', owner_id: 7, org_id: 11, emails: [] },                                                   // no email address
+  { id: 104, name: 'Dee Unsub', first_name: 'Dee', last_name: 'Unsub', owner_id: 7, org_id: 13, emails: [{ value: 'dee@cedar.example', primary: true }], marketing_status: 'unsubscribed' },
+  { id: 105, name: 'Eli Van Der Berg', first_name: null, last_name: null, owner_id: 7, org_id: null, emails: [{ value: 'eli@solo.example', primary: true }] },   // a name in one piece, no company
+  { id: 106, name: 'Someone Else', first_name: 'Someone', last_name: 'Else', owner_id: 8, org_id: 12, emails: [{ value: 'else@borealis.example', primary: true }] }, // a colleague's contact
+  { id: 107, name: 'Fay Ng', first_name: 'Fay', last_name: 'Ng', owner_id: 7, org_id: 13, emails: [{ value: 'fay.ng@cedar.example', primary: true }, { value: 'not an email', primary: false }] },
+  { id: 108, name: 'Ana Lopez', first_name: 'Ana', last_name: 'Lopez', owner_id: 7, org_id: 11, emails: [{ value: 'ana.lopez@acme.example', primary: true }] },   // the same person entered twice
+];
+const pdFresh = () => ({ n: 0, codes: new Map(), access: new Set(), refresh: new Set(), deny: false, noConsent: false, ignoreOwner: false, orgsDown: false, busy: false, log: [] });
+let pd = pdFresh();
+function mockPipedrive(req, res, body, url) {
+  const send = (status, obj, headers) => { res.writeHead(status, Object.assign({ 'content-type': 'application/json' }, headers)); res.end(obj === undefined ? '' : JSON.stringify(obj)); };
+  const p = url.pathname.slice('/mock/pd'.length), q = url.searchParams;
+  // switches for the checks:  /mock/pd/set?deny=1&noConsent=1&ignoreOwner=1&orgsDown=1&busy=1  ·  ?expire=1 (access tokens stop working)  ·  ?revoke=1 (the approval is withdrawn)
+  if (p === '/set') {
+    for (const k of ['deny', 'noConsent', 'ignoreOwner', 'orgsDown', 'busy']) if (q.has(k)) pd[k] = q.get(k) === '1';
+    if (q.get('expire')) pd.access.clear();
+    if (q.get('revoke')) { pd.access.clear(); pd.refresh.clear(); }
+    return send(200, { ok: true });
+  }
+  if (p === '/log') return send(200, pd.log);
+
+  if (p === '/oauth/authorize') {
+    pd.log.push({ what: 'authorize', client: q.get('client_id'), redirect: q.get('redirect_uri') });
+    if (q.get('client_id') !== PD_APP.id || !q.get('redirect_uri')) { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('unknown app'); }
+    const back = new URL(q.get('redirect_uri'));
+    if (pd.deny) back.searchParams.set('error', 'user_denied');
+    else { const code = 'code-' + (++pd.n); pd.codes.set(code, q.get('redirect_uri')); back.searchParams.set('code', code); }
+    if (q.get('state')) back.searchParams.set('state', q.get('state'));
+    res.writeHead(302, { location: back.href }); return res.end();
+  }
+  const basicOk = () => req.headers.authorization === 'Basic ' + Buffer.from(`${PD_APP.id}:${PD_APP.secret}`).toString('base64');
+  if (p === '/oauth/token' && req.method === 'POST') {
+    const f = new URLSearchParams(body.toString('utf8'));
+    pd.log.push({ what: 'token', grant: f.get('grant_type') });
+    if (!basicOk()) return send(401, { success: false, error: 'invalid_client' });
+    const issue = refresh => {
+      const access = 'at-' + (++pd.n);
+      pd.access.clear(); pd.access.add(access); pd.refresh.add(refresh);
+      return send(200, { access_token: access, token_type: 'Bearer', expires_in: 3600, refresh_token: refresh, scope: 'base,contacts:read', api_domain: 'https://tsg-test.pipedrive.com' });
+    };
+    if (f.get('grant_type') === 'authorization_code') {
+      const code = f.get('code');
+      if (!pd.codes.has(code) || pd.codes.get(code) !== f.get('redirect_uri')) return send(400, { success: false, error: 'invalid_grant', message: 'Invalid authorization code' });
+      pd.codes.delete(code);                       // a code works once
+      return issue('rt-' + (++pd.n));
+    }
+    if (f.get('grant_type') === 'refresh_token') {
+      if (!pd.refresh.has(f.get('refresh_token'))) return send(400, { success: false, error: 'invalid_grant', message: 'Invalid refresh token' });
+      return issue(f.get('refresh_token'));
+    }
+    return send(400, { success: false, error: 'unsupported_grant_type' });
+  }
+  if (p === '/oauth/revoke' && req.method === 'POST') {
+    const f = new URLSearchParams(body.toString('utf8'));
+    pd.log.push({ what: 'revoke', known: pd.refresh.has(f.get('token')), basic: basicOk() });
+    if (pd.refresh.delete(f.get('token'))) pd.access.clear();
+    return send(200, {});
+  }
+
+  // the account's API: a current access token, or 401
+  if (!pd.access.has(String(req.headers.authorization || '').replace(/^Bearer /, ''))) return send(401, { success: false, error: 'unauthorized access', errorCode: 401 });
+  if (p === '/api/v1/users/me') return send(200, { success: true, data: PD_ME });
+  if (p === '/api/v2/persons') {
+    pd.log.push({ what: 'persons', owner: q.get('owner_id'), limit: q.get('limit'), cursor: q.get('cursor'), fields: q.get('include_fields') });
+    if (pd.busy) return send(429, { success: false, error: 'rate limit' });
+    if (q.get('include_fields') && pd.noConsent) return send(400, { success: false, error: 'include_fields: unknown field' });
+    const all = PD_PEOPLE.filter(x => pd.ignoreOwner || !q.get('owner_id') || String(x.owner_id) === q.get('owner_id'));
+    const at = parseInt(q.get('cursor') || '0', 10), n = parseInt(q.get('limit') || '100', 10);
+    const data = all.slice(at, at + n).map(x => { const o = Object.assign({}, x); if (!q.get('include_fields')) delete o.marketing_status; return o; });
+    return send(200, { success: true, data, additional_data: { next_cursor: at + n < all.length ? String(at + n) : null } });
+  }
+  if (p === '/api/v2/organizations') {
+    pd.log.push({ what: 'organizations', ids: q.get('ids') });
+    if (pd.orgsDown) return send(500, { success: false, error: 'down' });
+    return send(200, { success: true, data: String(q.get('ids') || '').split(',').filter(id => PD_ORGS[id]).map(id => ({ id: +id, name: PD_ORGS[id] })), additional_data: { next_cursor: null } });
+  }
+  send(404, { success: false, error: 'not found' });
+}
+
 /* ── the server ── */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
@@ -324,6 +417,7 @@ const server = http.createServer((req, res) => {
       }
       if (url.pathname.startsWith('/mock/di/')) return mockDocIntel(req, res, body, url);
       if (url.pathname.startsWith('/mock/aoai/')) return mockOpenAI(req, res, body);
+      if (url.pathname.startsWith('/mock/pd/')) return mockPipedrive(req, res, body, url);
       if (url.pathname === '/mock/log') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(mockLog)); }
       if (url.pathname === '/mock/tables') {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
@@ -333,7 +427,7 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
       }
-      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; res.writeHead(200); return res.end('ok'); }
+      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh(); res.writeHead(200); return res.end('ok'); }
 
       if (url.pathname.startsWith('/api/')) {
         const route = routes.find(r => r.re.re.test(url.pathname) && r.methods.includes(req.method));

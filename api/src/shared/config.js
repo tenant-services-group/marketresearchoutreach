@@ -74,5 +74,17 @@ module.exports = {
     maxExtraLen: 200,
   },
 
+  // ── Pipedrive: the app each person connects their own account through ────
+  // The id and secret come from the app registered in Pipedrive's Developer Hub. The two
+  // addresses are only ever changed by the local checks.
+  pipedrive: {
+    clientId: (process.env.PIPEDRIVE_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.PIPEDRIVE_CLIENT_SECRET || '').trim(),
+    oauthBase: (process.env.PIPEDRIVE_OAUTH_BASE || 'https://oauth.pipedrive.com').trim().replace(/\/+$/, ''),
+    apiBase: (process.env.PIPEDRIVE_API_BASE || '').trim().replace(/\/+$/, ''),   // blank = the address Pipedrive gives for the account
+    pageSize: Math.min(int(process.env.PIPEDRIVE_PAGE_SIZE, 500), 500),            // people per call; 500 is Pipedrive's most
+    timeoutMs: int(process.env.PIPEDRIVE_TIMEOUT_MS, 20000),
+  },
+
   debug: process.env.DEBUG_RESPONSE === 'true',
 };
