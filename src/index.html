@@ -18,7 +18,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
+<script src="/assets/vendor/msal-browser.min.js"></script>
 <style>
   :root{
     /* TSG Hub palette — the look shared with the Market Survey Creator and Lease Tracker */
@@ -129,6 +129,9 @@
   .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
   .hero .link-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:none;}
   .hero .link-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5);color:#fff;}
+  /* what went wrong with the sign-in, shown under the heading on whichever page the person is on */
+  .signin-note{display:none;margin:calc(-1 * var(--sp-2)) 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
+  .signin-note.visible{display:block;}
 
   /* ── cards: glass panels ── */
   .card{
@@ -930,6 +933,7 @@
     </div>
   </div>
 </div>
+<p class="signin-note" id="signInNote" role="alert"></p>
 
 
 <div class="view" id="viewHome">
@@ -1705,7 +1709,8 @@ function recordsToRows(records){
   ]);
 }
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// Guarded: if the PDF reader did not download, the rest of the page (sign-in included) still works.
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 const pdfState = { file: null };
 let extractedRows = [];    // editable review rows (9 fields per record)
@@ -3450,8 +3455,10 @@ async function initEntra(){
   if (!data) throw new Error('The API isn’t reachable.');
   if (!data.entra || !data.entra.clientId || !data.entra.tenantId){
     setStatus('respStatus', 'Microsoft sign-in isn’t configured yet — add ENTRA_CLIENT_ID and ENTRA_TENANT_ID in the Static Web App settings (see README).', 'error');
+    signInNote('Microsoft sign-in isn’t set up on this site yet.');
     return false;
   }
+  if (typeof msal === 'undefined') throw new Error('msal_missing');
   const app = new msal.PublicClientApplication({
     auth: {
       clientId: data.entra.clientId,
@@ -3470,6 +3477,7 @@ async function initEntra(){
 function setAccount(account, quiet){
   msalAccount = account || null;
   if (!msalAccount) return;
+  signInNote('');
   const who = msalAccount.username || '';
   const btn = document.getElementById('signInBtn');
   btn.textContent = (who || 'Signed in').split('@')[0];
@@ -3486,14 +3494,36 @@ function setAccount(account, quiet){
   if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid, brokerAt.sid);
 }
 
+// What went wrong with the sign-in, under the page heading: the Sign in button is on every
+// page, so the reason is shown on every page too. An empty message takes the notice away.
+function signInNote(msg){
+  const el = document.getElementById('signInNote');
+  el.textContent = msg || '';
+  el.classList.toggle('visible', !!msg);
+}
+// The reason in plain words. Microsoft's library names its errors at the start of the message.
+function signInProblem(err){
+  const m = String((err && (err.errorCode || err.message)) || err || '');
+  const all = m + ' ' + String((err && err.message) || '');
+  if (/msal_missing|msal is not defined/.test(all)) return 'The Microsoft sign-in could not load on this page. Reload the page and click Sign in again.';
+  if (/popup_window_error|empty_window_error/.test(all)) return 'Your browser blocked the Microsoft sign-in window. Allow pop-ups for this site, then click Sign in again.';
+  if (/user_cancelled/.test(all)) return 'The sign-in window was closed before sign-in finished. Click Sign in to try again.';
+  if (/interaction_in_progress/.test(all)) return 'A Microsoft sign-in window is already open. Finish there, or close it and click Sign in again.';
+  if (/monitor_window_timeout|monitor_popup_timeout/.test(all)) return 'The Microsoft sign-in window did not answer in time. Click Sign in to try again.';
+  if (/isn’t reachable/.test(all)) return 'The site could not be reached to start the sign-in. Check your connection and click Sign in again.';
+  return 'Sign-in failed: ' + ((err && err.message) || m);
+}
+
 document.getElementById('signInBtn').addEventListener('click', async function(){
   try {
+    signInNote('');
     if (!(await ensureEntra())) return;
     const result = await msalApp.loginPopup({ scopes: ['Mail.Read'] });
     setAccount(result.account);
     setStatus('respStatus', '', '');
   } catch (err) {
     setStatus('respStatus', 'Sign-in failed: ' + err.message, 'error');
+    signInNote(signInProblem(err));
   }
 });
 
@@ -3507,6 +3537,7 @@ async function ensureSignedIn(){
     setAccount(result.account);
     return !!msalAccount;
   } catch (err) {
+    signInNote(signInProblem(err));
     return false;
   }
 }
