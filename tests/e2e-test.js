@@ -938,6 +938,150 @@ async function collectFromMailbox() {
   await s2.close();
 }
 
+/* The Tutorial: a practice copy of the whole outreach, reached from the menu. It is a simulation,
+   so it must work signed out, call nothing, and say what the tool really reads. */
+async function tutorial() {
+  console.log('The Tutorial');
+  // The menu entry, in the sidebar and in the phone menu, and the line on the home page.
+  const s = await open(4380, { hash: '#/' });
+  const { page } = s;
+  eq(await page.locator('#rail .rail-foot a.rail-item').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry');
+  eq(await page.locator('#mobileMenu a[href="/tutorial.html"]').evaluate(a => a.textContent.trim()), 'Tutorial', 'the phone menu has it too');
+  ok(/tutorial/i.test(await page.locator('.home-tutorial a').innerText()) && await page.locator('.home-tutorial a').getAttribute('href') === '/tutorial.html', 'the home page points to it');
+
+  const asked = [];
+  page.on('request', r => { if (/\/api\/|graph\.microsoft|login\.microsoftonline|monday\.com/.test(r.url())) asked.push(r.url()); });
+  await page.click('#rail .rail-foot a.rail-item');
+  await page.waitForFunction(() => window.__tutorial && document.querySelector('#coachTasks li'));
+  asked.length = 0;   // what the tool's own page asked for while it was open does not count
+  eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
+  eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'connections', 'fields'], 'its eight chapters');
+  ok(await page.locator('#rail a[aria-current="page"]').innerText() === 'Tutorial', 'the menu stays beside it, with Tutorial marked');
+  const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
+  const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
+
+  // 1. Importing: each field is tied to the words it came from; the contact is the leasing contact only.
+  ok(await page.locator('#impGo.pulse').count() === 1, 'the next thing to press is pointed out');
+  eq(await page.locator('#impFields .fl-row .v.wait').count(), 9, 'before extracting, the nine columns are empty');
+  await page.click('#impGo');
+  eq(await page.locator('#impFields .fl-row[data-f="email"] .v').innerText(), 'jalvarez@northfield.example', 'Extract contacts fills the nine columns');
+  await page.hover('#impFields .fl-row[data-f="email"]');
+  eq(await page.$$eval('#impDoc mark.lit', m => m.map(x => x.textContent)), ['jalvarez@northfield.example'], 'pointing at a field lights the words it came from in the report');
+  await page.click('[data-prop="3"]');
+  ok(/blank in the report/.test(await page.locator('#impFields .fl-row[data-f="email"]').innerText()) && /Priya Nair/.test(await page.locator('#impDoc').innerText()), 'a blank Primary Leasing Company stays blank; the property manager is not used instead');
+  await page.click('[data-prop="0"]');
+  await page.click('#impCard [data-mode="ai"] .option-title');
+  await page.click('#impGo');
+  ok(await page.locator('#impFields .fl-row').count() > 9 && /\$34\.00\/NNN/.test(await page.locator('#impFields .fl-row[data-f="rate"]').innerText()), 'Read with AI also keeps the details of the property');
+  await allDone('chapter 1 can be completed');
+
+  // 2. Review: the table is edited, synced as edited, and finalized.
+  await page.click('#coachNext');
+  eq(await page.locator('#revBody input.flag').count(), 2, 'the missing first name and email are flagged');
+  await page.click('#revFinalize');
+  ok(/Finalized 3 contacts across 2 unique email addresses\. 1 row without an email was left out\./.test(await page.locator('#revStatus').innerText()), 'a row without an email is left out at finalize', await page.locator('#revStatus').innerText());
+  await page.fill('#revBody input[data-i="3"][data-k="firstName"]', 'Priya');
+  await page.fill('#revBody input[data-i="3"][data-k="email"]', 'pnair@harlan.example');
+  eq(await page.locator('#revBody input.flag').count(), 0, 'typing into the cells clears the flags');
+  await page.click('#revMonday');
+  await page.click('#revSync');
+  const synced = await page.locator('#revBoard .board tbody tr').evaluateAll(trs => trs.map(tr => Array.from(tr.cells).map(c => c.innerText.trim())));
+  ok(synced.length === 4 && synced[3][0] === '1780 Commerce Row' && synced[3][5] === 'pnair@harlan.example' && synced[3][7] === '*Email Sent', 'the board gets one item per property, as edited, with *Email Sent', synced[3]);
+  await page.click('#revFinalize');
+  await allDone('chapter 2 can be completed');
+
+  // 3. Sending: one draft per email address, opened in (a stand-in for) Outlook.
+  await page.click('#coachNext');
+  await page.click('#sendGo');
+  eq(await page.locator('#sendList .result-row').count(), 3, 'one draft per unique email address');
+  await page.click('#sendSubj [data-subj="city"] .option-title');
+  ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendList .result-row').first().innerText()), 'the subject options change the subject');
+  await page.click('#sendSubj [data-subj="addresses"] .option-title');
+  await page.click('#sendList .compose-btn');
+  const draft = await page.locator('.olk').innerText();
+  ok(/jalvarez@northfield\.example/.test(draft) && /Hello Jane,/.test(draft) && /-4100 Meridian Pkwy\n-220 Lakeshore Blvd/.test(draft) && !/NAME|ADDRESS/.test(draft), 'the draft has the name and both addresses filled in', draft);
+  await page.click('#olkSend');
+  await allDone('chapter 3 can be completed');
+
+  // 4. Follow-up: replies are listed, a note saves as typed.
+  await page.click('#coachNext');
+  await page.click('#repGo');
+  await page.waitForFunction(() => document.querySelectorAll('#repList .result-row').length === 2);
+  await page.click('#repList summary');
+  await page.fill('#repList textarea[data-note="marcus"]', 'Nothing available.');
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('[data-save="marcus"]').textContent));
+  await allDone('chapter 4 can be completed');
+
+  // 5. Reading a reply: per property, each value with its words; nothing kept before the save.
+  await page.click('#repList [data-read="jane"]');
+  await page.waitForSelector('#readGo');
+  await page.click('#readGo');
+  await page.waitForSelector('#readSave');
+  eq(await page.locator('#readOut .rr-prop').count(), 3, 'a reply about three buildings gives three cards');
+  await page.hover('#readOut .rr-val[data-q="rate"]');
+  eq(await page.$$eval('#readMail .q.lit', m => m.map(x => x.textContent)), ['Asking rate is $34.50/SF NNN'], 'pointing at a value lights its words in the email');
+  ok(!(await page.locator('#readOut .rr-val[data-q="park"] input[type=checkbox]').isChecked()) && /corrected by hand/.test(await page.locator('#readOut').innerText()), 'a hand-corrected value is left unticked');
+  ok(/Not assigned to a property/.test(await page.locator('#readOut .rr-unassigned').innerText()), 'a value with no clear property is listed apart');
+  await page.click('#readSave');
+  ok(/7 values on 2 properties\. 1 hand-corrected value was kept\./.test(await page.locator('#readSaved').innerText()), 'saving says what was kept', await page.locator('#readSaved').innerText());
+  await allDone('chapter 5 can be completed');
+
+  // 6. The record and the board change with the reply.
+  await page.click('#coachNext');
+  const fieldOf = key => page.locator('#updItem .pd-field', { hasText: key }).first();
+  ok(/from a reply/.test(await fieldOf('Rate').innerText()) && /\$34\.50\/SF NNN/.test(await fieldOf('Rate').innerText()), 'after the reply the rate is the reply\'s, marked as from a reply');
+  ok(/edited/.test(await fieldOf('Parking Ratio').innerText()) && /3\.50\/1,000 SF/.test(await fieldOf('Parking Ratio').innerText()), 'the hand-corrected value is kept');
+  await page.click('#updRecord [data-view="before"]');
+  ok(/\$34\.00\/NNN/.test(await fieldOf('Rate').innerText()) && !/from a reply/.test(await page.locator('#updItem').innerText()), 'before the reply the record holds what the report said');
+  await page.click('#updGo');
+  const board = await page.locator('#updBoard .board tbody tr').evaluateAll(trs => trs.map(tr => Array.from(tr.cells).map(c => c.innerText.trim())));
+  ok(board[0][1] === '*Email Received' && board[0][2] === '2026-12-09' && board[0][3] === 'Pending' && /\*File Attached\*/.test(board[0][4]) && /8,450 SF/.test(board[0][5]) && board[0][6] === 'Flyer', 'the board row gets the status, date, note, square footage and flyer link', board[0]);
+  ok(board[1][5] === '—' && board[2][4] === 'Nothing available.' && board[3][1] === '*Email Sent', 'each address gets only its own values; a property with no reply is untouched', board);
+  ok(board.every(r => r[8] === '—' && r[9] === '—'), 'Data Status and Affirmatives are left alone');
+  await allDone('chapter 6 can be completed');
+
+  // 7. Connections: Monday is connected, Pipedrive is said not to be.
+  await page.click('#coachNext');
+  await page.click('[data-conn="monday"]');
+  ok(/\*Email Sent/.test(await page.locator('#connDetail').innerText()), 'the Monday.com connection says what is written');
+  await page.click('[data-conn="pipedrive"]');
+  ok(/Not connected/.test(await page.locator('#connDetail h3').innerText()) && /does not connect to Pipedrive/.test(await page.locator('#connDetail').innerText()), 'Pipedrive is shown as not connected');
+  await allDone('chapter 7 can be completed');
+
+  // 8. The field list is the API's own.
+  await page.click('#coachNext');
+  await page.click('[data-tab="reply"]');
+  await allDone('chapter 8 can be completed');
+  const { FIELDS, CATEGORIES } = require(path.join(ROOT, 'api/src/shared/fields.js'));
+  eq(await page.evaluate(() => window.__tutorial.fieldCats), CATEGORIES.map(c => [c[1], FIELDS.filter(f => f.cat === c[0]).map(f => f.label)]), 'the fields it lists are the ones in api/src/shared/fields.js');
+  ok(await page.$$eval('#chapters button', b => b.every(x => x.classList.contains('done'))), 'every chapter is marked done');
+  eq(asked, [], 'the Tutorial calls no API, mailbox or board');
+  await shot(page, 'tutorial');
+
+  // A chapter can be linked to, and started again.
+  await page.goto(base(4380) + '/tutorial.html#connections');
+  await page.waitForFunction(() => document.querySelector('#coachTitle').textContent === 'What the tool is connected to');
+  ok(true, 'a chapter opens from its link');
+  await page.click('[data-ch="1"]');
+  await page.fill('#revBody input[data-i="0"][data-k="firstName"]', 'Changed');
+  await page.click('#coachReset');
+  eq(await page.inputValue('#revBody input[data-i="0"][data-k="firstName"]'), 'Jane', 'Start this chapter again puts the sample back');
+
+  // A phone: no sideways scrolling, and the menu opens.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.click('[data-ch="0"]');
+  await page.click('#impGo');
+  eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'on a phone the page does not scroll sideways');
+  await page.click('#burger');
+  ok(await page.locator('#mobileMenu a[aria-current="page"]').innerText() === 'Tutorial', 'the phone menu opens, with Tutorial marked');
+
+  // The written guide is still there, and the two point at each other.
+  await page.goto(base(4380) + '/guide.html');
+  ok(/How to Use Market Research Outreach/.test(await page.locator('h1').innerText()) && await page.locator('a[href="/tutorial.html"]').count() >= 1, 'the written guide is kept at /guide.html and links to the Tutorial');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
@@ -949,6 +1093,7 @@ async function collectFromMailbox() {
     await propertyData();
     await replies();
     await collectFromMailbox();
+    await tutorial();
   } catch (err) {
     failed++;
     console.log('  FAIL (stopped) ' + (err && err.stack || err));

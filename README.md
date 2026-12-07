@@ -12,7 +12,29 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 | `/#/generate` | **Generate Emails** | Steps 1–5 (contact list → review → template → subject → generate) and the draft list |
 | `/#/followup` | **Project Follow-up** | Saved projects, each project's property data, and the response report (check replies, process them, update Monday.com) |
 
+| `/tutorial.html` | **Tutorial** | An interactive practice copy of one whole outreach, opened from **Tutorial** in the menu. See *Tutorial* below |
+| `/guide.html` | **Written guide** | The screenshot how-to (linked from the Tutorial) |
+
 "Sign in" appears on both tool pages; "Reset all" only on Generate Emails, where the saved contact list lives.
+
+## Tutorial
+
+`src/tutorial.html` is a simulation, one file with its script inline. It uses invented sample data and **calls nothing**: no sign-in, no API route, no mailbox, no board. The only things it stores are the theme and sidebar preferences the tool already keeps. It carries the tool's menu, so it reads as a page of the tool.
+
+Eight chapters, each with two or three things to try and a short "How it works". A chapter has its own link (`/tutorial.html#read`), and "Start this chapter again" puts its sample back.
+
+| # | Chapter (`#id`) | What it shows |
+|---|---|---|
+| 1 | Import a report (`import`) | The three sources side by side with a sample report: pointing at a field lights the words it came from. A second page shows a blank Primary Leasing Company staying blank |
+| 2 | Review & Monday (`review`) | The editable review table with its orange flags, the sync to a (simulated) Monday.com board, and finalize |
+| 3 | Send from Outlook (`send`) | Template, subject options, one draft per email address, and a draft opened in a (simulated) Outlook window |
+| 4 | Check for replies (`replies`) | Saved projects, Check for replies, notes, Mark completed, and what Collect from my mailbox does |
+| 5 | Read a reply (`read`) | Read with AI on a reply about three buildings: a card per property, the words behind every value, a hand-corrected value left unticked, a value not assigned to a property |
+| 6 | Records & Monday (`update`) | The property record before and after the reply, then Process replies & update Monday on the board |
+| 7 | Connections (`connections`) | What goes out to and comes in from Outlook, the mailbox, Monday.com, the reader, Claude, TSG storage and the Market Survey tool. **Pipedrive is listed as not connected**, because it is not |
+| 8 | What is read (`fields`) | Per source (standard PDF, any report with AI, Excel list, reply email, attached flyer): the fields and the rules |
+
+**Keep it true.** The Tutorial describes behaviour that lives in `index.html` and `api/`. When that behaviour changes (a column written to Monday, a rule of the reader, a status message), change the chapter that shows it in the same commit. The field list in chapter 8 (`FIELD_CATS`) mirrors `api/src/shared/fields.js`, and the browser checks fail when the two differ.
 
 ## Workflow (Generate Emails)
 
@@ -158,7 +180,8 @@ The page works without the API — if it isn't reachable or the person isn't sig
 ```
 src/
   index.html
-  tutorial.html
+  tutorial.html                  the interactive Tutorial (a simulation; calls nothing)
+  guide.html                     the written how-to guide, with the screenshots in assets/tutorial/
   staticwebapp.config.json
 api/
   host.json
@@ -190,7 +213,7 @@ README.md
 bash tests/run.sh
 ```
 
-Starts two local copies of the tool (one with the reader set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
+Starts two local copies of the tool (one with the reader set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. The browser checks also walk the Tutorial from the menu through all eight chapters, and check that it calls nothing and that its field list is the API's own. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
 
 ## Deploy to Azure Static Web Apps
 
