@@ -11,6 +11,7 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 | `/` | **Home** | Card menu for the two tools |
 | `/#/generate` | **Generate Emails** | Steps 1–5 (contact list → review → template → subject → generate) and the draft list |
 | `/#/followup` | **Project Follow-up** | Saved projects, each project's property data, and the response report (check replies, process them, update Monday.com) |
+| `/tutorial.html` | **Tutorial** | A click-through demo of both tools over made-up data, opened from the menu. See *Tutorial* below |
 
 "Sign in" appears on both tool pages; "Reset all" only on Generate Emails, where the saved contact list lives.
 
@@ -26,6 +27,14 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 5. **Generate** — one draft per unique email address. "Open draft" launches the default mail client (Outlook) via `mailto:`; "Copy body" is the fallback for clients that truncate long `mailto:` bodies.
 
 A finalized list is saved in the browser's local storage, so refreshing or returning to the page restores it automatically (with the finalize timestamp shown). Generated drafts survive a reload the same way: the drafts, their green "✓ Sent" badges, and the current project are restored, so a half-finished send session resumes where it left off — and a regenerate after a reload updates the same saved project instead of creating a duplicate. "Start over" (or "Reset all") clears both.
+
+## Tutorial
+
+**Tutorial** in the menu (sidebar and phone menu) opens `src/tutorial.html`: a demo that looks like the tool and is worked by pressing the control each step highlights, or with Next, Back, the chapter buttons and the arrow keys. Twenty steps in seven chapters: importing a report (and which nine columns it gives), Monday.com sync, sending, checking for responses, reading a reply with AI (each value beside the words it came from, in the email or the attached flyer), how the property record and the board change, and a reference of what is read from each source and what never is. A step can be linked to (`/tutorial.html#13`).
+
+- **It is a picture of the tool, not the tool.** The data is made up and written into the page. Nothing there calls the API, signs in, reads a mailbox or touches a board, and nothing is saved.
+- **Keep it true.** The wording on its cards is the tool's own. When a label, a status sentence or a Monday column changes in `index.html` or the API, change it in `tutorial.html` too.
+- **Styles.** Its first style block is a copy of the one in `index.html`, so the demo wears the tool's look, dark mode included. After changing the styles in `index.html`, run `node tests/sync-tutorial.js`; the browser checks fail while the two differ.
 
 ## Privacy
 
@@ -175,7 +184,7 @@ The page works without the API — if it isn't reachable or the person isn't sig
 ```
 src/
   index.html
-  tutorial.html
+  tutorial.html                  the Tutorial: a demo over made-up data (no API calls)
   staticwebapp.config.json
 api/
   host.json
@@ -198,6 +207,7 @@ api/
   src/shared/chunker.js, docintel.js, openai.js, mapping.js, sheet.js, costar.js, xlsx.js
                                  copied unchanged from the Market Survey tool
 tests/                           checks, run locally — not deployed
+  sync-tutorial.js               copies the tool's styles into tutorial.html
 README.md
 ```
 

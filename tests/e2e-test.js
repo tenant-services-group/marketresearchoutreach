@@ -938,6 +938,187 @@ async function collectFromMailbox() {
   await s2.close();
 }
 
+// The Tutorial is a demo over made-up data: it must look like the tool, walk from the first step
+// to the last by pressing what it highlights, and never call the API, a mailbox or a board.
+async function tutorial() {
+  console.log('Tutorial: the demo reached from the menu');
+  const tool = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');
+  const tut = fs.readFileSync(path.join(ROOT, 'src/tutorial.html'), 'utf8');
+  const toolCss = tool.slice(tool.indexOf('<style>') + 7, tool.indexOf('</style>'));
+  const at = tut.indexOf('<style id="toolStyles">') + 23;
+  ok(tut.slice(at, tut.indexOf('</style>', at)) === toolCss, 'the tutorial carries the tool\'s styles unchanged (node tests/sync-tutorial.js copies them again)');
+  ok(!/how-to guide/i.test(tool), 'the tool no longer names a how-to guide');
+  ok(!/\bspecialists\b|At TSG|At Tenant Services Group/.test(tut), 'the tutorial keeps to the wording rules');
+
+  const s = await open(4380, { hash: '#/' });
+  eq(await s.page.$$eval('.rail a[href="/tutorial.html"] .ri-l, #mobileMenu a[href="/tutorial.html"]', els => els.map(e => e.textContent.trim())),
+    ['Tutorial', 'Tutorial'], 'the menu entry is called Tutorial, on the sidebar and in the phone menu');
+  await s.context.close();
+
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  await context.route(/fonts\.(googleapis|gstatic)\.com|raw\.githubusercontent\.com/, route => route.abort());
+  const page = await context.newPage();
+  const errors = [], calls = [];
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
+  page.on('request', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/') || /microsoft|monday|cdnjs|msauth/.test(u.host)) calls.push(u.host + u.pathname); });
+  await page.goto(base(4380) + '/tutorial.html');
+  await page.waitForSelector('#tutStage .card');
+
+  const stepNo = async () => Number((await page.textContent('#tutCount')).match(/Step (\d+) of/)[1]);
+  const idle = () => page.waitForFunction(() => !document.querySelector('#tutGuide').hasAttribute('aria-busy'));
+  // Presses what the step highlights, as often as it asks; true when that led to the next step.
+  const press = async () => {
+    const n = await stepNo();
+    for (let k = 0; k < 4; k++) {
+      const t = await page.$('#tutStage .tut-target');
+      if (!t) return false;
+      await t.click();
+      await idle();
+      if (await stepNo() !== n) return true;
+    }
+    return false;
+  };
+  const next = async () => { await page.click('#tutNext'); await idle(); };
+  const count = sel => page.locator(sel).count();
+
+  eq(await text(page, 'h1'), 'Tutorial', 'the page is headed Tutorial');
+  eq(await page.getAttribute('.rail a[href="/tutorial.html"]', 'aria-current'), 'page', 'Tutorial is the marked entry of the sidebar');
+  eq((await text(page, '.topbar .tagline')).toLowerCase(), 'built for the tenant.', 'the tagline is in the top right');
+  eq(await count('#tutChapters button'), 7, 'seven chapters');
+  ok(/Step 1 of 20/.test(await page.textContent('#tutCount')), 'twenty steps, starting at the first');
+  ok(await page.isDisabled('#tutBack'), 'there is no step before the first');
+  ok(/made up/.test(await text(page, '.tut-sample')), 'the stage says its data is made up');
+
+  // 1-2: choose the report, extract
+  eq(await count('#contactCard .option'), 3, 'step 1 shows the three ways to load a list');
+  ok(await press(), 'pressing the file box chooses the sample report');
+  eq(await page.inputValue('#pdfCount'), '5', 'the expected count is filled in');
+  ok(await press(), 'Extract contacts leads on');
+  // 3: what the report gives
+  eq(await count('#howRead .tut-col'), 9, 'the nine columns are listed');
+  eq(await count('#howRead .unread'), 2, 'the property manager and owner are shown as not read');
+  await page.hover('#howRead .tut-col[data-k="email"]');
+  eq(await page.$$eval('#howRead mark.on', els => els.map(e => e.textContent)), ['jane.smith@northline.example'], 'pointing at a column lights its place on the report page');
+  ok(!(await press()), 'a step with nothing to press waits for Next');
+  await next();
+  // 4: any other layout
+  ok(/kept with it, not shown/.test(await text(page, '#tutBody')) && await count('#keptBox .tut-kept li') > 5, 'the AI reader step lists the details kept with a property');
+  await next();
+  // 5: the review table
+  eq(await count('.review-table input.flag'), 2, 'two cells are flagged');
+  ok(!(await press()), 'filling the cells stays on the step');
+  eq(await count('.review-table input.flag'), 0, 'pressing each orange cell fills it');
+  ok(/0<\/b> missing email, <b>0<\/b> missing first name/.test(await page.innerHTML('.review-summary')), 'the summary counts nothing missing');
+  ok(await page.$eval('#tutNext', b => b.classList.contains('tut-target')), 'Next is then the highlighted control');
+  await next();
+  // 6-8: Monday
+  ok(await press(), 'Sync to Monday.com opens the panel');
+  eq(await page.inputValue('#mbf'), 'plano', 'the board search shows a group name finding its board');
+  ok(await press(), 'Sync properties leads to the board');
+  eq(await count('#tutBoard tbody tr:not(.grp)'), 5, 'the board has one item per property');
+  eq(await count('#tutBoard .pill.sent'), 5, 'every item is marked *Email Sent');
+  await next();
+  // 9-10: the drafts
+  ok(await press(), 'Generate drafts leads on');
+  eq(await count('#results .result-row'), 4, 'five properties give four drafts');
+  ok(/4100 Meridian Park Dr, 4200 Meridian Park Dr/.test(await page.locator('#results .result-row .subj').first().innerText()), 'one broker\'s two buildings share a draft');
+  ok(!(await press()), 'opening a draft stays on the step');
+  eq(await count('#results .result-row.sent'), 1, 'the opened draft is marked sent');
+  await next();
+  // 11-12: replies
+  eq(await text(page, '#tutWhere'), 'Project Follow-up', 'the stage moves to Project Follow-up');
+  ok(await press(), 'Check for replies leads on');
+  eq(await count('#respList .result-row'), 3, 'three replies are listed');
+  ok(await press(), 'Read with AI opens the close look at a reply');
+  // 13: from the email to the fields
+  eq(await count('#tutReading .rr-prop'), 2, 'one card per property of the reply');
+  eq(await count('#tutReading .rr-prop:first-child .rr-val'), 16, 'the first property\'s values are listed');
+  await page.hover('#tutReading [data-val="parking"]');
+  ok(await page.isVisible('[data-pane="flyer"]') && !(await page.isVisible('[data-pane="email"]')), 'pointing at a value from the flyer shows the flyer');
+  eq(await page.$$eval('#tutReading mark.on', els => els.map(e => e.textContent)), ['4.0 per 1,000 SF'], 'and lights the words it came from');
+  await page.hover('#tutReading [data-val="rate"]');
+  eq(await page.$$eval('#tutReading mark.on', els => els.map(e => e.textContent)), ['$34.50/SF'], 'a value from the email lights its words in the email');
+  await page.click('#tutReading mark.src[data-k="sf"]');
+  ok(await page.$eval('#tutReading [data-val="sf"]', e => e.classList.contains('on')), 'pressing a phrase finds its field');
+  ok(/not read/.test(await page.$eval('#tutReading [data-pane="email"] .unread .sec-t', e => getComputedStyle(e, '::after').content)), 'the quoted inquiry is shown as not read');
+  await next();
+  // 14: status, notes, not assigned
+  eq(await page.$$eval('#tutReading .rr-status', els => els.map(e => e.value)), ['Affirmative', 'Non-affirmative'], 'each property has its suggested status');
+  ok(/Parking: \$75/.test(await text(page, '#tutReading .rr-unassigned')), 'what the reply ties to no property is listed apart');
+  ok(await count('#tutReading .tut-spot') >= 3, 'the step points at the status, the notes and the unassigned value');
+  await next();
+  // 15: confirm and save
+  ok(!(await page.isChecked('#tutReading [data-val="parking"] input[type=checkbox]')), 'the hand-corrected value is not ticked');
+  ok(/corrected by hand/.test(await text(page, '#tutReading .rr-prop:first-child')), 'and says it was corrected by hand');
+  await page.uncheck('#tutReading [data-val="term"] input[type=checkbox]');
+  ok(await press(), 'Save to property records leads on');
+  // 16: saved, read all
+  ok(/Saved ✓ 14 values to the property records, 1 file kept\. 1 hand-corrected value was kept/.test(await text(page, '#respList .result-row:first-child .rr-msg')), 'the saved line counts what was ticked');
+  ok((await page.inputValue('#respList .result-row:first-child .resp-note')).indexOf('five-year term') !== -1, 'the notes are copied to the reply\'s note');
+  ok(!(await press()), 'Read all with AI stays on the step');
+  eq(await count('#respList .rr-prop'), 4, 'the other replies are read too');
+  await next();
+  // 17: property data
+  eq(await page.$$eval('#propsCard .pd-status', els => els.map(e => e.textContent)), ['Affirmative', 'Non-affirmative', 'Affirmative', 'Possible'], 'the records carry the statuses');
+  ok(/16 details on file — 1 file/.test(await text(page, '#propsCard .pd-item:first-child summary')), 'the first record shows what the reply added');
+  ok(await count('#propsCard .pd-field.changed') > 10, 'values from the reply are marked');
+  await page.click('[data-ba="before"]');
+  ok(/1 detail on file/.test(await text(page, '#propsCard .pd-item:first-child summary')) && await count('#propsCard .pd-status') === 0, 'Before the replies shows the record as it was');
+  eq(await page.inputValue('#propsCard [aria-label="Parking Ratio"]'), '4.5/1,000', 'the hand correction is there before');
+  await page.click('[data-ba="after"]');
+  eq(await page.inputValue('#propsCard [aria-label="Parking Ratio"]'), '4.5/1,000', 'and is kept after');
+  await next();
+  // 18-19: the board
+  eq(await count('#tutBoard .pill.recv'), 0, 'nothing is received on the board before processing');
+  ok(await press(), 'Process replies & update Monday leads on');
+  eq([await count('#tutBoard .pill.recv'), await count('#tutBoard .pill.sent'), await count('#tutBoard .pill.pend')], [4, 1, 4], 'four items are received and pending; the one without a reply is unchanged');
+  ok(/Meridian Park One - Suite 300\.pdf/.test(await text(page, '#tutBoard')) && /3,200; 5,850/.test(await text(page, '#tutBoard')), 'the flyer and the square footage reach their own rows');
+  ok(/Updated 4 items/.test(await text(page, '#respGoStatus')), 'the status line counts the items');
+  await next();
+  // 20: the reference
+  ok(/Step 20 of 20/.test(await page.textContent('#tutCount')), 'the last step is the twentieth');
+  eq(await count('#refCard [data-ref]'), 5, 'the reference has five sources');
+  await page.click('#refCard [data-ref="never"]');
+  ok(await page.isVisible('[data-refpane="never"]') && !(await page.isVisible('[data-refpane="pdf"]')), 'its tabs switch');
+  eq(await page.getAttribute('#refCard .primary-link', 'href'), '/#/generate', 'it ends with a way into the tool');
+  await page.click('#tutAgain');
+  ok(/Step 1 of 20/.test(await page.textContent('#tutCount')), 'Start the tutorial again goes back to the first step');
+
+  // getting around
+  await page.click('#tutChapters button[data-ch="4"]');
+  ok(/Step 13 of 20/.test(await page.textContent('#tutCount')), 'a chapter button jumps to its first step');
+  await page.click('#tutBack');
+  ok(/Step 12 of 20/.test(await page.textContent('#tutCount')) && await count('#respList .result-row') === 3, 'Back shows the step before as it was');
+  await page.keyboard.press('ArrowRight');
+  ok(/Step 13 of 20/.test(await page.textContent('#tutCount')), 'the arrow keys move between steps');
+  await page.goto(base(4380) + '/tutorial.html#8');
+  await page.reload();
+  await page.waitForSelector('#tutBoard');
+  ok(/Step 8 of 20/.test(await page.textContent('#tutCount')), 'a step can be linked to');
+  eq(calls, [], 'the tutorial calls no API, mailbox, board or outside script');
+  eq(errors, [], 'no script errors');
+  await context.close();
+
+  // a phone
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await phone.route(/fonts\.(googleapis|gstatic)\.com|raw\.githubusercontent\.com/, route => route.abort());
+  const small = await phone.newPage();
+  const smallErrors = [];
+  small.on('pageerror', e => smallErrors.push(e.message));
+  await small.goto(base(4380) + '/tutorial.html#13');
+  await small.waitForSelector('#tutReading');
+  eq(await small.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 0, 'on a phone nothing runs off the side');
+  const dock = await small.locator('.tut-nav').boundingBox();
+  ok(dock && Math.abs(dock.y + dock.height - 844) < 2, 'Back and Next are docked at the foot of the screen', dock);
+  await small.click('#tutNext');
+  ok(/Step 14 of 20/.test(await small.textContent('#tutCount')), 'and work there');
+  await small.click('#burger');
+  ok(await small.isVisible('#mobileMenu a[href="/#/generate"]'), 'the phone menu opens with the tool\'s pages');
+  eq(smallErrors, [], 'no script errors on a phone');
+  await phone.close();
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
@@ -949,6 +1130,7 @@ async function collectFromMailbox() {
     await propertyData();
     await replies();
     await collectFromMailbox();
+    await tutorial();
   } catch (err) {
     failed++;
     console.log('  FAIL (stopped) ' + (err && err.stack || err));
