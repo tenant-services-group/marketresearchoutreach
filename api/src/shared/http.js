@@ -26,6 +26,30 @@ function json(status, body, headers) {
   };
 }
 
+/**
+ * A request that ended in a 5xx goes on the Errors list (shared/errorlog.js) with what went wrong
+ * underneath, under the same reference the person is shown. It never changes the answer, and it
+ * never holds the answer up for long. The routes written before `handle` call it from their own
+ * catch, with the message they show (`shown`) and no reference.
+ */
+async function track(request, status, ref, err, shown) {
+  try {
+    let route = '';
+    try { route = new URL(request.url).pathname.replace(/\/\d{13}-[a-z0-9]{6}/g, '/:id').replace(/\/[A-Za-z0-9_-]{16,}/g, '/:id'); } catch (e) { /* unknown */ }
+    if (/^\/api\/errors(\/|$)/.test(route)) return;   // the list's own failures do not go on the list
+    const errorlog = require('./errorlog');
+    let who = '';
+    if (request.headers.get('x-tsg-auth')) { try { who = (await require('./auth').requireUser(request)).email; } catch (e) { /* not signed in */ } }
+    const work = errorlog.record({
+      kind: 'server',
+      message: `${request.method} ${route} answered ${status}: ${shown || (err instanceof HttpError || status === 503 ? err.message : 'Something went wrong.')}`,
+      detail: String((err && (err.stack || err.detail || err.message)) || err),
+      ref, who, ua: request.headers.get('user-agent'), where: route,
+    }, request);
+    await Promise.race([work, new Promise(resolve => setTimeout(resolve, 6000))]);
+  } catch (e) { /* tracking never gets in the way */ }
+}
+
 /** Wrap a handler: uniform JSON errors with a reference ID and optional debug detail. */
 function handle(fn) {
   return async (request, context) => {
@@ -36,6 +60,7 @@ function handle(fn) {
       const status = err instanceof HttpError ? err.status : (err && err.statusCode === 503 ? 503 : 500);
       const ref = refId();
       if (status >= 500) context.error(`[${ref}] ${err && err.stack ? err.stack : err}`);
+      if (status >= 500) await track(request, status, ref, err);
       const plain = err instanceof HttpError || status === 503;
       return json(status, {
         ok: false,
@@ -69,4 +94,4 @@ async function readJson(request, maxBytes) {
   }
 }
 
-module.exports = { HttpError, json, handle, readBody, readJson, refId };
+module.exports = { HttpError, json, handle, readBody, readJson, refId, track };

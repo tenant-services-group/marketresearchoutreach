@@ -625,6 +625,134 @@ async function readDocument(file, name, token) {
     eq([offCfg.features.pipedrive, offCfg.pipedrive, offStatus.configured, offStatus.connected, offConnect.status], [false, null, false, false, 503], 'where Pipedrive is not set up, the page is told so and nothing can be connected');
   }
 
+  console.log('error tracking: what people ran into, kept and emailed');
+  {
+    await fetch(BASE + '/mock/reset');
+    const BOSS = await tok('email=Boss@tsgtest.com&name=The%20Boss');
+    const tables = async () => (await (await fetch(BASE + '/mock/tables')).json()).OutreachErrors || [];
+    const mails = async () => (await (await fetch(BASE + '/mock/log')).json()).filter(e => e.svc === 'mail');
+    const report = (body, opts = {}) => api('POST', '/api/errors', body, Object.assign({ headers: { 'X-TSG-Report': '1', 'User-Agent': 'CheckBrowser/1.0' } }, opts));
+    const groups = async () => (await tables()).filter(e => e.partitionKey === 'group');
+
+    // what is taken and what is not
+    let r = await api('POST', '/api/errors', { kind: 'message', message: 'x' }, { token: null });
+    ok(r.status === 400, 'a report without the page\'s own header is refused', r);
+    r = await report({ kind: 'server', message: 'x' }, { token: null });
+    ok(r.status === 400, 'the page cannot send the kind the server keeps for itself', r);
+    r = await report({ kind: 'message', message: '   ' }, { token: null });
+    ok(r.status === 400, 'a report needs a message', r);
+    r = await report({ kind: 'message', message: 'x'.repeat(9000) }, { token: null });
+    ok(r.status === 400, 'a report larger than a few thousand characters is refused', r);
+    eq((await tables()).length, 0, 'nothing refused is kept');
+
+    // a failed sign-in: nobody is signed in, and it is kept and emailed all the same
+    const signIn = n => `Sign-in isn’t set up for this address yet. (AADSTS9002326) Trace ID: fd3971b3-f33e-47a6-9dbf-8d079f89${n} Timestamp: 2026-12-07 22:07:${n.slice(0, 2).replace(/\D/g, '5')}Z`;
+    r = await report({ kind: 'signin', message: signIn('8a00'), detail: 'invalid_request: 9002326', page: 'generate', where: 'signInNote' }, { token: null });
+    ok(r.status === 200 && r.data.ok && r.data.stored, 'a report is taken without a sign-in', r);
+    let g = await groups();
+    eq([g.length, g[0].kind, g[0].count, g[0].lastWho, g[0].lastPage, JSON.parse(g[0].peopleJson)], [1, 'signin', 1, '', 'generate', ['not signed in']], 'it is kept as one error, met by someone not signed in');
+    let m = await mails();
+    eq([m.length, m[0].to, m[0].from], [1, ['boss@tsgtest.com'], 'notices@tsgtest.com'], 'the first time an error happens it is emailed to the person in ADMIN_EMAILS');
+    ok(/^Outreach error: Sign-in isn’t set up/.test(m[0].subject) && /AADSTS9002326/.test(m[0].html) && /Not signed in/.test(m[0].html) && /invalid_request: 9002326/.test(m[0].html) && /CheckBrowser\/1\.0/.test(m[0].html) && /#\/errors/.test(m[0].html), 'the email says what, who, the detail, the browser, and links to the Errors list', m[0]);
+
+    // the same error again, by a signed-in person: one error, counted, no second email
+    r = await report({ kind: 'signin', message: signIn('1b22'), page: 'followup' });
+    g = await groups();
+    eq([g.length, g[0].count, g[0].lastWho, g[0].lastPage, JSON.parse(g[0].peopleJson)], [1, 2, 'dev.user@tsgnational.com', 'followup', ['not signed in', 'dev.user@tsgnational.com']], 'the same error with another trace id and time is the same error, counted, with who met it');
+    eq((await mails()).length, 1, 'a repeat within the hour is not emailed again');
+    ok((await tables()).filter(e => e.partitionKey.startsWith('e-')).length === 2, 'each time it happened is kept');
+    ok(!JSON.stringify(await tables()).includes('127.0.0.1'), 'the address of the computer is not kept');
+
+    // a different error is its own entry and its own email
+    await report({ kind: 'message', message: 'No contacts were found in that file.', where: 'extractStatus', page: 'generate' }, { token: TEAMMATE });
+    await report({ kind: 'script', message: 'x is not defined', detail: '/index.html:10:5\nReferenceError: x is not defined' }, { token: TEAMMATE });
+    eq([(await groups()).length, (await mails()).length], [3, 3], 'different errors are listed and emailed separately');
+    ok(/<b>|<script/.test('<b>') && !/<script>alert/.test((await (async () => { await report({ kind: 'message', message: '<script>alert(1)</script> broke' }, { token: TEAMMATE }); return (await mails()).pop().html; })())), 'what a report says is never markup in the email');
+
+    // who can read the list
+    r = await api('GET', '/api/errors', null, { token: null });
+    ok(r.status === 401 && r.data.code === 'signin', 'the list needs a sign-in', r);
+    r = await api('GET', '/api/errors');
+    ok(r.status === 403 && /ADMIN_EMAILS/.test(r.data.error), 'the list is closed to anyone not named in ADMIN_EMAILS', r);
+    for (const [method, url] of [['GET', '/api/errors/' + g[0].rowKey], ['DELETE', '/api/errors/' + g[0].rowKey], ['DELETE', '/api/errors']]) {
+      r = await api(method, url);
+      ok(r.status === 403, `${method} ${url.replace(/[0-9a-f]{24}/, ':id')} is closed to them too`, r);
+    }
+    eq((await groups()).length, 4, 'nothing was cleared by someone who may not');
+    eq([(await api('GET', '/api/errors/access')).data.admin, (await api('GET', '/api/errors/access', null, { token: BOSS })).data.admin, (await api('GET', '/api/errors/access', null, { token: null })).status], [false, true, 401], 'the page is told who may open the list');
+
+    // the list
+    r = await api('GET', '/api/errors', null, { token: BOSS });
+    ok(r.status === 200 && r.data.errors.length === 4 && r.data.mail.configured && r.data.mail.to === 1, 'the person in ADMIN_EMAILS reads the list', r.data);
+    eq(r.data.errors.map(e => e.kind), ['message', 'script', 'message', 'signin'], 'the latest error is first');
+    const first = r.data.errors[3];
+    eq([first.count, first.kindLabel, first.people, first.lastWho, first.mailError], [2, 'Sign-in', ['not signed in', 'dev.user@tsgnational.com'], 'dev.user@tsgnational.com', ''], 'an entry carries its count and who met it');
+    r = await api('GET', '/api/errors/' + first.id, null, { token: BOSS });
+    eq(r.data.events.map(e => [e.who, e.page, e.where, e.detail, e.ua]), [['dev.user@tsgnational.com', 'followup', '', '', 'CheckBrowser/1.0'], ['', 'generate', 'signInNote', 'invalid_request: 9002326', 'CheckBrowser/1.0']], 'the times it happened, the latest first, with page, detail and browser');
+    r = await api('GET', '/api/errors/not-an-id', null, { token: BOSS });
+    ok(r.status === 404, 'an id that is not one is not looked up', r);
+
+    // a request that fails on the server is on the list by itself, with what went wrong underneath
+    await fetch(BASE + '/mock/break?table=OutreachProjects');
+    r = await api('GET', '/api/projects');
+    await fetch(BASE + '/mock/break');
+    ok(r.status === 500 && r.data.error === 'Something went wrong saving or loading projects.', 'a failure on the server is answered as before', r);
+    let listed = (await api('GET', '/api/errors', null, { token: BOSS })).data.errors[0];
+    eq([listed.kind, listed.message, listed.lastWho], ['server', 'GET /api/projects answered 500: Something went wrong saving or loading projects.', 'dev.user@tsgnational.com'], 'that failure is on the list, with who was asking');
+    const ev = (await api('GET', '/api/errors/' + listed.id, null, { token: BOSS })).data.events[0];
+    ok(/the storage service is not answering/.test(ev.detail) && /\n\s+at /.test(ev.detail), 'and it carries what went wrong underneath', ev);
+    // the newer routes answer with a reference; the entry carries the same one
+    await fetch(BASE + '/mock/break?table=OutreachPipedrive');
+    r = await api('GET', '/api/pipedrive/status');
+    await fetch(BASE + '/mock/break');
+    ok(r.status === 500 && /^Something went wrong\. Reference MR-[0-9A-F]{8}\.$/.test(r.data.error), 'a newer route answers a failure with a reference', r);
+    listed = (await api('GET', '/api/errors', null, { token: BOSS })).data.errors[0];
+    eq([listed.kind, listed.message, listed.lastRef], ['server', 'GET /api/pipedrive/status answered 500: Something went wrong.', r.data.ref], 'that failure is on the list under the same reference');
+    m = await mails();
+    ok(m.length === 6 && /answered 500/.test(m[4].subject) && m[5].html.includes(r.data.ref) && /storage service is not answering/.test(m[5].html), 'both are emailed, with the reference and what went wrong', m.map(x => x.subject));
+
+    // a mailbox that refuses: the error is kept, and the list says the email did not go
+    await fetch(BASE + '/mock/break?mail=1');
+    r = await report({ kind: 'message', message: 'The file could not be read.' });
+    await fetch(BASE + '/mock/break?mail=0');
+    const unsent = (await api('GET', '/api/errors', null, { token: BOSS })).data.errors[0];
+    ok(r.status === 200 && unsent.message === 'The file could not be read.' && /Graph sendMail failed: 403/.test(unsent.mailError), 'when the email cannot be sent the error is still kept, and the list says so', unsent);
+
+    // clearing
+    r = await api('DELETE', '/api/errors/' + first.id, null, { token: BOSS });
+    let left = await tables();
+    ok(r.status === 200 && !left.some(e => e.rowKey === first.id || e.partitionKey === 'e-' + first.id), 'Clear takes one error off the list with every time it happened', left.length);
+    // cleared, then it happens again: it is new again, and emailed again
+    const before = (await mails()).length;
+    await report({ kind: 'signin', message: signIn('3c44') }, { token: null });
+    eq([(await groups()).find(e => e.rowKey === first.id).count, (await mails()).length - before], [1, 1], 'an error that comes back after being cleared is new again');
+    r = await api('DELETE', '/api/errors', null, { token: BOSS });
+    left = await tables();
+    ok(r.status === 200 && r.data.cleared === 7 && left.every(e => e.partitionKey === 'meta'), 'Clear all empties the list', [r.data, left.map(e => e.partitionKey)]);
+
+    // one sender cannot flood the list or the inbox
+    await fetch(BASE + '/mock/reset');
+    const codes = [];
+    for (let i = 0; i < 43; i++) codes.push((await report({ kind: 'message', message: `Flood ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))} failed` }, { token: null })).status);
+    eq([codes.filter(c => c === 200).length, codes.filter(c => c === 429).length], [40, 3], 'one sender is taken 40 times an hour, then refused');
+    eq([(await groups()).length, (await mails()).length], [40, 20], 'and however many different errors arrive, at most 20 emails go out in an hour');
+    r = await report({ kind: 'message', message: 'A real one from someone else' });
+    ok(r.status === 200, 'someone else is still heard', r);
+    await fetch(BASE + '/mock/reset');
+
+    // a site where the emails and the list are not set up: errors are kept, nobody is emailed, nobody opens the list
+    const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
+    await fetch(off + '/mock/reset');
+    const offTok = (await (await fetch(`${off}/mock/token?email=boss@tsgtest.com`)).json()).token;
+    const offReport = await fetch(off + '/api/errors', { method: 'POST', headers: { 'X-TSG-Report': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'message', message: 'Kept without email' }) });
+    const offKept = ((await (await fetch(off + '/mock/tables')).json()).OutreachErrors || []).filter(e => e.partitionKey === 'group');
+    const offMail = (await (await fetch(off + '/mock/log')).json()).filter(e => e.svc === 'mail');
+    const offAccess = await (await fetch(off + '/api/errors/access', { headers: { 'X-TSG-Auth': offTok } })).json();
+    const offList = await fetch(off + '/api/errors', { headers: { 'X-TSG-Auth': offTok } });
+    eq([offReport.status, offKept.length, offKept[0] && offKept[0].mailedAt, offMail.length, offAccess.admin, offAccess.mail, offList.status], [200, 1, '', 0, false, { configured: false, to: 0 }, 403], 'where it is not set up, errors are kept, nobody is emailed, and the list is closed');
+    await fetch(off + '/mock/reset');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

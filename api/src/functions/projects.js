@@ -38,7 +38,7 @@ const { getClient, ensureTable, newId, PARTITION } = require('../shared/store');
 const records = require('../shared/records');
 const files = require('../shared/files');
 const { requireUser } = require('../shared/auth');
-const { HttpError } = require('../shared/http');
+const { HttpError, track } = require('../shared/http');
 
 const LIMITS = {
   name: 120,
@@ -99,11 +99,13 @@ app.http('projects', {
       if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('projects API error:', err.message);
       const status = err.statusCode === 503 ? 503 : 500;
+      const shown = status === 503
+          ? 'Project storage is not configured yet. Add STORAGE_CONNECTION_STRING in the Static Web App settings.'
+          : 'Something went wrong saving or loading projects.';
+      if (status >= 500) await track(request, status, '', err, shown);   // on the Errors list, with what went wrong underneath
       return json(status, {
         ok: false,
-        error: status === 503
-          ? 'Project storage is not configured yet. Add STORAGE_CONNECTION_STRING in the Static Web App settings.'
-          : 'Something went wrong saving or loading projects.',
+        error: shown,
         debug: debugInfo(err),
       });
     }

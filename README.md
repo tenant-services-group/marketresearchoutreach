@@ -42,11 +42,24 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 
 ## Sign-in
 
-Every API route except `/api/config` needs a signed-in TSG Microsoft account. The page signs in with MSAL (the same app registration as the response report) and sends the Microsoft **ID token** in an `X-TSG-Auth` header — Static Web Apps keeps `Authorization` for itself. The API (`api/src/shared/auth.js`) verifies the token's signature against the tenant's published keys and checks audience (`ENTRA_CLIENT_ID`), tenant (`ENTRA_TENANT_ID`), issuer and expiry; anything else gets `401` with `code: "signin"`. Optional `ALLOWED_EMAIL_DOMAINS` (comma-separated) narrows it further.
+Every API route except `/api/config` and the page's error report (`POST /api/errors`, see Error tracking) needs a signed-in TSG Microsoft account. The page signs in with MSAL (the same app registration as the response report) and sends the Microsoft **ID token** in an `X-TSG-Auth` header — Static Web Apps keeps `Authorization` for itself. The API (`api/src/shared/auth.js`) verifies the token's signature against the tenant's published keys and checks audience (`ENTRA_CLIENT_ID`), tenant (`ENTRA_TENANT_ID`), issuer and expiry; anything else gets `401` with `code: "signin"`. Optional `ALLOWED_EMAIL_DOMAINS` (comma-separated) narrows it further.
 
 The sign-in library (MSAL Browser 2.35.0) is the site's own file, `src/assets/vendor/msal-browser.min.js`, not a download from Microsoft's library address, which Microsoft has retired for new versions and which some networks do not reach. When the **Sign in** button cannot sign the person in, the reason is shown under the page heading on whichever page they are on: the browser blocked the Microsoft pop-up window, the window was closed, the library did not load, or the site could not be reached.
 
 For users: the sign-in window opens the first time something needs it (Generate with a project name, Read with AI, Sync to Monday.com, Project Follow-up) and is remembered on that computer afterwards. Drafts still generate without it; only the save is skipped, with a notice. A project's owner is the signed-in person, set on the server.
+
+## Error tracking
+
+Every error a person runs into is kept and emailed, so problems are seen without anyone having to report them.
+
+- **What is tracked**: every message shown in the error style on any page (wherever in the page it is written), every failed sign-in (with Microsoft's own words), every script error, every call to the API that got no proper answer, and every request the API itself failed on (status 500 and up), with what went wrong underneath and the reference the person was shown. Warnings and confirmations are not errors, a sign-in window the person closed themselves is not one, and a message written on a page that is not on screen is not one.
+- **What is kept**: the error text, when, who (the signed-in email, or "not signed in"), which page and which part of it, the browser, and the detail. Nothing the person typed, uploaded or received, and not the address of their computer. One failure is one entry: a failed call and the message it causes are listed together, and a server failure is listed once, by the server.
+- **The Errors list** (`#/errors`): the same error is one entry with a count, first and last time, and who met it; **Details** shows each time it happened; **Clear** takes one off the list, **Clear all** empties it. The link and the list are only for the people named in `ADMIN_EMAILS`.
+- **Email**: the first time an error happens it is emailed to the people in `ADMIN_EMAILS`, as it happens; a repeat of the same error is emailed again at most once an hour (`ERROR_MAIL_AGAIN_MINUTES`), and at most 20 emails go out in an hour whatever arrives (`ERROR_MAILS_PER_HOUR`). Two reports are the same error when they differ only in reference codes, trace ids and times. An error cleared from the list is new again if it comes back.
+- **Limits**: a report is a few thousand characters at most, and one person (or one address, when signed out) is taken 40 times an hour (`ERROR_REPORTS_PER_HOUR`). `POST /api/errors` is the one route besides `/api/config` that needs no sign-in, because a failed sign-in is one of the errors.
+- **Where**: the `OutreachErrors` table in the same storage account. Without storage nothing is kept; without the mail settings errors are kept and listed, and nobody is emailed (the list says so).
+
+API routes: `POST /api/errors` (the page's report), `GET /api/errors/access` (may this person open the list), and for `ADMIN_EMAILS` only: `GET /api/errors`, `GET /api/errors/{id}`, `DELETE /api/errors/{id}`, `DELETE /api/errors`. Code: `api/src/shared/errorlog.js`, `api/src/shared/mail.js`, `api/src/functions/errors.js`, and `track` in `api/src/shared/http.js`; on the page, the "Error tracking" block at the top of the script.
 
 ## Reading any report with AI
 
@@ -195,6 +208,9 @@ api/
   src/functions/pipedrive.js     Connect to Pipedrive: status, connect, people, disconnect
   src/shared/pipedrive.js        the approval exchange, the stored tokens, reading the people a person owns
   src/functions/respond.js       response report, /api/config
+  src/functions/errors.js        error tracking: the page's reports, and the Errors list
+  src/shared/errorlog.js         what is kept for an error, when it is emailed, the limits
+  src/shared/mail.js             email through Microsoft Graph (the error notices)
   src/shared/auth.js             sign-in check (ID token)
   src/shared/records.js          property records: shape, merge on re-send, corrections
   src/shared/fields.js           the field list (Market Survey keys)
@@ -213,7 +229,7 @@ README.md
 bash tests/run.sh
 ```
 
-Starts two local copies of the tool (one with the reader and Pipedrive set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI, Pipedrive and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
+Starts two local copies of the tool (one with the reader, Pipedrive and the error emails set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI, Pipedrive, Table Storage and the mailbox the error emails go from are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
 
 ## Deploy to Azure Static Web Apps
 
@@ -235,9 +251,12 @@ Starts two local copies of the tool (one with the reader and Pipedrive set up, o
    3. Access scopes: **Contacts: read only**. Nothing else.
    4. Save, then copy the **Client ID** and **Client secret** into the Static Web App's Environment variables as `PIPEDRIVE_CLIENT_ID` and `PIPEDRIVE_CLIENT_SECRET` → Apply. The secret goes nowhere else: not in the repository, not in a pull request.
    Each broker then clicks Connect to Pipedrive once. Changing the secret later disconnects everyone (they connect again). Until both values are set, the option says Pipedrive is not set up.
-7. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
+7. **Error tracking** (see "Error tracking" above). Tracking itself needs nothing beyond the storage account. Two things turn on the rest:
+   1. `ADMIN_EMAILS`: the sign-in email of each person who may open the Errors list and is emailed, comma-separated. Until it is set nobody sees the list.
+   2. For the emails, the same four values the Market Research tool uses for its notices: `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CLIENT_SECRET`, `GRAPH_SENDER_UPN` (the mailbox the emails are sent from). They belong to an app registration with the **Application** permission `Mail.Send` (not Delegated) and admin consent. The secret goes in the site's settings and nowhere else. Optional: `SITE_URL` (`https://outreach.tsgnational.com`) for the link in the email.
+8. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
 
-The `OutreachProjects`, `OutreachProperties`, `OutreachUsage` and `OutreachPipedrive` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
+The `OutreachProjects`, `OutreachProperties`, `OutreachUsage`, `OutreachPipedrive` and `OutreachErrors` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
 
 ## External resources (reflected in the CSP)
 

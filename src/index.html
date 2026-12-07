@@ -132,6 +132,20 @@
   /* what went wrong with the sign-in, shown under the heading on whichever page the person is on */
   .signin-note{display:none;margin:calc(-1 * var(--sp-2)) 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
   .signin-note.visible{display:block;}
+  /* the Errors list */
+  .err-row{border:1px solid var(--glass-line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;background:var(--glass-2);}
+  .err-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;}
+  .err-main{flex:1;min-width:0;}
+  .err-msg{font-weight:600;font-size:14px;color:var(--primary);overflow-wrap:anywhere;}
+  .err-meta{font-size:12.5px;color:var(--text-soft);margin-top:5px;overflow-wrap:anywhere;}
+  .err-kind{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-text);margin-bottom:4px;}
+  .err-count{font-weight:700;color:var(--text);}
+  .err-actions{display:flex;gap:8px;flex:none;}
+  .err-events{margin-top:12px;border-top:1px solid var(--line);padding-top:4px;}
+  .err-event{font-size:12.5px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text);overflow-wrap:anywhere;}
+  .err-event:last-child{border-bottom:0;}
+  .err-event .soft{color:var(--text-soft);}
+  .err-event pre{margin:6px 0 0;font-family:Consolas,Menlo,monospace;font-size:11.5px;white-space:pre-wrap;word-break:break-word;color:var(--text-soft);}
 
   /* ── cards: glass panels ── */
   .card{
@@ -826,6 +840,7 @@
     <a class="rail-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="ri-l">Home</span></a>
     <a class="rail-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="ri-l">Generate Emails</span></a>
     <a class="rail-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="ri-l">Project Follow-up</span></a>
+    <a class="rail-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="ri-l">Errors</span></a>
   </nav>
   <div class="rail-foot">
     <a class="rail-item" href="/tutorial.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="ri-l">How-to guide</span></a>
@@ -1173,6 +1188,20 @@
 
 </div>
 
+<div class="view" id="viewErrors">
+  <div class="card" id="errorsCard">
+    <h2 style="margin-bottom:4px;">Errors people ran into</h2>
+    <p class="hint">Every error message shown in Outreach, every failed sign-in and every failed request, with who met it and when. The same error is listed once, with a count. Clear takes an error off the list once it is dealt with.</p>
+    <div class="proj-toolbar">
+      <button type="button" class="link-btn" id="errorsRefreshBtn">Refresh</button>
+      <button type="button" class="link-btn" id="errorsClearAllBtn" style="display:none;">Clear all</button>
+    </div>
+    <p class="hint" id="errorsMail" style="display:none;"></p>
+    <div id="errorsList"></div>
+    <div class="status" id="errorsStatus"></div>
+  </div>
+</div>
+
 <div class="view" id="viewFollowup">
 
   <div class="card" id="projectsCard">
@@ -1329,6 +1358,7 @@
   <a class="mm-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
   <a class="mm-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Generate Emails</a>
   <a class="mm-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Project Follow-up</a>
+  <a class="mm-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>Errors</a>
   <div class="mm-sep"></div>
   <a class="mm-item" href="/tutorial.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>How-to guide</a>
   <button class="mm-item" type="button" id="mmTheme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark mode</button>
@@ -1340,6 +1370,88 @@
 </div>
 
 <script>
+// ================= Error tracking =================
+// Every error message a person is shown, every failed sign-in, every script error and every call
+// that got no proper answer is sent to /api/errors, where it is kept for the Errors list and
+// emailed to whoever looks after the site. Only the error text the tool produced is sent: nothing
+// the person typed, uploaded or received. Sending never gets in the way of the page.
+var errTrack = { sent: 0, recent: {}, server: [], pending: null };
+// A call that got no proper answer is usually followed at once by the message the person is shown.
+// The two are one failure: the call waits a few seconds for that message and rides along with it as
+// its detail, and is only listed on its own when no message comes.
+function reportApiFailure(message, detail){
+  if (errTrack.pending) return;
+  var p = errTrack.pending = { message: message, detail: detail || '' };
+  p.timer = setTimeout(function(){ if (errTrack.pending === p){ errTrack.pending = null; reportError('api', p.message, { detail: p.detail }); } }, 4000);
+}
+function currentPageName(){
+  var key = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+  return /^(generate|followup|errors)$/.test(key) ? key : 'home';
+}
+function reportError(kind, message, extra){
+  try {
+    message = String(message || '').replace(/\s+/g, ' ').trim();
+    if (!message) return;
+    // A failure the server reported is on the list already, put there by the server with what went
+    // wrong underneath: the same words shown to the person a moment later are not a second error.
+    if (kind === 'message' && /Reference MR-[0-9A-F]{8}/.test(message)) return;
+    if (kind === 'message' && errTrack.server.some(function(s){ return Date.now() - s.at < 15000 && message.indexOf(s.text) !== -1; })) return;
+    // A failed sign-in is reported once, as a sign-in, not again as the line under the response report.
+    if (kind === 'message' && /^Sign-in failed: /.test(message)) return;
+    if (kind === 'message' && errTrack.pending){
+      var p = errTrack.pending; errTrack.pending = null; clearTimeout(p.timer);
+      extra = { where: extra && extra.where, detail: p.message + (p.detail ? ' (' + p.detail + ')' : '') };
+    }
+    var key = kind + '|' + message, now = Date.now();
+    if (errTrack.sent >= 30 || now - (errTrack.recent[key] || 0) < 60000) return;   // not the same thing over and over
+    errTrack.recent[key] = now; errTrack.sent++;
+    var body = JSON.stringify({
+      kind: kind, message: message.slice(0, 1000), page: currentPageName(),
+      where: String((extra && extra.where) || '').slice(0, 80), detail: String((extra && extra.detail) || '').slice(0, 3000)
+    });
+    (async function(){
+      var headers = { 'Content-Type': 'application/json', 'X-TSG-Report': '1' };
+      try { var token = msalApp && msalAccount ? await idToken() : ''; if (token) headers['X-TSG-Auth'] = token; } catch (e) { /* sent without a name */ }
+      try { await fetch('/api/errors', { method: 'POST', headers: headers, body: body, keepalive: true }); } catch (e) { /* nothing to do */ }
+    })();
+  } catch (e) { /* never in the way */ }
+}
+window.addEventListener('error', function(e){
+  if (!e || !e.message) return;   // a file that did not load has no message; what depends on it says so itself
+  reportError('script', e.message, { detail: (e.filename || '').replace(location.origin, '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0) + (e.error && e.error.stack ? '\n' + e.error.stack : '') });
+});
+window.addEventListener('unhandledrejection', function(e){
+  var r = e && e.reason;
+  reportError('script', (r && r.message) || String(r || 'A step did not finish.'), { detail: (r && r.stack) || '' });
+});
+// Error messages on the page: anything shown in the error style, wherever it is written from.
+(function(){
+  var last = new WeakMap();
+  function look(el){
+    if (!el || el.nodeType !== 1) return;
+    if (!el.classList.contains('error')){ last.delete(el); return; }
+    if (el.closest('#viewErrors')) return;                       // the Errors list is not an error
+    var text = el.textContent.replace(/\s+/g, ' ').trim();
+    if (!text){ last.delete(el); return; }
+    if (last.get(el) === text || !el.getClientRects().length) return;   // said already, or not on screen
+    last.set(el, text);
+    var holder = el.id ? el : el.closest('[id]');
+    reportError('message', text, { where: holder ? holder.id : '' });
+  }
+  new MutationObserver(function(list){
+    list.forEach(function(m){
+      var t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+      if (!t) return;
+      look(t.closest('.error') || t);
+      if (m.type === 'childList') m.addedNodes.forEach(function(n){
+        if (n.nodeType !== 1) return;
+        look(n);
+        n.querySelectorAll('.error').forEach(look);
+      });
+    });
+  }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+})();
+
 let contacts = [];        // raw rows from excel
 let docxTemplateText = ""; // raw text extracted from an uploaded docx
 let grouped = [];          // [{email, name, addresses:[{address, city}]}]
@@ -3318,6 +3430,7 @@ function setAccount(account, quiet){
   // The Outlook folder list of "Collect from my mailbox", if that card is waiting for it.
   if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   pdRefreshStatus();
+  checkErrorsAccess();
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
@@ -3325,10 +3438,13 @@ function setAccount(account, quiet){
 
 // What went wrong with the sign-in, under the page heading: the Sign in button is on every
 // page, so the reason is shown on every page too. An empty message takes the notice away.
-function signInNote(msg){
+function signInNote(msg, err){
   const el = document.getElementById('signInNote');
   el.textContent = msg || '';
   el.classList.toggle('visible', !!msg);
+  // Tracked with Microsoft's own words. A window the person closed themselves is not an error.
+  const raw = String((err && err.message) || '');
+  if (msg && !/user_cancelled/.test(raw)) reportError('signin', msg, { where: 'signInNote', detail: raw });
 }
 // The reason in plain words. Microsoft's library names its errors at the start of the message.
 function signInProblem(err){
@@ -3355,7 +3471,7 @@ document.getElementById('signInBtn').addEventListener('click', async function(){
     setStatus('respStatus', '', '');
   } catch (err) {
     setStatus('respStatus', 'Sign-in failed: ' + err.message, 'error');
-    signInNote(signInProblem(err));
+    signInNote(signInProblem(err), err);
   }
 });
 
@@ -3369,7 +3485,7 @@ async function ensureSignedIn(){
     setAccount(result.account);
     return !!msalAccount;
   } catch (err) {
-    signInNote(signInProblem(err));
+    signInNote(signInProblem(err), err);
     return false;
   }
 }
@@ -3401,8 +3517,111 @@ async function apiFetch(url, opts){
   try { await ensureEntra(); } catch (err) { /* the request below reports what is wrong */ }
   const token = await idToken();
   if (token) o.headers['X-TSG-Auth'] = token;
-  return fetch(url, o);
+  // A call that gets no answer, or an answer that is not the API's own, is tracked here. A failure the
+  // API reports in its own words is already on the list (the API put it there); those words are
+  // remembered for a moment so the message the person is shown is not listed a second time.
+  const what = (o.method || 'GET') + ' ' + String(url).split('?')[0].replace(/\/\d{13}-[a-z0-9]{6}/g, '/:id').replace(/\/[A-Za-z0-9_-]{16,}/g, '/:id');
+  const mine = /^\/api\/errors/.test(String(url));
+  let res;
+  try {
+    res = await fetch(url, o);
+  } catch (err) {
+    if (!mine && !(err && err.name === 'AbortError')) reportApiFailure('No answer from the server: ' + what, String((err && err.message) || err));
+    throw err;
+  }
+  if (res.status >= 500 && !mine){
+    const said = await res.clone().json().then(d => (d && typeof d.error === 'string' && d.error.replace(/\s+/g, ' ').trim()) || '', () => '');
+    if (said) errTrack.server = errTrack.server.slice(-9).concat({ text: said, at: Date.now() });
+    else reportApiFailure('The server answered ' + res.status + ' without saying why: ' + what);
+  }
+  return res;
 }
+
+// ================= The Errors list (for the people named in ADMIN_EMAILS) =================
+let errorsAdmin = false;
+// Asked once the person is signed in: the Errors link is shown only to those who may open the list.
+async function checkErrorsAccess(){
+  try {
+    const res = await apiFetch('/api/errors/access');
+    const data = await res.json();
+    errorsAdmin = !!(res.ok && data.ok && data.admin);
+  } catch (err) { errorsAdmin = false; }
+  document.querySelectorAll('[data-admin]').forEach(el => { el.style.display = errorsAdmin ? '' : 'none'; });
+  if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
+}
+const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Project Follow-up', errors: 'Errors' };
+async function loadErrors(){
+  const list = document.getElementById('errorsList');
+  const mailNote = document.getElementById('errorsMail');
+  const note = (msg, cls) => { const el = document.getElementById('errorsStatus'); el.textContent = msg; el.className = 'status' + (cls ? ' ' + cls : ''); };
+  document.getElementById('errorsClearAllBtn').style.display = 'none';
+  mailNote.style.display = 'none';
+  if (!(await ensureEntra().catch(() => false)) || !msalAccount){ list.innerHTML = ''; note('Sign in (top of the page) to see the Errors list.', ''); return; }
+  note('Loading…', '');
+  let data;
+  try {
+    const res = await apiFetch('/api/errors');
+    data = await res.json();
+    if (!res.ok || !data.ok){ list.innerHTML = ''; note(data.error || 'The list could not be read.', res.status === 403 ? '' : 'warn'); return; }
+  } catch (err) { list.innerHTML = ''; note('The list could not be read. Check your connection and click Refresh.', 'warn'); return; }
+  mailNote.style.display = '';
+  mailNote.textContent = data.mail.configured && data.mail.to
+    ? 'Email notices are on: a new error is emailed as it happens, and a repeat of the same error at most once an hour.'
+    : 'Email notices are off: ' + (data.mail.to ? 'the four GRAPH_ mail settings are not in the site’s settings yet' : 'ADMIN_EMAILS is not set') + ' (see README). Errors are tracked here all the same.';
+  note(data.errors.length ? '' : 'No errors on the list.', '');
+  document.getElementById('errorsClearAllBtn').style.display = data.errors.length ? '' : 'none';
+  list.innerHTML = data.errors.map(g => {
+    const people = g.people.map(p => p === 'not signed in' ? 'someone not signed in' : p);
+    return '<div class="err-row" data-id="' + escapeHtml(g.id) + '">' +
+      '<div class="err-head"><div class="err-main">' +
+        '<span class="err-kind">' + escapeHtml(g.kindLabel) + '</span>' +
+        '<div class="err-msg">' + escapeHtml(g.message) + '</div>' +
+        '<div class="err-meta"><span class="err-count">' + g.count + (g.count === 1 ? ' time' : ' times') + '</span>' +
+          ' · last ' + escapeHtml(errWhen(g.lastAt)) + (g.count > 1 ? ' · first ' + escapeHtml(errWhen(g.firstAt)) : '') +
+          (g.lastPage ? ' · ' + escapeHtml(ERR_PAGES[g.lastPage] || g.lastPage) : '') +
+          (g.lastRef ? ' · reference ' + escapeHtml(g.lastRef) : '') + '</div>' +
+        '<div class="err-meta">' + escapeHtml(people.join(', ')) + '</div>' +
+        (g.mailError ? '<div class="err-meta">The email about this one was not sent: ' + escapeHtml(g.mailError) + '</div>' : '') +
+      '</div><div class="err-actions">' +
+        '<button type="button" class="link-btn" data-act="details">Details</button>' +
+        '<button type="button" class="link-btn" data-act="clear">Clear</button>' +
+      '</div></div><div class="err-events" style="display:none;"></div></div>';
+  }).join('');
+}
+document.getElementById('errorsRefreshBtn').addEventListener('click', loadErrors);
+document.getElementById('errorsClearAllBtn').addEventListener('click', async function(){
+  if (!confirm('Clear every error on the list?')) return;
+  try { await apiFetch('/api/errors', { method: 'DELETE' }); } catch (err) { /* the reload says what is there */ }
+  loadErrors();
+});
+document.getElementById('errorsList').addEventListener('click', async function(e){
+  const btn = e.target.closest('button[data-act]');
+  const row = btn && btn.closest('.err-row');
+  if (!row) return;
+  const id = row.dataset.id;
+  if (btn.dataset.act === 'clear'){
+    btn.disabled = true;
+    try { await apiFetch('/api/errors/' + id, { method: 'DELETE' }); } catch (err) { /* the reload says what is there */ }
+    loadErrors();
+    return;
+  }
+  const box = row.querySelector('.err-events');
+  if (box.style.display !== 'none'){ box.style.display = 'none'; btn.textContent = 'Details'; return; }
+  box.style.display = ''; btn.textContent = 'Hide details';
+  box.textContent = 'Loading…';
+  try {
+    const res = await apiFetch('/api/errors/' + id);
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'not read');
+    box.innerHTML = data.events.map(ev =>
+      '<div class="err-event"><b>' + escapeHtml(errWhen(ev.at)) + '</b> · ' + escapeHtml(ev.who || 'not signed in') +
+      (ev.page ? ' · ' + escapeHtml(ERR_PAGES[ev.page] || ev.page) : '') + (ev.where ? ' <span class="soft">(' + escapeHtml(ev.where) + ')</span>' : '') +
+      (ev.ref ? ' · reference ' + escapeHtml(ev.ref) : '') +
+      (ev.ua ? '<div class="soft">' + escapeHtml(ev.ua) + '</div>' : '') +
+      (ev.detail ? '<pre>' + escapeHtml(ev.detail) + '</pre>' : '') + '</div>').join('') || 'Nothing kept for this one.';
+  } catch (err) { box.textContent = 'The details could not be read.'; }
+});
 
 function currentUser(){
   return msalAccount && msalAccount.username ? msalAccount.username.toLowerCase() : '';
@@ -5054,6 +5273,12 @@ const PAGES = {
     title: 'Project Follow-up',
     sub: 'Open a saved project, pull the replies from your mailbox, and push the details to Monday.com.',
     doc: 'Project Follow-up — TSG Outreach'
+  },
+  errors: {
+    view: 'viewErrors',
+    title: 'Errors',
+    sub: 'The errors people ran into while using Outreach, the latest first.',
+    doc: 'Errors — TSG Outreach'
   }
 };
 
@@ -5077,6 +5302,7 @@ function showPage(){
   document.body.classList.toggle('home', name === 'home');
   // Saved projects load themselves the first time the follow-up page is opened.
   if (name === 'followup' && !projectsLoaded) loadProjects();
+  if (name === 'errors') loadErrors();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', showPage);
