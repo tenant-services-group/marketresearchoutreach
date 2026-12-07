@@ -44,6 +44,8 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 
 Every API route except `/api/config` needs a signed-in TSG Microsoft account. The page signs in with MSAL (the same app registration as the response report) and sends the Microsoft **ID token** in an `X-TSG-Auth` header — Static Web Apps keeps `Authorization` for itself. The API (`api/src/shared/auth.js`) verifies the token's signature against the tenant's published keys and checks audience (`ENTRA_CLIENT_ID`), tenant (`ENTRA_TENANT_ID`), issuer and expiry; anything else gets `401` with `code: "signin"`. Optional `ALLOWED_EMAIL_DOMAINS` (comma-separated) narrows it further.
 
+The sign-in library (MSAL Browser 2.35.0) is the site's own file, `src/assets/vendor/msal-browser.min.js`, not a download from Microsoft's library address, which Microsoft has retired for new versions and which some networks do not reach. When the **Sign in** button cannot sign the person in, the reason is shown under the page heading on whichever page they are on: the browser blocked the Microsoft pop-up window, the window was closed, the library did not load, or the site could not be reached.
+
 For users: the sign-in window opens the first time something needs it (Generate with a project name, Read with AI, Sync to Monday.com, Project Follow-up) and is remembered on that computer afterwards. Drafts still generate without it; only the save is skipped, with a notice. A project's owner is the signed-in person, set on the server.
 
 ## Reading any report with AI

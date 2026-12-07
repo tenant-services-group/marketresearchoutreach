@@ -31,6 +31,7 @@ window.msal = { PublicClientApplication: function(cfg){
   this.getAllAccounts = function(){ var e = store.getItem('mock_msal'); return e ? [{ username: e }] : []; };
   this.loginPopup = async function(){
     window.__msal.logins++;
+    if (window.__mockLoginError) throw new Error(window.__mockLoginError);
     var e = window.__mockLogin;
     if (!e) throw new Error('user_cancelled: the sign-in window was closed');
     store.setItem('mock_msal', e);
@@ -52,30 +53,37 @@ const headHtml = execFileSync('git', ['show', 'HEAD:src/index.html'], { cwd: ROO
 let browser;
 /** A fresh browser profile on one of the servers. opts: login (who the sign-in window returns),
     signedIn (already signed in from an earlier visit), exp (seconds the first token lives),
-    noApi (the API cannot be reached), head (serve the page as it is on the main branch). */
+    noApi (the API cannot be reached), head (serve the page as it is on the main branch),
+    loginError (what the sign-in window fails with), realMsal (the sign-in library as the site
+    serves it, not the stand-in), noMsal / noPdf (that library does not download). */
 async function open(port, opts = {}) {
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
   const errors = [];
   await context.addInitScript(o => {
     window.__mockLogin = o.login || '';
+    window.__mockLoginError = o.loginError || '';
     window.__mockExp = o.exp || 0;
     if (o.signedIn && !localStorage.getItem('mock_msal')) localStorage.setItem('mock_msal', o.signedIn);
-  }, { login: opts.login, exp: opts.exp, signedIn: opts.signedIn });
+  }, { login: opts.login, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn });
   const file = (p, type) => route => route.fulfill({ status: 200, contentType: type || 'text/javascript', body: fs.readFileSync(p) });
   await context.route('**/xlsx.full.min.js', file(path.join(NM, 'xlsx/dist/xlsx.full.min.js')));
   await context.route('**/mammoth.browser.min.js', file(path.join(NM, 'mammoth/mammoth.browser.min.js')));
   await context.route('**/pdf.min.js', file(path.join(NM, 'pdfjs-dist/build/pdf.min.js')));
   await context.route('**/pdf.worker.min.js', file(path.join(NM, 'pdfjs-dist/build/pdf.worker.min.js')));
-  await context.route('**/msal-browser.min.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: MSAL_STUB }));
+  if (opts.noMsal) await context.route('**/msal-browser.min.js', route => route.abort());
+  else if (!opts.realMsal) await context.route('**/msal-browser.min.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: MSAL_STUB }));
+  if (opts.noPdf) await context.route('**/pdf.min.js', route => route.abort());
   await context.route(/fonts\.(googleapis|gstatic)\.com|raw\.githubusercontent\.com/, route => route.abort());
   if (opts.noApi) await context.route('**/api/**', route => route.abort());
   if (opts.head) await context.route(u => u.pathname === '/' || u.pathname === '/index.html', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: headHtml }));
   const page = await context.newPage();
+  const requests = [];
+  page.on('request', r => requests.push(r.url()));
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
   await page.goto(base(port) + '/' + (opts.hash || '#/generate'));
   await page.waitForFunction(() => document.querySelector('.view.active'));
-  return { page, context, errors, close: () => context.close() };
+  return { page, context, errors, requests, close: () => context.close() };
 }
 
 const text = (page, sel) => page.locator(sel).innerText();
@@ -267,6 +275,87 @@ async function signInAndSave() {
   page = s.page;
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   ok(await page.evaluate(() => window.__msal.forced) >= 1, 'a token about to expire is refreshed before use');
+  await s.close();
+}
+
+// The Sign in button at the top of every page: when it cannot sign the person in, it says why,
+// on the page the person is on. (The reason used to be written only on Project Follow-up.)
+async function signInButton() {
+  console.log('Sign in button');
+  await reset(4380);
+  const note = async page => ({ shown: await page.locator('#signInNote').isVisible(), text: await text(page, '#signInNote') });
+
+  // The sign-in library is the site's own file, and it is the real one.
+  let s = await open(4380, { realMsal: true });
+  let page = s.page;
+  eq(await page.$$eval('script[src]', a => a.map(x => x.getAttribute('src')).filter(u => /msal/.test(u))), ['/assets/vendor/msal-browser.min.js'], 'the sign-in library is loaded from the site itself');
+  await page.waitForFunction(() => !!msalApp);
+  ok(await page.evaluate(() => typeof msal.PublicClientApplication === 'function' && typeof msalApp.loginPopup === 'function'), 'the site\'s copy of the sign-in library is the real one and starts');
+  eq(s.requests.filter(u => /msauth\.net/.test(u)), [], 'nothing is fetched from the old library address');
+  ok(!/msauth\.net/.test(fs.readFileSync(path.join(ROOT, 'src/staticwebapp.config.json'), 'utf8')), 'the old library address is no longer allowed by the page\'s security header');
+  eq(s.errors, [], 'real library: no script errors');
+  await s.close();
+
+  // The browser blocks the Microsoft window: said under the heading of the page the person is on.
+  s = await open(4380, { loginError: 'popup_window_error: Error opening popup window. This can happen if you are using IE or if popups are blocked in the browser.' });
+  page = s.page;
+  eq(await note(page), { shown: false, text: '' }, 'no sign-in notice before anything has gone wrong');
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  let n = await note(page);
+  ok(n.shown && /blocked the Microsoft sign-in window/.test(n.text) && /Allow pop-ups for this site/.test(n.text), 'a blocked pop-up is explained on the Generate page', n);
+  eq(await text(page, '#signInBtn'), 'Sign in', 'the button still offers the sign-in');
+  // Pop-ups allowed: the next click signs in and the notice goes.
+  await page.evaluate(() => { window.__mockLoginError = ''; window.__mockLogin = 'ana@tsgtest.com'; });
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInBtn').textContent === 'ana');
+  eq(await note(page), { shown: false, text: '' }, 'signing in takes the notice away');
+  eq(s.errors, [], 'blocked pop-up: no script errors');
+  await s.close();
+
+  // The window is closed without signing in.
+  s = await open(4380, {});
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  n = await note(page);
+  ok(n.shown && /closed before sign-in finished/.test(n.text), 'a closed sign-in window is explained', n);
+  await s.close();
+
+  // The sign-in library does not download.
+  s = await open(4380, { noMsal: true, login: 'ana@tsgtest.com' });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  n = await note(page);
+  ok(n.shown && /Microsoft sign-in could not load/.test(n.text) && /Reload the page/.test(n.text), 'a sign-in library that did not load is explained', n);
+  eq(s.errors, [], 'missing sign-in library: no script errors');
+  await s.close();
+
+  // The site cannot be reached.
+  s = await open(4380, { noApi: true, login: 'ana@tsgtest.com' });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  n = await note(page);
+  ok(n.shown && /could not be reached/.test(n.text), 'a site that cannot be reached is explained', n);
+  await s.close();
+
+  // The PDF reader does not download: the rest of the page, the sign-in included, still works.
+  s = await open(4380, { noPdf: true, login: 'ana@tsgtest.com' });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInBtn').textContent === 'ana');
+  ok(true, 'the sign-in works when the PDF reader did not download');
+  eq(s.errors, [], 'missing PDF reader: no script errors');
+  await s.close();
+
+  // On Project Follow-up the reason is given in both places.
+  s = await open(4380, { hash: '#/followup', loginError: 'popup_window_error: blocked' });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  ok(/Sign-in failed: popup_window_error/.test(await text(page, '#respStatus')), 'Project Follow-up still shows the reason beside the response report');
   await s.close();
 }
 
@@ -1108,6 +1197,7 @@ async function pipedrive() {
   try {
     await currentProcessUnchanged();
     await signInAndSave();
+    await signInButton();
     await aiDocument();
     await aiSheet();
     await readerNotSetUp();
