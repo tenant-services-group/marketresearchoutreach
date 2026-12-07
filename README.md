@@ -1,6 +1,6 @@
 # TSG Outreach
 
-Tool covering the full Market Research outreach process: get a contact list from a property report (the standard PDF layout, or any other report read with AI), review and finalize the list, generate one Outlook draft per contact — then come back later to work the replies. What is read about each property is kept as a team record for the stages that follow.
+Tool covering the full Market Research outreach process: get a contact list from a property report (the standard PDF layout, or any other report read with AI) or from a person's own Pipedrive account, review and finalize the list, generate one Outlook draft per contact — then come back later to work the replies. What is read about each property is kept as a team record for the stages that follow.
 
 ## Pages
 
@@ -16,13 +16,15 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 
 ## Workflow (Generate Emails)
 
-1. **Get your contact list** — three sources:
+1. **Get your contact list** — four sources:
    - **Extract from a PDF report** (default) — upload a CoStar-style property PDF and the expected property count. The parser pulls Property Address, Property Name, Leasing Company, First Name, Last Name, Contact Email, City, State, and Zip — one contact per property, taken **only from the Primary Leasing Company section**. If that section is blank or absent, the contact fields stay blank and the review table flags them for manual entry (no fallback to Property Manager or True Owner).
    - **Read any report with AI** — for a report in any other layout: a PDF, a scan or photo, an Excel workbook or a CSV. The same nine columns land in the same review table; everything else the report says about a property (size, rate, building facts, other contacts) is kept with the row, not shown, and saved with the project. See *Reading any report with AI* below. When the PDF extractor finds nothing, or its count is off, it offers to hand the same file to this reader.
    - **Upload an Excel file (.xlsx)** — for lists you already have. Needs email, first name, and property address columns (city optional); column names are matched loosely.
+   - **Connect to Pipedrive** — the people the signed-in person owns in their own Pipedrive account (first name, last name, company, email). A list of people, not properties, so steps 2 to 5 drop what is about addresses. See *Connect to Pipedrive* below.
 2. **Review & finalize contacts** (PDF and AI paths) — editable table of everything extracted. "Add a property" appends a blank row. Missing first names and emails are highlighted; type corrections directly into any cell. "Finalize & load contacts" feeds the list straight into the generator — no file download or re-upload. Rows without an email are left out (with a count). "Download Excel file" exports the table *as edited*; "Start over" clears everything.
 3. **Choose an email template** — generic industry templates (Office, Office-Medical, Retail, Retail-Medical, Retail-Restaurant, Industrial) with fill-in fields, an uploaded .docx, or pasted text. `NAME` and `ADDRESS` placeholders are replaced per contact (legacy `ADDRESS(ES)` also accepted).
 4. **Choose a subject line** — the contact's property addresses, the same addresses behind a label you type (e.g. `Dallas - 123 Elm St. | 456 Lake Rd.` — a prefix, not a filter), or one custom subject used on every draft.
+   For a Pipedrive list: step 2 shows four columns (first name, last name, company, email) and no Monday sync; step 3 offers the uploaded .docx and the pasted text, with `NAME` and `COMPANY` replaced per contact; step 4 takes one subject line for every draft.
 5. **Generate** — one draft per unique email address. "Open draft" launches the default mail client (Outlook) via `mailto:`; "Copy body" is the fallback for clients that truncate long `mailto:` bodies.
 
 A finalized list is saved in the browser's local storage, so refreshing or returning to the page restores it automatically (with the finalize timestamp shown). Generated drafts survive a reload the same way: the drafts, their green "✓ Sent" badges, and the current project are restored, so a half-finished send session resumes where it left off — and a regenerate after a reload updates the same saved project instead of creating a duplicate. "Start over" (or "Reset all") clears both.
@@ -32,6 +34,7 @@ A finalized list is saved in the browser's local storage, so refreshing or retur
 - **Extract from a PDF report**, the Excel option, templates and draft generation run in the browser; those files are not uploaded.
 - **Read any report with AI** sends the chosen file to this tool's API, which passes it to TSG's own Azure services (Document Intelligence to read the pages, Azure OpenAI to pick out the fields). The file is read and not stored.
 - **Generating with a project name** saves the send (contact emails, subject lines) and one record per property to TSG's Azure Table Storage. These records are the team's: any signed-in TSG user can read and correct them.
+- **Connect to Pipedrive** reads the signed-in person's own contacts through their own approval; nobody reads Pipedrive through someone else's. The contacts go to that person's browser and are not stored by the API. What is stored is the connection itself (Pipedrive's tokens), encrypted, per person, until they click Disconnect.
 - Mailbox access stays with the signed-in person: replies are read in their browser with their own Microsoft sign-in.
 - **Files kept with a property** (a broker's flyer from a reply, or a file attached by hand) are stored in a private container of TSG's own storage account. They are handed out only through this tool's API, to signed-in TSG users, and always as a download.
 - **Collect from my mailbox** searches the signed-in person's mailbox in their browser. Saving keeps the sender's address and name and the subject of each ticked email with the project; the emails themselves are not stored.
@@ -51,6 +54,21 @@ The reader is the Market Survey tool's, copied file for file so both tools read 
 - **Spreadsheets** (.xlsx, .xlsm, .csv): `POST /api/extract/sheet`. The header row is found wherever it sits; columns are matched by rule, then refined by the model when it is set up; rows are copied as written (no value is generated). A CoStar export is recognised and read by the Market Survey tool's fixed CoStar rules. Columns that match no field are kept under their own titles.
 - **Limits**: 20 MB per file, 150 pages per file, 600 pages per person per day (`MAX_UPLOAD_MB`, `MAX_PAGES_PER_FILE`, `DAILY_PAGE_LIMIT_PER_USER`), 500 properties per project.
 - Without the reader settings (below), the option says it is not set up for documents; spreadsheets with ordinary column titles are still read by rule, and everything else works as before.
+
+## Connect to Pipedrive
+
+For emailing a person's own Pipedrive contacts instead of the brokers on a property report. The option is the fourth in step 1.
+
+- **Connecting** is Pipedrive's standard approval (OAuth 2.0), once per person. "Connect to Pipedrive" opens Pipedrive's window; after the approval Pipedrive returns to `/pipedrive-callback.html`, which hands the one-time code to the page that opened it, and `POST /api/pipedrive/connect` exchanges it (with the app's secret) for tokens. The page only accepts the answer to the window it opened itself. On later visits the option shows the connected account straight away.
+- **Load my contacts** reads every person the connected account **owns**, 500 at a time (`GET /api/pipedrive/people?cursor=`), with each person's primary email and organization name. Left out, with counts shown: people without an email address, people whose marketing status in Pipedrive is *unsubscribed*, and a repeated email address. Up to 5,000 contacts in one list.
+- **What follows** is the same five steps for a list of people: no property columns, no property templates, no Monday sync, `NAME` and `COMPANY` in the template, one subject line. Generating with a project name saves the send as usual (contact emails and subject), so Project Follow-up finds the replies; **no property records are made**.
+- **Disconnect** deletes the stored tokens and asks Pipedrive to cancel them. If the approval is withdrawn in Pipedrive instead, the next load says to connect again.
+- **What is stored**: one row per person in the `OutreachPipedrive` table: the tokens, encrypted with a key made from the app's secret, and the name of the Pipedrive account. Tokens never reach the browser. Nothing is written to Pipedrive; the app only reads.
+- Without the two settings below, the option says Pipedrive is not set up and nothing else changes.
+
+API routes (all need sign-in): `GET /api/pipedrive/status`, `POST /api/pipedrive/connect` (`{ code, redirectUri }`), `GET /api/pipedrive/people`, `POST /api/pipedrive/disconnect`. `/api/config` carries `features.pipedrive` and the app's public client id.
+
+**Not yet tried against the real Pipedrive.** The checks run against a stand-in written from Pipedrive's published API (OAuth at `oauth.pipedrive.com`, `GET /api/v1/users/me`, `GET /api/v2/persons?owner_id=`, `GET /api/v2/organizations?ids=`). After the first deploy with the settings in place, connect one account and load its contacts once to confirm.
 
 ## Property records
 
@@ -159,6 +177,7 @@ The page works without the API — if it isn't reachable or the person isn't sig
 src/
   index.html
   tutorial.html
+  pipedrive-callback.html        where Pipedrive returns after the approval; hands the answer to the page
   staticwebapp.config.json
 api/
   host.json
@@ -171,6 +190,8 @@ api/
   src/shared/files.js            Blob Storage for those files; which kinds are kept
   src/shared/replymap.js         what the reply reader is asked for, and how its answer is checked
   src/functions/monday.js
+  src/functions/pipedrive.js     Connect to Pipedrive: status, connect, people, disconnect
+  src/shared/pipedrive.js        the approval exchange, the stored tokens, reading the people a person owns
   src/functions/respond.js       response report, /api/config
   src/shared/auth.js             sign-in check (ID token)
   src/shared/records.js          property records: shape, merge on re-send, corrections
@@ -190,7 +211,7 @@ README.md
 bash tests/run.sh
 ```
 
-Starts two local copies of the tool (one with the reader set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
+Starts two local copies of the tool (one with the reader and Pipedrive set up, one without) and runs the API checks (`tests/api-test.js`) and the browser checks (`tests/e2e-test.js`, Playwright). Nothing outside the machine is called: Microsoft sign-in, Document Intelligence, Azure OpenAI, Pipedrive and Table Storage are stood in for by `tests/dev-server.js`. The browser checks include running the standard PDF layout and the Excel option on the page as it is on `main` and on the working copy, and comparing the results value for value. Because the outside services are stand-ins, a change to the reader should also be tried once against the real services after deploy.
 
 ## Deploy to Azure Static Web Apps
 
@@ -206,12 +227,19 @@ Starts two local copies of the tool (one with the reader set up, one without) an
 3. **Monday token** (for sync): Monday.com → click your avatar → Developers → My access tokens → copy. Add as `MONDAY_API_TOKEN` in the same Environment variables screen → Apply.
 4. **Sign-in**: `ENTRA_CLIENT_ID` and `ENTRA_TENANT_ID` (already there for the response report). The API now needs them for every route.
 5. **AI reader** — the same five values the Market Survey tool uses, added in the same Environment variables screen: `DOCINTEL_ENDPOINT`, `DOCINTEL_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_KEY`, `AZURE_OPENAI_DEPLOYMENT`. Until they are set, "Read any report with AI" says it is not set up for documents and nothing else changes.
-6. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
+6. **Pipedrive** (for "Connect to Pipedrive"). Done once, by someone with access to Pipedrive's Developer Hub:
+   1. Pipedrive → Tools and apps → Developer Hub → Create an app → **private app**.
+   2. Callback URL: `https://<this site's address>/pipedrive-callback.html` (exactly; Pipedrive takes one).
+   3. Access scopes: **Contacts: read only**. Nothing else.
+   4. Save, then copy the **Client ID** and **Client secret** into the Static Web App's Environment variables as `PIPEDRIVE_CLIENT_ID` and `PIPEDRIVE_CLIENT_SECRET` → Apply. The secret goes nowhere else: not in the repository, not in a pull request.
+   Each broker then clicks Connect to Pipedrive once. Changing the secret later disconnects everyone (they connect again). Until both values are set, the option says Pipedrive is not set up.
+7. Optional: `DEBUG_RESPONSE` = `true` while testing (adds error detail to API responses); set back to `false` for users.
 
-The `OutreachProjects`, `OutreachProperties` and `OutreachUsage` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
+The `OutreachProjects`, `OutreachProperties`, `OutreachUsage` and `OutreachPipedrive` tables auto-create on first use, and so does the `outreach-files` blob container for kept files. Files use the same `STORAGE_CONNECTION_STRING`; it has to be the account's key connection string (as in step 2), since a connection string limited to tables cannot store files. Round-trip test: generate with a project name → "Project saved" → open one draft → Project Follow-up lists it with opened = 1. Monday test: extract a small PDF → Sync to Monday.com → new board → link appears → board shows the properties.
 
 ## External resources (reflected in the CSP)
 
 - `cdnjs.cloudflare.com` — SheetJS (xlsx), mammoth (docx text extraction), pdf.js (PDF parsing + worker)
 - `raw.githubusercontent.com` — logo in the header
 - `api.monday.com` — called server-side only (no CSP change needed)
+- `oauth.pipedrive.com` and the account's `*.pipedrive.com` address — the approval opens in its own window and everything else is called server-side (no CSP change needed)
