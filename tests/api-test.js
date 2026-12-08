@@ -927,6 +927,35 @@ async function readDocument(file, name, token) {
     await fetch(BASE + '/mock/reset');
   }
 
+  // The Market Survey tool reads these records straight from storage (README, "Hand-off to the Market Survey tool").
+  // These checks hold the stored layout still: a name changed here breaks the pull there.
+  console.log('the layout the Market Survey tool reads');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Hand-off', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' },
+        data: { sf: '6,167 SF', rate: '$38.00 + NNN', notes: 'Corner suite.' }, source: { kind: 'layout' } },
+      { row: { address: '1 Main St' }, source: { kind: 'layout' } }] });
+    const recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { status: 'affirmative' });
+    const kept = (await api('POST', `/api/projects/${pr}/properties/${recs[0].pid}/files`, fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf')), { headers: { 'x-file-name': 'flyer.pdf' } })).data.file;
+    const stored = await (await fetch(BASE + '/mock/tables')).json();
+    const proj = (stored.OutreachProjects || []).find(e => e.rowKey === pr) || {};
+    eq([proj.partitionKey, /^[0-9]{13}-[a-z0-9]{1,12}$/.test(pr), proj.name, proj.owner, /^\d{4}-\d\d-\d\dT/.test(proj.createdAt || ''), proj.propertyCount], ['project', true, 'Hand-off', 'dev.user@tsgnational.com', true, 2],
+      'a project is one row of OutreachProjects: partition "project", its id, name, owner, createdAt, propertyCount');
+    const rows = (stored.OutreachProperties || []).filter(e => e.partitionKey === pr).sort((a, b) => a.order - b.order);
+    const e = rows[0] || {};
+    eq([rows.length, e.rowKey, /^[A-Za-z0-9_-]{6,40}$/.test(e.rowKey || ''), rows.map(x => x.order)], [2, recs[0].pid, true, [1, 2]], 'a property is one row of OutreachProperties: the project id, its own id, and its place in the list');
+    eq(JSON.parse(e.rowJson), { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' },
+      'rowJson holds the nine columns under these names');
+    eq(JSON.parse(e.dataJson), { sf: '6,167 SF', rate: '$38.00 + NNN', notes: 'Corner suite.' }, 'dataJson holds the rest under the survey tool\'s field keys');
+    eq([e.status, rows[1].status], ['affirmative', ''], 'status is a plain word, or empty');
+    const files = JSON.parse(e.filesJson);
+    eq([files.length, files[0].id, files[0].name, files[0].type, files[0].size > 0], [1, kept.id, 'flyer.pdf', 'application/pdf', true], 'filesJson lists each file with its id, name, type and size');
+    eq((await (await fetch(BASE + '/mock/blobs')).json()).map(b => b.name), [`${pr}/${e.rowKey}/${kept.id}`], 'a file\'s bytes are at {projectId}/{propertyId}/{fileId}');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
