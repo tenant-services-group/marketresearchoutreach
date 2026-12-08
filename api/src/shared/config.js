@@ -86,5 +86,31 @@ module.exports = {
     timeoutMs: int(process.env.PIPEDRIVE_TIMEOUT_MS, 20000),
   },
 
+  // ── Error tracking ───────────────────────────────────────────────────────
+  // Every error message a person runs into is kept (shared/errorlog.js). The people named in
+  // ADMIN_EMAILS (sign-in emails, comma-separated) can open the Errors list and are the ones emailed.
+  errors: {
+    admins: csv(process.env.ADMIN_EMAILS),
+    reportsPerHour: int(process.env.ERROR_REPORTS_PER_HOUR, 40),       // from one person (or one address, signed out)
+    mailsPerHour: int(process.env.ERROR_MAILS_PER_HOUR, 20),           // however many different errors there are
+    mailAgainMinutes: int(process.env.ERROR_MAIL_AGAIN_MINUTES, 60),   // a repeat of the same error is emailed again after this long
+  },
+
+  // ── Email notices: Microsoft Graph, as an application (optional) ─────────
+  // The same four settings the Market Research tool uses, so the same values can be pasted into both:
+  // an app registration with the Application permission Mail.Send, and the mailbox it sends from.
+  // With any of the four missing no email is sent; errors are tracked all the same.
+  mail: {
+    tenantId: (process.env.GRAPH_TENANT_ID || '').trim(),
+    clientId: (process.env.GRAPH_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.GRAPH_CLIENT_SECRET || '').trim(),
+    sender: (process.env.GRAPH_SENDER_UPN || '').trim(),
+    // The next two are only ever changed by the local checks.
+    login: (process.env.GRAPH_LOGIN_ENDPOINT || 'https://login.microsoftonline.com').replace(/\/+$/, ''),
+    graph: (process.env.GRAPH_ENDPOINT || 'https://graph.microsoft.com/v1.0').replace(/\/+$/, ''),
+    // The site's own address for the link in a notice, when the request does not say (https://…, no slash at the end).
+    siteUrl: (process.env.SITE_URL || '').trim().replace(/\/+$/, ''),
+  },
+
   debug: process.env.DEBUG_RESPONSE === 'true',
 };

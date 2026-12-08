@@ -16,7 +16,7 @@
 const { app } = require('@azure/functions');
 const { monday, createBoard, ensureColumns, createItem } = require('../shared/monday-client');
 const { requireUser } = require('../shared/auth');
-const { HttpError } = require('../shared/http');
+const { HttpError, track } = require('../shared/http');
 
 const MAX_ROWS = 500;
 
@@ -47,11 +47,13 @@ app.http('monday', {
       if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('monday API error:', err.message);
       const status = err.statusCode === 503 ? 503 : (err.statusCode === 404 ? 404 : 500);
+      const shown = status === 503
+          ? 'Monday.com is not connected yet. Add MONDAY_API_TOKEN in the Static Web App settings.'
+          : 'Monday.com request failed: ' + String(err.message).slice(0, 300);
+      if (status >= 500) await track(request, status, '', err, shown);   // on the Errors list, with what went wrong underneath
       return json(status, {
         ok: false,
-        error: status === 503
-          ? 'Monday.com is not connected yet. Add MONDAY_API_TOKEN in the Static Web App settings.'
-          : 'Monday.com request failed: ' + String(err.message).slice(0, 300),
+        error: shown,
         debug: debugInfo(err),
       });
     }

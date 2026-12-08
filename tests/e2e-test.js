@@ -324,6 +324,15 @@ async function signInButton() {
   ok(n.shown && /closed before sign-in finished/.test(n.text), 'a closed sign-in window is explained', n);
   await s.close();
 
+  // The address is registered under the wrong kind in the Microsoft app registration.
+  s = await open(4380, { loginError: "invalid_request: 9002326 - AADSTS9002326: Cross-origin token redemption is permitted only for the 'Single-Page Application' client-type. Request origin: 'https://outreach.example'." });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  n = await note(page);
+  ok(n.shown && /isn’t set up for this address \(http:\/\/(localhost|127\.0\.0\.1):4380\)/.test(n.text) && /Single-page application redirect URI/.test(n.text) && /AADSTS9002326/.test(n.text), 'an address registered as the wrong kind is explained, with the address and the code', n);
+  await s.close();
+
   // The sign-in library does not download.
   s = await open(4380, { noMsal: true, login: 'ana@tsgtest.com' });
   page = s.page;
@@ -359,6 +368,145 @@ async function signInButton() {
   await page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
   ok(/Sign-in failed: popup_window_error/.test(await text(page, '#respStatus')), 'Project Follow-up still shows the reason beside the response report');
   await s.close();
+}
+
+// Error tracking: what a person runs into is kept and emailed, and the person named in
+// ADMIN_EMAILS reads it on the Errors page.
+async function errorTracking() {
+  console.log('Error tracking and the Errors list');
+  await reset(4380);
+  const kept = async () => ((await tables(4380)).OutreachErrors || []).filter(e => e.partitionKey === 'group');
+  const waitKept = async (test, what) => {
+    for (let i = 0; i < 60; i++) { const g = await kept(); const hit = g.find(test); if (hit) return hit; await new Promise(r => setTimeout(r, 50)); }
+    ok(false, what + ' (never arrived)', await kept());
+    return {};
+  };
+  const mails = async () => (await (await fetch(base(4380) + '/mock/log')).json()).filter(e => e.svc === 'mail');
+  const settle = () => new Promise(r => setTimeout(r, 400));
+
+  // A failed sign-in, before anyone is signed in.
+  let s = await open(4380, { loginError: "invalid_request: 9002326 - AADSTS9002326: Cross-origin token redemption is permitted only for the 'Single-Page Application' client-type. Trace ID: fd3971b3-f33e-47a6-9dbf-8d079f898a00" });
+  let page = s.page;
+  await page.click('#signInBtn');
+  let g = await waitKept(e => e.kind === 'signin', 'a failed sign-in is tracked');
+  eq([g.count, g.lastWho, g.lastPage, g.lastWhere, /isn’t set up for this address/.test(g.message)], [1, '', 'generate', 'signInNote', true], 'a failed sign-in is tracked, with the page, for someone not signed in');
+  let ev = ((await tables(4380)).OutreachErrors || []).find(e => e.partitionKey === 'e-' + g.rowKey);
+  ok(/AADSTS9002326: Cross-origin token redemption/.test(ev.detail) && /Mozilla|Chrome/.test(ev.ua), 'with Microsoft\'s own words and the browser', ev);
+  let m = await mails();
+  ok(m.length === 1 && /^Outreach error: Sign-in isn’t set up/.test(m[0].subject) && m[0].to.join() === 'boss@tsgtest.com', 'and emailed as it happens', m.map(x => x.subject));
+  // the same click again: counted, not emailed again
+  await page.evaluate(() => { errTrack.recent = {}; });
+  await page.click('#signInBtn');
+  await waitKept(e => e.kind === 'signin' && e.count === 2, 'the same failure again is counted');
+  eq((await mails()).length, 1, 'the same failure again is not emailed again');
+  await s.close();
+
+  // A window the person closed themselves is not an error.
+  s = await open(4380, {});
+  await s.page.click('#signInBtn');
+  await s.page.waitForFunction(() => document.getElementById('signInNote').textContent !== '');
+  await settle();
+  eq((await kept()).length, 1, 'closing the sign-in window is not tracked');
+  await s.close();
+
+  // An error message shown to a signed-in person, wherever on the page it is written.
+  s = await open(4380, { login: 'ana@tsgtest.com' });
+  page = s.page;
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.getElementById('signInBtn').textContent === 'ana');
+  await page.evaluate(() => setStatus('genStatus', 'Could not build the drafts: the template has no NAME placeholder.', 'error'));
+  g = await waitKept(e => /template has no NAME placeholder/.test(e.message), 'an error message on the page is tracked');
+  eq([g.kind, g.lastWho, g.lastPage, g.lastWhere], ['message', 'ana@tsgtest.com', 'generate', 'genStatus'], 'an error message is tracked with who saw it and where');
+  // other styles of message are not errors
+  await page.evaluate(() => { setStatus('genStatus', 'Sign in (top of the page) to save.', 'warn'); setStatus('finalizeStatus', 'Saved.', 'ok'); });
+  // an error written while its page is not on screen is not one the person saw
+  await page.evaluate(() => setStatus('respStatus', 'Nobody saw this one.', 'error'));
+  // an error written straight into the page, not through the usual helper
+  await page.evaluate(() => { const p = document.createElement('p'); p.className = 'rr-msg error'; p.textContent = 'This reply could not be read.'; document.getElementById('viewGenerate').appendChild(p); });
+  await waitKept(e => e.message === 'This reply could not be read.', 'an error written straight into the page is tracked');
+  await settle();
+  eq((await kept()).map(e => e.message).filter(x => /Sign in \(top|Saved\.|Nobody saw/.test(x)), [], 'warnings, confirmations and messages nobody saw are not tracked');
+
+  // A script error.
+  await page.evaluate(() => { setTimeout(() => { throw new Error('checkBoom is not a function'); }, 0); });
+  g = await waitKept(e => e.kind === 'script', 'a script error is tracked');
+  ev = ((await tables(4380)).OutreachErrors || []).find(e => e.partitionKey === 'e-' + g.rowKey);
+  ok(/checkBoom is not a function/.test(g.message) && /Error: checkBoom/.test(ev.detail) && ev.who === 'ana@tsgtest.com', 'a script error is tracked with where it came from', [g.message, ev.detail]);
+
+  // A failure on the server: listed once, by the server, with what went wrong; the words the person
+  // is shown a moment later are not a second entry.
+  const before = (await kept()).length;
+  await fetch(base(4380) + '/mock/break?table=OutreachProjects');
+  await page.goto(base(4380) + '/#/followup');
+  await page.waitForFunction(() => /Something went wrong/.test(document.getElementById('projectsStatus').textContent));
+  await fetch(base(4380) + '/mock/break');
+  await settle();
+  const after = await kept();
+  eq([after.length - before, after.filter(e => /saving or loading projects/.test(e.message)).map(e => e.kind)], [1, ['server']], 'a failure on the server is listed once, by the server');
+
+  // No answer at all from the server: one entry, the message the person saw, with the call as its detail.
+  await page.route('**/api/projects**', route => route.abort());
+  const count = (await kept()).length;
+  await page.click('#loadProjectsBtn');
+  g = await waitKept(e => e.kind === 'message' && e.lastWhere === 'projectsStatus', 'the message shown when the server does not answer is tracked');
+  ev = ((await tables(4380)).OutreachErrors || []).find(e => e.partitionKey === 'e-' + g.rowKey);
+  ok(/^No answer from the server: GET \/api\/projects \(/.test(ev.detail), 'with the call that got no answer as its detail', [g.message, ev.detail]);
+  // and a call that fails without any message being shown is listed on its own, a few seconds later
+  await page.evaluate(() => apiFetch('/api/projects/1765000000000-abc123/properties').catch(() => {}));
+  await new Promise(r => setTimeout(r, 4300));
+  g = await waitKept(e => e.kind === 'api', 'a call that gets no answer and shows no message is tracked');
+  eq([g.message, (await kept()).length - count], ['No answer from the server: GET /api/projects/:id/properties', 2], 'a silent failure is tracked on its own, without the project\'s id; two failures, two entries');
+  await page.unroute('**/api/projects**');
+
+  // Someone who is not named in ADMIN_EMAILS does not get the Errors link, or the list.
+  ok(!(await page.locator('.rail-item[data-nav="errors"]').isVisible()), 'the Errors link is not shown to someone not named in ADMIN_EMAILS');
+  await page.goto(base(4380) + '/#/errors');
+  await page.waitForFunction(() => /open only to/.test(document.getElementById('errorsStatus').textContent));
+  eq(await page.locator('#errorsList .err-row').count(), 0, 'and the list stays closed to them');
+  await s.close();
+
+  // The person named in ADMIN_EMAILS.
+  s = await open(4380, { login: 'boss@tsgtest.com' });
+  page = s.page;
+  ok(!(await page.locator('.rail-item[data-nav="errors"]').isVisible()), 'the Errors link is not shown before signing in');
+  await page.click('#signInBtn');
+  await page.waitForFunction(() => document.querySelector('.rail-item[data-nav="errors"]').style.display !== 'none');
+  await page.click('.rail-item[data-nav="errors"]');
+  await page.waitForFunction(() => document.querySelectorAll('#errorsList .err-row').length > 0);
+  eq(await text(page, '#pageH1'), 'Errors', 'the Errors link opens the Errors page');
+  const rows = await page.$$eval('#errorsList .err-row', a => a.map(r => ({ kind: r.querySelector('.err-kind').textContent, msg: r.querySelector('.err-msg').textContent, meta: r.querySelectorAll('.err-meta')[0].textContent, who: r.querySelectorAll('.err-meta')[1].textContent })));
+  eq(rows.map(r => r.kind), ['No answer from the server', 'Error message', 'Server error', 'Script error', 'Error message', 'Error message', 'Sign-in'], 'every error is listed, the latest first', rows);
+  const signInRow = rows[6];
+  ok(/^2 times · last .+ · first .+ · Generate Emails$/.test(signInRow.meta) && signInRow.who === 'someone not signed in', 'an entry shows how often, when, on which page and who', signInRow);
+  ok(/ana@tsgtest\.com/.test(rows[4].who), 'and names the signed-in person who met it', rows[4]);
+  ok(/Email notices are on/.test(await text(page, '#errorsMail')), 'the page says the email notices are on');
+  await shot(page, 'errors-list');
+  // Details: the times it happened.
+  await page.locator('#errorsList .err-row').nth(6).locator('button[data-act="details"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#errorsList .err-event').length === 2);
+  ok(/AADSTS9002326: Cross-origin token redemption/.test(await text(page, '#errorsList .err-events >> nth=6')), 'Details shows each time it happened, with Microsoft\'s own words');
+  // Clear one, then all.
+  await page.locator('#errorsList .err-row').nth(6).locator('button[data-act="clear"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#errorsList .err-row').length === 6);
+  ok(!(await kept()).some(e => e.kind === 'signin'), 'Clear takes an error off the list');
+  page.once('dialog', d => d.accept());
+  await page.click('#errorsClearAllBtn');
+  await page.waitForFunction(() => /No errors on the list/.test(document.getElementById('errorsStatus').textContent));
+  eq([(await kept()).length, await page.locator('#errorsClearAllBtn').isVisible()], [0, false], 'Clear all empties the list');
+  eq(s.errors, [], 'the Errors page: no script errors');
+  eq((await kept()).length, 0, 'looking at the Errors list does not add to it');
+  await s.close();
+
+  // Where the emails and ADMIN_EMAILS are not set up, nobody gets the link, and errors are kept all the same.
+  await reset(4381);
+  s = await open(4381, { login: 'boss@tsgtest.com' });
+  await s.page.click('#signInBtn');
+  await s.page.waitForFunction(() => document.getElementById('signInBtn').textContent === 'boss');
+  await s.page.evaluate(() => setStatus('genStatus', 'Kept without an email.', 'error'));
+  for (let i = 0; i < 60 && !((await tables(4381)).OutreachErrors || []).length; i++) await new Promise(r => setTimeout(r, 50));
+  ok(((await tables(4381)).OutreachErrors || []).some(e => e.message === 'Kept without an email.') && !(await s.page.locator('.rail-item[data-nav="errors"]').isVisible()), 'where it is not set up, errors are kept and no Errors link is shown');
+  await s.close();
+  await reset(4380);
 }
 
 async function aiDocument() {
@@ -1636,7 +1784,7 @@ async function shareWithBroker() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, signInButton, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
+    const suites = [currentProcessUnchanged, signInAndSave, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

@@ -1,8 +1,10 @@
 'use strict';
 /* Local copy of the tool for the checks: serves src/, runs the API handlers in-process, and stands in
-   for every outside service (Table Storage, Microsoft sign-in, Document Intelligence, Azure OpenAI).
+   for every outside service (Table Storage, Microsoft sign-in, Document Intelligence, Azure OpenAI,
+   Pipedrive, and Microsoft Graph for the error emails).
    No keys, no cost, no real data.   node tests/dev-server.js   (PORT, default 4380; NO_AI=1 leaves the
-   reader unconfigured, NO_PD=1 leaves Pipedrive unconfigured) */
+   reader unconfigured, NO_PD=1 leaves Pipedrive unconfigured, NO_MAIL=1 leaves the error emails and
+   the Errors list unconfigured) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +31,17 @@ if (!process.env.NO_AI) {
   process.env.AZURE_OPENAI_DEPLOYMENT = 'mock-mini';
 }
 if (process.env.PAGE_LIMIT) process.env.DAILY_PAGE_LIMIT_PER_USER = process.env.PAGE_LIMIT;
+// Error tracking: who may open the Errors list and is emailed, and the mailbox the emails go from.
+const ADMIN = 'boss@tsgtest.com';
+if (!process.env.NO_MAIL) {
+  process.env.ADMIN_EMAILS = ` ${ADMIN.toUpperCase()} `;        // as someone might type it
+  process.env.GRAPH_TENANT_ID = TENANT;
+  process.env.GRAPH_CLIENT_ID = 'mail-app';
+  process.env.GRAPH_CLIENT_SECRET = 'mail-secret';
+  process.env.GRAPH_SENDER_UPN = 'notices@tsgtest.com';
+  process.env.GRAPH_LOGIN_ENDPOINT = `${BASE}/mock/graph/login`;
+  process.env.GRAPH_ENDPOINT = `${BASE}/mock/graph/v1.0`;
+}
 const PD_APP = { id: 'pd-client-id', secret: 'pd-client-secret' };
 if (!process.env.NO_PD) {
   process.env.PIPEDRIVE_CLIENT_ID = PD_APP.id;
@@ -45,6 +58,7 @@ delete process.env.MONDAY_API_TOKEN;
 
 /* ── Table Storage, in memory, with the real service's limits ── */
 const tables = new Map();
+const broken = new Set();   // tables made to fail: /mock/break?table=…
 const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const keyOf = e => `${e.partitionKey}\u0000${e.rowKey}`;
 function checkEntity(e) {
@@ -60,7 +74,7 @@ function checkEntity(e) {
 class TableClient {
   constructor(name) { this.name = name; }
   static fromConnectionString(conn, name) { return new TableClient(name); }
-  get rows() { const t = tables.get(this.name); if (!t) throw fail(404, 'TableNotFound'); return t; }
+  get rows() { if (broken.has(this.name)) throw fail(500, 'the storage service is not answering'); const t = tables.get(this.name); if (!t) throw fail(404, 'TableNotFound'); return t; }
   async createTable() { if (tables.has(this.name)) throw fail(409, 'TableAlreadyExists'); tables.set(this.name, new Map()); }
   async getEntity(pk, rk) { const e = this.rows.get(`${pk}\u0000${rk}`); if (!e) throw fail(404, 'ResourceNotFound'); return Object.assign({}, e); }
   write(e, mode, etag) {
@@ -155,6 +169,7 @@ function token(claims, opts = {}) {
 /* ── Document Intelligence and Azure OpenAI ── */
 const diOps = new Map();
 const mockLog = [];
+let mailFails = false;
 function pdfPages(buf) {
   const tmp = path.join(require('os').tmpdir(), 'mock-' + crypto.randomUUID() + '.pdf');
   fs.writeFileSync(tmp, buf);
@@ -484,6 +499,27 @@ const server = http.createServer((req, res) => {
       if (url.pathname.startsWith('/mock/aoai/')) return mockOpenAI(req, res, body);
       if (url.pathname.startsWith('/mock/pd/')) return mockPipedrive(req, res, body, url);
       if (url.pathname.startsWith('/mock/monday')) return mockMonday(req, res, body, url);
+      // Microsoft Graph, for the error emails: the app's own sign-in, then sendMail.
+      if (url.pathname === `/mock/graph/login/${TENANT}/oauth2/v2.0/token`) {
+        const f = new URLSearchParams(body.toString('utf8'));
+        const good = f.get('client_id') === 'mail-app' && f.get('client_secret') === 'mail-secret' && f.get('grant_type') === 'client_credentials';
+        res.writeHead(good ? 200 : 401, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(good ? { access_token: 'graph-app-token', expires_in: 3600 } : { error: 'invalid_client' }));
+      }
+      const sendMail = /^\/mock\/graph\/v1\.0\/users\/([^/]+)\/sendMail$/.exec(url.pathname);
+      if (sendMail) {
+        if (req.headers.authorization !== 'Bearer graph-app-token') { res.writeHead(401); return res.end('{}'); }
+        if (mailFails) { res.writeHead(403, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error: { code: 'ErrorAccessDenied' } })); }
+        const m = JSON.parse(body.toString('utf8')).message;
+        mockLog.push({ svc: 'mail', from: decodeURIComponent(sendMail[1]), to: m.toRecipients.map(r => r.emailAddress.address), subject: m.subject, html: m.body.content });
+        res.writeHead(202); return res.end();
+      }
+      if (url.pathname === '/mock/break') {       // ?table=Name makes that table fail; no table mends them all; ?mail=1 / ?mail=0 for the mailbox
+        if (url.searchParams.get('mail')) mailFails = url.searchParams.get('mail') === '1';
+        else if (url.searchParams.get('table')) broken.add(url.searchParams.get('table'));
+        else broken.clear();
+        res.writeHead(200); return res.end('ok');
+      }
       if (url.pathname === '/mock/log') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(mockLog)); }
       if (url.pathname === '/mock/tables') {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
@@ -493,7 +529,12 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
       }
-      if (url.pathname === '/mock/reset') { for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh(); mondayState = mondayFresh(); delete process.env.MONDAY_API_TOKEN; require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards(); res.writeHead(200); return res.end('ok'); }
+      if (url.pathname === '/mock/reset') {
+        for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh();
+        mondayState = mondayFresh(); delete process.env.MONDAY_API_TOKEN; require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards();
+        broken.clear(); mailFails = false; require(path.join(ROOT, 'api/src/shared/errorlog'))._reset();
+        res.writeHead(200); return res.end('ok');
+      }
 
       if (url.pathname.startsWith('/api/')) {
         const route = routes.find(r => r.re.re.test(url.pathname) && r.methods.includes(req.method));

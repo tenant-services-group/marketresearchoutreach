@@ -10,6 +10,7 @@
  *   OutreachProjects     one row per saved send                      (getClient / ensureTable, as before)
  *   OutreachProperties   one row per property of a project           (records.js)
  *   OutreachUsage        pages read per person per day               (usage.js)
+ *   OutreachErrors       the errors people ran into                  (errorlog.js)
  */
 
 const { TableClient } = require('@azure/data-tables');
