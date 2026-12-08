@@ -117,7 +117,7 @@
   <div class="hero-in">
     <p class="hero-eyebrow">Tenant Services Group &middot; Internal Guide</p>
     <h1>How to Use Outreach</h1>
-    <p class="hero-sub">A walk-through of every step: pulling contacts from a property report, building the email, generating one draft per broker, and following up on the replies — including syncing everything to Monday.com.</p>
+    <p class="hero-sub">A walk-through of every step: pulling contacts from a property report, building the email, generating one draft per broker, and following up on the replies, and sharing the results with a broker. Monday.com is there when you want it and is not required.</p>
   </div>
 </div>
 
@@ -130,7 +130,7 @@
     <li><a href="#template">Step 3 — Choose your email template</a></li>
     <li><a href="#subject">Step 4 — Choose what goes in the subject line</a></li>
     <li><a href="#generate">Step 5 — Generate the emails</a></li>
-    <li><a href="#followup">Project Follow-up — replies and the Monday import</a></li>
+    <li><a href="#followup">Project Follow-up — replies and property data</a></li>
     <li><a href="#share">Share with Broker — and the Broker View</a></li>
     <li><a href="#appearance">Dark mode, focus mode &amp; the sidebar</a></li>
     <li><a href="#tips">Good to know</a></li>
@@ -144,7 +144,7 @@
   <p>The home page offers two tools that work as a pair:</p>
   <ul>
     <li><b>Generate Emails</b> — turn a property report into one ready-to-send Outlook draft per broker, and save the send as a <i>project</i>.</li>
-    <li><b>Project Follow-up</b> — reopen a saved project later, pull the brokers&rsquo; replies straight from your mailbox, and push the details to Monday.com.</li>
+    <li><b>Project Follow-up</b> — reopen a saved project later, pull the brokers&rsquo; replies straight from your mailbox, keep what they say with each property, and share it with a broker. Updating Monday.com is optional.</li>
   </ul>
   <figure>
     <img src="/assets/tutorial/home.png" alt="The home page with two cards: Generate Emails and Project Follow-up" loading="lazy">
@@ -266,49 +266,61 @@
 </section>
 
 <section id="followup">
-  <h2>Project Follow-up — replies and the Monday import</h2>
-  <p>Open <b>Project Follow-up</b> from the sidebar a few days after a send. It has two cards:</p>
+  <h2>Project Follow-up — replies and property data</h2>
+  <p>Open <b>Project Follow-up</b> from the sidebar a few days after a send. A project is worked in three steps, in this order down the page: <b>Check replies</b>, <b>Property data</b>, <b>Share with Broker</b>. The same three buttons are on every saved project.</p>
 
   <h3>Saved projects</h3>
-  <p>Every send that was generated with a project name, newest first — searchable by name, date, or owner. By default you see your own; tick <b>Show everyone&rsquo;s projects</b> for the team&rsquo;s. Each row shows how many drafts the project had and how many were opened. <b>Delete</b> removes a project you no longer need (it asks you to confirm).</p>
+  <p>Every project, newest first — searchable by name, date, or owner. By default you see your own; tick <b>Show everyone&rsquo;s projects</b> for the team&rsquo;s. Each row shows how many drafts the project had and how many were opened. <b>Delete</b> removes a project you no longer need (it asks you to confirm).</p>
+  <p><b>New project from my mailbox</b> is for outreach that was written in Outlook instead of this tool: say where and when to look, tick the emails that belong, and save. This step only finds the emails. Nothing is read with AI here.</p>
   <figure>
-    <img src="/assets/tutorial/fu-projects.png" alt="The saved projects card listing three sample projects with their draft and opened counts" loading="lazy">
-    <figcaption>Three sample projects with their draft and opened counts.</figcaption>
+    <img src="/assets/tutorial/fu-projects.png" alt="The saved projects card listing three sample projects, each with Check replies, Property data, Share with Broker and Delete" loading="lazy">
+    <figcaption>Three sample projects, each with its three steps on the right.</figcaption>
   </figure>
 
-  <h3>Response report — pulling replies and updating Monday</h3>
+  <h3>Response report — reading the replies</h3>
   <ol>
     <li><b>Sign in</b> with your work Microsoft account (button at the top of the page). Replies are read from <i>your</i> mailbox, so sign in as the person who sent the emails.</li>
-    <li><b>Pick the project</b> and press <b>Check for replies</b>. The tool searches your mailbox for replies from that project&rsquo;s contacts since the send — and because the subjects are the property addresses, each reply matches itself to its properties.</li>
-    <li><b>Work the list.</b> For each reply you can preview the broker&rsquo;s text, see any attached flyer, and type a note (availability, rate, terms&hellip;). Notes save automatically as you type. <b>Mark completed</b> excludes a reply from the upload once it&rsquo;s been dealt with.</li>
-    <li><b>Process replies &amp; update Monday.</b> Choose the board the properties live on (or create a new one) and press the button. For each pending reply, the matching Monday items get:
+    <li><b>Pick the project</b> and press <b>Check for replies</b> (or press <b>Check replies</b> on the project itself). The tool searches your mailbox for replies from that project&rsquo;s contacts since the send — and because the subjects are the property addresses, each reply matches itself to its properties. This search does not use AI.</li>
+    <li><b>Work the list.</b> For each reply you can preview the broker&rsquo;s text, see any attached flyer, and type a note. Notes save automatically as you type. <b>Mark completed</b> sets a reply aside once it has been dealt with.</li>
+    <li><b>Read with AI</b> (optional) reads one reply and its attached flyers and lays out what it found, one card per property, for you to confirm before anything is kept. Each reply is read once, when you press the button.
+      <ul>
+        <li><b>Rate</b> is the dollar amount and the lease type, for example <code>$32.00 + NNN</code>.</li>
+        <li><b>NNN</b> is the dollar amount alone, for example <code>$7.55</code>.</li>
+        <li><b>Notes</b> hold the property details that have no field of their own, from the email and from the flyer. A figure that is already in a field is not repeated in the notes.</li>
+      </ul>
+    </li>
+    <li><b>Add by hand.</b> <b>Add a property</b> puts a property on a reply yourself: one already on the project, or a new one with its address. <b>Add a detail</b> adds any field to a property. Use these when a reply is not matched to a property, or when a value is listed as <i>Not assigned to a property</i>.</li>
+    <li><b>Monday.com (optional).</b> A board is not needed: your notes, and what you save with Read with AI, are kept with the project either way. Choose <b>Do not update Monday.com</b> and press <b>Mark replies completed</b>, or choose a board (or create one) and press <b>Process replies &amp; update Monday</b>. The choice is remembered on your computer. With a board, the matching Monday items get:
       <ul>
         <li><b>Notes</b> — your typed note</li>
-        <li><b>Square footage</b> and <b>Flyer Link</b> — extracted from the reply</li>
+        <li><b>Square footage</b> and <b>Flyer Link</b> — taken from the reply</li>
         <li><b>File</b> — attached flyer PDFs uploaded to the item</li>
         <li><b>Email Status</b> &rarr; <code>*Email Received</code>, <b>Email Received Date</b>, and <b>Elimination Reason</b> &rarr; <code>Pending</code></li>
       </ul>
       Data Status and Affirmatives are left alone for your own review. You can also <b>Download an Excel report</b> of the replies.</li>
+    <li><b>Next.</b> Under the list, <b>Property data</b> shows what is on file for each property, and <b>Share with Broker</b> sends it for review.</li>
   </ol>
   <figure>
-    <img src="/assets/tutorial/fu-response.png" alt="The response report with two sample replies — one pending with a typed note and flyer, one completed — above the Monday board picker" loading="lazy">
-    <figcaption>Two sample replies: Jane&rsquo;s is pending upload with a note and flyer; Marcus&rsquo;s is completed and will be skipped. Below, the board to update.</figcaption>
+    <img src="/assets/tutorial/fu-response.png" alt="The response report with two sample replies — one pending with a typed note and flyer, one completed — above the optional Monday.com choice and the Next strip" loading="lazy">
+    <figcaption>Two sample replies: Jane&rsquo;s is pending with a note and flyer; Marcus&rsquo;s is completed. Below, the optional Monday.com choice and what comes next.</figcaption>
   </figure>
 </section>
 
 <section id="share">
   <h2>Share with Broker — and the Broker View</h2>
-  <p>When the replies are in, send the results to the broker without sending them to the Monday board. Under <b>Project Follow-up</b>, press <b>Share with Broker</b> on a saved project (the same button is in Property data).</p>
+  <p>When the replies are in, send the results to the broker without sending them to the Monday board. Under <b>Project Follow-up</b>, press <b>Share with Broker</b> on a saved project. The same button is beside <b>Check for replies</b>, under the reply list, and in Property data.</p>
   <ol>
-    <li><b>Address it</b> to one or more TSG email addresses and type your message. Your signature closes the email: your name and email come from your sign-in, and your title and phone are typed once and remembered.</li>
+    <li><b>Address it</b> to one or more TSG email addresses and type your message. The subject is sent with each word capitalized. An email to one person opens with their first name. Your signature closes the email: your name and email come from your sign-in, and your title and phone are typed once and remembered.</li>
     <li><b>Choose the columns.</b> Leave <b>Include all columns</b> ticked, or untick it and tick the columns the broker should see. The address is always shown.</li>
     <li><b>Optional: name the Monday.com board.</b> The broker&rsquo;s choices are then also written to that board, on the item named for each address.</li>
     <li>Press <b>Share with Broker</b>. The email goes from your own mailbox and is in your Sent Items. The first time, Microsoft may ask you to allow sending.</li>
   </ol>
   <h3>What the broker does</h3>
   <ol>
-    <li>Opens the link in the email and signs in with their TSG Microsoft account. This is the <b>Broker View</b>.</li>
-    <li>For each property, sets <b>Affirmatives</b>, <b>Broker Choice</b> and <b>Elimination Reason</b>, and adds a <b>comment</b> where it helps. Each change saves as it is made.</li>
+    <li>Presses <b>Open the Broker View</b> in the email (a plain link sits under the button in case it does not open) and signs in with their TSG Microsoft account.</li>
+    <li>Reads one row per property. The address comes first, then <b>Affirmatives</b>, <b>Broker Choice</b>, <b>Elimination Reason</b>, <b>Broker Comments</b> and <b>Property Comments</b> (the notes kept from the replies). The property details follow, and the contacts and the city, state and zip close the row. The side menu folds away on this page so the table has the width of the screen.</li>
+    <li>Sets the three choices and adds <b>Broker Comments</b> where they help. Where a reply was read, <b>Affirmatives</b> already shows what the reply said, marked <i>From the reply</i>, until the broker chooses otherwise. Each change saves as it is made.</li>
+    <li>Presses <b>Save Draft</b> to stop and come back later from the same link. Saved projects then shows <b>Broker saved a draft</b>.</li>
     <li>Can <b>Download Excel report</b> at any time: a formatted workbook of the same table.</li>
     <li>Presses <b>Finished Making Selections</b>, with an optional note. You are emailed, the project shows <b>Broker finished making selections</b> under Saved projects, and the choices are locked until the broker presses <b>Reopen to make changes</b>.</li>
   </ol>

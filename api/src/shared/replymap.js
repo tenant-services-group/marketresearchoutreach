@@ -8,9 +8,13 @@
  * the other two. Every value comes with the words it was taken from, and that quote is looked
  * up in the email: a value whose quote is not there is marked for the person to check.
  *
- * Besides the fields, each property gets minute notes: short statements of fact that no field
- * holds. They never repeat a field's value and never say that something was attached; a note
- * whose source words are not in the email is left out.
+ * Besides the fields, each property gets notes: the details of the property, from the reply and
+ * from its attached flyers, that no field holds. They never repeat a field's value (in the same
+ * words or reworded) and never say that something was attached; a note whose source words are
+ * not in the email is left out.
+ *
+ * A rate is written as its dollar amount and lease type ("$32.00 + NNN"), and a dollar field such
+ * as the NNN estimate as the amount alone ("$7.55"): see normalizeRate and normalizeAmount.
  *
  * Nothing here writes to a record. The entries go back to the page, the person confirms them,
  * and records.applyReply() stores what was confirmed.
@@ -155,9 +159,12 @@ function replyPrompt({ reply, known, text }) {
     '- "data" lists what is stated about that property, each as a key from the list below, its value, and "quote": the exact words of the email or attachment the value was taken from, copied verbatim (at most 200 characters).',
     '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once.',
     '- A web link to a flyer, brochure or listing for the property goes in "flyer".',
-    '- "notes" are minute notes for that property, as someone taking minutes of the exchange would write them: each note is ONE short factual statement from the reply or its attachments that none of the keys can hold (a condition, a restriction, who decides, what happens next, something offered or ruled out without a figure). Write plain statements of fact in the third person, at most 25 words each.',
-    '  Leave out of the notes: anything you put in "data" or "status" (sizes, suites, rates, terms, dates, links, names, phone numbers and the like are never repeated in a note); greetings, thanks, opinions, sales language and anything not stated; and any mention that a flyer, brochure, file or link is attached, enclosed or included.',
-    '  Each note carries "quote": the exact words it rests on. Most short replies have no notes: return an empty list then.',
+    '- "rate" is the dollar amount followed by the lease type when the reply gives one: "$32.00 NNN", "$28.50 FS", "$24.00 MG". A rate quoted with NNN, CAM or operating expenses on top of it is an NNN rate. Leave the unit out ("PSF", "/SF/yr"): the label carries it.',
+    '- "expenses" (the NNN estimate) and the other dollar keys are the dollar amount alone: "$7.55", not "$7.55/SF in OPEX"; a range is written "$60.00-$70.00". Give "ltype" as well when the lease type is stated.',
+    '- "notes" are the details of that property that none of the keys can hold, taken from the reply AND from its attachments (the flyer included): the condition the space is delivered in, build-out, what the landlord will or will not do, a restriction, an approval that is needed, timing that no date key holds, who decides, what happens next. Each note is ONE short factual statement in the third person, at most 25 words. A figure stays in a note only when no key can hold it ("Shell is delivered about 12 months after lease execution").',
+    '  Before writing a note, look at the keys: a fact a key can hold goes in "data" and NOT in a note. A note never repeats, rewords or sums up what is in "data" or "status": not a size, suite, rate, expense, allowance, term, date, link, name or phone number. "The landlord is asking $32 plus $7.55 NNN" is not a note when the rate and the NNN estimate are in "data".',
+    '  Also leave out: greetings, thanks, opinions, sales language, anything not stated, and any mention that a flyer, brochure, file or link is attached, enclosed or included.',
+    '  Each note carries "quote": the exact words it rests on. When every fact stated has a key, return an empty list.',
     'Allocation rules:',
     '1. Put a value under a property only when the reply makes clear it belongs to that property. When the reply is about a single property, its values belong to that property.',
     '2. When the reply covers several properties and a value has no clear owner (for example "the rate is $28" with nothing saying which building), do NOT guess. Leave it out of every entry and add it to "unassigned" with "what" (e.g. "Rate $28.00/SF") and the quote.',
@@ -192,9 +199,15 @@ function quoteFound(quote, haystack) {
   return q.length >= 3 && haystack.includes(q);
 }
 
-// Words that carry nothing once a field's value is taken out of a note ("Rate is $38.00 NNN").
-const FILLER = new Set(['rate', 'rates', 'asking', 'size', 'space', 'spaces', 'suite', 'suites', 'available', 'availability', 'term', 'terms', 'lease', 'with', 'this', 'that', 'there', 'have', 'from', 'will', 'which', 'starting', 'date', 'year', 'years', 'built', 'building', 'square', 'feet', 'foot', 'parking', 'ratio', 'link', 'here']);
-/** True when a note says nothing beyond values that are already in the fields. */
+// Words that carry nothing once a field's value is taken out of a note ("Rate is $38.00 NNN",
+// "The landlord is asking $32 per square foot plus $7.55 for NNN expenses").
+const FILLER = new Set(['rate', 'rates', 'asking', 'asks', 'size', 'space', 'spaces', 'suite', 'suites', 'available', 'availability', 'term', 'terms', 'lease', 'with', 'this', 'that', 'there', 'have', 'from', 'will', 'which', 'starting', 'date', 'year', 'years', 'built', 'building', 'square', 'feet', 'foot', 'parking', 'ratio', 'link', 'here',
+  'landlord', 'owner', 'plus', 'expense', 'expenses', 'opex', 'triple', 'gross', 'modified', 'full', 'service', 'annual', 'annually', 'month', 'months', 'monthly', 'about', 'approximately', 'estimate', 'estimated', 'quoted', 'quoting', 'offered', 'offering', 'currently', 'allowance', 'tenant', 'improvement', 'improvements', 'base', 'rent', 'rental', 'price', 'priced', 'total', 'additional', 'charges', 'amount', 'dollars', 'each', 'also', 'they', 'their', 'would', 'between', 'range', 'ranges', 'ranging', 'property', 'type']);
+const figuresIn = s => (String(s).match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => String(parseFloat(x.replace(/,/g, ''))));
+/**
+ * True when a note says nothing beyond values that are already in the fields: it repeats one word
+ * for word, or every figure in it is a figure a field holds, and what is left is filler.
+ */
 function restatesAField(line, values) {
   let rest = ' ' + squash(line) + ' ';
   const parts = [];
@@ -202,9 +215,35 @@ function restatesAField(line, values) {
   parts.sort((a, b) => b.length - a.length);
   let hit = false;
   for (const p of parts) if (rest.includes(p)) { rest = rest.split(p).join(' '); hit = true; }
+  const held = new Set(values.flatMap(figuresIn));
+  const mine = figuresIn(rest);
+  if (mine.length && mine.every(n => held.has(n))) hit = true;
   if (!hit) return false;
   const words = rest.replace(/[^a-z ]+/g, ' ').split(' ').filter(w => w.length > 3 && !FILLER.has(w));
   return words.length < 2;
+}
+
+// The lease type a rate is quoted on, in the short form normalizeRate writes after the dollars.
+const leaseCode = s => (/\b(nnn|triple\s*net)\b/i.test(s) ? 'NNN' : /\b(fsg?|full\s*service)\b/i.test(s) ? 'FS' : /\b(mg|modified\s*gross)\b/i.test(s) ? 'MG'
+  : /\b(nn|double\s*net)\b/i.test(s) ? 'NN' : /\b(ig|industrial\s*gross)\b/i.test(s) ? 'IG' : '');
+const BARE_RATE = /^\$[\d,]+(?:\.\d+)?(?:-\$[\d,]+(?:\.\d+)?)?$/;
+/**
+ * A rate carries its lease type. When the reply gives the type apart from the figure ("Lease
+ * type: NNN"), or in the same words ("$32 PSF + $7.55 for NNN"), it is added to a rate that came
+ * without one. Nothing is added when the reply does not say.
+ */
+function withLeaseType(found) {
+  const of = key => found.find(x => x.key === key);
+  const rate = of('rate');
+  if (!rate) return;
+  const lines = rate.value.split('\n');
+  const bare = l => BARE_RATE.test(l.slice(l.lastIndexOf('|') + 1).trim());
+  if (!lines.some(bare)) return;
+  const ltype = of('ltype'), expenses = of('expenses');
+  const code = (ltype && leaseCode(ltype.value)) || leaseCode(rate.quote)
+    || (expenses && /\b(nnn|triple\s*net|opex|operating\s+expenses?|cam)\b/i.test(expenses.quote) ? 'NNN' : '');
+  if (!code) return;
+  rate.value = lines.map(l => (bare(l) ? mapping.normalizeValue(BY_KEY.get('rate'), `${l} ${code}`) : l)).join('\n');
 }
 
 /**
@@ -252,21 +291,26 @@ function cleanReply(raw, { records, known, text }) {
       if (!quoteFound(n.quote, hay)) { entry.notesLeftOut++; continue; }
       if (entry.notes.length < MAX_NOTES && !entry.notes.some(x => squash(x) === squash(line))) entry.notes.push(line);
     }
+    const found = [];
     for (const d of Array.isArray(item.data) ? item.data : []) {
       const f = d && BY_KEY.get(d.key);
-      if (!f || f.key === 'notes' || entry.values.some(v => v.key === f.key)) continue;
+      if (!f || f.key === 'notes' || entry.values.some(v => v.key === f.key) || found.some(v => v.key === f.key)) continue;
       let value = mapping.normalizeValue(f, sanitizeText(d.value, 2000));
       if (f.type === 'url' && !/^https?:\/\/\S+$/i.test(value)) value = '';
       if (!value) continue;
-      entry.said.push(str(d.value), value);
-      const stored = rec ? rec.data[f.key] || '' : '';
-      const meta = rec && rec.meta ? rec.meta[f.key] : null;
+      found.push({ key: f.key, label: f.label, value, said: str(d.value), quote: sanitizeText(d.quote, 240), verified: quoteFound(d.quote, hay) });
+    }
+    withLeaseType(found);
+    for (const v of found) {
+      entry.said.push(v.said, v.value);
+      const stored = rec ? rec.data[v.key] || '' : '';
+      const meta = rec && rec.meta ? rec.meta[v.key] : null;
       entry.values.push({
-        key: f.key, label: f.label, value,
-        quote: sanitizeText(d.quote, 240),
-        verified: quoteFound(d.quote, hay),
+        key: v.key, label: v.label, value: v.value,
+        quote: v.quote,
+        verified: v.verified,
         stored,
-        state: !stored ? 'new' : stored === value ? 'same' : 'changed',
+        state: !stored ? 'new' : stored === v.value ? 'same' : 'changed',
         protected: !!(meta && meta.src === 'edit'),
         storedBy: meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null,
       });
@@ -306,4 +350,4 @@ function cleanReply(raw, { records, known, text }) {
   return { entries: entries.filter(e => e.values.length || e.status || e.isNew).slice(0, 40), unassigned };
 }
 
-module.exports = { replySchema, replyPrompt, cleanReply, sourceText, knownFor, findRecord, looseStreet, quoteFound, STATUSES, MAX_BODY };
+module.exports = { replySchema, replyPrompt, cleanReply, sourceText, knownFor, findRecord, looseStreet, quoteFound, restatesAField, STATUSES, MAX_BODY };

@@ -579,7 +579,7 @@ const SAMPLE_CONTACT = { leasingCompany: 'Harlan & Co.', firstName: 'Priya', las
 
 // Two pages of the sample report: one complete, one whose Primary Leasing Company section is blank.
 const DOCS = {
-  0: { n: 1, cls: 'A', bldgsf: '182,400 SF', yearbuilt: '2016', parking: '3.00/1,000 SF', sf: '20,550 SF', rate: '$34.00/NNN',
+  0: { n: 1, cls: 'A', bldgsf: '182,400 SF', yearbuilt: '2016', parking: '3.00/1,000 SF', sf: '20,550 SF', rate: '$34.00 + NNN',
        phone: '(972) 555-0142', pm: 'Summit Property Management', pmc: 'Dana Cole', owner: 'Meridian Park Holdings LLC' },
   3: { n: 4, cls: 'B', bldgsf: '96,300 SF', yearbuilt: '2004', parking: '4.50/1,000 SF', sf: '7,900 SF', rate: '$27.50/NNN',
        phone: '', pm: 'Harlan & Co.', pmc: 'Priya Nair', owner: 'Commerce Row Partners LP' },
@@ -644,10 +644,10 @@ const AI = {
       { id: 'mer', line: '4100 Meridian Pkwy, Plano, TX 75024', address: '4100 Meridian Pkwy', status: 'affirmative', pick: 'affirmative', statusQuote: 'we have two suites available', sq: 'st1', same: 3,
         values: [
           { key: 'sf', label: 'SF Available', value: 'Suite 300 | 8,450 SF\nSuite 520 | 12,100 SF', quote: 'Suite 300 at 8,450 SF and Suite 520 at 12,100 SF', q: 'sf', tick: true, stored: '20,550 SF' },
-          { key: 'rate', label: 'Rate ($/SF/Yr)', value: '$34.50/SF NNN', quote: 'Asking rate is $34.50/SF NNN', q: 'rate', tick: true, stored: '$34.00/NNN' },
+          { key: 'rate', label: 'Rate ($/SF/Yr)', value: '$34.50 + NNN', quote: 'Asking rate is $34.50/SF NNN', q: 'rate', tick: true, stored: '$34.00 + NNN' },
           { key: 'availdate', label: 'Available Date', value: 'February 1, 2027', quote: 'both can deliver February 1, 2027', q: 'date', tick: true },
           { key: 'term', label: 'Term', value: '5 to 7 years', quote: '5 to 7 year terms', q: 'term', tick: true },
-          { key: 'ti', label: 'TI Allowance ($/SF)', value: '$45.00/SF', quote: '$45.00/SF TI allowance', q: 'ti', tick: true },
+          { key: 'ti', label: 'TI Allowance ($/SF)', value: '$45.00', quote: '$45.00/SF TI allowance', q: 'ti', tick: true },
           { key: 'flyer', label: 'Flyer', value: 'https://northfield.example/meridian-4100', quote: 'https://northfield.example/meridian-4100', q: 'flyer', tick: true },
           { key: 'parking', label: 'Parking Ratio', value: '4.00/1,000 SF', quote: 'Parking 4.00/1,000 SF', q: 'park', tick: false, stored: '3.50/1,000 SF', protectedBy: 'm.reyes@tsg.example' },
           { key: 'notes', label: 'Comments', value: 'The landlord will not divide Suite 520.', quote: 'The landlord will not divide Suite 520', q: 'note', tick: true },
@@ -1020,14 +1020,14 @@ function renderReplies(stage){
   const cs = contacts();
   const opened = S.send.generated ? Object.keys(S.send.sent).length : cs.length;
   stage.innerHTML = '<div class="card" id="repProjects"><h2 style="margin-bottom:4px;">Saved projects</h2>' +
-    '<p class="hint">Sends saved with a project name. The response report below builds on these. Outreach that was not sent from this tool can be brought in with <b>Collect from my mailbox</b>.</p>' +
+    '<p class="hint">Every project, whether its emails were sent from this tool or from Outlook. A project is worked in three steps: <b>Check replies</b>, <b>Property data</b>, <b>Share with Broker</b>. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>.</p>' +
     '<div class="result-row"><div class="result-meta"><div class="name">' + esc(PROJECT) + '</div><div class="email">Saved ' + SAVED_ON + ' · ' + plural(cs.length, 'draft', 'drafts') + ', ' + opened + ' opened · ' + plural(S.rows.length, 'property', 'properties') + '</div></div>' +
-    '<div class="result-actions"><button type="button" class="copy-btn" id="repCollect" aria-expanded="' + st.collect + '">Collect from my mailbox</button></div></div>' +
-    '<div class="explain" id="repCollectBox" hidden><b>Collect from my mailbox</b> is for outreach written in Outlook, not sent from this tool.' +
+    '<div class="result-actions"><button type="button" class="copy-btn" id="repCollect" aria-expanded="' + st.collect + '">New project from my mailbox</button></div></div>' +
+    '<div class="explain" id="repCollectBox" hidden><b>New project from my mailbox</b> is for outreach written in Outlook, not sent from this tool. Nothing is read with AI here: the emails are matched by their words and addresses, in your browser.' +
     '<ol><li>Say where and when to look: an Outlook folder, a date range, optional words, and an optional property list.</li>' +
     '<li><b>Search my mailbox</b> lists the emails that contain one of the words or mention an address on the list, grouped into threads by sender and subject.</li>' +
     '<li>Tick the emails that belong and save them as a project. Only the sender and the subject of each ticked email are kept; the emails themselves are not stored.</li></ol>' +
-    'From then on the project works like any other: replies, notes, Read with AI, property data and Monday.</div></div>' +
+    'From then on the project works like any other: replies, notes, Read with AI, property data, Share with Broker and, if the project has a board, Monday.</div></div>' +
     '<div class="card" id="repCard"><h2 style="margin-bottom:4px;">Response report</h2>' +
     '<p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project’s contacts are pulled from your mailbox.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="repProject">Project</label><select id="repProject"><option>' + esc(PROJECT) + '</option></select></div>' +
@@ -1047,7 +1047,7 @@ function renderReplies(stage){
     $('#repFound').hidden = !st.checked;
     if (!st.checked) return;
     const pending = REPLIES.filter(r => !st.done[r.key]).length, done = REPLIES.length - pending;
-    $('#repSummary').innerHTML = '<b>' + REPLIES.length + '</b> replies found — <b>' + REPLIES.length + '</b> matched to properties, <b>' + pending + '</b> pending upload' + (done ? ', ' + done + ' completed (excluded)' : '') + '.';
+    $('#repSummary').innerHTML = '<b>' + REPLIES.length + '</b> replies found — <b>' + REPLIES.length + '</b> matched to properties, <b>' + pending + '</b> pending' + (done ? ', ' + done + ' completed (excluded)' : '') + '.';
     $('#repList').innerHTML = REPLIES.map(r => {
       const done = !!st.done[r.key], read = S.read.by[r.key].state !== 'idle';
       return '<div class="result-row' + (done ? ' sent' : '') + '" data-key="' + r.key + '"><div class="result-meta">' +
@@ -1055,7 +1055,7 @@ function renderReplies(stage){
         '<div class="email">' + esc(r.fromEmail) + ' — ' + r.date + '</div><div class="subj">' + esc(r.addresses.join(' | ')) + '</div>' +
         (r.attachments.length ? '<div class="subj">&#128206; ' + esc(r.attachments.join(', ')) + '</div>' : '') +
         '<details><summary>Preview reply</summary><pre>' + esc(replyText(r)) + '</pre></details>' +
-        '<div class="note-row"><div class="note-head"><span class="note-label">Your note — goes to the Monday Notes column</span><span class="note-save" data-save="' + r.key + '"></span></div>' +
+        '<div class="note-row"><div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated</span><span class="note-save" data-save="' + r.key + '"></span></div>' +
         '<textarea class="resp-note" data-note="' + r.key + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type" aria-label="Your note on the reply from ' + esc(r.fromName) + '">' + esc(st.notes[r.key] || '') + '</textarea></div></div>' +
         '<div class="result-actions"><button type="button" class="copy-btn" data-read="' + r.key + '">' + (read ? 'Read again' : 'Read with AI') + '</button>' +
         '<button type="button" class="copy-btn" data-done="' + r.key + '">' + (done ? 'Mark pending' : 'Mark completed') + '</button></div></div>';
@@ -1210,7 +1210,7 @@ function renderUpdate(stage){
   // The record as the report left it, then what the confirmed reply changed.
   const BASE = [
     ['Space', [['sf', 'SF Available', '20,550 SF'], ['availdate', 'Available Date', '']]],
-    ['Financial', [['rate', 'Rate ($/SF/Yr)', '$34.00/NNN'], ['term', 'Term', ''], ['ti', 'TI Allowance ($/SF)', '']]],
+    ['Financial', [['rate', 'Rate ($/SF/Yr)', '$34.00 + NNN'], ['term', 'Term', ''], ['ti', 'TI Allowance ($/SF)', '']]],
     ['Building', [['class', 'Building Class', 'A'], ['bldgsf', 'Building SF', '182,400 SF'], ['yearbuilt', 'Year Built / Renov.', '2016'], ['parking', 'Parking Ratio', '3.50/1,000 SF', 'edited']]],
     ['Contacts', [['brokerphone', 'Listing Broker Phone', '(972) 555-0142'], ['propmanager', 'Property Manager', 'Summit Property Management'], ['owner', 'Landlord (Owner)', 'Meridian Park Holdings LLC']]],
     ['Other', [['flyer', 'Flyer', ''], ['notes', 'Comments', '']]],
@@ -1223,7 +1223,7 @@ function renderUpdate(stage){
     '<div class="tabs" role="group" aria-label="Compare"><button type="button" class="seg-btn" data-view="before" aria-pressed="false">Before the reply</button><button type="button" class="seg-btn" data-view="after" aria-pressed="true">After the reply</button></div>' +
     '<div id="updItem"></div></div>' +
     '<div class="card" id="updMonday"><h2 style="margin-bottom:4px;">Process replies &amp; update Monday</h2>' +
-    '<p class="hint">Each pending reply is sent to the board the properties live on. Data Status and Affirmatives are left for your review.</p>' +
+    '<p class="hint">A board is optional. With one, each pending reply is sent to the board the properties live on; Data Status and Affirmatives are left for your review. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="updBoardSel">Board</label><select id="updBoardSel"><option>' + esc(BOARD) + '</option></select></div><div></div></div>' +
     '<button type="button" class="primary" id="updGo">Process replies &amp; update Monday</button><div class="status" id="updStatus"></div><div id="updBoard"></div></div>';
 
@@ -1337,22 +1337,31 @@ function renderShare(stage){
     s.className = 'status' + (st.shared ? ' ok' : '');
     s.textContent = st.shared ? 'Emailed to ' + SHR_BROKER + ' from your own mailbox, with a button that opens the Broker View. Below is what the broker sees after signing in.' : '';
     if (!st.shared) return;
-    const cols = shownCols();
+    const shown = shownCols();
+    // As in the tool: the property's name sits under its address, the leasing contact has one column, the city comes last.
+    const named = shown.some(c => c[0] === 'propertyName');
+    const cols = shown.filter(c => c[0] !== 'propertyName').map(c => c[0] === 'leasingCompany' ? ['leasingCompany', 'Leasing Contact'] : c);
     const dis = st.finished ? ' disabled' : '';
+    // Affirmatives starts from what reading the replies said about each property.
+    const FROM_STATUS = { 'affirmative': '*Affirmative', 'possible': 'Possible Affirmative', 'non-affirmative': '* Non-Affirmative' };
+    const fromReply = r => { const e = Object.keys(AI).reduce((all, k) => all.concat(AI[k].entries), []).find(x => !x.isNew && x.address === r.address); return e ? FROM_STATUS[e.status] || '' : ''; };
     box.innerHTML = '<h2 style="margin-bottom:4px;">Broker View <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
-      '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Each change saves as it is made.</p>' +
+      '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Each change saves as it is made, so the review can be done in more than one sitting: <b>Save Draft</b>, then the same link again.</p>' +
       '<div class="board shr-view"><div class="board-h"><b>Properties</b><span class="sim-tag">Outreach · Broker View · simulated</span></div><div class="board-wrap"><table><thead><tr><th>Property</th>' +
-      SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Comment</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
-      S.rows.map((r, i) => '<tr><td>' + esc(r.address) + '</td>' + SHR_CHOICES.map(c => {
-        const cur = (st.picks[i] || {})[c[0]] || '';
+      SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Broker Comments</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
+      S.rows.map((r, i) => '<tr><td>' + esc(r.address) + (named && r.propertyName ? '<br><span class="hint" style="margin:0;">' + esc(r.propertyName) + '</span>' : '') + '</td>' + SHR_CHOICES.map(c => {
+        const own = (st.picks[i] || {})[c[0]];
+        const hint = c[0] === 'affirmatives' && own === undefined ? fromReply(r) : '';
+        const cur = own || hint;
         return '<td><select data-row="' + i + '" data-key="' + c[0] + '" aria-label="' + esc(c[1] + ' for ' + r.address) + '"' + (cur ? ' class="set" style="background:' + colorOf(c[0], cur) + '"' : '') + dis + '><option value="">—</option>' +
-          c[2].map(l => '<option' + (l[0] === cur ? ' selected' : '') + '>' + esc(l[0]) + '</option>').join('') + '</select></td>';
+          c[2].map(l => '<option' + (l[0] === cur ? ' selected' : '') + '>' + esc(l[0]) + '</option>').join('') + '</select>' +
+          (hint ? '<span class="hint from-reply" style="display:block;margin:2px 0 0;font-size:11px;text-align:center;">From the reply</span>' : '') + '</td>';
       }).join('') +
-      '<td><input type="text" data-note="' + i + '" value="' + esc(st.notes[i] || '') + '" placeholder="Add a comment" aria-label="' + esc('Comment for ' + r.address) + '"' + dis + '></td>' +
+      '<td><input type="text" data-note="' + i + '" value="' + esc(st.notes[i] || '') + '" placeholder="Add a comment" aria-label="' + esc('Broker Comments for ' + r.address) + '"' + dis + '></td>' +
       cols.map(c => '<td>' + (esc(r[c[0]]) || '<span class="none">—</span>') + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div></div>' +
       '<div class="shr-bar"><button type="button" class="link-btn" id="shrExcel">Download Excel report</button>' +
-      (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="primary" id="shrFinish">Finished Making Selections</button>') + '</div>' +
+      (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="link-btn" id="shrDraft">Save Draft</button><button type="button" class="primary" id="shrFinish">Finished Making Selections</button>') + '</div>' +
       '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'Marked finished. You are emailed from the broker’s mailbox with the counts and their note, and the project shows “Broker finished making selections” under Saved projects. The choices are locked until the broker reopens them.' : '') + '</div>' +
       boardHtml([['Item', r => esc(r.address)]].concat(SHR_CHOICES.map(c => [c[1], r => { const v = (st.picks[S.rows.indexOf(r)] || {})[c[0]]; return v ? '<span class="pill" style="background:' + colorOf(c[0], v) + '">' + esc(v) + '</span>' : ''; }, 'from the Broker View'])), S.rows, st.flash);
     st.flash = null;
@@ -1378,7 +1387,8 @@ function renderShare(stage){
   $('#shrView').addEventListener('click', e => {
     if (e.target.id === 'shrFinish'){ st.finished = true; view(); refresh(); }
     else if (e.target.id === 'shrReopen'){ st.finished = false; view(); refresh(); }
-    else if (e.target.id === 'shrExcel'){ const s = $('#shrViewStatus'); s.className = 'status'; s.textContent = 'In the tool this downloads a formatted workbook: the address, the three choices, the comment and the shared columns, one row a property. Nothing is downloaded in the Tutorial.'; }
+    else if (e.target.id === 'shrDraft'){ const s = $('#shrViewStatus'); s.className = 'status ok'; s.textContent = 'Draft saved. The choices were already saved as they were made; the broker opens the same link to carry on, and the project shows “Broker saved a draft” under Saved projects until they finish.'; }
+    else if (e.target.id === 'shrExcel'){ const s = $('#shrViewStatus'); s.className = 'status'; s.textContent = 'In the tool this downloads a formatted workbook: the address, the three choices, the Broker Comments and the shared columns, one row a property. Nothing is downloaded in the Tutorial.'; }
   });
 }
 
@@ -1390,7 +1400,7 @@ const CONNS = [
     inn: ['Nothing. Sending is done by you, in Outlook.'],
     note: 'Nothing is sent automatically. When a long address list arrives cut short, Copy body puts the full text on your clipboard to paste into the draft.' },
   { id: 'mailbox', name: 'Your Microsoft 365 mailbox', sub: 'Replies in, shares out', dir: '⇄',
-    what: 'Check for replies and Collect from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Share with Broker sends from it.',
+    what: 'Check for replies and New project from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Neither uses AI. Share with Broker sends from it.',
     out: ['Share with Broker: one email to the TSG brokers you name, with your message, your signature and a button that opens the Broker View. It is kept in your Sent Items.',
           'Finished Making Selections: one email from the broker’s mailbox to whoever shared the project.',
           'Nothing else. The outreach itself is sent by you, in Outlook, and the tool never moves or deletes an email.'],
@@ -1536,7 +1546,7 @@ const CH = [
       '<b>Read any report with AI</b> reads the same nine columns from any layout, and keeps everything else the report says about a property (size, rate, building facts, other contacts) with its record.',
       '<b>Connect to Pipedrive</b> loads the people you own in your own account: first name, last name, company and email. They are people, not properties, so the review table shows four columns, there is no Monday.com sync, and the email uses NAME and COMPANY with one subject line for every draft. The rest of this tutorial follows the property report.',
       'The standard PDF and Excel options run in your browser. Read with AI sends the file to TSG’s own reader, which reads it and does not keep it.',
-      'Outreach already sent from Outlook? <b>Collect from my mailbox</b> turns those emails into a project. It is in chapter 4.',
+      'Outreach already sent from Outlook? <b>New project from my mailbox</b> turns those emails into a project. It is in chapter 4.',
     ] },
   { id: 'review', key: 'rev', nav: 'Review & Monday', title: 'Review the list and sync it to Monday.com',
     lead: 'The review table is where the list is corrected before anything is sent. From here the properties can also be copied onto a Monday.com board.',
@@ -1576,8 +1586,8 @@ const CH = [
     ],
     learn: [
       'Only contacts who have answered are listed. One who is not listed has not answered yet: press <b>Check for replies</b> again whenever you like. A second email to that broker is written in Outlook; the tool does not send reminders.',
-      'Your note is saved on the project, so it is still there on another day or another computer. It is what goes to the board’s Notes column.',
-      '<b>Mark completed</b> takes a reply out of the next upload to Monday. Replies that are processed are marked completed for you.',
+      'Your note is saved on the project, so it is still there on another day or another computer. If a Monday.com board is updated, it is what goes to the board’s Notes column.',
+      '<b>Mark completed</b> takes a reply out of the next upload to Monday. Replies that are processed are marked completed for you. Searching the mailbox uses no AI; only <b>Read with AI</b> does, once for each reply you read.',
       '<b>Read with AI</b>, on each reply, is the next chapter.',
     ] },
   { id: 'read', key: 'read', nav: 'Read a reply', title: 'Read a reply with AI',
@@ -1592,10 +1602,12 @@ const CH = [
       'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you tick it.',
       '“Parking runs $75 per space” does not say which building it is for, so it is not put on any of them. It is listed as <b>Not assigned to a property</b> for you to place by hand.',
       'The flyer says 4.00/1,000 SF parking, but a colleague corrected that value by hand. It is left unticked: a hand correction is only replaced when you tick it.',
-      'Nothing is stored before <b>Save to property records</b>. On save, the minute notes are also copied into the reply’s note for Monday, but only when that note is empty.',
+      'Rate is kept as the dollar amount and the lease type (“$34.50 + NNN”); NNN, TI and the other dollar fields as the amount alone. The notes hold only what no field does, so a rate is never repeated in them.',
+      'Where the reader finds nothing, or misses something, <b>Add a property</b> and <b>Add a detail</b> take it by hand, and it is kept under the same reply.',
+      'Nothing is stored before <b>Save to property records</b>. On save, the minute notes are also copied into the reply’s note, but only when that note is empty.',
     ] },
   { id: 'update', key: 'upd', nav: 'Records & Monday', title: 'See the records and the board update',
-    lead: 'A confirmed reply changes two places: the property record the team shares, and the Monday.com board the outreach is tracked on.',
+    lead: 'A confirmed reply changes the property record the team shares and, where the project has one, the Monday.com board the outreach is tracked on.',
     render: renderUpdate,
     tasks: [
       { t: 'Switch between <b>Before the reply</b> and <b>After the reply</b>.', target: '#updRecord [data-view="before"]', done: () => S.upd.compared },
@@ -1606,6 +1618,7 @@ const CH = [
       'Sending the list again never overwrites a value that was corrected by hand or collected from a reply.',
       'On the board, each address gets its own Square footage and Flyer Link, and every row of the reply gets the note, the received date and the attachments. Data Status and Affirmatives are left for you.',
       'Replies go up in small batches. If one fails, the status says how many already went up, and pressing the button again continues with the rest.',
+      'A board is optional. <b>Do not update Monday.com</b> marks the replies completed and sends nothing; the notes and the values you saved stay with the project, ready for <b>Share with Broker</b>.',
     ] },
   { id: 'share', key: 'shr', nav: 'Share with a broker', title: 'Share the results with a broker',
     lead: 'What was collected goes to a TSG broker by email. They review it in the Broker View, on this site, instead of on the Monday.com board.',
@@ -1617,9 +1630,11 @@ const CH = [
     ],
     learn: [
       'The email goes from <b>your own mailbox</b>, closes with your name, title and phone beside the TSG logo, and is kept in your Sent Items. A share goes to TSG addresses only, and the broker signs in with their TSG Microsoft account to open it.',
-      'The broker sees the address and the columns you ticked. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later.',
+      'The broker sees the address and the columns you ticked. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Broker Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
+      '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the broker’s own, and goes to the board, once they change it.',
       'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Broker Choice and Elimination Reason are also written to the item of that address, and the choices offered are that board’s own labels. Comments stay in Outreach.',
       '<b>Download Excel report</b> gives the same table as a formatted workbook, for the broker or for you.',
+      '<b>Save Draft</b> is for a review done in more than one sitting: the broker opens the same link to carry on, and Saved projects shows that a draft was saved.',
       'Finished selections are locked, and you are told by email. <b>Reopen to make changes</b> unlocks them.',
     ] },
   { id: 'connections', key: 'conn', nav: 'Connections', title: 'What the tool is connected to',
