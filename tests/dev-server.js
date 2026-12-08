@@ -258,7 +258,10 @@ function readReply(user) {
     const add = (key, value) => { if (value && !e.data.some(d => d.key === key)) e.data.push({ key, value, quote: line }); };
     const suites = [...line.matchAll(/Suite (\w+)[^;.]*?([\d,]+ SF)/g)].map(m => `Suite ${m[1]} | ${m[2]}`);
     add('sf', suites.length ? suites.join('\n') : (/([\d,]+ SF)\b/.exec(line) || [])[1]);
-    add('rate', (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || [])[1]);
+    add('rate', (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || /asking (\$[\d.]+ per square foot)/i.exec(line) || [])[1]);
+    // the amounts as a model hands them over: with their unit and the words around them
+    add('expenses', (/(\$[\d.]+(?:\/SF| per square foot) (?:in OPEX|for NNN expenses))/i.exec(line) || [])[1]);
+    add('ti', (/TI of (\$[\d.]+-\$[\d.]+\/SF)/i.exec(line) || [])[1]);
     add('availdate', (/available (\d{4}-\d{2}-\d{2})/i.exec(line) || [])[1]);
     add('flyer', (/(https?:\/\/\S+?)[.)]?(?:\s|$)/.exec(line) || [])[1]);
     add('term', (/(\d+-\d+ year term)/i.exec(line) || [])[1]);
@@ -267,6 +270,8 @@ function readReply(user) {
     for (const sent of line.split(/(?<=[.!?])\s+/)) {
       const said = sent.replace(/^\d[^:]*:\s*/, '');
       if (/\b(landlord|owner|ownership|sublease|tours?|prefers?|requires?)\b/i.test(said) && !/[\d$]/.test(said)) e.notes.push({ text: '- ' + said, quote: said });
+      else if (/\bdelivered\b/i.test(said)) e.notes.push({ text: said, quote: said });                    // a detail no field holds, figure or not
+      else if (/\b(landlord|owner) is asking\b/i.test(said)) e.notes.push({ text: said, quote: said });    // the mistake: the rate, said again as a note
     }
     if (/attached/i.test(line)) e.notes.push({ text: 'A flyer is attached to the email.', quote: line });
     if (/REPEATNOTE/.test(line)) e.notes.push({ text: (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || [])[1] || '', quote: line });

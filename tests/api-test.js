@@ -368,6 +368,25 @@ async function readDocument(file, name, token) {
     r = await read('1 Main St: we have 2,000 SF available at $20.00/SF NNN.');
     ok(r.data.entries.length === 1 && val(r.data.entries[0], 'notes').value === undefined, 'a reply with nothing to note has no notes', r.data);
 
+    // the amounts: Rate is the dollar amount and the lease type, NNN and the other dollar fields the amount alone
+    const one = { subject: 'RE: 42 Lake Rd', addresses: ['42 Lake Rd'], fromEmail: 'other@x.example' };
+    r = await read('42 Lake Rd: we have 6,167 SF available. Asking $45.00/SF NNN with $10.00/SF in OPEX. TI of $60-$70/SF. Space is delivered as a gray shell. Shell can be delivered about 12 months after lease execution.', one);
+    let lk = r.data.entries[0];
+    eq([val(lk, 'rate').value, val(lk, 'expenses').value, val(lk, 'ti').value], ['$45.00 + NNN', '$10.00', '$60.00-$70.00'], 'Rate is the amount and the lease type; NNN and TI are the dollar amount alone, without "/SF" or the words around it', lk.values);
+    eq(val(lk, 'notes').value, 'Space is delivered as a gray shell.\nShell can be delivered about 12 months after lease execution.', 'the notes hold the details no field does, figures included');
+    r = await read('42 Lake Rd: 3,400 SF available. Landlord is asking $32 per square foot plus $7.55 per square foot for NNN expenses.', one);
+    lk = r.data.entries[0];
+    eq([val(lk, 'rate').value, val(lk, 'expenses').value], ['$32.00 + NNN', '$7.55'], 'a rate given without its lease type takes it from the NNN expenses quoted beside it', lk.values);
+    eq([val(lk, 'notes').value, lk.notesLeftOut || 0], [undefined, 0], 'a note that only says the rate and NNN again, in other words, is not kept: they have their own fields', lk);
+    const { normalizeRate, normalizeAmount } = require('../api/src/shared/mapping');
+    const { restatesAField } = require('../api/src/shared/replymap');
+    eq(['$32.00 PSF', '$38.50/SF FS', '45 per square foot NNN', '$24/RSF modified gross'].map(normalizeRate), ['$32.00', '$38.50 FS', '$45.00 + NNN', '$24.00 + MG'], 'a rate loses its unit and keeps its lease type, written as the Market Survey tool writes it');
+    eq(['$10.00/SF in OPEX', '7.55 psf NNN', '$60-$70/SF', '$5.00 over a 2025 base year', '$2,500 per month'].map(normalizeAmount), ['$10.00', '$7.55', '$60.00-$70.00', '$5.00 over a 2025 base year', '$2,500 per month'], 'an amount is the dollar figure alone; one that says more than a figure is left as written');
+    eq([restatesAField('Landlord is asking $32 per square foot plus $7.55 per square foot for NNN expenses.', ['$32.00 + NNN', '$7.55']),
+        restatesAField('Shell can be delivered about 12 months after lease execution.', ['$32.00 + NNN', '$7.55']),
+        restatesAField('The rate is $32.00 NNN, and the landlord will add $5.00/SF for a ten-year term.', ['$32.00 + NNN', '$7.55'])], [true, false, false],
+      'a note is dropped only when every figure in it is already in a field and it says nothing else');
+
     // one street under two spellings, and two streets that only share a number
     const { looseStreet } = require('../api/src/shared/replymap');
     eq(['123 Elm Street, Suite 400', '123 Elm St #200', '9 Main St Ste. 4B', '100 Main St, 3rd Floor', '42 Lake Rd Unit A'].map(looseStreet), ['123 elm st', '123 elm st', '9 main st', '100 main st', '42 lake rd'], 'a suite, unit or floor is not part of the street');
@@ -858,7 +877,7 @@ async function readDocument(file, name, token) {
     const grid = XLSX.utils.sheet_to_json(wb.Sheets['Broker selections'], { header: 1, defval: '' });
     eq(grid[0][0], 'Plano Office', 'the report is headed with the project');
     ok(/3 properties/.test(grid[1][0]) && /1 Yes, 1 No/.test(grid[1][0]) && /Shared by Dev User/.test(grid[2][0]) && /Finished making selections: Second User/.test(grid[3][0]), 'under it: the counts, who shared it, who finished', grid.slice(1, 4));
-    eq(grid[5], ['Property Address', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comment', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'its columns: the address, the choices and comment, then the shared columns');
+    eq(grid[5], ['Property Address', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'its columns: the address, the choices and the Broker Comments, then the shared columns');
     eq(grid[6], ['4100 Meridian Pkwy', '*Affirmative', 'Yes', '', 'Best fit. Tour first.', 'Meridian Park Three', '8,450 SF', '$34.50/SF NNN'], 'a row of the report');
     eq(grid.length, 9, 'one row per property');
     const xml = name => require('zlib').inflateRawSync(bytes.subarray(bytes.indexOf(name) + name.length, bytes.length)).toString('utf8');
@@ -872,7 +891,7 @@ async function readDocument(file, name, token) {
     const all = await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], message: '', columns: 'all', boardId: '77', boardName: 'Outreach board' });
     const sid2 = all.data.share.id;
     view = (await api('GET', `${base}/shares/${sid2}`, null, B)).data;
-    eq(view.columns.map(c => c.key), ['propertyName', 'city', 'state', 'zip', 'f.sf', 'f.rate', 'f.flyer'], '"include all" shows every column that holds something');
+    eq(view.columns.map(c => c.key), ['propertyName', 'f.sf', 'f.rate', 'f.flyer', 'city', 'state', 'zip'], '"include all" shows every column that holds something, the city, state and zip last');
     eq([view.board.state, view.board.url], ['ok', 'https://tsg.monday.example/boards/77'], 'the board is linked');
     eq(view.choices.map(c => [c.title, c.onBoard, c.labels.map(l => l.label)]), [
       ['Affirmatives', true, ['*Affirmative', 'Possible Affirmative', '* Non-Affirmative']],
@@ -903,6 +922,55 @@ async function readDocument(file, name, token) {
     eq([sel.data.monday.state, /Broker Choice/.test(sel.data.monday.detail), (await mondayNow()).items[0].values], ['partly', true, { aff: 'Possible Affirmative' }], 'a column the board does not have is skipped, and said so');
 
     // Monday not set up, or the board gone: the Broker View still works.
+    await fetch(BASE + '/mock/reset');
+  }
+  // How the Broker View reads: the property's comments beside the broker's, the contact and the
+  // place at the end; Affirmatives as the reply left them; and a draft for a review done in parts.
+  {
+    const B = { token: TEAMMATE };
+    const pr = (await api('POST', '/api/projects', { name: 'Winter Park', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '1871 Aloma Ave', propertyName: 'Aloma Plaza', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Winter Park', state: 'FL', zip: '32789' },
+        data: { sf: '6,167 SF', rate: '$45.00 + NNN', expenses: '$10.00', notes: 'Space is delivered as a gray shell.' }, source: { kind: 'layout' } },
+      { row: { address: '609 Virginia Dr', city: 'Orlando', state: 'FL' }, data: { rate: '$32.00 + NNN' }, source: { kind: 'layout' } },
+      { row: { address: '2200 Lee Rd', city: 'Winter Park' }, source: { kind: 'layout' } },
+      { row: { address: '401 N Mills Ave' }, source: { kind: 'layout' } },
+    ] });
+    const [aloma, virginia, lee] = (await api('GET', base + '/properties')).data.properties.map(x => x.pid);
+    // what reading the replies left on each property
+    await api('PATCH', `${base}/properties/${aloma}`, { status: 'affirmative' });
+    await api('PATCH', `${base}/properties/${virginia}`, { status: 'possible' });
+    await api('PATCH', `${base}/properties/${lee}`, { status: 'non-affirmative' });
+    const sid = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all' })).data.share.id;
+    let view = (await api('GET', `${base}/shares/${sid}`, null, B)).data;
+    eq(view.columns.map(c => c.key), ['f.notes', 'propertyName', 'f.sf', 'f.rate', 'f.expenses', 'leasingCompany', 'firstName', 'lastName', 'email', 'city', 'state', 'zip'],
+      'the Broker View reads: the property\'s comments, what was collected, then the contact, and the city, state and zip at the end');
+    eq([view.columns[0].label, view.properties[0].cells['f.notes']], ['Property Comments', 'Space is delivered as a gray shell.'], 'the property\'s own comments are titled Property Comments');
+    eq(view.properties.map(p => [p.broker.affirmatives, p.broker.suggested]), [['*Affirmative', ['affirmatives']], ['Possible Affirmative', ['affirmatives']], ['* Non-Affirmative', ['affirmatives']], [undefined, undefined]],
+      'Affirmatives shows what the reply said about each property, marked as coming from the reply; a property with no reply is blank');
+    eq((await api('GET', base + '/properties')).data.properties.map(x => x.broker), [{}, {}, {}, {}], 'and that is shown, not written down as a broker\'s choice');
+    let sel = await api('PATCH', `${base}/shares/${sid}/properties/${aloma}`, { brokerChoice: 'Yes' }, B);
+    eq([sel.data.broker.brokerChoice, sel.data.broker.affirmatives, sel.data.broker.suggested], ['Yes', '*Affirmative', ['affirmatives']], 'another choice leaves the Affirmatives from the reply in place');
+    sel = await api('PATCH', `${base}/shares/${sid}/properties/${virginia}`, { affirmatives: '*Affirmative' }, B);
+    eq([sel.data.broker.affirmatives, sel.data.broker.suggested, (await api('GET', base + '/properties')).data.properties[1].broker.affirmatives], ['*Affirmative', undefined, '*Affirmative'], 'a broker who changes Affirmatives makes it their own');
+
+    // Save Draft: the choices are already saved; the share says who stopped part-way, and when.
+    ok((await api('PATCH', `${base}/shares/${sid}`, { draft: true }, { token: null })).status === 401, 'saving a draft needs the sign-in');
+    const draft = await api('PATCH', `${base}/shares/${sid}`, { draft: true }, B);
+    eq([draft.status, draft.data.share.state, draft.data.share.draftBy, draft.data.share.draftByName, /^\d{4}-\d\d-\d\dT/.test(draft.data.share.draftAt)], [200, 'open', 'second.user@tsgnational.com', 'Second User', true], 'a draft is recorded on the share, which stays open');
+    let listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === pr).share;
+    eq([listed.state, listed.draftBy, !!listed.draftAt], ['open', 'Second User', true], 'the project list says a draft was saved, and by whom');
+    const res = await fetch(`${BASE}${base}/shares/${sid}/report`, { headers: { 'X-TSG-Auth': TEAMMATE } });
+    const grid = XLSX.utils.sheet_to_json(XLSX.read(Buffer.from(await res.arrayBuffer()), { type: 'buffer' }).Sheets['Broker selections'], { header: 1, defval: '' });
+    ok(/Selections in progress: draft saved by Second User, /.test(grid[3][0]), 'the report says the selections are a draft', grid[3]);
+    eq(grid[5], ['Property Address', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments', 'Property Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)', 'NNN Est. ($/SF/Yr)', 'Leasing Company', 'First Name', 'Last Name', 'Contact Email', 'City', 'State', 'Zip'],
+      'the report\'s columns follow the Broker View: both comment columns, what was collected, the contact, then city, state and zip');
+    eq([grid[6].slice(0, 6), grid[8][1]], [['1871 Aloma Ave', '*Affirmative', 'Yes', '', '', 'Space is delivered as a gray shell.'], '* Non-Affirmative'], 'and its Affirmatives column carries what the replies said');
+    await api('PATCH', `${base}/shares/${sid}`, { state: 'finished' }, B);
+    const late = await api('PATCH', `${base}/shares/${sid}`, { draft: true }, B);
+    listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === pr).share;
+    eq([late.data.share.state, late.data.share.draftAt === draft.data.share.draftAt, listed.state, listed.draftAt], ['finished', true, 'finished', ''], 'finished selections are not turned back into a draft');
     await fetch(BASE + '/mock/reset');
   }
   {

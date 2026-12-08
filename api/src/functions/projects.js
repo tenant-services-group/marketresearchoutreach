@@ -133,7 +133,7 @@ async function listProjects(request) {
       propertyCount: e.propertyCount || 0,
       collected: !!e.collected,
       // Shared with a broker: 'open' while they are choosing, 'finished' once they have marked it so.
-      share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '' } : null,
+      share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '', draftAt: e.shareDraftAt || '', draftBy: e.shareDraftBy || '' } : null,
     });
     if (items.length >= LIMITS.listTop) break;
   }

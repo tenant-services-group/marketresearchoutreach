@@ -13,7 +13,8 @@
  *   GET   /api/projects/{id}/shares/{sid}        → what the Broker View shows: { ok, project, share, sharedBy,
  *                                                  columns, choices, board, properties }
  *   PATCH /api/projects/{id}/shares/{sid}        body: { email: 'sent' | 'draft' | 'failed' }  how the email went, or
- *                                                      { state: 'finished' | 'open', note? }   Finished Making Selections
+ *                                                      { state: 'finished' | 'open', note? }   Finished Making Selections, or
+ *                                                      { draft: true }                          Save Draft: who stopped part-way, and when
  *                                                → { ok, share, summary }
  *   PATCH /api/projects/{id}/shares/{sid}/properties/{pid}
  *                                                body: any of { affirmatives, brokerChoice, eliminationReason, comment }
@@ -22,6 +23,10 @@
  *
  * The email itself is sent by the page, from the signed-in person's own mailbox (Microsoft Graph,
  * with their own sign-in), so nothing here holds a mail credential.
+ *
+ * The Broker View lays the columns out for reading: the property's comments beside the broker's
+ * own, then what was collected, and at the end the contact and the city, state and zip. Where a
+ * broker has not set Affirmatives, the status the property was given from its reply is shown.
  *
  * A broker's choices are kept on the property record. When the share names a Monday.com board,
  * Affirmatives, Broker Choice and Elimination Reason are also written to the item of the same
@@ -69,11 +74,33 @@ function choicesFor(board) {
   });
 }
 
-/** What a property shows as chosen: what a broker saved here, else what the board holds. */
-function effective(rec, board) {
+// The status a reply gave a property, as the Affirmatives label that says the same.
+const letters = s => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+const STATUS_LABEL = {
+  'affirmative': l => l === 'affirmative',
+  'possible': l => /^possible\b/.test(l),
+  'non-affirmative': l => l === 'non affirmative' || l === 'nonaffirmative',
+};
+function labelForStatus(status, choices) {
+  const is = STATUS_LABEL[status];
+  const c = is && choices.find(x => x.key === 'affirmatives');
+  const hit = c && c.labels.find(l => is(letters(l.label)));
+  return hit ? hit.label : '';
+}
+
+/**
+ * What a property shows as chosen: what a broker saved here, else what the board holds, else for
+ * Affirmatives the status the property was given when its reply was read (`suggested` says so;
+ * it is shown, and stored as the broker's only once a broker changes it).
+ */
+function effective(rec, board, choices) {
   const out = Object.assign({}, rec.broker);
   const item = board.state === 'ok' ? board.items.get(itemKey(rec.row.address)) : null;
   if (item) for (const k of CHOICE_KEYS) if (!out[k] && item.values[k]) out[k] = item.values[k];
+  if (!out.affirmatives && rec.status) {
+    const label = labelForStatus(rec.status, choices || choicesFor(board));
+    if (label) { out.affirmatives = label; out.suggested = ['affirmatives']; }
+  }
   return out;
 }
 
@@ -86,17 +113,18 @@ function summaryOf(props) {
 async function viewOf(project, share) {
   const recs = await records.list(project.id);
   const board = await boardOf(share);
-  const columns = shares.columnsFor(share, recs);
+  const choices = choicesFor(board);
+  const columns = shares.inViewOrder(shares.columnsFor(share, recs));
   const properties = recs.map(rec => {
     const cells = {};
     for (const c of columns) { const v = c.kind === 'files' ? '' : shares.cellOf(rec, c); if (v) cells[c.key] = v; }
-    const p = { pid: rec.pid, address: rec.row.address || rec.row.propertyName, place: [rec.row.city, [rec.row.state, rec.row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), cells, broker: effective(rec, board) };
+    const p = { pid: rec.pid, address: rec.row.address || rec.row.propertyName, place: [rec.row.city, [rec.row.state, rec.row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), cells, broker: effective(rec, board, choices) };
     if (columns.some(c => c.kind === 'files')) p.files = (rec.files || []).map(f => ({ id: f.id, name: f.name, size: f.size, type: f.type }));
     return p;
   });
   return {
     columns: columns.map(c => ({ key: c.key, label: c.label, kind: c.kind })),
-    choices: choicesFor(board),
+    choices,
     board: { state: board.state, url: board.url || '', name: share.boardName, detail: board.detail },
     properties,
   };
@@ -105,7 +133,10 @@ async function viewOf(project, share) {
 /** Keep on the project what the Saved projects list says about its shares. */
 async function markProject(projectId, share) {
   try {
-    await getClient().updateEntity({ partitionKey: PARTITION, rowKey: projectId, shareState: share.state, shareAt: share.finishedAt || share.createdAt, shareBy: share.finishedByName || share.finishedBy || '' }, 'Merge');
+    await getClient().updateEntity({
+      partitionKey: PARTITION, rowKey: projectId, shareState: share.state, shareAt: share.finishedAt || share.createdAt, shareBy: share.finishedByName || share.finishedBy || '',
+      shareDraftAt: share.state === 'finished' ? '' : share.draftAt || '', shareDraftBy: share.state === 'finished' ? '' : share.draftByName || share.draftBy || '',
+    }, 'Merge');
   } catch (err) { /* the share itself is saved; the list only loses its marker */ }
 }
 
@@ -152,9 +183,9 @@ app.http('projectShare', {
       return json(200, Object.assign({ ok: true, project, share, sharedBy: await shares.personByEmail(share.createdBy, share.createdByName), summary: summaryOf(view.properties) }, view));
     }
     const body = await readJson(request, 16 * 1024);
-    const before = share.state;
+    const before = share.state, draftBefore = share.draftAt;
     share = await shares.update(project.id, share.id, body, user);
-    if (share.state !== before) await markProject(project.id, share);
+    if (share.state !== before || share.draftAt !== draftBefore) await markProject(project.id, share);
     const out = { ok: true, share };
     if (share.state !== before) out.summary = summaryOf((await viewOf(project, share)).properties);
     return json(200, out);
@@ -206,7 +237,7 @@ app.http('shareProperty', {
         }
       }
     }
-    return json(200, { ok: true, broker: effective(Object.assign({}, rec, { broker: saved.broker }), board), monday });
+    return json(200, { ok: true, broker: effective(Object.assign({}, rec, { broker: saved.broker }), board, choices), monday });
   }),
 });
 
@@ -226,7 +257,7 @@ function reportOf(project, share, view) {
   const props = view.properties;
   const columns = [{ header: 'Property Address', width: widthOf('Property Address', props.map(p => p.address), 26, 44) }]
     .concat(view.choices.map(c => ({ header: c.title, width: 22 })))
-    .concat([{ header: 'Broker Comment', width: 44 }])
+    .concat([{ header: 'Broker Comments', width: 44 }])
     .concat(view.columns.map(c => ({ header: c.label, width: c.kind === 'url' ? 34 : widthOf(c.label, props.map(p => c.kind === 'files' ? (p.files || []).map(f => f.name).join('\n') : p.cells[c.key]), 12, 46) })));
   const rows = props.map(p => [p.address]
     .concat(view.choices.map(c => (p.broker[c.key] ? { text: p.broker[c.key], color: colorOf(c.key, p.broker[c.key]) } : '')))
@@ -241,7 +272,8 @@ function reportOf(project, share, view) {
   const lines = [
     `Broker selections  ·  ${s.properties} propert${s.properties === 1 ? 'y' : 'ies'}${counts ? `  ·  Broker Choice: ${counts}` : ''}`,
     `Shared by ${share.createdByName || share.createdBy} on ${day(share.createdAt)}`,
-    share.state === 'finished' ? `Finished making selections: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}` : 'Selections in progress',
+    share.state === 'finished' ? `Finished making selections: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}`
+      : share.draftAt ? `Selections in progress: draft saved by ${share.draftByName || share.draftBy}, ${day(share.draftAt)}` : 'Selections in progress',
   ];
   return xlsxwrite.build({ sheetName: 'Broker selections', title: project.name, lines, columns, rows, logo: logo(), footer: `${project.name}  ·  Built for the Tenant.` });
 }

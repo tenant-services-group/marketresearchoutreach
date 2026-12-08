@@ -373,6 +373,10 @@
     gap:8px;
     align-items:stretch;
   }
+  /* A saved project: its steps side by side, in the order they are worked, so a row stays short. */
+  .proj-row{ flex-wrap:wrap; align-items:center; }
+  .proj-row .result-meta{ flex:1 1 260px; }
+  .proj-row .result-actions{ flex-direction:row; flex-wrap:wrap; align-items:center; }
   .compose-btn{
     background:var(--orange);
     color:#fff;
@@ -522,6 +526,9 @@
     padding-top:14px;
   }
   .monday-panel.open{ display:block; }
+  .next-steps{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:18px; padding:12px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13.5px; }
+  .next-steps .next-label{ font-family:var(--display); font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
+  .next-steps .next-text{ flex:1; min-width:220px; color:var(--text-soft); }
   .monday-choice{ display:flex; gap:18px; margin:0 0 12px; font-size:13.5px; flex-wrap:wrap; }
   .monday-choice label{ display:flex; align-items:center; gap:6px; cursor:pointer; }
   .monday-choice input{ accent-color:var(--orange); }
@@ -698,6 +705,14 @@
   .rr-head{ display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
   .rr-addr{ font-weight:700; font-size:13.5px; color:var(--primary); overflow-wrap:anywhere; }
   .rr-head select{ width:auto; padding:5px 8px; font-size:13px; }
+  .rr-tools{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .rr-tools .rr-remove{ padding:4px 10px; font-size:12px; }
+  .rr-hand{ display:grid; grid-template-columns:2fr 1.2fr .6fr .7fr; gap:8px; margin-top:8px; }
+  .rr-hand select{ grid-column:1 / -1; padding:6px 9px; font-size:13px; }
+  .rr-hand input{ padding:6px 9px; font-size:13px; min-width:0; }
+  select.rr-add-detail{ width:auto; max-width:100%; margin-top:10px; padding:5px 9px; font-size:12.5px; font-weight:600; color:var(--primary); border-style:dashed; cursor:pointer; }
+  .rr-foot .rr-add-prop{ padding:6px 12px; font-size:12.5px; }
+  @media (max-width:640px){ .rr-hand{ grid-template-columns:1fr 1fr; } .rr-hand input.wide{ grid-column:1 / -1; } }
   .rr-new{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--accent-text); font-weight:600; margin-top:6px; cursor:pointer; }
   .rr-keep{ display:flex; align-items:center; gap:6px; font-size:12.5px; margin-top:6px; cursor:pointer; overflow-wrap:anywhere; }
   .rr-new input, .rr-keep input, .rr-val input[type=checkbox]{ accent-color:var(--orange); }
@@ -716,7 +731,7 @@
   .rr-unassigned ul{ margin:4px 0 0; padding-left:18px; }
   .rr-foot{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px; }
   @media (max-width:640px){ .rr-val{ grid-template-columns:auto 1fr; } .rr-val .rr-label{ grid-column:2; } .rr-val input[type=text], .rr-val textarea{ grid-column:1 / -1; } }
-  /* ---- collect from my mailbox ---- */
+  /* ---- new project from my mailbox ---- */
   .field-item input[type=date]{
     width:100%; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
     font-size:14px; font-family:inherit; background:var(--glass-3); color:var(--text);
@@ -853,8 +868,8 @@
   h3.share-h{ font-family:var(--display); font-size:.82rem; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); margin:22px 0 10px; }
 
   /* ---- broker view ---- */
-  body.wide main{ max-width:1560px; min-width:0; }   /* min-width: the table scrolls in its own frame instead of widening the page */
-  body.wide.focus .shell{ max-width:1640px; }
+  body.wide main{ max-width:1840px; min-width:0; }   /* min-width: the table scrolls in its own frame instead of widening the page */
+  body.wide.focus .shell{ max-width:1920px; }
   .bv-from{ display:flex; gap:var(--sp-3); align-items:flex-start; flex-wrap:wrap; }
   .bv-from > div{ flex:1; min-width:240px; }
   .bv-project{ font-family:var(--display); font-size:1.25rem; font-weight:700; color:var(--primary); margin:0 0 2px; }
@@ -866,27 +881,40 @@
   .bv-toolbar .search-wrap{ flex:1; min-width:200px; }
   .bv-toolbar select{ width:auto; min-width:190px; }
   .bv-toolbar button.primary{ width:auto; margin:0; }
-  .bv-wrap{ overflow:auto; max-height:74vh; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--bg); }
-  table.bv{ border-collapse:separate; border-spacing:0; width:100%; font-size:13px; }
+  .bv-wrap{ overflow:auto; max-height:76vh; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--bg); }
+  /* The table is laid out to sit on the screen: the columns a broker fills in and the two
+     comment columns take the width, and everything else is kept narrow and wraps. */
+  table.bv{ border-collapse:separate; border-spacing:0; width:100%; font-size:12.5px; line-height:1.4; }
   table.bv th{
-    position:sticky; top:0; z-index:3; background:#074A75; color:#fff; text-align:left; padding:10px 12px;
-    font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; white-space:nowrap; border-bottom:3px solid var(--orange);
+    position:sticky; top:0; z-index:3; background:#074A75; color:#fff; text-align:left; padding:8px 7px; vertical-align:bottom;
+    font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; line-height:1.25; border-bottom:3px solid var(--orange);
   }
-  table.bv td{ padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; white-space:pre-line; overflow-wrap:anywhere; min-width:120px; max-width:300px; background:var(--bg); }
+  table.bv td{ padding:7px 7px; border-bottom:1px solid var(--line); vertical-align:top; white-space:pre-line; overflow-wrap:break-word; min-width:72px; max-width:200px; background:var(--bg); }
   table.bv tbody tr:nth-child(even) td{ background:color-mix(in srgb, var(--bg) 94%, var(--primary)); }
   table.bv th:first-child{ left:0; z-index:4; }
-  table.bv td:first-child{ position:sticky; left:0; z-index:2; min-width:200px; max-width:260px; border-right:1px solid var(--line-strong); }
-  table.bv th.bv-sel, table.bv td.bv-sel{ min-width:176px; max-width:200px; }
-  table.bv td.bv-note{ min-width:230px; }
+  table.bv th:first-child, table.bv td:first-child{ padding-left:10px; }
+  table.bv td:first-child{ position:sticky; left:0; z-index:2; min-width:144px; max-width:210px; border-right:1px solid var(--line-strong); }
+  table.bv th.bv-sel, table.bv td.bv-sel{ min-width:0; max-width:none; padding-left:5px; padding-right:5px; box-sizing:border-box; }
+  table.bv th.bv-note, table.bv td.bv-note{ min-width:214px; max-width:none; width:26%; }
+  table.bv th.bv-long, table.bv td.bv-long{ min-width:190px; max-width:360px; width:22%; }
+  table.bv td.bv-contact{ min-width:90px; max-width:220px; white-space:normal; }
+  table.bv td.bv-contact.mail{ min-width:136px; overflow-wrap:anywhere; }
+  table.bv td.bv-city{ min-width:96px; white-space:normal; }
+  table.bv td a{ overflow-wrap:anywhere; color:var(--accent-text); }
+  table.bv td.bv-contact a{ font-size:11.5px; }
   .bv-addr{ font-weight:700; color:var(--primary); }
-  .bv-place{ font-size:12px; color:var(--text-soft); }
+  .bv-place{ font-size:11.5px; color:var(--text-soft); }
   .bv-none{ color:var(--text-soft); opacity:.6; }
-  select.bv-pick{ width:100%; padding:7px 9px; font-size:13px; font-weight:600; border-radius:var(--r-pill); text-align:center; text-align-last:center; cursor:pointer; }
+  .bv-clip{ max-height:5.6em; overflow:hidden; }
+  .bv-clip.open{ max-height:none; }
+  .bv-more{ display:block; background:none; border:0; padding:0; margin-top:3px; color:var(--accent-text); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; }
+  .bv-suggest{ display:block; margin-top:3px; font-size:10.5px; color:var(--text-soft); text-align:center; white-space:normal; }
+  select.bv-pick{ width:100%; min-width:0; padding:5px 2px; font-size:11.5px; font-weight:600; border-radius:var(--r-pill); text-align:center; text-align-last:center; cursor:pointer; }
   select.bv-pick.set{ border-color:transparent; }
   select.bv-pick:disabled, textarea.bv-comment:disabled{ opacity:.75; cursor:not-allowed; }
   textarea.bv-comment{
-    width:100%; min-height:54px; padding:7px 9px; border:1px solid var(--line-strong); border-radius:var(--r);
-    font-size:13px; font-family:inherit; line-height:1.4; resize:vertical; background:var(--glass-3); color:var(--text);
+    width:100%; min-height:46px; padding:6px 8px; border:1px solid var(--line-strong); border-radius:var(--r);
+    font-size:12.5px; font-family:inherit; line-height:1.4; resize:vertical; background:var(--glass-3); color:var(--text);
   }
   textarea.bv-comment:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
   .bv-file{ display:block; background:none; border:0; padding:0; margin:0 0 4px; color:var(--accent-text); font:inherit; font-size:13px; text-align:left; cursor:pointer; text-decoration:underline; }
@@ -986,7 +1014,8 @@
         <li>Search every project you've saved</li>
         <li>Pull broker replies straight from your mailbox</li>
         <li>Bring in outreach that was sent from Outlook</li>
-        <li>Process replies and update Monday.com</li>
+        <li>Read replies with AI and share them with a broker</li>
+        <li>Update Monday.com, if the project has a board</li>
       </ul>
       <span class="home-open">Open &rarr;</span>
     </a>
@@ -1279,13 +1308,13 @@
 
   <div class="card" id="projectsCard">
     <h2 style="margin-bottom:4px;">Saved projects</h2>
-    <p class="hint">Sends saved with a project name. The response report below builds on these. Regenerating drafts updates the project you just saved instead of adding a second one &mdash; and Delete removes a project you no longer need. Outreach that was not sent from this tool can be brought in with <b>Collect from my mailbox</b>.</p>
+    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. A project is worked in three steps, in this order down the page: <b>Check replies</b>, <b>Property data</b>, <b>Share with Broker</b>. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
       </span>
       <button type="button" class="link-btn" id="loadProjectsBtn">Refresh</button>
-      <button type="button" class="link-btn" id="collectOpenBtn">Collect from my mailbox</button>
+      <button type="button" class="link-btn" id="collectOpenBtn">New project from my mailbox</button>
       <label style="font-size:13px; cursor:pointer; white-space:nowrap;"><input type="checkbox" id="showAllProjects" style="accent-color:var(--orange);"> Show everyone's projects</label>
     </div>
     <p class="proj-count" id="projectsCount" style="display:none;"></p>
@@ -1297,8 +1326,8 @@
   </div>
 
   <div class="card" id="collectCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">Collect from my mailbox</h2>
-    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. From then on the project works like any other: replies, notes, Read with AI, property data and Monday. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <h2 style="margin-bottom:4px;">New project from my mailbox</h2>
+    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. This step only finds the emails: it matches the words and addresses you give, and nothing is read with AI here. The saved project then opens in the response report below, like any other. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="collectTarget">Save to</label>
@@ -1346,6 +1375,75 @@
       <button type="button" class="primary" id="collectSaveBtn" style="width:auto;">Save the ticked emails as a project</button>
     </div>
     <div class="status" id="collectSaveStatus"></div>
+  </div>
+
+  <div class="card" id="responseCard">
+    <h2 style="margin-bottom:4px;">Response report</h2>
+    <p class="hint">Pick a saved project and check for replies: the replies from that project&rsquo;s contacts are found in your mailbox. Type your notes on each reply &mdash; they save automatically. <b>Read with AI</b> reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project&rsquo;s property data. It also writes short notes on what the fields do not hold, and an attached flyer can be kept with its property at the same time. <b>Read all with AI</b> does this for every reply that is not completed, and <b>Add a property</b> takes a property or a detail by hand. Updating Monday.com is optional. What is kept is under <b>Property data</b>, and <b>Share with Broker</b> sends it to a broker to review.</p>
+    <div class="fields-grid">
+      <div class="field-item">
+        <label for="respProject">Project</label>
+        <select id="respProject"><option value="">Load projects first&hellip;</option></select>
+      </div>
+      <div class="field-item">
+        <label>&nbsp;</label>
+        <span class="hint" id="respSignInHint" style="display:block; padding-top:9px;">Sign in (top of the page) to see saved projects and search your mailbox.</span>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:4px;">
+      <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin:0;" disabled>Check for replies</button>
+      <button type="button" class="link-btn" id="respPropsBtn" disabled>Property data</button>
+      <button type="button" class="link-btn" id="respShareBtn" disabled>Share with Broker</button>
+    </div>
+    <div class="status" id="respStatus"></div>
+    <div id="respFound" style="display:none; margin-top:12px;">
+      <div class="review-summary" id="respSummary"></div>
+      <div class="resp-toolbar">
+        <button type="button" class="link-btn" id="respAllDoneBtn">Mark all completed</button>
+        <button type="button" class="link-btn" id="respReadAllBtn">Read all with AI</button>
+        <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
+        <span class="note-save" id="respReadStatus"></span>
+      </div>
+      <div id="respList"></div>
+      <h3 class="share-h" id="respMondayH">Monday.com (optional)</h3>
+      <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you save with Read with AI, are kept with the project either way. Choose a board only if the replies should also be written to one.</p>
+      <div class="monday-choice">
+        <label><input type="radio" name="respTarget" value="none"> Do not update Monday.com</label>
+        <label><input type="radio" name="respTarget" value="existing" checked> Update an existing board</label>
+        <label><input type="radio" name="respTarget" value="new"> Create a new board</label>
+      </div>
+      <div class="fields-grid" id="respExistingFields">
+        <div class="field-item">
+          <label for="respBoardFilter">Search boards</label>
+          <input type="text" id="respBoardFilter" placeholder="Type to filter&hellip;">
+        </div>
+        <div class="field-item">
+          <label for="respBoard">Board</label>
+          <select id="respBoard"></select>
+        </div>
+      </div>
+      <div class="fields-grid" id="respNewFields" style="display:none;">
+        <div class="field-item">
+          <label for="respWorkspace">Workspace</label>
+          <select id="respWorkspace"></select>
+        </div>
+        <div class="field-item">
+          <label for="respBoardName">New board name</label>
+          <input type="text" id="respBoardName" placeholder="e.g. Responses &mdash; Dallas Retail" maxlength="120">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="primary" id="respGoBtn" style="width:auto;">Process replies &amp; update Monday</button>
+        <button type="button" class="link-btn" id="respExcelBtn" style="display:none;">Download Excel report</button>
+      </div>
+      <div class="status" id="respGoStatus"></div>
+      <div class="next-steps" id="respNext">
+        <span class="next-label">Next</span>
+        <span class="next-text">See what is on file for each property, then send it to a broker to review.</span>
+        <button type="button" class="link-btn" id="respNextPropsBtn">Property data</button>
+        <button type="button" class="link-btn" id="respNextShareBtn">Share with Broker</button>
+      </div>
+    </div>
   </div>
 
   <div class="card" id="propsCard" style="display:none;">
@@ -1410,62 +1508,6 @@
     <div id="shareList"></div>
   </div>
 
-  <div class="card" id="responseCard">
-    <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project's contacts are pulled from your mailbox. Type your notes on each reply &mdash; they save automatically and go to the board's Notes column. Processing updates Monday.com with your notes, Square footage and Flyer Link (extracted from each reply), Email Status "*Email Received", and Elimination Reason "Pending". Data Status and Affirmatives are left for your review. <b>Read with AI</b> goes further: it reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project's property data. It also writes short notes on anything the fields do not hold, and an attached flyer can be kept with its property at the same time. <b>Read all with AI</b> does this for every reply that is not completed.</p>
-    <div class="fields-grid">
-      <div class="field-item">
-        <label for="respProject">Project</label>
-        <select id="respProject"><option value="">Load projects first&hellip;</option></select>
-      </div>
-      <div class="field-item">
-        <label>&nbsp;</label>
-        <span class="hint" id="respSignInHint" style="display:block; padding-top:9px;">Sign in (top of the page) to see saved projects and search your mailbox.</span>
-      </div>
-    </div>
-    <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin-top:4px;" disabled>Check for replies</button>
-    <div class="status" id="respStatus"></div>
-    <div id="respFound" style="display:none; margin-top:12px;">
-      <div class="review-summary" id="respSummary"></div>
-      <div class="resp-toolbar">
-        <button type="button" class="link-btn" id="respAllDoneBtn">Mark all completed</button>
-        <button type="button" class="link-btn" id="respReadAllBtn">Read all with AI</button>
-        <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
-        <span class="note-save" id="respReadStatus"></span>
-      </div>
-      <div id="respList"></div>
-      <div class="monday-choice" style="margin-top:14px;">
-        <label><input type="radio" name="respTarget" value="existing" checked> Update an existing board</label>
-        <label><input type="radio" name="respTarget" value="new"> Create a new board</label>
-      </div>
-      <div class="fields-grid" id="respExistingFields">
-        <div class="field-item">
-          <label for="respBoardFilter">Search boards</label>
-          <input type="text" id="respBoardFilter" placeholder="Type to filter&hellip;">
-        </div>
-        <div class="field-item">
-          <label for="respBoard">Board</label>
-          <select id="respBoard"></select>
-        </div>
-      </div>
-      <div class="fields-grid" id="respNewFields" style="display:none;">
-        <div class="field-item">
-          <label for="respWorkspace">Workspace</label>
-          <select id="respWorkspace"></select>
-        </div>
-        <div class="field-item">
-          <label for="respBoardName">New board name</label>
-          <input type="text" id="respBoardName" placeholder="e.g. Responses &mdash; Dallas Retail" maxlength="120">
-        </div>
-      </div>
-      <div class="btn-row">
-        <button type="button" class="primary" id="respGoBtn" style="width:auto;">Process replies &amp; update Monday</button>
-        <button type="button" class="link-btn" id="respExcelBtn" style="display:none;">Download Excel report</button>
-      </div>
-      <div class="status" id="respGoStatus"></div>
-    </div>
-  </div>
-
 </div>
 
 <div class="view" id="viewShare">
@@ -1476,6 +1518,7 @@
         <p class="bv-meta" id="bvMeta"></p>
         <p class="bv-message" id="bvMessage" style="display:none;"></p>
         <p class="bv-meta" id="bvBoard" style="margin-top:10px;"></p>
+        <p class="bv-meta" id="bvDraft"></p>
       </div>
     </div>
     <div class="bv-banner" id="bvBanner"><span id="bvBannerText"></span><button type="button" class="link-btn" id="bvReopenBtn">Reopen to make changes</button></div>
@@ -1485,11 +1528,12 @@
 
   <div class="card" id="bvCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Properties</h2>
-    <p class="hint">Set Affirmatives, Broker Choice and Elimination Reason for each property and add a comment where it helps. Each change saves as you make it. When you are done, press Finished Making Selections.</p>
+    <p class="hint">Set Affirmatives, Broker Choice and Elimination Reason for each property and add your comments where they help. Each change saves as you make it, so the review does not have to be done in one sitting: press <b>Save Draft</b>, come back to this page from the same link, and press <b>Finished Making Selections</b> when you are done.</p>
     <div class="bv-toolbar">
       <span class="search-wrap"><input type="search" id="bvSearch" placeholder="Search the properties&hellip;" autocomplete="off"></span>
       <select id="bvFilter" aria-label="Show"></select>
       <button type="button" class="link-btn" id="bvExcelBtn">Download Excel report</button>
+      <button type="button" class="link-btn" id="bvDraftBtn">Save Draft</button>
       <button type="button" class="primary" id="bvFinishBtn">Finished Making Selections</button>
     </div>
     <p class="proj-count" id="bvCount"></p>
@@ -3265,7 +3309,7 @@ function renderProjects(){
 
   shown.forEach(pr => {
     const row = document.createElement('div');
-    row.className = 'result-row';
+    row.className = 'result-row proj-row';
     const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
     row.innerHTML = '<div class="result-meta">' +
       '<div class="name">' + escapeHtml(pr.name) + '</div>' +
@@ -3275,13 +3319,21 @@ function renderProjects(){
         : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
         (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') +
         (pr.share ? ' <span class="share-pill ' + (pr.share.state === 'finished' ? 'done' : 'wait') + '">' +
-          (pr.share.state === 'finished' ? 'Broker finished making selections' : 'Shared with a broker') + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '') + '</span>' : '') + '</div>' +
+          (pr.share.state === 'finished' ? 'Broker finished making selections' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')
+            : pr.share.draftAt ? 'Broker saved a draft' + (shortDate(pr.share.draftAt) ? ' ' + escapeHtml(shortDate(pr.share.draftAt)) : '')
+            : 'Shared with a broker' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')) + '</span>' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
+        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '">Check replies</button>' +
         '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '">Property data</button>' +
         (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '">Share with Broker</button>' : '') +
         '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '">Delete</button></div>';
     list.appendChild(row);
+  });
+
+  // Check replies: the project is chosen in the response report and its replies are looked for.
+  list.querySelectorAll('.proj-replies').forEach(btn => {
+    btn.addEventListener('click', function(){ checkRepliesFor(this.dataset.id); });
   });
 
   list.querySelectorAll('.proj-data').forEach(btn => {
@@ -3596,7 +3648,7 @@ function setAccount(account, quiet){
   btn.title = 'Signed in as ' + who;
   document.getElementById('respSignInHint').textContent = 'Signed in as ' + who + '.';
   updateRespReady();
-  // The Outlook folder list of "Collect from my mailbox", if that card is waiting for it.
+  // The Outlook folder list of "New project from my mailbox", if that card is waiting for it.
   if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   pdRefreshStatus();
   checkErrorsAccess();
@@ -3801,7 +3853,40 @@ function currentUser(){
 document.getElementById('respProject').addEventListener('change', updateRespReady);
 
 function updateRespReady(){
-  document.getElementById('respFetchBtn').disabled = !(msalAccount && document.getElementById('respProject').value);
+  const picked = !!document.getElementById('respProject').value;
+  document.getElementById('respFetchBtn').disabled = !(msalAccount && picked);
+  // The two steps that follow the replies, for the project chosen here.
+  document.getElementById('respPropsBtn').disabled = !picked;
+  document.getElementById('respShareBtn').disabled = !picked;
+}
+// The project chosen in the response report: { id, name }.
+function respPicked(){
+  const sel = document.getElementById('respProject');
+  if (!sel.value) return null;
+  const pr = allProjects.find(p => p.id === sel.value);
+  return { id: sel.value, name: pr ? pr.name : (respProjectDetail && respProjectDetail.id === sel.value ? respProjectDetail.name : sel.options[sel.selectedIndex].textContent) };
+}
+['respPropsBtn', 'respNextPropsBtn'].forEach(id => document.getElementById(id).addEventListener('click', function(){
+  const pr = respPicked();
+  if (pr) openProps(pr.id, pr.name);
+}));
+['respShareBtn', 'respNextShareBtn'].forEach(id => document.getElementById(id).addEventListener('click', function(){
+  const pr = respPicked();
+  if (pr) openShare(pr.id, pr.name);
+}));
+// "Check replies" on a saved project: the same as choosing it below and pressing Check for replies.
+async function checkRepliesFor(id){
+  const sel = document.getElementById('respProject');
+  if (!Array.from(sel.options).some(o => o.value === id)) return;
+  sel.value = id;
+  updateRespReady();
+  document.getElementById('responseCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!msalAccount && !(await ensureSignedIn())){
+    setStatus('respStatus', 'Sign in (top of the page) to search your mailbox.', 'warn');
+    return;
+  }
+  updateRespReady();
+  document.getElementById('respFetchBtn').click();
 }
 
 async function graphToken(){
@@ -3827,7 +3912,7 @@ function addressesFromSubject(subject){
   return s.trim() ? [s.trim()] : [];
 }
 
-// ================= Collect from my mailbox =================
+// ================= New project from my mailbox =================
 // For outreach that was not sent from this tool. The mailbox is searched from this browser
 // (folder, dates, words, addresses) and the person ticks the emails that belong to the project.
 // What is saved is one "thread" per sender and subject, never the emails themselves. From there
@@ -4145,6 +4230,59 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
   }
 });
 
+// ---- reading the mailbox for a project's replies ----
+const RESP_LIST = '$select=id,from,subject,receivedDateTime,hasAttachments,webLink';
+const RESP_PAGE = 250, RESP_PAGES = 12;   // up to 3,000 emails since the project's date
+const RESP_SENDERS = 120;                 // beyond this many contacts, senders are not asked for one by one
+let respProps = { id: '', list: null };   // the properties on file of the project being worked
+
+/** One Graph request as JSON. A "too many requests" answer is waited out and tried again. */
+async function graphJson(url, token){
+  for (let attempt = 0; ; attempt++){
+    const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } });
+    if (res.status === 429 && attempt < 2){ await sleep(Math.min(8000, (Number(res.headers.get('Retry-After')) || 2) * 1000)); continue; }
+    const data = await res.json();
+    if (data.error) throw new Error('Microsoft Graph: ' + data.error.message);
+    return data;
+  }
+}
+/** Run `work` over a list, `n` at a time. The first failure is passed on once the others have stopped. */
+async function inTurns(list, n, work){
+  let at = 0, failed = null;
+  const worker = async () => {
+    while (at < list.length && !failed){
+      const item = list[at++];
+      try { await work(item); } catch (err) { failed = failed || err; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, worker));
+  if (failed) throw failed;
+}
+/** Every email since a date from these senders, each asked for by address. */
+async function mailFromSenders(token, senders, since){
+  const out = [];
+  await inTurns(senders, 4, async sender => {
+    let url = 'https://graph.microsoft.com/v1.0/me/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=50&$filter=' +
+      encodeURIComponent("receivedDateTime ge " + since + " and from/emailAddress/address eq '" + sender.replace(/'/g, "''") + "'");
+    for (let page = 0; page < 2 && url; page++){
+      const gdata = await graphJson(url, token);
+      (gdata.value || []).forEach(m => out.push(m));
+      url = gdata['@odata.nextLink'] || null;
+    }
+  });
+  return out;
+}
+/** The properties on file of the project in the response report, read once per check. */
+async function loadRespProps(){
+  const id = respProjectDetail && respProjectDetail.id;
+  if (!id) return [];
+  if (respProps.id === id && respProps.list) return respProps.list;
+  const rdata = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id) + '/properties'));
+  if (!rdata.ok) throw new Error(rdata.error || 'The properties on file could not be loaded.');
+  respProps = { id, list: rdata.properties || [] };
+  return respProps.list;
+}
+
 document.getElementById('respFetchBtn').addEventListener('click', async function(){
   const projectId = document.getElementById('respProject').value;
   if (!projectId || !msalAccount) return;
@@ -4166,17 +4304,28 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
 
     const token = await graphToken();
     const since = ((collect && collect.since) || respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
-    let url = 'https://graph.microsoft.com/v1.0/me/messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,webLink' +
-      '&$orderby=receivedDateTime desc&$top=50&$filter=receivedDateTime ge ' + encodeURIComponent(since);
+    // The mailbox is listed without the text of the emails (light pages, so far more of them are
+    // looked through); the text is then fetched for the project's own replies only.
+    let url = 'https://graph.microsoft.com/v1.0/me/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=' + RESP_PAGE +
+      '&$filter=receivedDateTime ge ' + encodeURIComponent(since);
     const messages = [];
-    for (let page = 0; page < (collect ? COLLECT_PAGES : 8) && url; page++){
-      const gres = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } });
-      const gdata = await gres.json();
-      if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
+    for (let page = 0; page < RESP_PAGES && url; page++){
+      const gdata = await graphJson(url, token);
       (gdata.value || []).forEach(m => messages.push(m));
       url = gdata['@odata.nextLink'] || null;
     }
-    const cutShort = !!(collect && url);   // more mail since that date than was looked through
+    // More mail since that date than was looked through: the project's senders are asked for
+    // by address, so an older reply is not missed. Only if that fails is the person told.
+    let cutShort = !!url;
+    const looked = messages.length;
+    if (cutShort && senderSet.size <= RESP_SENDERS){
+      try {
+        const have = new Set(messages.map(m => m.id));
+        (await mailFromSenders(token, Array.from(senderSet), since)).forEach(m => { if (!have.has(m.id)){ have.add(m.id); messages.push(m); } });
+        messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
+        cutShort = false;
+      } catch (err) { /* the warning below says what was looked through */ }
+    }
 
     respReplies = [];
     messages.forEach(m => {
@@ -4196,7 +4345,7 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
         fromName: from.name || '',
         receivedAt: m.receivedDateTime || '',
         subject: m.subject || '',
-        bodyText: ((m.body && m.body.content) || '').slice(0, 16000),
+        bodyText: '',
         addresses: collect ? [] : (draft ? addressesFromSubject(draft.subject) : []),
         hasAttachments: !!m.hasAttachments,
         webLink: m.webLink || '',
@@ -4213,12 +4362,18 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
       return true;
     }).slice(0, collect ? COLLECT_MAX : 50);
 
-    // A collected project has no subject built from addresses: each email is matched to the
-    // properties on file that it mentions.
+    // The text of each reply, a few at a time.
+    await inTurns(respReplies, 4, async r => {
+      const m = await graphJson('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(r.id) + '?$select=body', token);
+      r.bodyText = ((m.body && m.body.content) || '').slice(0, 16000);
+    });
+
+    // The project's properties on file: what "Add a property" offers, and for a collected
+    // project (no subject built from addresses) what each email is matched to.
+    respProps = { id: projectId, list: null };
     if (collect && respReplies.length){
       try {
-        const rdata = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties'));
-        const streets = (rdata.properties || []).map(p => p.row.address).filter(Boolean);
+        const streets = (await loadRespProps()).map(p => p.row.address).filter(Boolean);
         respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
       } catch (err) { /* the replies still list; Read with AI finds the properties */ }
     }
@@ -4270,10 +4425,16 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
     setStatus('respStatus', cutShort
-      ? 'Only the ' + messages.length.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older thread of this project may be missing.'
+      ? 'Only the ' + looked.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older ' + (collect ? 'thread' : 'reply') + ' of this project may be missing.'
       : '', cutShort ? 'warn' : '');
-    if (!mondayLoaded) await loadMondayLists();
-    syncRespBoardLists();
+    // The board lists, for whoever sends the replies to a board. A board is optional, so a
+    // Monday.com that is not set up or not answering does not stand in the way of the replies.
+    try {
+      if (!mondayLoaded) await loadMondayLists();
+      syncRespBoardLists();
+    } catch (err) {
+      respMondayUnavailable(/not (set up|configured)|MONDAY_API_TOKEN/i.test(err.message) ? 'it is not set up on this site' : 'it could not be reached');
+    }
   } catch (err) {
     setStatus('respStatus', err.message, 'error');
   } finally {
@@ -4320,7 +4481,10 @@ function base64Blob(b64){
 async function readReply(idx){
   const r = respReplies[idx];
   if (!r || !respProjectDetail) return;
-  const ai = respAi[r.key] = { state: 'reading', msg: 'Reading the reply…', fields: (respAi[r.key] || {}).fields, addAddresses: (respAi[r.key] || {}).addAddresses };
+  const before = respAi[r.key] || {};
+  // Properties added by hand and not saved yet stay on the reply while it is read.
+  const byHand = (before.entries || []).filter(e => e.manual);
+  const ai = respAi[r.key] = { state: 'reading', msg: 'Reading the reply…', fields: before.fields, addAddresses: before.addAddresses, read: !!before.read };
   const say = msg => { ai.msg = msg; renderReplyAi(respReplies.indexOf(r)); };
   say(ai.msg);
   try {
@@ -4331,9 +4495,14 @@ async function readReply(idx){
       if (AI_DOC_EXT.indexOf(fileExt(a.name)) === -1){ notes.push(a.name + ' was not read (only PDFs and images are).'); continue; }
       if (!(appConfig.features && appConfig.features.reader)){ notes.push(a.name + ' was not read (the document reader isn’t set up on this site).'); continue; }
       try {
-        say('Reading ' + a.name + '…');
-        const result = await aiDocumentText(base64Blob(a.contentBytes), a.name, () => {});
-        const text = (result.sections || []).map(sec => sec.text).join('\n');
+        // A flyer is read once: "Read again" uses the text it already has.
+        r.docText = r.docText || {};
+        if (r.docText[a.name] === undefined){
+          say('Reading ' + a.name + '…');
+          const result = await aiDocumentText(base64Blob(a.contentBytes), a.name, () => {});
+          r.docText[a.name] = (result.sections || []).map(sec => sec.text).join('\n');
+        }
+        const text = r.docText[a.name];
         if (text.trim()) attachments.push({ name: a.name, text });
         else notes.push(a.name + ' had no readable text.');
       } catch (err) {
@@ -4370,20 +4539,83 @@ async function readReply(idx){
         return { name: a.name, tick: about || ai.entries.length === 1, saved: false };
       });
     });
+    // A property added by hand that the reader also found is one card: the reader's.
+    byHand.forEach(e => { if (!e.pid || !ai.entries.some(x => x.pid === e.pid)) ai.entries.push(e); });
     ai.unassigned = data.unassigned || [];
     ai.listed = data.listed !== false;
     ai.notes = notes;
     ai.state = 'done';
     ai.msg = '';
+    ai.read = true;
   } catch (err) {
     ai.state = 'error';
     ai.msg = err.message || 'The reply could not be read.';
+    if (byHand.length) ai.entries = byHand;
   }
   // Only this reply's panel is redrawn, so a note being typed on another reply keeps its place.
   const at = respReplies.indexOf(r);
   renderReplyAi(at);
   const again = document.querySelector('.resp-read[data-idx="' + at + '"]');
-  if (again) again.textContent = ai.entries ? 'Read again' : 'Read with AI';
+  if (again) again.textContent = ai.read ? 'Read again' : 'Read with AI';
+}
+
+// ---- a property or a detail added by hand ----
+// The reader does not find everything, and a reply can be about a property it could not place.
+// "Add a property" puts a card on the reply for a property on file or a new one, and "Add a
+// detail" puts a field on any card. They are saved with the rest, by Save to property records.
+function replyPanel(r){
+  let ai = respAi[r.key];
+  if (!ai) ai = respAi[r.key] = { state: 'done', msg: '', entries: [], unassigned: [], notes: [], listed: true };
+  if (!ai.entries){ ai.entries = []; ai.unassigned = ai.unassigned || []; ai.notes = ai.notes || []; if (ai.state !== 'error') ai.state = 'done'; }
+  return ai;
+}
+function handEntry(r){
+  const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
+  return {
+    pid: '', isNew: true, manual: true, include: true,
+    row: { address: '', propertyName: '', city: '', state: '', zip: '' },
+    status: '', statusQuote: '', storedStatus: '', statusProtected: false, pick: '',
+    values: [], keep: storable.map(a => ({ name: a.name, tick: false, saved: false }))
+  };
+}
+async function addHandProperty(idx){
+  const r = respReplies[idx];
+  if (!r || !respProjectDetail) return;
+  const ai = respAi[r.key];
+  if (ai && ai.state === 'reading') return;       // the reader is at work on this reply
+  try { await loadRespProps(); } catch (err) { /* a new property can still be typed */ }
+  const panel = replyPanel(r);
+  if (panel.state === 'saved'){ panel.state = 'done'; panel.msg = ''; }
+  const e = handEntry(r);
+  panel.entries.push(e);
+  renderReplyAi(respReplies.indexOf(r));
+  const first = document.querySelector('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop:last-of-type .rr-hand select, .rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop:last-of-type .rr-hand input');
+  if (first) first.focus({ preventScroll: true });
+}
+// A hand-added card pointed at a property on file: it shows what is on file, like any other card.
+function handEntryOnFile(e, rec){
+  e.pid = rec.pid; e.isNew = false; e.row = rec.row;
+  e.storedStatus = rec.status || '';
+  e.statusProtected = !!(rec.meta && rec.meta.status && rec.meta.status.src === 'edit');
+  if (!e.pickedByHand) e.pick = e.storedStatus;
+  e.values.forEach(v => { v.stored = (rec.data || {})[v.key] || ''; v.state = !v.stored ? 'new' : v.stored === v.edited ? 'same' : 'changed'; });
+}
+// The fields a card does not show yet, for "Add a detail".
+function fieldsToAdd(e){
+  const have = new Set(e.values.filter(v => v.state !== 'same' || v.byHand).map(v => v.key));
+  return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key));
+}
+function addHandDetail(e, key){
+  const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
+  if (!f) return null;
+  const rec = e.pid && respProps.list ? respProps.list.find(x => x.pid === e.pid) : null;
+  let v = e.values.find(x => x.key === key);
+  const stored = v ? v.stored : (rec && rec.data ? rec.data[key] || '' : '');
+  if (!v){ v = { key, label: key === 'notes' ? 'Notes' : f.label, quote: '', verified: true, protected: false, storedBy: null }; e.values.push(v); }
+  // Notes are added under the ones on file; any other value typed here takes the place of what is on file.
+  Object.assign(v, { value: '', edited: key === 'notes' && stored ? stored + '\n' : '', stored, state: stored ? 'changed' : 'new', tick: true, byHand: true,
+    wide: f.type === 'textarea' || key === 'sf' || key === 'rate' });      // several suites sit on separate lines
+  return v;
 }
 
 function renderReplyAi(idx){
@@ -4397,23 +4629,27 @@ function renderReplyAi(idx){
   box.className = 'rr';
   const msg = (text, cls) => { const p = document.createElement('p'); p.className = 'rr-msg' + (cls ? ' ' + cls : ''); p.textContent = text; box.appendChild(p); return p; };
   if (ai.state === 'reading'){ msg(ai.msg); slot.appendChild(box); return; }
-  if (ai.state === 'error'){ msg(ai.msg, 'error'); slot.appendChild(box); return; }
-
   const entries = ai.entries || [];
+  if (ai.state === 'error'){ msg(ai.msg, 'error'); if (!entries.length){ slot.appendChild(box); return; } }
+
+  const redraw = () => renderReplyAi(respReplies.indexOf(r));
   const open = e => e.values.filter(v => v.state !== 'same');
   const anything = entries.some(e => open(e).length || e.isNew || (e.pick && e.pick !== e.storedStatus)) || (ai.unassigned || []).length;
   if (ai.state === 'saved' && ai.msg) msg(ai.msg, 'ok');
-  if (!entries.length && !(ai.unassigned || []).length) msg('Nothing about a property was found in this reply.');
-  else if (!anything && ai.state !== 'saved') msg('Nothing new — what this reply says is already on file.');
+  if (ai.read && ai.state !== 'error'){
+    if (!entries.length && !(ai.unassigned || []).length) msg('Nothing about a property was found in this reply. If it is about one, add it by hand below.');
+    else if (!anything && ai.state !== 'saved') msg('Nothing new — what this reply says is already on file.');
+  }
 
   entries.forEach(e => {
     const card = document.createElement('div');
     card.className = 'rr-prop';
     const head = document.createElement('div');
     head.className = 'rr-head';
+    const typing = e.manual && !e.pid;        // added by hand, and not pointed at a property on file
     const addr = document.createElement('span');
     addr.className = 'rr-addr';
-    addr.textContent = rowLine(e.row);
+    addr.textContent = typing && !e.row.address ? 'Property added by hand' : rowLine(e.row);
     const sel = document.createElement('select');
     sel.className = 'rr-status';
     sel.setAttribute('aria-label', 'Status of ' + rowLine(e.row));
@@ -4421,14 +4657,60 @@ function renderReplyAi(idx){
     sel.value = e.pick || '';
     sel.addEventListener('change', function(){ e.pick = this.value; e.pickedByHand = true; });
     head.appendChild(addr);
-    head.appendChild(sel);
+    const tools = document.createElement('span');
+    tools.className = 'rr-tools';
+    tools.appendChild(sel);
+    if (e.manual){
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'link-btn rr-remove';
+      rm.textContent = 'Remove';
+      rm.setAttribute('aria-label', 'Remove this property from the reply');
+      rm.addEventListener('click', function(){ ai.entries.splice(ai.entries.indexOf(e), 1); redraw(); });
+      tools.appendChild(rm);
+    }
+    head.appendChild(tools);
     card.appendChild(head);
     const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; card.appendChild(d); return d; };
+    if (typing){
+      // Which property this is: one on file, or a new one typed here.
+      const hand = document.createElement('div');
+      hand.className = 'rr-hand';
+      const taken = new Set(entries.filter(x => x.pid).map(x => x.pid));
+      const onFile = (respProps.list || []).filter(p => !taken.has(p.pid));
+      if (onFile.length){
+        const pick = document.createElement('select');
+        pick.setAttribute('aria-label', 'Which property');
+        pick.innerHTML = '<option value="">A new property (type its address)</option>' +
+          onFile.map(p => '<option value="' + escapeHtml(p.pid) + '">' + escapeHtml(rowLine(p.row)) + '</option>').join('');
+        pick.addEventListener('change', function(){
+          const rec = onFile.find(p => p.pid === this.value);
+          if (rec){ handEntryOnFile(e, rec); redraw(); }
+        });
+        hand.appendChild(pick);
+      }
+      [['address', 'Street address', 255, 'wide'], ['city', 'City', 100, ''], ['state', 'State', 40, 'short'], ['zip', 'Zip', 12, 'short']].forEach(x => {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = x[1];
+        input.maxLength = x[2];
+        input.value = e.row[x[0]] || '';
+        input.className = x[3];
+        input.dataset.row = x[0];
+        input.setAttribute('aria-label', x[1] + ' of the property added by hand');
+        input.addEventListener('input', function(){
+          e.row[x[0]] = this.value;
+          addr.textContent = e.row.address.trim() ? rowLine(e.row) : 'Property added by hand';
+        });
+        hand.appendChild(input);
+      });
+      card.appendChild(hand);
+    }
     if (e.status && e.statusQuote) sub('Suggested ' + STATUS_LABELS[e.status] + ': “' + e.statusQuote + '”', 'quote').style.marginLeft = '0';
     if (e.storedStatus && e.status && e.status !== e.storedStatus){
       sub('On file: ' + STATUS_LABELS[e.storedStatus] + (e.statusProtected ? ' (set by hand — kept unless you change it here)' : ''), '').style.marginLeft = '0';
     }
-    if (e.isNew){
+    if (e.isNew && !e.manual){
       const lab = document.createElement('label');
       lab.className = 'rr-new';
       const cb = document.createElement('input');
@@ -4452,18 +4734,21 @@ function renderReplyAi(idx){
       const lab = document.createElement('span');
       lab.className = 'rr-label';
       lab.textContent = v.label;
-      const multi = v.key === 'notes' || v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
+      const multi = v.key === 'notes' || !!v.wide || v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
       const input = document.createElement(multi ? 'textarea' : 'input');
       if (!multi) input.type = 'text';
       input.value = v.edited;
       input.maxLength = 2000;
       input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
+      input.dataset.detail = v.key;
       input.addEventListener('input', function(){ v.edited = this.value; });
       line.appendChild(cb);
       line.appendChild(lab);
       line.appendChild(input);
       card.appendChild(line);
-      if (v.key === 'notes'){
+      if (v.byHand){
+        if (v.state === 'changed') sub(v.key === 'notes' ? 'The notes on file are shown — add yours on a new line.' : 'On file: ' + v.stored.replace(/\n/g, '; ') + ' — what you type here replaces it.');
+      } else if (v.key === 'notes'){
         // Minute notes: this reply's lines are added under the ones already on file.
         if (v.state === 'changed'){
           const had = v.stored.split('\n').filter(Boolean).length, more = (v.added || []).length;
@@ -4493,6 +4778,29 @@ function renderReplyAi(idx){
     });
     const same = e.values.length - open(e).length;
     if (same) sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
+    // A detail the reader did not find, or one listed under "Not assigned to a property".
+    const more = fieldsToAdd(e);
+    if (more.length){
+      const add = document.createElement('select');
+      add.className = 'rr-add-detail';
+      add.setAttribute('aria-label', 'Add a detail to ' + rowLine(e.row));
+      const cats = (appConfig && appConfig.categories) || [];
+      add.innerHTML = '<option value="">+ Add a detail…</option>' + cats.map(c => {
+        const here = more.filter(f => f.cat === c[0]);
+        return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.key === 'notes' ? 'Notes' : f.label) + '</option>').join('') + '</optgroup>' : '';
+      }).join('');
+      add.addEventListener('change', function(){
+        const v = addHandDetail(e, this.value);
+        if (!v) return;
+        if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
+        const at = entries.indexOf(e);
+        redraw();
+        const cards = document.querySelectorAll('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop');
+        const field = cards[at] && cards[at].querySelector('[data-detail="' + v.key + '"]');
+        if (field){ field.focus({ preventScroll: true }); if (field.setSelectionRange) field.setSelectionRange(field.value.length, field.value.length); }
+      });
+      card.appendChild(add);
+    }
     card.appendChild(document.createElement('span'));
     box.appendChild(card);
   });
@@ -4500,26 +4808,32 @@ function renderReplyAi(idx){
   if ((ai.unassigned || []).length){
     const u = document.createElement('div');
     u.className = 'rr-unassigned';
-    u.innerHTML = '<b>Not assigned to a property</b> — the reply does not say which one these belong to. Check the email and add them by hand where they apply:' +
+    u.innerHTML = '<b>Not assigned to a property</b> — the reply does not say which one these belong to. Check the email, then use <b>Add a detail</b> on the property they belong to, or <b>Add a property</b> if it is not listed:' +
       '<ul>' + ai.unassigned.map(x => '<li>' + escapeHtml(x.what) + (x.quote && x.quote !== x.what ? ' — <i>“' + escapeHtml(x.quote) + '”</i>' : '') + '</li>').join('') + '</ul>';
     box.appendChild(u);
   }
   (ai.notes || []).forEach(n => msg(n));
 
+  const foot = document.createElement('div');
+  foot.className = 'rr-foot';
+  const ind = document.createElement('span');
+  ind.className = 'note-save';
   if (entries.length){
-    const foot = document.createElement('div');
-    foot.className = 'rr-foot';
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'copy-btn rr-save';
     save.textContent = 'Save to property records';
-    const ind = document.createElement('span');
-    ind.className = 'note-save';
     save.addEventListener('click', function(){ saveReplyAi(respReplies.indexOf(r), save, ind); });
     foot.appendChild(save);
-    foot.appendChild(ind);
-    box.appendChild(foot);
   }
+  const addProp = document.createElement('button');
+  addProp.type = 'button';
+  addProp.className = 'link-btn rr-add-prop';
+  addProp.textContent = '+ Add a property';
+  addProp.addEventListener('click', function(){ addHandProperty(respReplies.indexOf(r)); });
+  foot.appendChild(addProp);
+  foot.appendChild(ind);
+  box.appendChild(foot);
   slot.appendChild(box);
 }
 
@@ -4530,14 +4844,23 @@ async function saveReplyAi(idx, btn, ind){
   const likePid = (ai.entries.find(e => e.pid) || {}).pid || '';
   const items = [];
   const sent = [];
+  // A property typed by hand needs at least its street address.
+  const blank = ai.entries.find(e => e.manual && !e.pid && !(e.row.address || '').trim());
+  if (blank){
+    ind.textContent = 'Type the street address of the property you added, or remove it.';
+    ind.className = 'note-save error';
+    return;
+  }
   ai.entries.forEach(e => {
     if (e.isNew && !e.include) return;
     const data = {}, force = [];
     e.values.forEach(v => {
       if (!v.tick || v.state === 'same' || !v.edited.trim()) return;
-      data[v.key] = v.edited;
-      if (v.protected) force.push(v.key);
+      data[v.key] = v.edited.trim();
+      // What a person types here is their own correction: it is not held back by an earlier one.
+      if (v.protected || v.byHand) force.push(v.key);
     });
+    if (e.manual && !e.pid) ['address', 'city', 'state', 'zip'].forEach(k => { e.row[k] = (e.row[k] || '').trim(); });
     const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
     if (Object.keys(data).length) item.data = data;
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
@@ -4580,11 +4903,15 @@ async function saveReplyAi(idx, btn, ind){
       kept += res.kept.length;
       // What was saved is now what is on file: the entry shows only what is still open.
       const rec = res.property;
-      e.pid = rec.pid; e.isNew = false; e.include = true; e.row = rec.row;
+      e.pid = rec.pid; e.isNew = false; e.include = true; e.row = rec.row; e.manual = false;
+      if (respProps.list && respProps.id === respProjectDetail.id){
+        const at = respProps.list.findIndex(x => x.pid === rec.pid);
+        if (at === -1) respProps.list.push(rec); else respProps.list[at] = rec;
+      }
       e.storedStatus = rec.status || ''; e.pick = e.storedStatus || e.pick;
       e.values.forEach(v => {
         const now = (rec.data || {})[v.key] || '';
-        if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; }
+        if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; v.byHand = false; }
       });
     });
     // The ticked attachments, each to its property's record (a property that was not saved has no record).
@@ -4652,7 +4979,7 @@ async function saveReplyAi(idx, btn, ind){
 }
 
 document.getElementById('respReadAllBtn').addEventListener('click', async function(){
-  const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].entries));
+  const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].read));
   const ind = document.getElementById('respReadStatus');
   if (!todo.length){ ind.textContent = 'Every pending reply has been read.'; return; }
   this.disabled = true;
@@ -4725,7 +5052,7 @@ function renderRespList(){
   const done = respReplies.length - pending;
   document.getElementById('respSummary').innerHTML =
     '<b>' + respReplies.length + '</b> repl' + (respReplies.length === 1 ? 'y' : 'ies') + ' found \u2014 <b>' +
-    matched + '</b> matched to properties, <b>' + pending + '</b> pending upload' +
+    matched + '</b> matched to properties, <b>' + pending + '</b> pending' +
     (done ? ', ' + done + ' completed (excluded' + (respHideDone ? ', hidden' : '') + ')' : '') + '.';
   const list = document.getElementById('respList');
   list.innerHTML = '';
@@ -4742,13 +5069,14 @@ function renderRespList(){
       '<details><summary>Preview reply</summary><pre>' + escapeHtml(r.bodyText.slice(0, 1200)) + '</pre></details>' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
-        '<div class="note-head"><span class="note-label">Your note \u2014 goes to the Monday Notes column</span>' +
+        '<div class="note-head"><span class="note-label">Your note \u2014 saved with the project, and sent to Monday Notes if a board is updated</span>' +
         '<span class="note-save" data-idx="' + idx + '"></span></div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms\u2026 saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
       '</div>' +
       '<div class="result-actions">' +
-        (replyReaderReady() ? '<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].entries ? 'Read again' : 'Read with AI') + '</button>' : '') +
+        (replyReaderReady() ? '<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>' : '') +
+        '<button type="button" class="copy-btn resp-add" data-idx="' + idx + '">Add a property</button>' +
         '<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button></div>';
     list.appendChild(row);
     renderReplyAi(idx);
@@ -4756,6 +5084,9 @@ function renderRespList(){
   document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
   list.querySelectorAll('.resp-read').forEach(btn => {
     btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx)); });
+  });
+  list.querySelectorAll('.resp-add').forEach(btn => {
+    btn.addEventListener('click', function(){ addHandProperty(Number(this.dataset.idx)); });
   });
   list.querySelectorAll('.resp-done').forEach(btn => {
     btn.addEventListener('click', async function(){
@@ -4808,21 +5139,86 @@ function syncRespBoardLists(){
   document.getElementById('respWorkspace').innerHTML = document.getElementById('mondayWorkspace').innerHTML;
 }
 
+// Monday.com is optional: "Do not update Monday.com" finishes the replies without a board. The
+// choice is remembered on this computer, so someone who never uses a board is not asked again.
+const RESP_TARGET_KEY = 'tsg-outreach-resp-target';
+function respTarget(){
+  return (document.querySelector('input[name="respTarget"]:checked') || {}).value || 'none';
+}
+function setRespTarget(value, remember){
+  const radio = document.querySelector('input[name="respTarget"][value="' + value + '"]');
+  if (!radio) return;
+  radio.checked = true;
+  document.getElementById('respNewFields').style.display = value === 'new' ? '' : 'none';
+  document.getElementById('respExistingFields').style.display = value === 'existing' ? '' : 'none';
+  document.getElementById('respGoBtn').textContent = value === 'none' ? 'Mark replies completed' : 'Process replies & update Monday';
+  if (remember){ try { localStorage.setItem(RESP_TARGET_KEY, value); } catch (err) {} }
+}
 document.querySelectorAll('input[name="respTarget"]').forEach(r => {
-  r.addEventListener('change', function(){
-    const isNew = document.querySelector('input[name="respTarget"]:checked').value === 'new';
-    document.getElementById('respNewFields').style.display = isNew ? '' : 'none';
-    document.getElementById('respExistingFields').style.display = isNew ? 'none' : '';
-  });
+  r.addEventListener('change', function(){ setRespTarget(respTarget(), true); setStatus('respGoStatus', '', ''); });
 });
+(function(){
+  let kept = '';
+  try { kept = localStorage.getItem(RESP_TARGET_KEY) || ''; } catch (err) {}
+  setRespTarget(['none', 'existing', 'new'].indexOf(kept) !== -1 ? kept : 'existing', false);
+})();
+// Monday.com could not be reached, or is not set up: the replies are worked without it.
+function respMondayUnavailable(why){
+  setRespTarget('none', false);
+  document.querySelectorAll('input[name="respTarget"]').forEach(r => { if (r.value !== 'none') r.disabled = true; });
+  document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you save with Read with AI, are kept with the project.';
+}
+
+// The rows of the Excel report when no board is updated: what the page holds for each reply.
+function localRespResults(replies){
+  const out = [];
+  replies.forEach(r => {
+    const names = r.addresses.length ? r.addresses : [''];
+    names.forEach(address => {
+      const own = (r.fields || {})[address.trim().toLowerCase()] || {};
+      out.push({
+        address, squareFootage: own.squareFootage || '', notes: r.note || '', flyerLink: own.flyerLink || '',
+        attachments: r.attachments.map(a => a.name).join(', '), fromEmail: r.fromEmail, receivedAt: (r.receivedAt || '').slice(0, 10)
+      });
+    });
+  });
+  return out;
+}
 
 document.getElementById('respGoBtn').addEventListener('click', async function(){
   const pendingReplies = respReplies.filter(r => !r.completed);
   if (!pendingReplies.length){
-    setStatus('respGoStatus', 'All replies are marked completed \u2014 nothing to upload.', 'warn');
+    setStatus('respGoStatus', respTarget() === 'none' ? 'All replies are already marked completed.' : 'All replies are marked completed \u2014 nothing to upload.', 'warn');
     return;
   }
-  const isNew = document.querySelector('input[name="respTarget"]:checked').value === 'new';
+  // Without a board: the replies are marked completed and nothing leaves the tool.
+  if (respTarget() === 'none'){
+    const btn = this;
+    btn.disabled = true;
+    try {
+      Object.keys(noteSaveTimers).forEach(k => flushNoteSave(Number(k)));
+      respResults = localRespResults(pendingReplies);
+      const keys = pendingReplies.map(r => r.key);
+      pendingReplies.forEach(r => { r.completed = true; });
+      renderRespList();
+      let saved = true;
+      try {
+        const res = await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ addCompleted: keys })
+        });
+        saved = !!(await readApiJson(res)).ok;
+      } catch (err) { saved = false; }
+      setStatus('respGoStatus', keys.length + ' repl' + (keys.length === 1 ? 'y' : 'ies') + ' marked completed. Nothing was sent to Monday.com.' +
+        (saved ? '' : ' The marks could not be saved just now; they are kept on this page.'), saved ? 'ok' : 'warn');
+    } finally {
+      document.getElementById('respExcelBtn').style.display = respResults.length ? '' : 'none';
+      btn.disabled = false;
+    }
+    return;
+  }
+  const isNew = respTarget() === 'new';
   let target;
   if (isNew){
     const name = document.getElementById('respBoardName').value.trim();
@@ -5074,12 +5470,12 @@ function buildPropBody(rec, item){
 
   // What a broker chose in the Broker View. Changed there, shown here.
   const bk = rec.broker || {};
-  const bkRows = [['Affirmatives', bk.affirmatives], ['Broker Choice', bk.brokerChoice], ['Elimination Reason', bk.eliminationReason], ['Comment', bk.comment]].filter(x => x[1]);
+  const bkRows = [['Affirmatives', bk.affirmatives], ['Broker Choice', bk.brokerChoice], ['Elimination Reason', bk.eliminationReason], ['Broker Comments', bk.comment]].filter(x => x[1]);
   if (bkRows.length){
     const gb = group('Broker\u2019s selections' + (bk.by ? ' \u2014 ' + bk.by + (shortDate(bk.at) ? ', ' + shortDate(bk.at) : '') : ''));
     bkRows.forEach(x => {
       const w = document.createElement('div');
-      w.className = 'pd-field' + (x[0] === 'Comment' ? ' wide' : '');
+      w.className = 'pd-field' + (x[0] === 'Broker Comments' ? ' wide' : '');
       const l = document.createElement('label');
       l.textContent = x[0];
       const val = document.createElement('div');
@@ -5456,9 +5852,41 @@ let brokerView = null;      // what the Broker View shows
 let brokerAt = null;        // { pid, sid } of the Broker View that is open
 
 const shareUrl = (pid, sid) => location.origin + '/#/share/' + pid + '/' + sid;
-const firstNameOf = name => String(name || '').trim().split(/\s+/)[0] || '';
+// The first name in a person's name as Microsoft shows it: "Jason Brecheen, CCIM" and "Brecheen, Jason" both give "Jason".
+const firstNameOf = name => {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length || words[0].indexOf('@') !== -1) return '';
+  return (/,$/.test(words[0]) && words[1] ? words[1] : words[0]).replace(/[,;]+$/, '');
+};
 const nameFromEmail = email => String(email || '').split('@')[0].split(/[._-]+/).filter(Boolean)
   .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+// A subject line with the first letter of each word in capitals: "plano office: properties for your review" → "Plano Office: Properties For Your Review".
+const capWords = text => String(text || '').replace(/(^|[\s(\[\/“"–—-])([a-z])/g, (m, lead, letter) => lead + letter.toUpperCase());
+/**
+ * The first name to greet someone by. It is the person's own name, as their emails in the
+ * signed-in person's mailbox show it; an address such as "jsmith@…" is never turned into a
+ * name. Without a name, the greeting does without one.
+ */
+/** The signed-in person's own first name, from their Microsoft account; never worked out from their address. */
+const ownFirstName = me => firstNameOf(msalAccount && msalAccount.name) || (me && me.named ? firstNameOf(me.name) : '');
+async function firstNameFor(address, me){
+  const want = String(address || '').trim().toLowerCase();
+  if (!want) return '';
+  if (me && String(me.email || '').toLowerCase() === want){
+    const mine = ownFirstName(me);
+    if (mine) return mine;
+  }
+  try {
+    // Asked for quietly: a greeting is no reason to put Microsoft's permission window in front of anyone.
+    const token = (await msalApp.acquireTokenSilent({ scopes: ['Mail.Read'], account: msalAccount })).accessToken;
+    const data = await graphJson('https://graph.microsoft.com/v1.0/me/messages?$select=from&$top=1&$filter=' +
+      encodeURIComponent("from/emailAddress/address eq '" + want.replace(/'/g, "''") + "'"), token);
+    const from = ((data.value || [])[0] || {}).from;
+    const sender = (from && from.emailAddress) || {};
+    if (String(sender.address || '').toLowerCase() === want && sender.name && sender.name.toLowerCase() !== want) return firstNameOf(sender.name);
+  } catch (err) { /* greeted without a name */ }
+  return '';
+}
 const longDate = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : ''; };
 
 async function loadMe(){
@@ -5466,6 +5894,8 @@ async function loadMe(){
   const data = await readApiJson(await apiFetch('/api/me'));
   if (!data.ok) throw new Error(data.error || 'Your signature could not be loaded.');
   myPerson = data.me;
+  if (!myPerson.name && msalAccount && msalAccount.name && msalAccount.name.indexOf('@') === -1) myPerson.name = msalAccount.name;
+  myPerson.named = !!myPerson.name;      // a name Microsoft gave, as against one made from the address below
   if (!myPerson.name) myPerson.name = nameFromEmail(myPerson.email);
   return myPerson;
 }
@@ -5484,6 +5914,19 @@ function signatureHtml(p){
       (p.email ? line('E: <a href="mailto:' + escapeHtml(p.email) + '" style="color:#074A75;text-decoration:underline">' + escapeHtml(p.email) + '</a>') : '') +
     '</table></td></tr></table>';
 }
+/**
+ * The button of an email. Outlook on Windows ignores the padding of a link, which left the label
+ * boxed in tightly with no room around it; there the cell carries the padding (mso-padding-alt)
+ * and its own colour, and everywhere else the link does, so the whole button can be pressed.
+ * Navy with white lettering, as the tool's own buttons.
+ */
+function mailButton(href, label){
+  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 22px 0;border-collapse:separate"><tr>' +
+    '<td align="center" valign="middle" bgcolor="#074A75" style="background:#074A75;border-radius:6px;mso-padding-alt:14px 30px">' +
+      '<a href="' + escapeHtml(href) + '" target="_blank" style="display:inline-block;padding:14px 30px;' + MAIL_FONT + 'font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:6px">' +
+        '<span style="color:#ffffff;text-decoration:none">' + escapeHtml(label) + '</span></a>' +
+    '</td></tr></table>';
+}
 function mailHtml(o){
   const para = text => String(text || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean)
     .map(t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>').join('');
@@ -5494,10 +5937,9 @@ function mailHtml(o){
     '<tr><td style="background:#074A75;border-bottom:3px solid #F47D48;height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>' +
     '<tr><td style="padding:32px 28px 28px 28px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
       '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' + para(o.text) + (o.listHtml || '') +
-      '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0"><tr><td style="background:#F47D48;border-radius:4px">' +
-        '<a href="' + escapeHtml(o.href) + '" style="display:inline-block;padding:13px 26px;' + MAIL_FONT + 'font-size:16px;font-weight:600;color:#1c1005;text-decoration:none">' + escapeHtml(o.button) + '</a>' +
-      '</td></tr></table>' +
-      '<p style="margin:0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
+      mailButton(o.href, o.button) +
+      '<p style="margin:0 0 10px 0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
+      '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If the button does not open, use this link: <a href="' + escapeHtml(o.href) + '" style="color:#074A75;word-break:break-all">' + escapeHtml(o.href) + '</a></p>' +
       signatureHtml(o.from) +
     '</td></tr>' +
     '<tr><td style="padding:18px 28px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
@@ -5558,6 +6000,7 @@ function updateShareColsNote(){
 }
 function shareStateText(s){
   if (s.state === 'finished') return 'Finished making selections' + (s.finishedAt ? ' ' + shortDate(s.finishedAt) : '') + (s.finishedByName || s.finishedBy ? ' — ' + (s.finishedByName || s.finishedBy) : '');
+  if (s.draftAt) return 'In progress: draft saved ' + shortDate(s.draftAt) + (s.draftByName || s.draftBy ? ' — ' + (s.draftByName || s.draftBy) : '');
   return 'Waiting on the broker';
 }
 function renderShareList(){
@@ -5637,7 +6080,7 @@ function openShare(id, name){
   shareData = null;
   document.getElementById('shareProjectName').textContent = '— ' + name;
   document.getElementById('shareTo').value = '';
-  document.getElementById('shareSubject').value = name + ': properties for your review';
+  document.getElementById('shareSubject').value = capWords(name + ': properties for your review');
   document.getElementById('shareMessage').value = 'Here is what we have collected for ' + name + '.\n\nPlease review the properties, set your choices and add any comments. When you are done, press Finished Making Selections and I will take it from there.';
   document.getElementById('shareAll').checked = true;
   document.getElementById('shareResult').className = 'share-result';
@@ -5668,7 +6111,7 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
   const all = document.getElementById('shareAll').checked;
   const columns = all ? 'all' : Array.from(document.querySelectorAll('#shareCols input:checked')).map(i => i.dataset.col);
   if (!all && !columns.length){ setStatus('shareStatus', 'Tick at least one column, or include all.', 'error'); return; }
-  const subject = document.getElementById('shareSubject').value.trim() || shareProject.name + ': properties for your review';
+  const subject = capWords(document.getElementById('shareSubject').value.trim() || shareProject.name + ': properties for your review');
   const message = document.getElementById('shareMessage').value.trim();
   const boardSel = document.getElementById('shareBoard');
   const boardId = document.getElementById('shareBoardField').style.display === 'none' ? '' : boardSel.value;
@@ -5694,7 +6137,8 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     if (!made.ok) throw new Error(made.error || 'The share could not be saved.');
     const share = made.share;
     const url = shareUrl(project.id, share.id);
-    const greeting = share.to.length === 1 ? 'Hi ' + (firstNameOf(nameFromEmail(share.to[0])) || 'there') + ',' : 'Hello,';
+    const first = share.to.length === 1 ? await firstNameFor(share.to[0], me) : '';
+    const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
     const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
 
     setStatus('shareStatus', 'Sending the email from your mailbox…', '');
@@ -5781,6 +6225,41 @@ function renderBrokerCount(shown){
     (c.parts.length ? ' — Broker Choice: ' + c.parts.join(', ') : '') +
     (c.todo ? ' — ' + c.todo + ' still to choose' : ' — every property has a Broker Choice');
 }
+// How the table is laid out. A property's name sits under its address; the leasing contact, the
+// landlord and the property manager each share one column; and city, state and zip share the
+// last one. So the table fits the screen without the broker scrolling sideways for what
+// matters: the three choices and the two comment columns.
+// Who to call about a property: each party in one column, its name first and its details under it.
+const BV_PARTIES = [
+  { key: '~contact', label: 'Leasing Contact', name: ['firstName', 'lastName'], rest: ['leasingCompany', 'f.brokerphone', 'email', 'f.brokeraddr'] },
+  { key: '~owner', label: 'Landlord', name: ['f.owner'], rest: ['f.ownercontact', 'f.ownerphone', 'f.owneraddr'] },
+  { key: '~pm', label: 'Property Manager', name: ['f.propmanager'], rest: ['f.pmcontact', 'f.pmphone'] }
+];
+const BV_PLACE = ['city', 'state', 'zip'];
+const BV_LONG = 110;      // a value longer than this gets a wide column and is folded to a few lines
+function brokerColumns(v){
+  const out = [];
+  const made = {};
+  let place = null;
+  v.columns.forEach(c => {
+    if (c.key === 'propertyName') return;                 // under the address
+    const party = BV_PARTIES.find(g => g.name.indexOf(c.key) !== -1 || g.rest.indexOf(c.key) !== -1);
+    if (party){
+      if (!made[party.key]){ made[party.key] = { key: party.key, label: party.label, kind: 'contact', party, keys: [] }; out.push(made[party.key]); }
+      made[party.key].keys.push(c.key);
+      return;
+    }
+    if (BV_PLACE.indexOf(c.key) !== -1){
+      if (!place){ place = { key: '~place', label: '', kind: 'place', keys: [] }; out.push(place); }
+      place.keys.push(c.key);
+      place.label = place.keys.map(k => k.charAt(0).toUpperCase() + k.slice(1)).join(', ');     // "City, State, Zip"
+      return;
+    }
+    const long = c.key === 'f.notes' || (c.kind === 'data' && v.properties.some(p => (p.cells[c.key] || '').length > BV_LONG));
+    out.push(Object.assign({}, c, { long }));
+  });
+  return out;
+}
 function renderBrokerTable(){
   const v = brokerView;
   const q = document.getElementById('bvSearch').value.trim().toLowerCase();
@@ -5790,34 +6269,74 @@ function renderBrokerTable(){
     (f === '' || (f === '~todo' ? !p.broker.brokerChoice : p.broker.brokerChoice === f)));
   const locked = brokerLocked();
   const table = document.getElementById('bvTable');
-  const head = '<thead><tr><th>Property</th>' + v.choices.map(c => '<th class="bv-sel">' + escapeHtml(c.title) + '</th>').join('') +
-    '<th>Comment</th>' + v.columns.map(c => '<th>' + escapeHtml(c.label) + '</th>').join('') + '</tr></thead>';
+  const cols = brokerColumns(v);
+  const named = v.columns.some(c => c.key === 'propertyName');
+  const placed = cols.some(c => c.kind === 'place');       // city and state have their own column, at the end
+  // Each choice column is as wide as its longest label needs, and no wider.
+  const pickWidth = {};
+  v.choices.forEach(c => {
+    const longest = c.labels.concat(v.properties.map(p => ({ label: p.broker[c.key] || '' }))).reduce((n, l) => Math.max(n, String(l.label).length), 1);
+    const px = Math.max(88, Math.min(144, Math.round(longest * 5.6 + 28)));
+    pickWidth[c.key] = ' style="width:' + px + 'px;min-width:' + px + 'px"';
+  });
+  const head = '<thead><tr><th>Property</th>' + v.choices.map(c => '<th class="bv-sel"' + pickWidth[c.key] + '>' + escapeHtml(c.title) + '</th>').join('') +
+    '<th class="bv-note">Broker Comments</th>' + cols.map(c => '<th' + (c.long ? ' class="bv-long"' : '') + '>' + escapeHtml(c.label) + '</th>').join('') + '</tr></thead>';
+  const folded = html => '<div class="bv-clip">' + html + '</div><button type="button" class="bv-more" aria-expanded="false">Show more</button>';
   const cell = (p, c) => {
     if (c.kind === 'files'){
       return (p.files || []).length
         ? p.files.map(file => '<button type="button" class="bv-file" data-pid="' + escapeHtml(p.pid) + '" data-fid="' + escapeHtml(file.id) + '">' + escapeHtml(file.name) + '</button>').join('')
         : '<span class="bv-none">—</span>';
     }
+    if (c.kind === 'contact'){
+      const has = k => c.keys.indexOf(k) !== -1 ? (p.cells[k] || '') : '';
+      const who = c.party.name.map(has).filter(Boolean).join(' ');
+      const lines = [who ? '<b>' + escapeHtml(who) + '</b>' : ''].concat(c.party.rest.map(k => {
+        const val = has(k);
+        return !val ? '' : k === 'email' ? '<a href="mailto:' + escapeHtml(val) + '">' + escapeHtml(val) + '</a>' : escapeHtml(val);
+      })).filter(Boolean);
+      return lines.length ? lines.join('<br>') : '<span class="bv-none">—</span>';
+    }
+    if (c.kind === 'place'){
+      const has = k => c.keys.indexOf(k) !== -1 ? (p.cells[k] || '') : '';
+      const line = [[has('city'), has('state')].filter(Boolean).join(', '), has('zip')].filter(Boolean).join(' ');
+      return line ? escapeHtml(line) : '<span class="bv-none">—</span>';
+    }
     const val = p.cells[c.key] || '';
     if (!val) return '<span class="bv-none">—</span>';
-    if (c.kind === 'url' && /^https?:\/\/\S+$/i.test(val)) return '<a href="' + escapeHtml(val) + '" target="_blank" rel="noopener noreferrer">Open the link</a>';
-    return escapeHtml(val);
+    if (c.kind === 'url' && /^https?:\/\/\S+$/i.test(val)) return '<a href="' + escapeHtml(val) + '" target="_blank" rel="noopener noreferrer" style="white-space:nowrap">Open link</a>';
+    return val.length > BV_LONG * 2 || val.split('\n').length > 4 ? folded(escapeHtml(val)) : escapeHtml(val);
   };
   const body = rows.map(p => '<tr data-pid="' + escapeHtml(p.pid) + '">' +
-    '<td><div class="bv-addr">' + escapeHtml(p.address) + '</div>' + (p.place ? '<div class="bv-place">' + escapeHtml(p.place) + '</div>' : '') +
+    '<td><div class="bv-addr">' + escapeHtml(p.address) + '</div>' +
+      (named && p.cells.propertyName && p.cells.propertyName !== p.address ? '<div class="bv-place">' + escapeHtml(p.cells.propertyName) + '</div>' : '') +
+      (p.place && !placed ? '<div class="bv-place">' + escapeHtml(p.place) + '</div>' : '') +
       '<span class="note-save" data-ind="' + escapeHtml(p.pid) + '"></span></td>' +
     v.choices.map(c => {
       const cur = p.broker[c.key] || '';
       const labels = c.labels.some(l => l.label === cur) || !cur ? c.labels : c.labels.concat([{ label: cur, color: '#c4c4c4' }]);
-      return '<td class="bv-sel"><select class="bv-pick" data-key="' + c.key + '" aria-label="' + escapeHtml(c.title + ' for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' +
+      return '<td class="bv-sel"' + pickWidth[c.key] + '><select class="bv-pick" data-key="' + c.key + '" aria-label="' + escapeHtml(c.title + ' for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' +
         '<option value="">—</option>' + labels.map(l => '<option value="' + escapeHtml(l.label) + '"' + (l.label === cur ? ' selected' : '') + '>' + escapeHtml(l.label) + '</option>').join('') +
-        '</select></td>';
+        '</select>' + brokerSuggestTag(p, c.key) + '</td>';
     }).join('') +
-    '<td class="bv-note"><textarea class="bv-comment" data-key="comment" maxlength="2000" aria-label="' + escapeHtml('Comment for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' + escapeHtml(p.broker.comment || '') + '</textarea></td>' +
-    v.columns.map(c => '<td>' + cell(p, c) + '</td>').join('') + '</tr>').join('');
-  table.innerHTML = head + '<tbody>' + (body || '<tr><td colspan="' + (5 + v.columns.length) + '">No property matches.</td></tr>') + '</tbody>';
+    '<td class="bv-note"><textarea class="bv-comment" data-key="comment" rows="2" maxlength="2000" aria-label="' + escapeHtml('Broker Comments for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' + escapeHtml(p.broker.comment || '') + '</textarea></td>' +
+    cols.map(c => '<td class="' + (c.long ? 'bv-long' : c.kind === 'contact' ? 'bv-contact' + (c.keys.indexOf('email') !== -1 ? ' mail' : '') : c.kind === 'place' ? 'bv-city' : '') + '">' + cell(p, c) + '</td>').join('') + '</tr>').join('');
+  table.innerHTML = head + '<tbody>' + (body || '<tr><td colspan="' + (5 + cols.length) + '">No property matches.</td></tr>') + '</tbody>';
   table.querySelectorAll('select.bv-pick').forEach(paintPick);
+  table.querySelectorAll('textarea.bv-comment').forEach(fitComment);
   renderBrokerCount(rows.length);
+}
+// Affirmatives that came from the property's reply, not from a broker, say so.
+function brokerSuggestTag(p, key){
+  return (p.broker.suggested || []).indexOf(key) !== -1 ? '<span class="bv-suggest">From the reply</span>' : '';
+}
+// A comment box grows with what is typed in it, up to a point.
+function fitComment(ta){
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(180, Math.max(46, ta.scrollHeight + 2)) + 'px';
+}
+function shareDraftText(s){
+  return s.state !== 'finished' && s.draftAt ? 'Draft saved by ' + (s.draftByName || s.draftBy) + ' on ' + longDate(s.draftAt) + '. The selections are still open.' : '';
 }
 function renderBrokerView(){
   const v = brokerView, s = v.share;
@@ -5846,6 +6365,8 @@ function renderBrokerView(){
     bc.labels.map(l => '<option value="' + escapeHtml(l.label) + '">Broker Choice: ' + escapeHtml(l.label) + '</option>').join('');
   filter.value = keep; if (filter.selectedIndex < 0) filter.value = '';
   document.getElementById('bvFinishBtn').style.display = locked ? 'none' : '';
+  document.getElementById('bvDraftBtn').style.display = locked ? 'none' : '';
+  document.getElementById('bvDraft').textContent = shareDraftText(s);
   document.getElementById('bvFinishPanel').className = 'bv-finish';
   document.getElementById('bvCard').style.display = '';
   renderBrokerTable();
@@ -5857,7 +6378,7 @@ async function loadBrokerView(pid, sid){
   document.getElementById('bvSignInBtn').style.display = 'none';
   document.getElementById('bvBanner').className = 'bv-banner';
   document.getElementById('bvProject').textContent = 'Broker View';
-  ['bvMeta', 'bvBoard'].forEach(id => { document.getElementById(id).textContent = ''; });
+  ['bvMeta', 'bvBoard', 'bvDraft'].forEach(id => { document.getElementById(id).textContent = ''; });
   document.getElementById('bvMessage').style.display = 'none';
   setStatus('bvStatus', 'Loading…', '');
   setStatus('bvSaveStatus', '', '');
@@ -5899,7 +6420,20 @@ function brokerInd(pid, text, cls){
   const el = document.querySelector('#bvTable [data-ind="' + pid + '"]');
   if (el){ el.textContent = text; el.className = 'note-save' + (cls ? ' ' + cls : ''); el.style.display = text ? 'block' : ''; }
 }
-async function saveBroker(pid, change){
+const brokerSaving = new Set();     // saves on their way, so Save Draft and Finished wait for them
+function saveBroker(pid, change){
+  const job = saveBrokerNow(pid, change);
+  brokerSaving.add(job);
+  job.then(() => brokerSaving.delete(job), () => brokerSaving.delete(job));
+  return job;
+}
+/** Everything typed or chosen is on its way or saved: a comment still being typed is sent, and every save is waited for. */
+async function brokerSettled(){
+  document.querySelectorAll('#bvTable textarea.bv-comment').forEach(ta => { if (brokerTimers[ta.closest('tr').dataset.pid]) flushBrokerComment(ta); });
+  while (brokerSaving.size) await Promise.all(Array.from(brokerSaving));
+  return !document.querySelector('#bvTable .note-save.error');
+}
+async function saveBrokerNow(pid, change){
   const v = brokerView;
   const p = v && v.properties.find(x => x.pid === pid);
   if (!p) return;
@@ -5910,6 +6444,15 @@ async function saveBroker(pid, change){
     }));
     if (!data.ok) throw new Error(data.error || 'That could not be saved.');
     p.broker = data.broker;
+    // The row shows what is now kept: a choice that was cleared falls back to what the reply said.
+    const tr = brokerView === v ? document.querySelector('#bvTable tr[data-pid="' + pid + '"]') : null;
+    if (tr) tr.querySelectorAll('select.bv-pick').forEach(sel => {
+      const now = p.broker[sel.dataset.key] || '';
+      if (sel.dataset.key in change && sel.value !== now && Array.from(sel.options).some(o => o.value === now)){ sel.value = now; paintPick(sel); }
+      const tag = sel.parentNode.querySelector('.bv-suggest');
+      if (tag) tag.remove();
+      sel.insertAdjacentHTML('afterend', brokerSuggestTag(p, sel.dataset.key));
+    });
     const m = data.monday || {};
     if (['failed', 'no-item', 'no-column', 'partly'].includes(m.state)){
       brokerInd(pid, 'Saved here. Monday.com was not updated: ' + (m.detail || 'the board did not take it') , 'warn');
@@ -5938,6 +6481,7 @@ function flushBrokerComment(ta){
 document.getElementById('bvTable').addEventListener('input', function(e){
   const ta = e.target.closest('textarea.bv-comment');
   if (!ta) return;
+  fitComment(ta);
   const pid = ta.closest('tr').dataset.pid;
   clearTimeout(brokerTimers[pid]);
   brokerTimers[pid] = setTimeout(() => flushBrokerComment(ta), 800);
@@ -5947,6 +6491,13 @@ document.getElementById('bvTable').addEventListener('focusout', function(e){
   if (ta && brokerTimers[ta.closest('tr').dataset.pid]) flushBrokerComment(ta);
 });
 document.getElementById('bvTable').addEventListener('click', async function(e){
+  const more = e.target.closest('.bv-more');
+  if (more){
+    const open = more.previousElementSibling.classList.toggle('open');
+    more.textContent = open ? 'Show less' : 'Show more';
+    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+    return;
+  }
   const b = e.target.closest('.bv-file');
   if (!b || !brokerView) return;
   const p = brokerView.properties.find(x => x.pid === b.dataset.pid);
@@ -5985,6 +6536,32 @@ document.getElementById('bvExcelBtn').addEventListener('click', async function()
   }
 });
 
+// Save Draft: for a review that is not done in one sitting. Each change has already saved itself;
+// this makes sure of it, records on the share that a draft was left, and says so to the broker.
+document.getElementById('bvDraftBtn').addEventListener('click', async function(){
+  if (!brokerView || brokerLocked()) return;
+  const btn = this;
+  btn.disabled = true;
+  setStatus('bvSaveStatus', 'Saving your draft…', '');
+  try {
+    const clean = await brokerSettled();
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(brokerAt.pid) + '/shares/' + encodeURIComponent(brokerAt.sid), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: true })
+    }));
+    if (!data.ok) throw new Error(data.error || 'The draft could not be saved.');
+    brokerView.share = data.share;
+    document.getElementById('bvDraft').textContent = shareDraftText(data.share);
+    const c = brokerCounts();
+    const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (clean) setStatus('bvSaveStatus', 'Draft saved at ' + at + '. ' + (c.total - c.todo) + ' of ' + c.total + ' properties have a Broker Choice. Open this page again from the same link to carry on, and press Finished Making Selections when you are done.', 'ok');
+    else setStatus('bvSaveStatus', 'Draft saved at ' + at + ', but a change on one of the rows did not save: see the note under its address and make that change again.', 'warn');
+  } catch (err) {
+    setStatus('bvSaveStatus', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 // Finished Making Selections: asks once more, marks the share, and tells whoever shared it.
 document.getElementById('bvFinishBtn').addEventListener('click', function(){
   if (!brokerView) return;
@@ -6014,17 +6591,17 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
   if (!brokerView) return;
   const btn = this;
   btn.disabled = true;
-  // A comment still being typed is saved first.
-  document.querySelectorAll('#bvTable textarea.bv-comment').forEach(ta => { if (brokerTimers[ta.closest('tr').dataset.pid]) flushBrokerComment(ta); });
   setStatus('bvSaveStatus', 'Marking your selections finished…', '');
   try {
+    await brokerSettled();     // a comment still being typed is saved first
     const mine = brokerView.share.createdBy === currentUser();
     const mail = mine ? null : await mailToken().then(token => ({ token }), err => ({ why: err.message }));
     const note = document.getElementById('bvFinishNote').value.trim();
     const data = await setShareState('finished', note);
     const v = brokerView, s = v.share, by = v.sharedBy || {};
     renderBrokerView();
-    const toName = firstNameOf(by.name) || s.createdBy;
+    const toFirst = firstNameOf(by.name);
+    const toName = toFirst || s.createdBy;
     if (mine){
       setStatus('bvSaveStatus', 'Marked finished.', 'ok');
       return;
@@ -6039,8 +6616,8 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
       .concat(sum.comments ? [sum.comments + ' with a comment'] : []);
     const listHtml = '<ul style="margin:0 0 14px 0;padding:0 0 0 20px">' + items.map(t => '<li style="margin:0 0 4px 0">' + escapeHtml(t) + '</li>').join('') + '</ul>';
     try {
-      await sendMail([s.createdBy], firstNameOf(me.name) + ' finished making selections: ' + v.project.name, mailHtml({
-        greeting: 'Hi ' + toName + ',',
+      await sendMail([s.createdBy], capWords((ownFirstName(me) || 'Your broker') + ' finished making selections: ' + v.project.name), mailHtml({
+        greeting: toFirst ? 'Hi ' + toFirst + ',' : 'Hello,',
         text: 'I have finished making selections for ' + v.project.name + '.' + (note ? '\n\n' + note : ''),
         listHtml, href: shareUrl(brokerAt.pid, brokerAt.sid), button: 'Open the selections',
         after: 'The Excel report can be downloaded from the same page.', from: me
@@ -6088,7 +6665,7 @@ const PAGES = {
   followup: {
     view: 'viewFollowup',
     title: 'Project Follow-up',
-    sub: 'Open a saved project, pull the replies from your mailbox, and push the details to Monday.com.',
+    sub: 'Open a saved project, pull the replies from your mailbox, keep what they say with each property, and share it with a broker.',
     doc: 'Project Follow-up — TSG Outreach'
   },
   errors: {
@@ -6105,6 +6682,8 @@ const PAGES = {
   }
 };
 
+// How the person last left the side menu ("mini" or "full"); read here because the page is shown before the shell below is set up.
+function railKept(){ try { return localStorage.getItem('rail'); } catch (e) { return null; } }
 function showPage(){
   const key = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/')[0];
   const name = PAGES[key] ? key : 'home';
@@ -6124,6 +6703,8 @@ function showPage(){
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
   document.body.classList.toggle('wide', name === 'share');      // the Broker View is a wide table
+  // …so the side menu folds to its icons there, and returns to how the person left it elsewhere.
+  document.body.classList.toggle('rail-mini', name === 'share' || railKept() === 'mini');
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
   // Saved projects load themselves the first time the follow-up page is opened.
   if (name === 'followup' && !projectsLoaded) loadProjects();
@@ -6183,9 +6764,8 @@ document.getElementById('btnFocus').addEventListener('click', function(){
 });
 document.getElementById('railCollapse').addEventListener('click', function(){
   const mini = document.body.classList.toggle('rail-mini');
-  store.set('rail', mini ? 'mini' : 'full');
+  if (!document.body.classList.contains('wide')) store.set('rail', mini ? 'mini' : 'full');   // unfolding it in the Broker View is for that visit only
 });
-if (store.get('rail') === 'mini') document.body.classList.add('rail-mini');
 document.getElementById('burger').addEventListener('click', function(){ document.getElementById('mobileMenu').hidden ? openMenu() : closeMenu(); });
 document.getElementById('menuScrim').addEventListener('click', closeMenu);
 document.getElementById('mmClose').addEventListener('click', closeMenu);

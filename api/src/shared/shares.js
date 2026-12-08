@@ -33,10 +33,29 @@ const ROW_COLUMNS = [
   ['leasingCompany', 'Leasing Company'], ['firstName', 'First Name'], ['lastName', 'Last Name'], ['email', 'Contact Email'],
 ];
 const CAT_LABEL = new Map(CATEGORIES);
+// The record's "Comments" are what was noted about the property; a broker's own comment is a
+// column of its own in the Broker View, so the two are told apart by name.
+const LABELS = { 'f.notes': 'Property Comments' };
 const COLUMNS = ROW_COLUMNS.map(([key, label]) => ({ key, label, group: 'Outreach columns', kind: 'row' }))
-  .concat(FIELDS.map(f => ({ key: 'f.' + f.key, label: f.label, group: CAT_LABEL.get(f.cat) || 'Other', kind: f.type === 'url' ? 'url' : 'data' })))
+  .concat(FIELDS.map(f => ({ key: 'f.' + f.key, label: LABELS['f.' + f.key] || f.label, group: CAT_LABEL.get(f.cat) || 'Other', kind: f.type === 'url' ? 'url' : 'data', cat: f.cat })))
   .concat([{ key: 'files', label: 'Files', group: 'Other', kind: 'files' }]);
 const COLUMN_BY_KEY = new Map(COLUMNS.map(c => [c.key, c]));
+
+// How the Broker View and its report lay the columns out: the property's comments first (they
+// sit beside the broker's own), then what was collected about the space and the building, and
+// at the end who to contact and where the property is.
+const CONTACT_KEYS = ['leasingCompany', 'firstName', 'lastName', 'email'];
+const PLACE_KEYS = ['city', 'state', 'zip'];
+function rankOf(c) {
+  if (c.key === 'f.notes') return 0;
+  if (c.key === 'propertyName') return 1;
+  if (CONTACT_KEYS.includes(c.key)) return 4;
+  if (c.cat === 'contacts') return 5;
+  if (PLACE_KEYS.includes(c.key)) return 6;
+  return c.kind === 'files' ? 3 : 2;
+}
+/** The same columns, in the order a broker reads them. Within a part, the tool's own order is kept. */
+const inViewOrder = columns => columns.map((c, i) => ({ c, i })).sort((a, b) => rankOf(a.c) - rankOf(b.c) || a.i - b.i).map(x => x.c);
 
 /** What a column shows for one record: text, or for files their list. */
 function cellOf(rec, col) {
@@ -91,6 +110,7 @@ function toShare(e) {
     email: e.emailState || '',
     state: e.state === 'finished' ? 'finished' : 'open',
     finishedBy: e.finishedBy || '', finishedByName: e.finishedByName || '', finishedAt: e.finishedAt || '', finishNote: e.finishNote || '',
+    draftBy: e.draftBy || '', draftByName: e.draftByName || '', draftAt: e.draftAt || '',
   };
 }
 
@@ -136,11 +156,18 @@ async function list(projectId) {
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));      // ids run newest first
 }
 
-/** Change a share: { email: 'sent' | 'draft' | 'failed' } and/or { state: 'finished' | 'open', note }. */
+/**
+ * Change a share: { email: 'sent' | 'draft' | 'failed' }, { state: 'finished' | 'open', note },
+ * or { draft: true }: a broker who stops part-way says so, and the share records who and when.
+ * (The choices themselves are saved as they are made; a draft is a share still open.)
+ */
 async function update(projectId, id, change, user) {
   const share = await get(projectId, id);
   const patch = { partitionKey: projectId, rowKey: id };
   if (['sent', 'draft', 'failed'].includes(change.email)) patch.emailState = change.email;
+  if (change.draft === true && share.state !== 'finished' && change.state !== 'finished') {
+    Object.assign(patch, { draftBy: user.email, draftByName: user.name || '', draftAt: new Date().toISOString() });
+  }
   if (change.state === 'finished' && share.state !== 'finished') {
     Object.assign(patch, { state: 'finished', finishedBy: user.email, finishedByName: user.name || '', finishedAt: new Date().toISOString(), finishNote: sanitizeText(change.note, LIMITS.note) });
   } else if (change.state === 'open' && share.state === 'finished') {
@@ -187,4 +214,4 @@ async function savePerson(user, body) {
   return person(user);
 }
 
-module.exports = { create, get, list, update, removeAll, person, savePerson, personByEmail, columnsFor, columnsWithData, cellOf, COLUMNS, LIMITS, TABLE, records };
+module.exports = { create, get, list, update, removeAll, person, savePerson, personByEmail, columnsFor, columnsWithData, cellOf, inViewOrder, COLUMNS, LIMITS, TABLE, records };

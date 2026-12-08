@@ -78,7 +78,7 @@ function normalizeRate(s) {
   if (!m) return s;
   const money = x => '$' + parseFloat(x.replace(/,/g, '')).toFixed(2);
   const amount = m[2] ? `${money(m[1])}-${money(m[2])}` : money(m[1]);
-  let rest = ` ${m[3]} `.replace(/[/,;()]+/g, ' ').replace(/\b(per\s+)?(sf|sq\.?\s*ft\.?|yr|year|annum|annual|annually)\b/gi, ' ');
+  let rest = ` ${m[3]} `.replace(/[/,;()]+/g, ' ').replace(/\b(per\s+)?(p\.?s\.?f\.?|r\.?s\.?f\.?|sf|sq\.?\s*ft\.?|square\s+(?:foot|feet)|yr|year|annum|annual|annually)(?![\w])/gi, ' ');
   const found = [];
   const take = (re, label) => { if (re.test(rest)) { if (label) found.push(label); rest = rest.replace(re, ' '); } };
   const full = /\b(fs|fsg|full\s*service(\s*gross)?)\b/i.test(rest);
@@ -93,6 +93,23 @@ function normalizeRate(s) {
   take(/\b(net|n)\b/gi, 'N');
   rest = rest.replace(/\b(plus|and)\b/gi, ' ').replace(/[+&]/g, ' ').replace(/\s+/g, ' ').trim();
   return amount + (full ? ' FS' : '') + (found.length ? ` + ${found.join(' & ')}` : '') + (rest ? ` ${rest}` : '');
+}
+
+// The words that only repeat what a dollar field's name already says.
+const AMOUNT_WORDS = /\b(?:per|p\.?s\.?f\.?|r\.?s\.?f\.?|sf|sq\.?|ft\.?|square|foot|feet|yr|year|annum|annual|annually|in|for|of|the|est\.?|estimate[ds]?|approx\.?|approximately|about|around|nnn|nnns|opex|cam|expenses?|operating|triple|net|charges?|ti|tia|allowance|tenant|improvements?|usd|acre|ac)(?![\w])/gi;
+/**
+ * A dollar figure for a field whose name carries the unit ("NNN Est. ($/SF/Yr)"): the amount alone.
+ *   "$10.00/SF in OPEX" → "$10.00"      "$60-$70/SF" → "$60.00-$70.00"      "7.55 psf NNN" → "$7.55"
+ * Only the unit and the words that repeat the field's name are dropped. A monthly figure, or
+ * anything that says more ("$5.00 over a 2025 base year"), is kept as written.
+ */
+function normalizeAmount(s) {
+  if (/\b(mo|month|monthly)\b/i.test(s)) return s;
+  const m = /^\$?\s*(\d[\d,]*(?:\.\d+)?)(?:\s*(?:[-–]|to)\s*\$?\s*(\d[\d,]*(?:\.\d+)?))?(?![\d,.]*\d)\s*(.*)$/i.exec(s);
+  if (!m) return s;
+  if (m[3].replace(AMOUNT_WORDS, ' ').replace(/[\s/,;()+.&-]+/g, '')) return s;
+  const money = x => '$' + parseFloat(x.replace(/,/g, '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return m[2] ? `${money(m[1])}-${money(m[2])}` : money(m[1]);
 }
 
 function normalizeValue(field, raw) {
@@ -130,12 +147,13 @@ function normalizeValue(field, raw) {
       return Number.isFinite(n) ? String(n) : '';
     }
     case 'currency': {
-      // A bare number becomes $0.00; anything carrying its own unit or wording is kept as written.
+      // A bare number becomes $0.00, and so does a figure that only repeats the field's unit
+      // ("$10.00/SF"); anything that says more is kept as written.
       if (isNumeric(s)) {
         const n = toNumber(s);
         return Number.isFinite(n) ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
       }
-      return s;
+      return normalizeAmount(s);
     }
     default: {
       if (rawIsNumber) {
@@ -391,7 +409,7 @@ function rowsToProperties(rows, mapping, fields, maxProps) {
 }
 
 module.exports = {
-  normalizeValue, toIsoDate, toOption,
+  normalizeValue, normalizeRate, normalizeAmount, toIsoDate, toOption,
   propertySchema, documentPrompt, cleanProperties,
   matchColumnsByRule, columnSchema, columnPrompt, cleanColumnMapping, rowsToProperties,
 };
