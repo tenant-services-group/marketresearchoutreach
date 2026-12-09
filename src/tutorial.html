@@ -1223,7 +1223,7 @@ function renderUpdate(stage){
     '<div class="tabs" role="group" aria-label="Compare"><button type="button" class="seg-btn" data-view="before" aria-pressed="false">Before the reply</button><button type="button" class="seg-btn" data-view="after" aria-pressed="true">After the reply</button></div>' +
     '<div id="updItem"></div></div>' +
     '<div class="card" id="updMonday"><h2 style="margin-bottom:4px;">Process replies &amp; update Monday</h2>' +
-    '<p class="hint">A board is optional. With one, each pending reply is sent to the board the properties live on, and the email itself is posted on the item’s updates; Data Status and Affirmatives are left for your review. Where a row already holds different Notes, Square footage or Flyer Link, you are asked first whether to replace it. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
+    '<p class="hint">A board is optional. With one, each pending reply is sent to the board the properties live on, and the email itself is posted on the item’s updates; Data Status and Affirmatives are left for your review. Where a row already holds different Notes, Square footage or Flyer Link, you are asked first whether to add to it or replace it. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="updBoardSel">Board</label><select id="updBoardSel"><option>' + esc(BOARD) + '</option></select></div><div></div></div>' +
     '<button type="button" class="primary" id="updGo">Process replies &amp; update Monday</button><div class="status" id="updStatus"></div><div id="updBoard"></div></div>';
 
@@ -1409,7 +1409,7 @@ const CONNS = [
   { id: 'monday', name: 'Monday.com', sub: 'The outreach board', dir: '⇄',
     what: 'The board is where the outreach is tracked. The tool writes to it at three moments.',
     out: ['Sync to Monday.com (review step): one item per property, named by its address, with Property Name, Leasing Company Name, First Name, Last Name, Contact Email and City; Email Status “*Email Sent”; Emails Sent set to today.',
-          'Process replies & update Monday: Email Status “*Email Received”, Email Received Date, Elimination Reason “Pending” (only while the row has none), Notes, Square footage, Flyer Link, the attachments in the File column, and the email message on the item’s updates. Data already on a row is replaced only after you are asked.',
+          'Process replies & update Monday: Email Status “*Email Received”, Email Received Date, Elimination Reason “Pending” (only while the row has none), Notes, Square footage, Flyer Link, the attachments in the File column, and the email message on the item’s updates. Data already on a row is added to or replaced only after you are asked.',
           'Broker View, when the share names a board: Affirmatives, Broker Choice and Elimination Reason, on the item named for the address, each time the broker makes a choice.'],
     inn: ['The workspaces, boards and groups to choose from.', 'For the Broker View: the board’s own labels for those three columns, and the values already on it.'],
     note: 'Data Status is never written, and Affirmatives only from the Broker View; they are otherwise yours to set. Columns are only created on boards this tool creates. On an existing board a column it does not find is skipped, and the board’s structure is left alone.' },
@@ -1619,7 +1619,7 @@ const CH = [
       'Each value that came from a reply is marked <b>from a reply</b>, with whose reply, its date and who saved it. A value typed in by hand is marked <b>edited</b>.',
       'Sending the list again never overwrites a value that was corrected by hand or collected from a reply.',
       'On the board, each address gets its own Square footage and Flyer Link, and every row of the reply gets the note, the received date and the attachments, and the email is posted on the item’s updates. Data Status and Affirmatives are left for you.',
-      'When a row already holds different Notes, Square footage or Flyer Link, the tool asks first: <b>Replace existing data</b>, <b>Keep what is there, fill blanks only</b>, or <b>Cancel</b>. A reply’s attachments are also kept with its properties, so they show in the Broker View.',
+      'When a row already holds different Notes, Square footage or Flyer Link, the tool asks first: <b>Add to existing data</b> (the new note under the earlier ones, the new size beside the earlier size), <b>Replace existing data</b>, <b>Keep what is there, fill blanks only</b>, or <b>Cancel</b>. A reply’s attachments are also kept with its properties, so they show in the Broker View.',
       'Replies go up in small batches. If one fails, the status says how many already went up, and pressing the button again continues with the rest.',
       'A board is optional. <b>Do not update Monday.com</b> marks the replies completed and sends nothing; the notes and the values you saved stay with the project, ready for <b>Share with Broker</b>.',
     ] },

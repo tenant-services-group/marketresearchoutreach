@@ -1121,14 +1121,14 @@ async function repliesToBoard() {
   await fetchReplies(2);
   await page.check('input[name="respTarget"][value="existing"]');
   await page.selectOption('#respBoard', '77');
-  ok(/left blank, the broker’s message goes there/i.test(await row('Omar Reyes').locator('.note-label').innerText()) && /you are asked first whether to replace it/.test(await text(page, '#respMondayHint')),
+  ok(/left blank, the broker’s message goes there/i.test(await row('Omar Reyes').locator('.note-label').innerText()) && /you are asked first whether to add to it or replace it/.test(await text(page, '#respMondayHint')),
     'the page says what a board gets: the note or the message, and that existing data is asked about first');
 
   // Asked first.
   await page.click('#respGoBtn');
   await page.locator('#respReplace').waitFor({ state: 'visible' });
   const asks = await text(page, '#respReplace');
-  ok(/Replace existing data\?/.test(asks) && /1 row on this board already holds something these replies would change/.test(asks), 'a board that already holds something is asked about before anything is written', asks);
+  ok(/Add to or replace existing data\?/i.test(asks) && /1 row on this board already holds something these replies would change/.test(asks), 'a board that already holds something is asked about before anything is written', asks);
   ok(/42 Lake Road — Notes: “Left a voicemail 11\/20\.” → “We have 3,000 SF available\. Flyer and floor plan attached\. \*File Attached\*”/.test(asks) && /42 Lake Road — Square footage: “2,000 SF” → what this reply says, read when it is processed/.test(asks),
     'each row is named with what it holds now and what would replace it', asks);
   eq([(await mondayNow()).log.length, await page.locator('#respList .sent-badge').count()], [0, 0], 'nothing is written and nothing is marked while the question is open');
@@ -1170,6 +1170,21 @@ async function repliesToBoard() {
   eq([lake.values.notes, lake.values.erecv, lake.updates.length, lake.files.length], ['Update: the suite is now 9,000 SF and the rate dropped.', '2026-12-08', 2, 2], 'the row now holds the new reply; its message is added under the first');
   await fetchReplies(2);
   eq([await page.locator('#respList .sent-badge').count(), await page.locator('#respList .new-badge').count()], [2, 0], 'once sent, the thread is completed again');
+
+  // A third reply, added to what the row holds: nothing on the board is deleted.
+  messages.unshift({ id: 'm6', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-10T14:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Also: the second floor is open, 4,500 SF.' } });
+  await fetchReplies(2);
+  await page.click('#respGoBtn');
+  await page.locator('#respReplace').waitFor({ state: 'visible' });
+  eq([await page.locator('#respReplace button').allInnerTexts(), await page.evaluate(() => document.activeElement.id)], [['Add to existing data', 'Replace existing data', 'Keep what is there, fill blanks only', 'Cancel'], 'respReplaceAdd'],
+    'the question offers to add to what is there, first, before replacing it');
+  await page.click('#respReplaceAdd');
+  await goStatus(/Updated 1 item/);
+  const added = (await statusOf(page, 'respGoStatus')).text;
+  ok(/Updated 1 item — new data added to what 1 row already held — 1 email posted to the items’ updates/.test(added) && !/replaced/.test(added), 'Add to existing data says what it did', added);
+  lake = await boardRow('42 Lake Road');
+  eq([lake.values.notes, lake.values.erecv, lake.updates.length, lake.files.length], ['Update: the suite is now 9,000 SF and the rate dropped.\n\n12/10/2026: Also: the second floor is open, 4,500 SF.', '2026-12-10', 3, 2],
+    'the earlier note is still on the row, with the new one under it and dated; the message is added to the updates');
 
   // The files, named: in Property data and in the Broker View.
   await page.click('#projectsList .proj-data');

@@ -16,10 +16,12 @@
  *       replies: [{ fromEmail, fromName, receivedAt, subject, bodyText, note, addresses:[..],
  *                   fields?: { address: { squareFootage, flyerLink } } }] }
  *     → { ok, boardId, boardUrl, updated, createdItems, unmatched:[..], claudeSkipped, messages,
- *         results:[{address, notes, squareFootage, flyerLink, fromEmail, receivedAt, replaced?, kept?}], failed:[..] }
- *     The body may carry existing: 'keep' — a Notes, Square footage or Flyer Link that already
- *     holds something on the board is then left as it is (`kept` names them), and only what is
- *     blank is filled. Without it the reply's values replace what is there (`replaced`).
+ *         results:[{address, notes, squareFootage, flyerLink, fromEmail, receivedAt, replaced?, kept?, added?}], failed:[..] }
+ *     The body may carry `existing`, for a Notes, Square footage or Flyer Link that already holds
+ *     something different on the board: 'keep' leaves it as it is (`kept` names the columns) and
+ *     fills only what is blank; 'add' puts the reply's value with what is there (`added`): the
+ *     note under the earlier ones, the size beside the earlier size. Without it the reply's
+ *     values replace what is there (`replaced`). See shared/boardmerge.js.
  *
  *   POST /api/respond/check → body: { target: {boardId}, replies: [the same, without attachments; hasFiles?] }
  *     → { ok, matched, new, conflicts: [{ address, item, column, current, incoming, unread? }] }
@@ -56,6 +58,7 @@
 const { app } = require('@azure/functions');
 const { createBoard, ensureColumns, listItems, itemUpdates, addUpdate, createItem, updateItem, addFileToItem } = require('../shared/monday-client');
 const { looseStreet, messageOf } = require('../shared/replymap');
+const { mergeRow, same, DATA_COLUMNS, FILE_NOTE, MAX_NOTES } = require('../shared/boardmerge');
 const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
 const docintel = require('../shared/docintel');
@@ -69,7 +72,6 @@ const MAX_REPLIES = 50;
 const MAX_BODY = 12000;
 const MAX_FILES_PER_REPLY = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per attachment
-const MAX_NOTES = 2000;                  // the Notes column
 const MAX_MESSAGE = 6000;                // the email as posted on the item's updates
 
 const clean = (v, max) =>
@@ -205,11 +207,6 @@ function updateHtml(reply) {
 }
 
 /* ── what the board already holds ─────────────────────────────────────────── */
-const DATA_COLUMNS = [['notes', 'Notes'], ['squareFootage', 'Square footage'], ['flyerLink', 'Flyer Link']];
-const FILE_NOTE = '*File Attached*';
-const flat = v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase();
-// A link column reads as "Flyer - https://…": the same link is the same value.
-const same = (a, b, key) => flat(a) === flat(b) || (key === 'flyerLink' && !!flat(b) && flat(a).includes(flat(b)));
 
 /** The Notes a reply sends: the note typed on it, or else the broker's message; and a mark when files came with it. */
 function notesOf(reply) {
@@ -308,9 +305,10 @@ async function processReplies(request, context) {
   try { body = await request.json(); } catch (err) {}
 
   const target = body.target || {};
-  // 'keep': a column of the board that already holds something is left as it is, and only what
-  // is blank is filled. Anything else: the reply's values replace what is there, as before.
-  const keepExisting = body.existing === 'keep';
+  // What happens to a column of the board that already holds something different (shared/boardmerge.js):
+  // 'keep' leaves it and fills only what is blank; 'add' puts the reply's value with what is there;
+  // anything else, the reply's value replaces it, as before.
+  const mode = body.existing === 'keep' ? 'keep' : body.existing === 'add' ? 'add' : 'replace';
   const replies = cleanReplies(body.replies, true);
   if (!replies.length) return json(400, { ok: false, error: 'No replies were provided.' });
 
@@ -386,7 +384,7 @@ async function processReplies(request, context) {
         const held = item ? item.held : {};
         // A column the board doesn't have is left unmapped by ensureColumns, so
         // skip it rather than writing to an "undefined" column id.
-        const cv = {}, replaced = [], kept = [];
+        const cv = {};
         const setCv = (key, value) => { if (colId[key]) cv[colId[key]] = value; };
         setCv('emailStatus',       { label: '*Email Received' });
         setCv('emailReceivedDate', { date: receivedDate });
@@ -396,16 +394,10 @@ async function processReplies(request, context) {
         // template-cloned boards — write whichever shape the column really is.
         const incoming = { notes, squareFootage: sf, flyerLink: url };
         const shape = { notes: v => ({ text: v }), squareFootage: v => v, flyerLink: v => (colType.flyerLink === 'link' ? { url: v, text: 'Flyer' } : v) };
-        for (const [key, title] of DATA_COLUMNS) {
-          const value = incoming[key];
-          if (!value || !colId[key]) continue;
-          const there = held[key] || '';
-          if (there && !same(there, value, key)) {
-            if (keepExisting) { kept.push(title); continue; }
-            replaced.push(title);
-          }
-          cv[colId[key]] = shape[key](value);
-        }
+        const has = {};
+        for (const [key] of DATA_COLUMNS) has[key] = !!colId[key];
+        const { write, replaced, kept, added } = mergeRow(held, incoming, { mode, types: colType, has, when: receivedDate });
+        for (const [key] of DATA_COLUMNS) if (write[key] !== undefined) cv[colId[key]] = shape[key](write[key]);
         if (item) {
           await updateItem(boardId, item.id, cv);
           updated++;
@@ -417,7 +409,7 @@ async function processReplies(request, context) {
           createdItems++;
         }
         // What the row holds now, for a later reply about the same address in this run.
-        for (const [key] of DATA_COLUMNS) if (colId[key] && cv[colId[key]] !== undefined) item.held[key] = incoming[key];
+        for (const [key] of DATA_COLUMNS) if (write[key] !== undefined) item.held[key] = write[key];
         if (!item.held.eliminationReason) item.held.eliminationReason = 'Pending';
 
         // The email itself, on the item's updates. A reply posted before is not posted again.
@@ -449,6 +441,7 @@ async function processReplies(request, context) {
         }
         if (replaced.length) rowResult.replaced = replaced;
         if (kept.length) rowResult.kept = kept;
+        if (added.length) rowResult.added = added;
         results.push(rowResult);
       } catch (err) {
         failed.push({ address, error: String(err.message).slice(0, 200) });

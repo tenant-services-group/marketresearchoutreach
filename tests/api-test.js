@@ -893,6 +893,39 @@ async function readDocument(file, name, token) {
     eq([r.data.messages, r.data.results[0].replaced, elm.values.notes, elm.values.sf, elm.values.flink, elm.values.erecv, elm.updates.length, elm.files.map(x => x.name)],
       [1, ['Notes', 'Square footage'], 'Now 8,000 SF; rate dropped. *File Attached*', '8,000 SF', 'https://bro.example/elm.pdf', '2026-12-09', 2, ['Elm flyer.pdf', 'Elm floor plan.pdf']],
       'a later reply updates the row: the typed note and the new size replace the old, a link it does not give is left, its message and file are added');
+    // add to what is there: the new under the old, nothing deleted
+    const more = () => reply({ receivedAt: '2026-12-11T09:00:00Z', note: 'Second floor also open.', addresses: ['9 Elm Street'], fields: { '9 elm street': { squareFootage: '4,500 SF', flyerLink: 'https://bro.example/elm-2.pdf' } } });
+    r = await send([more()], 'add');
+    elm = await item('9 Elm Street');
+    eq([r.data.messages, r.data.results[0].added, r.data.results[0].replaced, r.data.results[0].kept], [1, ['Notes', 'Square footage', 'Flyer Link'], undefined, undefined], '"add": the reply says which columns it added to, and replaces none', r.data);
+    eq([elm.values.notes, elm.values.sf, elm.values.flink, elm.values.erecv, elm.updates.length],
+      ['Now 8,000 SF; rate dropped.\n\n12/11/2026: Second floor also open. *File Attached*', '8,000 SF; 4,500 SF', 'https://bro.example/elm.pdf | https://bro.example/elm-2.pdf', '2026-12-11', 3],
+      'the earlier note, size and link are still there, with the new ones beside them: the note under the earlier one with the reply\'s date');
+    r = await send([more()], 'add');
+    const again = await item('9 Elm Street');
+    eq([r.data.messages, r.data.results[0].added, again.values.notes, again.values.sf, again.values.flink, again.updates.length], [0, undefined, elm.values.notes, elm.values.sf, elm.values.flink, 3], 'the same reply added a second time adds nothing');
+    {
+      const { mergeRow } = require('../api/src/shared/boardmerge');
+      const has = { notes: true, squareFootage: true, flyerLink: true };
+      const held = { notes: 'Called 11/20. *File Attached*', squareFootage: '5,000 SF', flyerLink: 'Flyer - https://old.example/a.pdf' };
+      const inc = { notes: 'Now 8,000 SF.', squareFootage: '8,000 SF', flyerLink: 'https://new.example/b.pdf' };
+      let m = mergeRow(held, inc, { mode: 'add', types: { flyerLink: 'link' }, has, when: '2026-12-09' });
+      eq([m.write, m.added, m.replaced], [{ squareFootage: '5,000 SF; 8,000 SF', flyerLink: 'https://new.example/b.pdf', notes: 'Called 11/20.\n\n12/09/2026: Now 8,000 SF.\n\nEarlier flyer link: https://old.example/a.pdf *File Attached*' }, ['Notes', 'Square footage', 'Flyer Link'], []],
+        'a link column holds one link: it takes the new one, and the earlier link is kept in Notes; the file mark stays at the end');
+      m = mergeRow(held, inc, { mode: 'add', types: { flyerLink: 'link' }, has: { squareFootage: true, flyerLink: true } });
+      eq([m.write.flyerLink, m.added, m.replaced], ['https://new.example/b.pdf', ['Square footage'], ['Flyer Link']], 'with no Notes column to keep it in, the earlier link is replaced, and the result says so');
+      m = mergeRow({ squareFootage: '5000' }, inc, { mode: 'add', types: { squareFootage: 'numbers' }, has });
+      eq([m.write.squareFootage, m.replaced], ['8,000 SF', ['Square footage']], 'a number column holds one figure: the new one replaces it');
+      m = mergeRow({ squareFootage: '18,000 SF', notes: 'now 8,000 sf.' }, inc, { mode: 'add', types: {}, has });
+      eq([m.write, m.added], [{ squareFootage: '18,000 SF; 8,000 SF', flyerLink: 'https://new.example/b.pdf' }, ['Square footage']], 'a note the row already carries is not added again; a size is compared whole, so 8,000 is not taken for part of 18,000');
+      m = mergeRow({ notes: 'x'.repeat(1995) }, { notes: 'The newest note.' }, { mode: 'add', types: {}, has, when: '2026-12-09' });
+      ok(m.write.notes.length <= 2000 && m.write.notes.endsWith('12/09/2026: The newest note.') && m.write.notes.startsWith('…x'), 'when the column is full, the oldest text gives way and the newest note is whole', m.write.notes.length);
+      m = mergeRow({}, inc, { mode: 'add', types: {}, has });
+      eq([m.write.notes, m.write.squareFootage, m.write.flyerLink, m.added], [inc.notes, inc.squareFootage, inc.flyerLink, []], 'a blank row is simply filled');
+      m = mergeRow({ notes: 'Now 8,000 SF.', squareFootage: '8,000 sf', flyerLink: 'https://old.example/a.pdf | https://new.example/b.pdf' }, inc, { types: {}, has });
+      eq([m.write, m.replaced], [{}, []], 'a row that already says what the reply says is not written to, whatever was chosen');
+      eq([mergeRow(held, inc, { mode: 'keep', types: {}, has }).kept, mergeRow(held, inc, { types: {}, has }).replaced], [['Notes', 'Square footage', 'Flyer Link'], ['Notes', 'Square footage', 'Flyer Link']], 'keep and replace are as before');
+    }
     // when the updates cannot be posted, the row is still written and the reason is given
     await mondayNow('?failUpdates=1');
     r = await send([reply({ receivedAt: '2026-12-10T08:00:00Z', addresses: ['220 Lakeshore Blvd'], fields: { '220 lakeshore blvd': { squareFootage: '3,000 SF', flyerLink: '' } } })]);

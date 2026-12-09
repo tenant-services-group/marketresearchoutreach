@@ -218,7 +218,13 @@ Each reply row has:
 "Process replies & update Monday" sends each pending reply to the board: your note in Notes (or, with no note, the broker's message), Square footage and Flyer Link extracted from the reply by Claude (best-effort — if `ANTHROPIC_API_KEY` isn't configured, the run still completes and those two columns are left blank), Email Status "*Email Received", the Email Received Date, Elimination Reason "Pending", attachments uploaded to the item's File column. Data Status and Affirmatives are left for manual review.
 
 - **The email message** is posted on the item's **updates**: who it is from, when it was received, the subject, the broker's message and the names of the attachments. A reply is posted once; processing it again adds nothing. If Monday.com refuses the update, the columns are still written and the status line says which address has no message.
-- **Replace existing data?** Before anything is written to an existing board, the board is read (`POST /api/respond/check`, which changes nothing). Where a row already holds something different in **Notes**, **Square footage** or **Flyer Link**, the page lists each one, what the board holds beside what the reply brings, and asks: **Replace existing data**, **Keep what is there, fill blanks only**, or **Cancel**. Either way the Email Status, the received date, the email on the item's updates and new attachments are added. A reply that was not read with AI is listed as "read when it is processed", since its Square footage and Flyer Link are not known until then. When nothing on the board would change, there is no question. The status line then says on how many rows existing data was replaced or kept.
+- **Add to or replace existing data?** Before anything is written to an existing board, the board is read (`POST /api/respond/check`, which changes nothing). Where a row already holds something different in **Notes**, **Square footage** or **Flyer Link**, the page lists each one, what the board holds beside what the reply brings, and asks:
+  - **Add to existing data** keeps what is there and puts the reply's value with it. Notes: the new note under the earlier ones, with the reply's date before it ("12/09/2026: …"). Square footage: beside the earlier size ("5,000 SF; 7,200 SF"). Flyer Link: both links where the column is text; a link column holds one link, so it takes the new one and the earlier link is kept in Notes ("Earlier flyer link: …"). Nothing is added twice. When Notes is full (2,000 characters), the oldest text gives way; the emails themselves are all on the item's updates.
+  - **Replace existing data** writes the reply's value over what is there.
+  - **Keep what is there, fill blanks only** leaves those columns as they are.
+  - **Cancel** changes nothing.
+
+  In every case the Email Status, the received date, the email on the item's updates and new attachments are added. A reply that was not read with AI is listed as "read when it is processed", since its Square footage and Flyer Link are not known until then. When nothing on the board would change, there is no question. The status line then says on how many rows data was added, replaced or kept. The rules are in `api/src/shared/boardmerge.js`.
 - **Finding the row.** A row is the item named for the address, or the same street written another way ("123 Elm Street" for "123 Elm St."), when only one item is that. Every page of the board is read, so a row far down a long board is updated and not added a second time.
 - **Elimination Reason** is set to "Pending" only while the row has none; a reason chosen since is not put back. A file already in the File column under the same name is not uploaded again.
 
@@ -241,7 +247,7 @@ Each reply row has **Read with AI**, and the toolbar has **Read all with AI**, w
 - **Monday.com**, when a board is chosen, receives the same columns as before. For a reply that was read and saved, Claude is not called again; Square footage and Flyer Link are written per address (each row its own), and a confirmed added property gets its own row.
 - The email itself is not stored. Needs the `AZURE_OPENAI_*` settings (and `DOCINTEL_*` for attachments); without them the buttons are not shown.
 
-API routes: `POST /api/projects/{id}/replies/read` (reads, stores nothing), `POST /api/projects/{id}/replies/apply` (stores what was confirmed). `/api/respond` accepts an optional per-reply `fields: { address: { squareFootage, flyerLink } }` and an optional `existing: 'keep'` (fill blanks only); it answers with `messages` (emails posted to updates) and, per row, `replaced` / `kept` (the columns). `POST /api/respond/check` takes the same replies without their attachments and answers `{ matched, new, conflicts: [{ address, item, column, current, incoming, unread? }] }`.
+API routes: `POST /api/projects/{id}/replies/read` (reads, stores nothing), `POST /api/projects/{id}/replies/apply` (stores what was confirmed). `/api/respond` accepts an optional per-reply `fields: { address: { squareFootage, flyerLink } }` and an optional `existing` (`'add'`: put with what is there; `'keep'`: fill blanks only; left out: replace); it answers with `messages` (emails posted to updates) and, per row, `added` / `replaced` / `kept` (the columns). `POST /api/respond/check` takes the same replies without their attachments and answers `{ matched, new, conflicts: [{ address, item, column, current, incoming, unread? }] }`.
 
 ### Board columns and permissions
 
@@ -306,6 +312,7 @@ api/
   src/functions/pipedrive.js     Connect to Pipedrive: status, connect, people, disconnect
   src/shared/pipedrive.js        the approval exchange, the stored tokens, reading the people a person owns
   src/functions/respond.js       response report, /api/config
+  src/shared/boardmerge.js       a reply against a board row that already holds something: add, replace or keep
   src/functions/errors.js        error tracking: the page's reports, and the Errors list
   src/shared/errorlog.js         what is kept for an error, when it is emailed, the limits
   src/shared/mail.js             email through Microsoft Graph (the error notices)

@@ -1417,7 +1417,7 @@
       </div>
       <div id="respList"></div>
       <h3 class="share-h" id="respMondayH">Monday.com (optional)</h3>
-      <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you save with Read with AI, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to replace it. A reply&rsquo;s attachments are also kept with its property, so they show in Property data and the Broker View.</p>
+      <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you save with Read with AI, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to add to it or replace it. A reply&rsquo;s attachments are also kept with its property, so they show in Property data and the Broker View.</p>
       <div class="monday-choice">
         <label><input type="radio" name="respTarget" value="none"> Do not update Monday.com</label>
         <label><input type="radio" name="respTarget" value="existing" checked> Update an existing board</label>
@@ -1448,11 +1448,12 @@
         <button type="button" class="link-btn" id="respExcelBtn" style="display:none;">Download Excel report</button>
       </div>
       <div class="replace-box" id="respReplace" style="display:none;" role="group" aria-labelledby="respReplaceH">
-        <h4 id="respReplaceH">Replace existing data?</h4>
+        <h4 id="respReplaceH">Add to or replace existing data?</h4>
         <p id="respReplaceText"></p>
         <ul id="respReplaceList"></ul>
         <div class="btn-row">
-          <button type="button" class="primary" id="respReplaceYes" style="width:auto;">Replace existing data</button>
+          <button type="button" class="primary" id="respReplaceAdd" style="width:auto;">Add to existing data</button>
+          <button type="button" class="link-btn" id="respReplaceYes">Replace existing data</button>
           <button type="button" class="link-btn" id="respReplaceKeep">Keep what is there, fill blanks only</button>
           <button type="button" class="link-btn" id="respReplaceCancel">Cancel</button>
         </div>
@@ -5302,9 +5303,10 @@ function keptFilesText(files){
     (files.problems.length ? ' ' + files.problems.join(' ') : '');
 }
 
-// ---- "Replace existing data?" ----
+// ---- "Add to or replace existing data?" ----
 // Before an existing board is written to, the API says which rows already hold something these
-// replies would change. The person then chooses: replace it, or keep it and fill only what is blank.
+// replies would change. The person then chooses: add to it (the new under the old), replace it, or
+// keep it and fill only what is blank.
 function hideReplace(){
   document.getElementById('respReplace').style.display = 'none';
 }
@@ -5313,7 +5315,8 @@ function showReplace(check){
   const items = new Set(rows.map(c => c.item)).size;
   document.getElementById('respReplaceText').textContent = items + ' row' + (items === 1 ? '' : 's') +
     ' on this board already hold' + (items === 1 ? 's' : '') + ' something these replies would change. ' +
-    'The email itself is added to each item’s updates either way, and new attachments are added to its files.';
+    '“Add to existing data” keeps what is there and puts the new reply with it: the note under the earlier notes, the size beside the earlier size. ' +
+    'The email itself is added to each item’s updates in every case, and new attachments are added to its files.';
   const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
   const list = document.getElementById('respReplaceList');
   list.innerHTML = rows.slice(0, 30).map(c =>
@@ -5321,8 +5324,9 @@ function showReplace(check){
     (c.unread ? 'what this reply says, read when it is processed' : '“' + escapeHtml(cut(c.incoming, 160)) + '”') + '</li>').join('') +
     (rows.length > 30 ? '<li>and ' + (rows.length - 30) + ' more</li>' : '');
   document.getElementById('respReplace').style.display = '';
-  document.getElementById('respReplaceYes').focus({ preventScroll: true });
+  document.getElementById('respReplaceAdd').focus({ preventScroll: true });
 }
+document.getElementById('respReplaceAdd').addEventListener('click', function(){ hideReplace(); runRespond('add'); });
 document.getElementById('respReplaceYes').addEventListener('click', function(){ hideReplace(); runRespond('replace'); });
 document.getElementById('respReplaceKeep').addEventListener('click', function(){ hideReplace(); runRespond('keep'); });
 document.getElementById('respReplaceCancel').addEventListener('click', function(){ hideReplace(); setStatus('respGoStatus', 'Nothing was changed.', ''); });
@@ -5331,7 +5335,7 @@ document.querySelectorAll('input[name="respTarget"]').forEach(r => r.addEventLis
 
 document.getElementById('respGoBtn').addEventListener('click', function(){ hideReplace(); runRespond(''); });
 
-// `existing`: '' asks first when the board already holds something; 'replace' and 'keep' are the answers.
+// `existing`: '' asks first when the board already holds something; 'add', 'replace' and 'keep' are the answers.
 async function runRespond(existing){
   const btn = document.getElementById('respGoBtn');
   if (btn.disabled) return;
@@ -5420,7 +5424,7 @@ async function runRespond(existing){
         ' and updating Monday… this can take a minute' +
         (batches.length > 1 ? ' (batch ' + (b + 1) + ' of ' + batches.length + ')' : '') + '.', '');
       const sent = { target: curTarget, replies: batch };
-      if (existing === 'keep') sent.existing = 'keep';
+      if (existing === 'keep' || existing === 'add') sent.existing = existing;
       const res = await apiFetch('/api/respond', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -5460,12 +5464,13 @@ async function runRespond(existing){
       doneReplies += batch.length;
     }
     const rowsWith = key => respResults.filter(x => x[key] && x[key].length).length;
-    const replaced = rowsWith('replaced'), keptRows = rowsWith('kept');
+    const replaced = rowsWith('replaced'), keptRows = rowsWith('kept'), addedRows = rowsWith('added');
     const tail = keptFilesText(files).trim();
     const el = document.getElementById('respGoStatus');
     el.className = 'status ' + (totals.failed.length || files.problems.length ? 'warn' : 'ok');
     el.innerHTML = 'Updated ' + totals.updated + ' item' + (totals.updated === 1 ? '' : 's') +
       (totals.createdItems ? ', created ' + totals.createdItems : '') +
+      (addedRows ? ' — new data added to what ' + addedRows + ' row' + (addedRows === 1 ? '' : 's') + ' already held' : '') +
       (replaced ? ' — existing data replaced on ' + replaced + ' row' + (replaced === 1 ? '' : 's') : '') +
       (keptRows ? ' — existing data kept on ' + keptRows + ' row' + (keptRows === 1 ? '' : 's') : '') +
       (totals.messages ? ' — ' + totals.messages + ' email' + (totals.messages === 1 ? '' : 's') + ' posted to the items’ updates' : '') +
