@@ -2520,11 +2520,92 @@ async function reviewFlow() {
   await reset(4380);
 }
 
+async function largeAttachments() {
+  console.log('Project Follow-up: a large flyer is read, kept and sent to the board; what is left out says why');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const people = [['omar@stream.example', 'Omar Reyes', '42 Lake Rd'], ['ann@cbre.example', 'Ann Lee', '77 Hand St'], ['cy@jll.example', 'Cy Park', '9 Oak St']];
+  const pr = (await call('POST', '/api/projects', { name: 'Large flyers', subjects: people.map(x => x[2]), drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], email: x[0], city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } })) });
+  const mondayNow = async (q = '') => (await fetch(base(4380) + '/mock/monday' + q)).json();
+  await mondayNow('?on=1&items=' + encodeURIComponent(people.map(x => x[2]).join('|')));
+  // 11.6 MB is the size of a flyer a broker sent, which the old 10 MB line left in Outlook.
+  const MB = 1024 * 1024, FLYER = 12203738;
+  const pdfOf = bytes => Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bytes - 9, 0x20)]).toString('base64');
+  const att = (name, bytes) => ({ name, isInline: false, size: bytes, contentBytes: pdfOf(bytes) });
+  const files = {
+    m1: [att('Leasing Flyer.pdf', FLYER), att('Site Plan.pdf', 8 * MB)],            // both held; the board takes the first
+    m2: [att('Brochure.pdf', 21 * MB), att('a.pdf', 1000), att('b.pdf', 1001), att('c.pdf', 1002), att('d.pdf', 1003)],
+    m3: [att('Oak Flyer.pdf', FLYER)],
+  };
+  const messages = people.map((x, i) => ({ id: 'm' + (i + 1), from: { emailAddress: { address: x[0], name: x[1] } }, subject: 'RE: ' + x[2], receivedDateTime: `2026-12-0${3 + i}T10:00:00Z`, hasAttachments: true, webLink: '', body: { content: 'Flyer attached.' } }));
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const { page } = s;
+  const toBoard = [];
+  page.on('request', req => { if (/\/api\/respond$/.test(req.url()) && req.method() === 'POST') toBoard.push(JSON.parse(req.postData()).replies.map(r => [r.fromEmail, r.attachments.map(a => a.name), r.skippedAttachments])); });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    const m = /\/messages\/(m\d)\/attachments/.exec(u);
+    if (m) return route.fulfill({ json: { value: files[m[1]] || [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [{ id: '77', name: 'Outreach board', groups: [] }] } }));
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 60000 });
+
+  // What is held, and what is left in Outlook with the reason.
+  const meta = async name => (await row(name).locator('.result-meta .subj').allInnerTexts()).map(t => t.replace(/^\S+\s/, ''));
+  eq((await meta('Omar Reyes')).slice(1), ['Leasing Flyer.pdf, Site Plan.pdf'], 'a flyer of 11.6 MB is held with the reply, and a second file beside it: nothing is left in Outlook');
+  eq((await meta('Ann Lee')).slice(1), ['a.pdf, b.pdf, c.pdf', 'Not read here, kept in Outlook: Brochure.pdf (21.0 MB: over the 20 MB limit); d.pdf (only the first 3 attachments of a reply are read)'],
+    'an attachment over 20 MB is left in Outlook and the reply says so with its size; a fourth attachment is left for a different reason, and that is said too');
+  ok(!/Too large to upload/.test(await text(page, '#respList')), 'the old wording, which gave one reason for every case, is gone');
+
+  // Read with AI: the whole flyer reaches the reader.
+  await row('Cy Park').locator('.resp-read').click();
+  let di = [];
+  for (let i = 0; i < 120 && !di.length; i++) { await page.waitForTimeout(250); di = (await (await fetch(base(4380) + '/mock/log')).json()).filter(x => x.svc === 'di'); }
+  ok(di.length >= 1 && di.every(x => x.bytes === FLYER), 'Read with AI sends the 11.6 MB flyer to the document reader, whole', di);
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => /Cy Park/.test(x.textContent)); return r && !/Reading |Sorting what/.test(r.textContent); }, null, { timeout: 30000 });
+  ok(!/was not read \(/.test(await row('Cy Park').innerText()), 'and nothing on the reply says the flyer was left out');
+
+  // To the board: a reply sends about 13 MB of files. The rest is kept with its property all the same.
+  await page.check('input[name="respTarget"][value="existing"]');
+  await page.selectOption('#respBoard', '77');
+  await page.click('#respGoBtn');
+  await page.waitForFunction(() => /Updated 3 items/.test(document.getElementById('respGoStatus').textContent), null, { timeout: 90000 });
+  const said = await statusOf(page, 'respGoStatus');
+  ok(/6 files kept with their properties\./.test(said.text) && /Not added to the board’s Files column, since a reply sends the board about 13 MB of files: Site Plan\.pdf\./.test(said.text) && /warn/.test(said.cls),
+    'the result says every file was kept, and names the one the board did not take', said);
+  eq(toBoard.flat().sort((a, b) => a[0].localeCompare(b[0])), [
+    ['ann@cbre.example', ['a.pdf', 'b.pdf', 'c.pdf'], ['Brochure.pdf', 'd.pdf']],
+    ['cy@jll.example', ['Oak Flyer.pdf'], []],
+    ['omar@stream.example', ['Leasing Flyer.pdf'], ['Site Plan.pdf']],
+  ], 'the board is sent the flyer; the file that does not fit beside it is named, not sent');
+  ok(toBoard.length >= 2, 'two replies with a large flyer each do not travel in one request', toBoard.length);
+  const board = (await mondayNow()).items;
+  const item = name => board.find(x => x.name === name);
+  eq([item('42 Lake Rd').files.map(f => [f.name, f.size]), item('9 Oak St').files.map(f => [f.name, f.size]), item('77 Hand St').files.map(f => f.name)],
+    [[['Leasing Flyer.pdf', FLYER]], [['Oak Flyer.pdf', FLYER]], ['a.pdf', 'b.pdf', 'c.pdf']], 'the 11.6 MB flyers are in the items\' File column, whole');
+  ok(/Attachments: Leasing Flyer\.pdf, Site Plan\.pdf$/.test(item('42 Lake Rd').updates[0]) && /Attachments: a\.pdf, b\.pdf, c\.pdf, Brochure\.pdf, d\.pdf$/.test(item('77 Hand St').updates[0]),
+    'the item\'s update names every attachment the reply came with, uploaded or not', [item('42 Lake Rd').updates[0], item('77 Hand St').updates[0]]);
+  const t = await tables(4380);
+  const filesOf = a => JSON.parse(t.OutreachProperties.find(e => e.address === a).filesJson || '[]').map(f => [f.name, f.size]);
+  eq([filesOf('42 Lake Rd'), filesOf('9 Oak St'), filesOf('77 Hand St').map(f => f[0])], [[['Leasing Flyer.pdf', FLYER], ['Site Plan.pdf', 8 * MB]], [['Oak Flyer.pdf', FLYER]], ['a.pdf', 'b.pdf', 'c.pdf']],
+    'every held file is kept with its property, the one the board did not take included');
+  eq(s.errors, [], 'no page errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

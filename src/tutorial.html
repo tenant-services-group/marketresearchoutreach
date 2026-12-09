@@ -1537,9 +1537,10 @@ function renderFields(stage){
       '<li>A reply that is processed without being read keeps its attachments with the properties it is about, so nothing is left behind in the mailbox.</li>' +
       '<li>Each file has a name it is <b>listed as</b>: Flyer, Floor Plan, Site Plan or anything you type. The Broker View and the Market Survey tool show the file under that name.</li>' +
       '<li>Kept files appear in the Property Report, under Files, with whose reply they came from. A file can also be attached there by hand.</li>' +
-      '<li>PDFs, images, Word, Excel, PowerPoint, CSV and text files; 10 MB a file; 10 files a property.</li></ul>' +
+      '<li>PDFs, images, Word, Excel, PowerPoint, CSV and text files; 20 MB a file; 10 files a property.</li></ul>' +
       '<h3>Monday.com</h3><ul><li>At Process replies &amp; update Monday, a reply’s attachments are uploaded to the item’s File column.</li>' +
-      '<li>An attachment over 10 MB stays in Outlook and is listed on the reply as too large to upload.</li></ul>'],
+      '<li>The board takes about 13 MB of files from one reply. A larger flyer is still read and kept with its property; the result line names it as not added to the board.</li>' +
+      '<li>An attachment over 20 MB stays in Outlook and is listed on the reply as not read here, with its size.</li></ul>'],
   ];
   stage.innerHTML = '<div class="card" id="fldCard"><h2 style="margin-bottom:4px;">What is read, source by source</h2>' +
     '<p class="hint">Pick a source. Orange marks what the outreach itself runs on; blue is kept with the property for later.</p>' +

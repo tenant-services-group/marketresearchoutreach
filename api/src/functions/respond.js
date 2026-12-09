@@ -71,7 +71,7 @@ const { FIELDS, CATEGORIES } = require('../shared/fields');
 const MAX_REPLIES = 50;
 const MAX_BODY = 12000;
 const MAX_FILES_PER_REPLY = 3;
-const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per attachment
+const MAX_FILE_BYTES = 13.5 * 1024 * 1024; // per attachment: what the page sends for one reply (18 MB in base64) is the most one can be
 const MAX_MESSAGE = 6000;                // the email as posted on the item's updates
 
 const clean = (v, max) =>

@@ -2707,7 +2707,32 @@ let boardsCache = [];
 // in batches rather than all in one POST.
 const RESP_BATCH_MAX_JSON = 20 * 1024 * 1024;    // request-body budget per batch
 const RESP_BATCH_MAX_REPLIES = 4;                // keeps each request inside the 45s window
-const RESP_ATTACH_B64_BUDGET = 18 * 1024 * 1024; // per-reply base64 attachment budget
+const RESP_ATTACH_B64_BUDGET = 18 * 1024 * 1024; // what one reply sends to the board in base64: about 13 MB of files
+// An attachment is held, read with AI and kept with its property up to the reader's own limit for
+// a file. The Monday board takes less (the line above), since its files travel inside the update.
+const ATTACH_MAX = 20 * 1024 * 1024;             // one attachment
+const ATTACH_PER_REPLY = 3;                      // the first three of a reply
+const ATTACH_HOLD_B64 = 28 * 1024 * 1024;        // one reply in all, in base64: about 20 MB of files
+const mbText = bytes => (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+
+// What a reply sends to the Monday board: its attachments, in order, while they fit in one update.
+// A larger one stays on the reply (read and kept with its property all the same) and is named on
+// the item, as the ones left in Outlook are.
+function forBoard(r){
+  let used = 0;
+  const send = [], left = [];
+  (r.attachments || []).forEach(a => {
+    if (used + a.contentBytes.length <= RESP_ATTACH_B64_BUDGET){ used += a.contentBytes.length; send.push(a); }
+    else left.push(a.name);
+  });
+  if (!left.length) return r;
+  return Object.assign({}, r, { attachments: send, skippedAttachments: (r.skippedAttachments || []).concat(left), notOnBoard: left });
+}
+// The attachments of a reply that were left in Outlook, each with the reason.
+function skippedText(r){
+  const why = r.skippedWhy || {};
+  return (r.skippedAttachments || []).map(n => n + (why[n] ? ' (' + why[n] + ')' : '')).join('; ');
+}
 
 // The API's error pages aren't JSON, so res.json() turned a 413/timeout into an
 // unreadable "Unexpected token" error. Read the text first and explain what happened.
@@ -2724,7 +2749,7 @@ function buildReplyBatches(replies){
   const batches = [];
   let batch = [], size = 0;
   replies.forEach(r => {
-    const rSize = JSON.stringify(r).length;
+    const rSize = JSON.stringify(forBoard(r)).length;
     if (batch.length && (size + rSize > RESP_BATCH_MAX_JSON || batch.length >= RESP_BATCH_MAX_REPLIES)){
       batches.push(batch); batch = []; size = 0;
     }
@@ -4512,7 +4537,8 @@ async function fetchReplies(projectId){
         hasAttachments: !!m.hasAttachments,
         webLink: m.webLink || '',
         attachments: [],
-        skippedAttachments: []
+        skippedAttachments: [],
+        skippedWhy: {}
       });
     });
     // keep only the latest reply per sender+subject
@@ -4555,10 +4581,12 @@ async function fetchReplies(projectId){
         let b64Used = 0;
         (adata.value || []).forEach(a => {
           if (a.isInline || !a.contentBytes) return;
-          const tooBig = (a.size || 0) > 10 * 1024 * 1024 ||
-            r.attachments.length >= 3 ||
-            b64Used + a.contentBytes.length > RESP_ATTACH_B64_BUDGET;
-          if (tooBig){ r.skippedAttachments.push(a.name || 'attachment'); return; }
+          const name = a.name || 'attachment';
+          const bytes = Math.floor(a.contentBytes.length * 3 / 4);
+          const why = bytes > ATTACH_MAX ? mbText(bytes) + ': over the 20 MB limit' :
+            r.attachments.length >= ATTACH_PER_REPLY ? 'only the first ' + ATTACH_PER_REPLY + ' attachments of a reply are read' :
+            b64Used + a.contentBytes.length > ATTACH_HOLD_B64 ? mbText(bytes) + ': this reply\u2019s attachments come to over 20 MB together' : '';
+          if (why){ r.skippedAttachments.push(name); r.skippedWhy[name] = why; return; }
           b64Used += a.contentBytes.length;
           r.attachments.push({ name: a.name, contentBytes: a.contentBytes });
         });
@@ -4685,7 +4713,7 @@ async function readReply(idx){
         notes.push(a.name + ' could not be read: ' + err.message);
       }
     }
-    (r.skippedAttachments || []).forEach(n => notes.push(n + ' was too large to read here — open it in Outlook.'));
+    (r.skippedAttachments || []).forEach(n => notes.push(n + ' was not read' + ((r.skippedWhy || {})[n] ? ' (' + r.skippedWhy[n] + ')' : '') + ' \u2014 open it in Outlook.'));
     say('Sorting what the reply says by property…');
     const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/read', {
       method: 'POST',
@@ -5439,7 +5467,7 @@ function renderRespList(){
       '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
       (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
-      (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Too large to upload (kept in Outlook): ' + escapeHtml(r.skippedAttachments.join(', ')) + '</div>' : '') +
+      (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) + '</div>' : '') +
       // The whole email, as it was received: what the cards below were read from.
       '<details class="reply-mail" open><summary>Email message</summary><pre>' + escapeHtml(r.bodyText) + '</pre></details>' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
@@ -5635,7 +5663,8 @@ async function keepReplyFiles(replies){
 }
 function keptFilesText(files){
   return (files.kept ? ' ' + files.kept + ' file' + (files.kept === 1 ? '' : 's') + ' kept with ' + (files.kept === 1 ? 'its property' : 'their properties') + '.' : '') +
-    (files.problems.length ? ' ' + files.problems.join(' ') : '');
+    (files.problems.length ? ' ' + files.problems.join(' ') : '') +
+    ((files.notOnBoard || []).length ? ' Not added to the board\u2019s Files column, since a reply sends the board about 13 MB of files: ' + files.notOnBoard.join(', ') + '.' : '');
 }
 
 // ---- "Add to or replace existing data?" ----
@@ -5781,7 +5810,7 @@ async function runRespond(existing){
   const batches = buildReplyBatches(pendingReplies);
   let curTarget = target;
   const totals = { updated: 0, createdItems: 0, unmatched: [], failed: [], claudeSkipped: false, boardUrl: '', messages: 0 };
-  const files = { kept: 0, problems: [] };
+  const files = { kept: 0, problems: [], notOnBoard: [] };
   respResults = [];
   let doneReplies = 0;
   try {
@@ -5790,7 +5819,8 @@ async function runRespond(existing){
       setStatus('respGoStatus', 'Claude is reading ' + pendingReplies.length + ' repl' + (pendingReplies.length === 1 ? 'y' : 'ies') +
         ' and updating Monday… this can take a minute' +
         (batches.length > 1 ? ' (batch ' + (b + 1) + ' of ' + batches.length + ')' : '') + '.', '');
-      const sent = { target: curTarget, replies: batch };
+      const sent = { target: curTarget, replies: batch.map(forBoard) };
+      sent.replies.forEach(x => { if (x.notOnBoard) files.notOnBoard = files.notOnBoard.concat(x.notOnBoard); });
       if (existing === 'keep' || existing === 'add') sent.existing = existing;
       const res = await apiFetch('/api/respond', {
         method: 'POST',
@@ -5834,7 +5864,7 @@ async function runRespond(existing){
     const replaced = rowsWith('replaced'), keptRows = rowsWith('kept'), addedRows = rowsWith('added');
     const tail = keptFilesText(files).trim();
     const el = document.getElementById('respGoStatus');
-    el.className = 'status ' + (totals.failed.length || files.problems.length ? 'warn' : 'ok');
+    el.className = 'status ' + (totals.failed.length || files.problems.length || files.notOnBoard.length ? 'warn' : 'ok');
     el.innerHTML = 'Updated ' + totals.updated + ' item' + (totals.updated === 1 ? '' : 's') +
       (totals.createdItems ? ', created ' + totals.createdItems : '') +
       (addedRows ? ' — new data added to what ' + addedRows + ' row' + (addedRows === 1 ? '' : 's') + ' already held' : '') +
@@ -6132,7 +6162,7 @@ function buildPropBody(rec, item){
 
 // ---- the files kept with a property: a broker's flyer from a reply, or a file attached here ----
 const FILE_EXT = ['pdf','jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif','doc','docx','xls','xlsx','xlsm','ppt','pptx','csv','txt'];
-const FILE_MAX = 10 * 1024 * 1024;
+const FILE_MAX = ATTACH_MAX;                // 20 MB, as api/src/shared/files.js has it
 // What a file is listed as, guessed from its name; the person can change it wherever the file shows.
 function guessFileLabel(name){
   const n = ' ' + String(name || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, ' ') + ' ';
@@ -6294,7 +6324,7 @@ function buildPropFiles(rec, item, box){
     const problems = [];
     for (const file of chosen){
       if (FILE_EXT.indexOf(fileExt(file.name)) === -1){ problems.push(file.name + ' is not a kind of file that is kept.'); continue; }
-      if (file.size > FILE_MAX){ problems.push(file.name + ' is over 10 MB.'); continue; }
+      if (file.size > FILE_MAX){ problems.push(file.name + ' is ' + mbText(file.size) + ': over the 20 MB limit.'); continue; }
       say('Keeping ' + file.name + '…');
       try {
         const data = await keepFile(propsProject.id, rec.pid, file, file.name);
@@ -6308,7 +6338,7 @@ function buildPropFiles(rec, item, box){
     say((kept ? 'Kept ✓ ' + kept + ' file' + (kept === 1 ? '' : 's') + '. ' : '') + problems.join(' '), problems.length ? (kept ? 'warn' : 'error') : 'ok');
   });
   const note = document.createElement('span');
-  note.textContent = (rec.files || []).length ? '' : 'No files kept yet. PDFs, images and Office files up to 10 MB.';
+  note.textContent = (rec.files || []).length ? '' : 'No files kept yet. PDFs, images and Office files up to 20 MB.';
   add.appendChild(btn);
   add.appendChild(pick);
   add.appendChild(note);

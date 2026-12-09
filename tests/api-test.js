@@ -528,7 +528,7 @@ async function readDocument(file, name, token) {
     ok((await up(g, flyer, 'flyer.pdf', '', { token: '' })).status === 401, 'keeping a file needs the sign-in');
     ok((await up(g, flyer, 'page.html')).status === 415 && (await up(g, flyer, 'pic.svg')).status === 415 && (await up(g, flyer, 'run.exe')).status === 415, 'only documents and images are kept, nothing a browser would run');
     ok((await up(g, Buffer.from('<html><script>1</script></html>'), 'flyer.pdf')).status === 415, 'a file that is not what its name says is refused');
-    ok((await up(g, Buffer.alloc(10 * 1024 * 1024 + 1, 1), 'big.pdf')).status === 413, 'a file over 10 MB is refused');
+    ok((await up(g, Buffer.alloc(20 * 1024 * 1024 + 1, 1), 'big.pdf')).status === 413, 'a file over 20 MB is refused');
     ok((await up('nosuchproperty', flyer, 'flyer.pdf')).status === 404, 'an unknown property: 404');
     eq((await blobsNow()).length, 0, 'none of those stored anything');
 
@@ -1244,6 +1244,39 @@ async function readDocument(file, name, token) {
     await api('DELETE', '/api/projects/' + pr);
     stored = (await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyEmails;
     eq(stored, [], 'deleting the project removes its reply emails');
+  }
+
+  console.log('a large flyer: kept with its property up to 20 MB, to the board up to about 13 MB');
+  {
+    await fetch(BASE + '/mock/reset');
+    const mondayNow = async (q = '') => (await fetch(`${BASE}/mock/monday${q}`)).json();
+    await mondayNow('?on=1&items=' + encodeURIComponent('9 Elm Street|500 Oak Ave'));
+    // A flyer of 11.6 MB, the size of one a broker sent: over the old 10 MB line.
+    const pdfOf = bytes => Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bytes - 9, 0x20)]);
+    const flyer = pdfOf(12203738), larger = pdfOf(15 * 1024 * 1024);
+    const pr = (await api('POST', '/api/projects', { name: 'Large', subjects: ['s'], drafts: [{ email: 'bo@brokerage.example', name: 'Bo', subject: '9 Elm Street' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '9 Elm Street' }, source: { kind: 'layout' } }] });
+    const pid = (await api('GET', `/api/projects/${pr}/properties`)).data.properties[0].pid;
+    const up = (buf, name) => api('POST', `/api/projects/${pr}/properties/${pid}/files?from=bo@brokerage.example`, buf, { headers: { 'x-file-name': encodeURIComponent(name) } });
+    let r = await up(flyer, 'Leasing Flyer.pdf');
+    eq([r.status, r.data.file && r.data.file.size, r.data.file && r.data.file.src], [200, 12203738, 'reply'], 'a flyer of 11.6 MB is kept with its property', r.data && r.data.error);
+    const got = await fetch(`${BASE}/api/projects/${pr}/properties/${pid}/files/${r.data.file.id}`, { headers: { 'X-TSG-Auth': await tok() } });
+    eq([got.status, (await got.arrayBuffer()).byteLength], [200, 12203738], 'and comes back whole');
+    r = await up(pdfOf(20 * 1024 * 1024), 'At the limit.pdf');
+    eq([r.status, r.data.file && r.data.file.size], [200, 20 * 1024 * 1024], 'a file of exactly 20 MB is kept');
+    r = await up(pdfOf(20 * 1024 * 1024 + 1), 'Over.pdf');
+    ok(r.status === 413 && /20 MB limit/.test(r.data.error), 'one byte more is refused, and the answer names the limit', r);
+
+    // The board: the same flyer goes to the File column; one over what a reply can send is left out and named.
+    const reply = (over = {}) => Object.assign({ fromEmail: 'bo@brokerage.example', fromName: 'Bo Diaz', receivedAt: '2026-12-02T15:00:00Z', subject: 'RE: 9 Elm Street', note: '', bodyText: 'Flyer attached.', addresses: ['9 Elm Street'], fields: { '9 elm street': { squareFootage: '', flyerLink: '' } } }, over);
+    const send = replies => api('POST', '/api/respond', { target: { type: 'existing', boardId: '77' }, replies });
+    r = await send([reply({ attachments: [{ name: 'Leasing Flyer.pdf', contentBytes: flyer.toString('base64') }] })]);
+    let elm = (await mondayNow()).items.find(x => x.name === '9 Elm Street');
+    eq([r.status, r.data.failed, elm.files.map(x => [x.name, x.size])], [200, [], [['Leasing Flyer.pdf', 12203738]]], 'the 11.6 MB flyer goes to the item\'s File column, whole', r.data);
+    r = await send([reply({ receivedAt: '2026-12-03T15:00:00Z', addresses: ['500 Oak Ave'], fields: {}, subject: 'RE: 500 Oak Ave', attachments: [{ name: 'Brochure.pdf', contentBytes: larger.toString('base64') }], skippedAttachments: ['Brochure.pdf'] })]);
+    const oak = (await mondayNow()).items.find(x => x.name === '500 Oak Ave');
+    eq([r.status, (oak.files || []).length, /Attachments: Brochure\.pdf/.test(oak.updates[0]), /\*File Attached\*/.test(oak.values.notes)], [200, 0, true, true],
+      'a 15 MB file is more than a reply sends the board: it is not uploaded, and the item still says a file came with the reply and names it', r.data);
   }
 
   console.log('the layout the Market Survey tool reads');
