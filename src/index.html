@@ -671,6 +671,15 @@
   .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
   details.reply-mail{ margin-top:8px; }
   details.reply-mail pre{ max-height:420px; overflow:auto; }
+  /* ---- the reply email a property was shared with: its button in the Broker View, and the box it opens ---- */
+  .bv-mail-btn{ display:inline-flex; align-items:center; gap:5px; margin-top:6px; padding:3px 9px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .bv-mail-btn:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
+  .bv-mail-btn svg{ width:13px; height:13px; flex:none; }
+  dialog.pop.mail{ width:min(820px, calc(100vw - 24px)); }
+  .mail-head{ margin:6px 0 12px; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
+  .mail-head b{ color:var(--text); }
+  .mail-head span{ display:inline-block; margin-right:16px; overflow-wrap:anywhere; }
+  .mail-text{ margin:0; padding:14px 16px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--inset-bg); font-family:inherit; font-size:13.5px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(56vh, 560px); overflow:auto; }
   /* The status of a property is the person's own decision: it is the most visible control on its card. */
   .rr-status-wrap{ display:flex; align-items:center; gap:8px; }
   .rr-status-wrap .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
@@ -1532,6 +1541,10 @@
     <!-- The Broker Views this project already has, first: each is the table of properties a broker was sent. -->
     <h3 class="share-h" id="shareListH" style="display:none; margin-top:14px;">Broker Views shared so far</h3>
     <div id="shareList"></div>
+    <div id="shareMailRow" style="display:none; margin-top:10px;">
+      <button type="button" class="link-btn" id="shareMailBtn" title="Reads this project&rsquo;s replies in your mailbox again and replaces the copies the Broker View opens. No email is sent to the broker.">Update the reply emails</button>
+      <span class="note-save" id="shareMailStatus" style="margin-left:8px;"></span>
+    </div>
     <p class="fields-note" id="shareNone" style="display:none; margin:10px 0 0;">This project has no Broker View yet. One is made when you press <b>Share with Broker</b> below, and it is then listed here with a button that opens it: the table of this project&rsquo;s properties, as the broker sees it. To look at it yourself first, share it to your own address.</p>
     <h3 class="share-h" id="shareNewH">Share it with a broker</h3>
     <div class="share-grid">
@@ -1567,6 +1580,7 @@
         <p class="fields-note" id="shareColsNote" style="margin:8px 0 0;"></p>
       </div>
     </div>
+    <p class="fields-note" style="margin:14px 0 0;">Sharing also keeps a copy of the latest reply email for each property, read from your mailbox, so the broker can open it from the Broker View with <b>Reply email</b>. Attachments are not copied; the files you kept are listed in the table.</p>
     <div class="btn-row">
       <button type="button" class="primary" id="shareSendBtn" style="width:auto;">Share with Broker</button>
       <button type="button" class="link-btn" id="shareCloseBtn">Close</button>
@@ -1578,6 +1592,14 @@
 </div>
 
 <div class="view" id="viewShare">
+  <dialog class="pop mail" id="bvMailDialog" aria-labelledby="bvMailH">
+  <div class="card">
+    <div class="pop-head"><h2 id="bvMailH">Reply email</h2><button type="button" class="pop-x" data-close="bvMailDialog" aria-label="Close">&times;</button></div>
+    <p class="mail-head" id="bvMailHead"></p>
+    <pre class="mail-text" id="bvMailText" tabindex="0"></pre>
+    <p class="fields-note" id="bvMailNote" style="margin:10px 0 0;"></p>
+  </div>
+  </dialog>
   <div class="card" id="bvIntro">
     <div class="bv-from">
       <div>
@@ -6592,6 +6614,7 @@ function renderShareList(){
   const shares = (shareData && shareData.shares) || [];
   document.getElementById('shareListH').style.display = shares.length ? '' : 'none';
   document.getElementById('shareNone').style.display = shareData && !shares.length ? '' : 'none';
+  document.getElementById('shareMailRow').style.display = shares.length ? '' : 'none';
   list.innerHTML = '';
   shares.forEach(s => {
     const row = document.createElement('div');
@@ -6674,6 +6697,8 @@ function startShare(id, name){
   document.getElementById('shareList').innerHTML = '';
   document.getElementById('shareListH').style.display = 'none';
   document.getElementById('shareNone').style.display = 'none';
+  document.getElementById('shareMailRow').style.display = 'none';
+  document.getElementById('shareMailStatus').textContent = '';
   document.getElementById('shareCard').style.display = 'block';
   loadShareForm();
 }
@@ -6788,6 +6813,9 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     if (!made.ok) throw new Error(made.error || 'The share could not be saved.');
     const share = made.share;
     const url = shareUrl(project.id, share.id);
+    // The reply emails are kept before the broker is told, so they are there when the link is opened.
+    setStatus('shareStatus', 'Keeping the reply emails for the Broker View\u2026', '');
+    const mailKept = await keepReplyEmails(project.id);
     const first = share.to.length === 1 ? await firstNameFor(share.to[0], me) : '';
     const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
     const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
@@ -6823,12 +6851,74 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
           .then(() => refreshShares()).catch(() => {});
       });
     }
+    result.insertAdjacentHTML('beforeend', '<div class="share-mail-said" style="margin-top:8px;">' + escapeHtml(mailKeptText(mailKept)) + '</div>');
     document.getElementById('shareCopyNew').addEventListener('click', function(){ copyText(url, this); });
     document.getElementById('shareTo').value = '';
     refreshShares();
     if (projectsLoaded) loadProjects();
   } catch (err) {
     setStatus('shareStatus', err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+// The reply emails the Broker View opens. A broker cannot read the mailbox the replies came to, so
+// the latest email of each thread is kept with every property it is about: when the project is
+// shared, and again with "Update the reply emails". Each time, the copies are replaced with what
+// the mailbox holds then. Sharing is never held up by this: what went wrong is said beside it.
+async function keepReplyEmails(projectId){
+  try {
+    if (!(respProjectDetail && respProjectDetail.id === projectId && respFetched === projectId)){
+      setWorkProject(projectId);
+      if (!(await fetchReplies(projectId))) return { kept: 0, why: document.getElementById('respStatus').textContent || 'your mailbox could not be searched' };
+    }
+    if (!respReplies.length) return { kept: 0, replies: 0 };
+    const props = await loadRespProps();
+    // each property takes the latest reply that is about it: by the addresses of its subject, by an
+    // address of the project named in the email, or by a card of the reply
+    const streets = props.map(p => p.row.address).filter(Boolean);
+    const latest = new Map();
+    respReplies.forEach(r => {
+      if (!r.bodyText) return;
+      const about = new Set(r.addresses.concat(addressesInText(streets, r.subject + '\n' + r.bodyText)).map(looseAddr));
+      const pids = new Set(props.filter(p => about.has(looseAddr(p.row.address))).map(p => p.pid));
+      const ai = respAi[r.key];
+      ((ai && ai.entries) || []).forEach(e => { if (e.pid) pids.add(e.pid); });
+      pids.forEach(pid => { const had = latest.get(pid); if (!had || (r.receivedAt || '') > (had.receivedAt || '')) latest.set(pid, r); });
+    });
+    const emails = Array.from(latest, ([pid, r]) => ({ pid, fromName: r.fromName, fromEmail: r.fromEmail, subject: r.subject, receivedAt: r.receivedAt, text: r.bodyText, cut: r.bodyText.length >= 16000 }));
+    let kept = 0;
+    for (let i = 0; i < emails.length; i += 20){
+      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/emails', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails: emails.slice(i, i + 20) })
+      }));
+      if (!data.ok) throw new Error(data.error || 'The reply emails could not be kept.');
+      kept += data.kept;
+    }
+    return { kept, replies: respReplies.length };
+  } catch (err) {
+    return { kept: 0, why: err.message };
+  }
+}
+function mailKeptText(k){
+  if (k.why) return 'The reply emails could not be kept for the Broker View (' + k.why.replace(/\.$/, '') + '). The share itself is not affected: press \u201cUpdate the reply emails\u201d above to try again.';
+  if (!k.replies) return 'No replies were found in your mailbox for this project, so the Broker View has no reply emails to open.';
+  if (!k.kept) return 'None of this project\u2019s replies matched a property on file, so the Broker View has no reply emails to open.';
+  return 'The reply email' + (k.kept === 1 ? ' for 1 property was' : 's for ' + k.kept + ' properties were') + ' kept for the Broker View.';
+}
+document.getElementById('shareMailBtn').addEventListener('click', async function(){
+  if (!shareProject) return;
+  const btn = this, said = document.getElementById('shareMailStatus');
+  btn.disabled = true;
+  said.className = 'note-save'; said.textContent = 'Reading the replies in your mailbox\u2026';
+  try {
+    if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to read your mailbox.');
+    if (shareProject) respFetched = '';     // read the mailbox again: that is what the button is for
+    const k = await keepReplyEmails(shareProject.id);
+    said.className = 'note-save ' + (k.why ? 'error' : 'ok');
+    said.textContent = mailKeptText(k);
+  } catch (err) {
+    said.className = 'note-save error'; said.textContent = err.message;
   } finally {
     btn.disabled = false;
   }
@@ -6962,6 +7052,8 @@ function renderBrokerTable(){
     '<td><div class="bv-addr">' + escapeHtml(p.address) + '</div>' +
       (named && p.cells.propertyName && p.cells.propertyName !== p.address ? '<div class="bv-place">' + escapeHtml(p.cells.propertyName) + '</div>' : '') +
       (p.place && !placed ? '<div class="bv-place">' + escapeHtml(p.place) + '</div>' : '') +
+      (p.email ? '<button type="button" class="bv-mail-btn" data-pid="' + escapeHtml(p.pid) + '" title="' + escapeHtml('Read the reply' + (p.email.fromName ? ' from ' + p.email.fromName : '') + (p.email.receivedAt ? ', ' + shortDate(p.email.receivedAt) : '')) + '">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Reply email</button>' : '') +
       '<span class="note-save" data-ind="' + escapeHtml(p.pid) + '"></span></td>' +
     v.choices.map(c => {
       const cur = p.broker[c.key] || '';
@@ -7149,6 +7241,8 @@ document.getElementById('bvTable').addEventListener('click', async function(e){
     more.setAttribute('aria-expanded', open ? 'true' : 'false');
     return;
   }
+  const mailBtn = e.target.closest('.bv-mail-btn');
+  if (mailBtn && brokerView){ openBrokerMail(mailBtn.dataset.pid); return; }
   const b = e.target.closest('.bv-file');
   if (!b || !brokerView) return;
   const p = brokerView.properties.find(x => x.pid === b.dataset.pid);
@@ -7157,6 +7251,34 @@ document.getElementById('bvTable').addEventListener('click', async function(e){
   try { await downloadFile(brokerAt.pid, p.pid, file); }
   catch (err) { setStatus('bvSaveStatus', err.message, 'error'); }
 });
+
+// The reply email a property was shared with, opened in a box over the table. It is the copy kept
+// when the project was shared: the broker cannot open the mailbox it came from.
+async function openBrokerMail(pid){
+  const p = brokerView.properties.find(x => x.pid === pid);
+  if (!p) return;
+  const at = brokerAt;
+  const head = document.getElementById('bvMailHead'), text = document.getElementById('bvMailText'), note = document.getElementById('bvMailNote');
+  document.getElementById('bvMailH').textContent = 'Reply email \u2014 ' + p.address;
+  head.textContent = 'Opening the email\u2026';
+  text.textContent = ''; text.style.display = 'none'; note.textContent = '';
+  openPop('bvMailDialog');
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(at.pid) + '/emails/' + encodeURIComponent(pid)));
+    if (!data.ok) throw new Error(data.error || 'The email could not be opened.');
+    if (brokerAt !== at) return;
+    const m = data.email;
+    head.innerHTML = '<span><b>From</b> ' + escapeHtml(m.fromName || m.fromEmail) + (m.fromName && m.fromEmail ? ' &lt;' + escapeHtml(m.fromEmail) + '&gt;' : '') + '</span> ' +
+      (m.receivedAt ? '<span><b>Received</b> ' + escapeHtml(shortDate(m.receivedAt)) + '</span>' : '') +
+      (m.subject ? '<br><b>Subject</b> ' + escapeHtml(m.subject) : '');
+    text.textContent = m.text;
+    text.style.display = '';
+    note.textContent = 'The latest email of the thread, with the earlier ones quoted under it, as it was in ' + (m.keptByName ? m.keptByName + '\u2019s' : 'the sender\u2019s') + ' mailbox' +
+      (m.keptAt ? ' on ' + shortDate(m.keptAt) : '') + '.' + (m.cut ? ' It was longer than what is kept here: the end is left out.' : '') + ' Attachments are not shown here; the files that were kept are listed in the table.';
+  } catch (err) {
+    head.textContent = err.message;
+  }
+}
 
 document.getElementById('bvExcelBtn').addEventListener('click', async function(){
   if (!brokerView) return;

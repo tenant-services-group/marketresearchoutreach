@@ -299,6 +299,7 @@ async function deleteProject(id) {
   try { await records.removeAll(id); } catch (err) { /* left behind; harmless without the project */ }
   try { await files.removeProject(id); } catch (err) { /* likewise */ }
   try { await shares.removeAll(id); } catch (err) { /* likewise */ }
+  try { await require('../shared/replyemails').removeAll(id); } catch (err) { /* likewise */ }
   return json(200, { ok: true, id });
 }
 

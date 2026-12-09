@@ -1186,6 +1186,66 @@ async function readDocument(file, name, token) {
 
   // The Market Survey tool reads these records straight from storage (README, "Hand-off to the Market Survey tool").
   // These checks hold the stored layout still: a name changed here breaks the pull there.
+  console.log('reply emails kept for the Broker View');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Emails', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const other = (await api('POST', '/api/projects', { name: 'Other', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: ['5700 Granite Pkwy', '1 Main St', '900 Oak Ave'].map(address => ({ row: { address }, source: { kind: 'layout' } })) });
+    await api('PUT', `/api/projects/${other}/properties`, { properties: [{ row: { address: '2 Elm St' }, source: { kind: 'layout' } }] });
+    const [g, m, o] = (await api('GET', base + '/properties')).data.properties.map(p => p.pid);
+    const foreign = (await api('GET', `/api/projects/${other}/properties`)).data.properties[0].pid;
+
+    for (const [url, method] of [[base + '/emails', 'GET'], [base + '/emails', 'PUT'], [`${base}/emails/${g}`, 'GET']]) {
+      const r = await api(method, url, method === 'GET' ? null : { emails: [] }, { token: null });
+      ok(r.status === 401 && r.data.code === 'signin', `${method} ${url.replace(pr, '{id}').replace(g, '{pid}')} needs sign-in`, r);
+    }
+    eq((await api('GET', base + '/emails')).data, { ok: true, emails: [] }, 'a project starts with no reply emails kept');
+    const none = await api('GET', `${base}/emails/${g}`);
+    ok(none.status === 404 && /No email is kept for this property/.test(none.data.error), 'a property with none says so', none);
+
+    const text = 'Hello,\r\n\r\nYes: 4,200 SF at $31.00 NNN.\u0007\r\n\r\n\r\n\r\n\r\nLee\r\n\r\nOn Dec 1 you wrote:\r\n> Is there availability?';
+    const mail = { fromName: ' Lee Landlord ', fromEmail: 'Lee@CW.example', subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedAt: '2026-12-05T09:00:00-06:00', text };
+    let r = await api('PUT', base + '/emails', { emails: [Object.assign({ pid: g }, mail), Object.assign({ pid: m }, mail), { pid: o, fromEmail: 'x@y.example', text: '   ' }] });
+    eq([r.status, r.data], [200, { ok: true, kept: 2 }], 'the emails sent are kept, one per property; an email with no text is not');
+    const heads = (await api('GET', base + '/emails', null, { token: TEAMMATE })).data.emails;
+    eq(heads.map(h => [h.pid, h.fromName, h.fromEmail, h.subject, h.receivedAt, h.keptByName, 'text' in h]).sort(),
+      [[g, 'Lee Landlord', 'lee@cw.example', 'RE: 5700 Granite Pkwy, 1 Main St', '2026-12-05T15:00:00.000Z', 'Dev User', false], [m, 'Lee Landlord', 'lee@cw.example', 'RE: 5700 Granite Pkwy, 1 Main St', '2026-12-05T15:00:00.000Z', 'Dev User', false]].sort(),
+      'the list says which properties have an email, who wrote it and when, without the text; any signed-in colleague can read it');
+    const one = (await api('GET', `${base}/emails/${g}`, null, { token: TEAMMATE })).data.email;
+    eq([one.text, one.cut, /^\d{4}-\d\d-\d\dT/.test(one.keptAt)], ['Hello,\n\nYes: 4,200 SF at $31.00 NNN.\n\n\nLee\n\nOn Dec 1 you wrote:\n> Is there availability?', false, true],
+      'one email comes back with its text: line breaks kept, control characters and long gaps removed');
+
+    r = await api('PUT', base + '/emails', { emails: [Object.assign({ pid: foreign }, mail)] });
+    ok(r.status === 400 && /a property this project does not have/.test(r.data.error), 'an email for a property of another project is refused', r);
+    r = await api('PUT', base + '/emails', { emails: [] });
+    ok(r.status === 400, 'an empty list is refused', r);
+    r = await api('PUT', base + '/emails', { emails: Array.from({ length: 41 }, () => Object.assign({ pid: g }, mail)) });
+    ok(r.status === 400 && /At most 40/.test(r.data.error), 'more than 40 in one call is refused', r);
+    eq((await api('GET', `${base}/emails/${g}`)).data.email.text.slice(0, 6), 'Hello,', 'a refused call changes nothing');
+
+    // Sharing again replaces the copy; a long email is cut and says so.
+    r = await api('PUT', base + '/emails', { emails: [{ pid: g, fromName: 'Lee Landlord', fromEmail: 'not an address', subject: 'RE: later', receivedAt: 'yesterday', text: 'x'.repeat(20000) }] }, { token: TEAMMATE });
+    const later = (await api('GET', `${base}/emails/${g}`)).data.email;
+    eq([r.data.kept, later.text.length, later.cut, later.subject, later.fromEmail, later.receivedAt, later.keptByName], [1, 16000, true, 'RE: later', '', '', 'Second User'],
+      'a later email takes the place of the first; one longer than 16,000 characters is cut and marked; an address or date that is not one is left empty');
+
+    // The Broker View says which properties have one; the text is asked for when it is opened.
+    const sid = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], message: 'hi', columns: 'all' })).data.share.id;
+    const view = (await api('GET', `${base}/shares/${sid}`, null, { token: TEAMMATE })).data;
+    eq(view.properties.map(p => [p.address, p.email ? [p.email.fromName, p.email.subject, 'text' in p.email] : null]),
+      [['5700 Granite Pkwy', ['Lee Landlord', 'RE: later', false]], ['1 Main St', ['Lee Landlord', 'RE: 5700 Granite Pkwy, 1 Main St', false]], ['900 Oak Ave', null]],
+      'the Broker View marks the properties that have a reply email, and carries no email text');
+
+    // Storage: one row per property in OutreachReplyEmails, gone with the project.
+    let stored = (await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyEmails;
+    eq(stored.map(e => [e.partitionKey, e.rowKey]).sort(), [[pr, g], [pr, m]].sort(), 'an email is one row of OutreachReplyEmails: the project id, the property id');
+    await api('DELETE', '/api/projects/' + pr);
+    stored = (await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyEmails;
+    eq(stored, [], 'deleting the project removes its reply emails');
+  }
+
   console.log('the layout the Market Survey tool reads');
   {
     await fetch(BASE + '/mock/reset');

@@ -1751,6 +1751,12 @@ async function tutorial() {
   eq(await page.$$eval('#shrView .shr-view thead th', t => t.map(x => x.textContent)), ['Property', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments', 'Leasing Contact'], 'the Broker View shows the choices, the Broker Comments and only the columns ticked, laid out as in the tool');
   ok(/4100 Meridian Pkwy\s+Meridian Park Three/.test(await page.locator('#shrView .shr-view tbody tr').first().locator('td').first().innerText()), 'a property\'s name sits under its address', await page.locator('#shrView .shr-view tbody tr').first().locator('td').first().innerText());
   eq([await page.inputValue('#shrView select[data-row="0"][data-key="affirmatives"]'), await page.locator('#shrView .shr-view tbody tr').first().locator('.from-reply').innerText(), await page.inputValue('#shrView select[data-row="1"][data-key="affirmatives"]')], ['*Affirmative', 'From the reply', ''], 'Affirmatives starts from the status the property was given, and says so; a property with no status starts empty');
+  // The reply a property came with opens from the Broker View.
+  eq(await page.$$eval('#shrView .bv-mail-btn', bs => bs.map(b => b.dataset.for)), ['4100 Meridian Pkwy', '220 Lakeshore Blvd', '915 Alder St'], 'a property that has a reply offers Reply email; one with no reply does not');
+  await page.click('#shrView .bv-mail-btn >> nth=0');
+  const tutMail = await text(page, '#shrMail');
+  ok(/Reply email — 4100 Meridian Pkwy/.test(tutMail) && /From Jane Alvarez <jalvarez@northfield\.example>/.test(tutMail) && /Asking rate is \$34\.50\/SF NNN/.test(tutMail) && /On Dec 7, 2026 you wrote:/.test(tutMail) && !/\[\[/.test(tutMail) && /the copy kept when the project was shared/.test(tutMail),
+    'Reply email shows who wrote, the whole email with the earlier one quoted under it, and says it is the copy kept when the project was shared', tutMail);
   await page.click('#shrDraft');
   ok(/^Draft saved\. The choices were already saved as they were made; the broker opens the same link to carry on/.test(await text(page, '#shrViewStatus')), 'Save Draft says what it does');
   await page.selectOption('#shrView select[data-row="0"][data-key="brokerChoice"]', 'Yes');
@@ -2048,6 +2054,7 @@ async function shareWithBroker() {
   await page.click('#shareSendBtn');
   await page.waitForFunction(() => document.getElementById('shareResult').classList.contains('visible'));
   const warn = await text(page, '#shareResult');
+  ok(/No replies were found in your mailbox for this project, so the Broker View has no reply emails to open\./.test(warn) && !((await tables(4380)).OutreachReplyEmails || []).length, 'with no reply in the mailbox, sharing says there are no reply emails to open, and keeps none', warn);
   ok(/share is saved, but the email could not be sent from your mailbox/.test(warn) && /Access is denied/.test(warn) && (await page.locator('#shareResult').getAttribute('class')).includes('warn'), 'when the mailbox refuses, it says so and why', warn);
   const draft = decodeURIComponent(await page.locator('#shareDraftLink').getAttribute('href'));
   ok(/^mailto:ben\.cho@tsgtest\.com\?subject=North Dallas: Properties For Your Review&body=Hi Benjamin,/.test(draft) && /#\/share\/[0-9]{13}-[a-z0-9]+\/[0-9]{13}-[a-z0-9]+/.test(draft) && /Ana Lopez\nMarket Research Analyst\nM: \(214\) 555-0100\nE: ana\.lopez@tsgtest\.com$/.test(draft), 'the draft carries the message, the link and the signature', draft);
@@ -2083,8 +2090,22 @@ async function shareWithBroker() {
   await page.fill('#shareTo', BEN);
   await page.fill('#shareMessage', 'Ben,\nthese are the four for North Dallas.\n\nPlease pick your top two.');
   await page.fill('#shareSubject', 'north dallas: top picks for your review');
+  // A landlord's broker has replied by now. A broker cannot open Ana's mailbox, so sharing keeps
+  // that email with the properties it is about, for the Broker View to open.
+  ok(/Sharing also keeps a copy of the latest reply email for each property/.test(await text(page, '#shareCard')), 'the form says the reply emails are kept when the project is shared');
+  const drafts = JSON.parse((await tables(4380)).OutreachProjects[0].draftsJson);
+  const replyFirst = 'Hello Ana,\n\nYes, the space is available: 4,200 SF at $31.00 NNN.\nHappy to tour next week.\n\nLee\n\nOn Dec 1, 2026, Ana Lopez wrote:\n> We have a client looking in North Dallas.';
+  const replyText = replyFirst.replace('Happy to tour next week.', 'Correction: the rate is $30.00 NNN.');
+  const replyMail = (id, when, content) => ({ id, from: { emailAddress: { address: drafts[0].email, name: 'Lee Landlord' } }, subject: 'RE: ' + drafts[0].subject, receivedDateTime: when, hasAttachments: false, webLink: '', body: { content } });
+  inbox.unshift(replyMail('r1', '2026-12-05T15:00:00Z', replyFirst));
+  const about = (await tables(4380)).OutreachProperties.filter(e => drafts[0].subject.includes(e.address)).map(e => e.rowKey).sort();
+  ok(about.length >= 1 && about.length < 4, 'setup: the reply is about some of the four properties, not all', { subject: drafts[0].subject, about });
   await page.click('#shareSendBtn');
   await page.waitForFunction(() => document.getElementById('shareResult').classList.contains('visible'));
+  let keptMail = (await tables(4380)).OutreachReplyEmails || [];
+  eq([keptMail.map(e => e.rowKey).sort(), keptMail.every(e => e.text === replyFirst && e.fromName === 'Lee Landlord' && e.fromEmail === drafts[0].email.toLowerCase() && e.subject === 'RE: ' + drafts[0].subject && e.receivedAt === '2026-12-05T15:00:00.000Z' && e.keptBy === ANA && !e.cut)],
+    [about, true], 'sharing keeps the reply email with each property it is about, and with no other', keptMail.map(e => [e.rowKey, e.fromName, e.subject, e.keptBy]));
+  ok(new RegExp('The reply email' + (about.length === 1 ? ' for 1 property was' : 's for ' + about.length + ' properties were') + ' kept for the Broker View\\.').test(await text(page, '#shareResult')), 'and says how many were kept', await text(page, '#shareResult'));
   ok(/Shared with ben\.cho@tsgtest\.com/.test(await text(page, '#shareResult')) && !(await page.locator('#shareResult').getAttribute('class')).includes('warn'), 'the share is sent', await text(page, '#shareResult'));
   eq(sent.length, 1, 'one email went out');
   const mail = sent[0].body.message, html = mail.body.content, plain = bodyText(html);
@@ -2105,6 +2126,13 @@ async function shareWithBroker() {
   const first = await text(page, '#shareList .result-row >> nth=0');
   ok(/ben\.cho@tsgtest\.com/.test(first) && /by Ana Lopez — emailed — board: Outreach board/.test(first) && /Waiting on the broker/.test(first), 'Shared so far lists it first, with where it stands', first);
   eq(await page.locator('#shareList .result-row >> nth=0').locator('a').getAttribute('href'), link, 'with a link to the Broker View');
+  // A later email in the thread: "Update the reply emails" replaces the copies, and emails nobody.
+  inbox.unshift(replyMail('r2', '2026-12-06T09:00:00Z', replyText));
+  await page.click('#shareMailBtn');
+  await page.waitForFunction(() => /kept for the Broker View/.test(document.getElementById('shareMailStatus').textContent));
+  keptMail = (await tables(4380)).OutreachReplyEmails;
+  eq([keptMail.map(e => e.rowKey).sort(), keptMail.every(e => e.text === replyText && e.receivedAt === '2026-12-06T09:00:00.000Z'), sent.length], [about, true, 1],
+    '"Update the reply emails" replaces each copy with the latest email of the thread, without another email to the broker');
   await shot(page, 'share-form');
   eq(s.errors, [], 'no page errors while sharing');
   await s.close();
@@ -2132,6 +2160,17 @@ async function shareWithBroker() {
   eq(heads.slice(0, 5), ['Property', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments'], 'the three choices and the Broker Comments sit beside each property');
   ok(await page.evaluate(() => !document.getElementById('rail') && document.querySelector('main').getBoundingClientRect().width >= document.documentElement.clientWidth - 66), 'there is no side menu: the Broker View has the width of the screen for the table');
   eq(heads.length, 8, 'followed by the three columns shared, and no others');
+  // The reply email, where one was kept: a button under the address opens it in a box over the table.
+  eq((await page.$$eval('#bvTable .bv-mail-btn', bs => bs.map(b => b.dataset.pid))).sort(), about, 'a property with a reply email kept has a Reply email button under its address; the others have none');
+  await page.click(`#bvTable .bv-mail-btn[data-pid="${about[0]}"]`);
+  await page.waitForFunction(() => document.getElementById('bvMailDialog').open && document.getElementById('bvMailText').textContent.length > 0);
+  eq(await page.locator('#bvMailText').evaluate(e => e.textContent), replyText, 'it shows the latest email of the thread as it was written, with the earlier email quoted under it');
+  const mailHead = (await text(page, '#bvMailHead')).replace(/\s+/g, ' '), mailNote = await text(page, '#bvMailNote');
+  ok(mailHead.includes('From Lee Landlord <' + drafts[0].email.toLowerCase() + '>') && /Received /.test(mailHead) && mailHead.includes('Subject RE: ' + drafts[0].subject) && /^Reply email — /.test(await page.locator('#bvMailH').evaluate(e => e.textContent)),
+    'with the property it is for, who sent it, when, and its subject', { mailHead, title: await text(page, '#bvMailH') });
+  ok(/as it was in Ana Lopez’s mailbox on /.test(mailNote) && /Attachments are not shown here/.test(mailNote), 'and says whose mailbox it was copied from, and when', mailNote);
+  await page.click('#bvMailDialog .pop-x');
+  ok(!(await page.evaluate(() => document.getElementById('bvMailDialog').open)), 'the box closes, back to the table');
   ok(heads.slice(5).includes('City'), 'the shared columns are named', heads);
   const row = addr => page.locator('#bvTable tbody tr', { hasText: addr });
   const pick = (addr, key) => row(addr).locator(`select[data-key="${key}"]`);

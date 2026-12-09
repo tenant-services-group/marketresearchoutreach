@@ -446,6 +446,12 @@
   .shr-view select.set{color:#fff;border-color:transparent;}
   .shr-view input[type=text]{min-width:190px;padding:6px 10px;font-size:12.5px;}
   .shr-view td{vertical-align:middle;}
+  .bv-mail-btn{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:3px 9px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--glass-3);color:var(--primary);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .bv-mail-btn:hover{border-color:rgba(244,125,72,.55);color:var(--accent-text);}
+  .shr-mail{margin-top:14px;padding:14px 16px;border:1px solid var(--glass-line);border-radius:var(--r);background:var(--inset-bg);}
+  .shr-mail .mail-head{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--text-soft);}
+  .shr-mail .mail-head b{color:var(--text);}
+  .shr-mail pre{margin:0;font-family:inherit;font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
   .shr-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;}
 </style>
 </head>
@@ -1347,12 +1353,15 @@ function renderShare(stage){
     const dis = st.finished ? ' disabled' : '';
     // Affirmatives starts from the status each property was given while the replies were reviewed.
     const FROM_STATUS = { 'affirmative': '*Affirmative', 'possible': 'Possible Affirmative', 'non-affirmative': '* Non-Affirmative' };
+    // The reply email kept with a property when the project was shared: the latest email of its thread.
+    const mailOf = r => REPLIES.find(rp => rp.addresses.includes(r.address));
     const fromReply = r => { const e = Object.keys(S.read.by).reduce((all, k) => all.concat(S.read.by[k].entries), []).find(x => !x.isNew && x.address === r.address); return e ? FROM_STATUS[e.pick] || '' : ''; };
     box.innerHTML = '<h2 style="margin-bottom:4px;">Broker View <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
       '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Each change saves as it is made, so the review can be done in more than one sitting: <b>Save Draft</b>, then the same link again.</p>' +
       '<div class="board shr-view"><div class="board-h"><b>Properties</b><span class="sim-tag">Outreach · Broker View · simulated</span></div><div class="board-wrap"><table><thead><tr><th>Property</th>' +
       SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Broker Comments</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
-      S.rows.map((r, i) => '<tr><td>' + esc(r.address) + (named && r.propertyName ? '<br><span class="hint" style="margin:0;">' + esc(r.propertyName) + '</span>' : '') + '</td>' + SHR_CHOICES.map(c => {
+      S.rows.map((r, i) => '<tr><td>' + esc(r.address) + (named && r.propertyName ? '<br><span class="hint" style="margin:0;">' + esc(r.propertyName) + '</span>' : '') +
+        (mailOf(r) ? '<br><button type="button" class="bv-mail-btn" data-mail="' + mailOf(r).key + '" data-for="' + esc(r.address) + '">Reply email</button>' : '') + '</td>' + SHR_CHOICES.map(c => {
         const own = (st.picks[i] || {})[c[0]];
         const hint = c[0] === 'affirmatives' && own === undefined ? fromReply(r) : '';
         const cur = own || hint;
@@ -1363,6 +1372,7 @@ function renderShare(stage){
       '<td><input type="text" data-note="' + i + '" value="' + esc(st.notes[i] || '') + '" placeholder="Add a comment" aria-label="' + esc('Broker Comments for ' + r.address) + '"' + dis + '></td>' +
       cols.map(c => '<td>' + (esc(r[c[0]]) || '<span class="none">—</span>') + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div></div>' +
+      '<div class="shr-mail" id="shrMail" hidden></div>' +
       '<div class="shr-bar"><button type="button" class="link-btn" id="shrExcel">Download Excel report</button>' +
       (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="link-btn" id="shrDraft">Save Draft</button><button type="button" class="primary" id="shrFinish">Finished Making Selections</button>') + '</div>' +
       '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'Marked finished. You are emailed from the broker’s mailbox with the counts and their note, and the project shows “Broker finished making selections” under Saved projects. The choices are locked until the broker reopens them.' : '') + '</div>' +
@@ -1388,6 +1398,18 @@ function renderShare(stage){
     } else if (t.dataset.note !== undefined){ st.notes[t.dataset.note] = t.value; }
   });
   $('#shrView').addEventListener('click', e => {
+    const mb = e.target.closest('.bv-mail-btn');
+    if (mb){
+      const rp = replyOf(mb.dataset.mail), box = $('#shrMail');
+      const text = rp.body.join('\n\n').replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1') + '\n\n' + rp.quoted;
+      box.hidden = false;
+      box.innerHTML = '<p class="mail-head"><b>Reply email — ' + esc(mb.dataset.for) + '</b><br><b>From</b> ' + esc(rp.fromName) + ' &lt;' + esc(rp.fromEmail) + '&gt; &nbsp;·&nbsp; <b>Received</b> ' + esc(rp.date) + '</p><pre>' + esc(text) + '</pre>' +
+        '<p class="hint" style="margin:10px 0 0;">In the tool this opens in a box over the table. It is the copy kept when the project was shared: the latest email of the thread, with the earlier ones quoted under it.</p>';
+      st.mailSeen = true;
+      refresh();
+      box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
     if (e.target.id === 'shrFinish'){ st.finished = true; view(); refresh(); }
     else if (e.target.id === 'shrReopen'){ st.finished = false; view(); refresh(); }
     else if (e.target.id === 'shrDraft'){ const s = $('#shrViewStatus'); s.className = 'status ok'; s.textContent = 'Draft saved. The choices were already saved as they were made; the broker opens the same link to carry on, and the project shows “Broker saved a draft” under Saved projects until they finish.'; }
@@ -1408,7 +1430,7 @@ const CONNS = [
           'Finished Making Selections: one email from the broker’s mailbox to whoever shared the project.',
           'Nothing else. The outreach itself is sent by you, in Outlook, and the tool never moves or deletes an email.'],
     inn: ['Emails received since the send from the project’s contacts: sender, date, subject, text and attachments.'],
-    note: 'The emails themselves are not stored. What is kept is your note, the completed mark, and the values you confirm. A colleague who opens the project sees its Property Report, but finds the emails only if they are in their own mailbox.' },
+    note: 'The emails are not stored, with one exception: when you share a project with a broker, the latest reply of each thread is kept with the properties it is about, so the broker can read it in the Broker View. Otherwise what is kept is your note, the completed mark, and the values you confirm. A colleague who opens the project sees its Property Report, but finds the emails only if they are in their own mailbox.' },
   { id: 'monday', name: 'Monday.com', sub: 'The outreach board', dir: '⇄',
     what: 'The board is where the outreach is tracked. The tool writes to it at three moments.',
     out: ['Sync to Monday.com (review step): one item per property, named by its address, with Property Name, Leasing Company Name, First Name, Last Name, Contact Email and City; Email Status “*Email Sent”; Emails Sent set to today.',
@@ -1635,12 +1657,14 @@ const CH = [
     render: renderShare,
     tasks: [
       { t: 'Press <b>Share with Broker</b>.', target: '#shrGo', done: () => S.shr.shared },
+      { t: 'In the Broker View, press <b>Reply email</b> under an address to read what the landlord&rsquo;s broker wrote.', target: '#shrView .bv-mail-btn', done: () => !!S.shr.mailSeen },
       { t: 'In the Broker View, set a <b>Broker Choice</b> for a property.', target: '#shrView select[data-key="brokerChoice"]', done: () => Object.keys(S.shr.picks).some(k => S.shr.picks[k].brokerChoice) },
       { t: 'Press <b>Finished Making Selections</b>.', target: '#shrFinish', done: () => S.shr.finished },
     ],
     learn: [
       'The email goes from <b>your own mailbox</b>, closes with your name, title and phone beside the TSG logo, and is kept in your Sent Items. A share goes to TSG addresses only, and the broker signs in with their TSG Microsoft account to open it.',
       'The broker sees the address and the columns you ticked. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Broker Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
+      '<b>Reply email</b> opens the reply a property came with. The broker cannot open your mailbox, so sharing keeps a copy of the latest email of each thread with the properties it is about; <b>Update the reply emails</b> on the Share page replaces the copies when more replies have come in. Attachments are not copied.',
       '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the broker’s own, and goes to the board, once they change it.',
       'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Broker Choice and Elimination Reason are also written to the item of that address, and the choices offered are that board’s own labels. Comments stay in Outreach.',
       '<b>Download Excel report</b> gives the same table as a formatted workbook, for the broker or for you.',
