@@ -36,7 +36,7 @@
     --sh-3:0 20px 48px rgba(7,74,117,.18);
     --glow:0 0 0 1px rgba(244,125,72,.40),0 8px 26px rgba(244,125,72,.26);
     --focus-ring:0 0 0 4px rgba(244,125,72,.28);
-    --dur:250ms; --rail-w:236px;
+    --dur:250ms; --edge:var(--sp-4);
     --sp-1:8px; --sp-2:16px; --sp-3:24px; --sp-4:32px; --sp-5:48px; --sp-6:64px;
   }
   :root[data-theme="dark"]{color-scheme:dark;--primary:#9CC9EA;--primary-100:#12344B;--accent-50:#3A2418;--accent-text:#F6A27C;--bg:#071D2C;--text:#E8F1F6;--text-soft:#B4C8D4;--err-t:#F4A892;--ok-t:#8FD3B6;--ok-bg:#12352B;--ok-line:rgba(143,211,182,.3);--glass-1:rgba(14,44,63,.72);--glass-2:rgba(16,48,69,.86);--glass-3:rgba(18,53,76,.96);--glass-line:rgba(156,201,234,.16);--line-strong:rgba(156,201,234,.32);--glass-hi:rgba(255,255,255,.05);--row-alt:rgba(156,201,234,.05);--inset-bg:rgba(156,201,234,.07);--flag-bg:#4A2B1A;--hl:rgba(244,125,72,.28);--sh-1:0 1px 2px rgba(0,0,0,.30),0 2px 8px rgba(0,0,0,.24);--sh-2:0 4px 12px rgba(0,0,0,.30),0 14px 32px rgba(0,0,0,.32);--sh-3:0 20px 48px rgba(0,0,0,.55);}
@@ -59,45 +59,50 @@
   :root[data-theme="dark"] #mesh i{opacity:.34;}
   :root[data-theme="dark"] #meshVeil{background:linear-gradient(180deg,rgba(7,29,44,.78) 0%,rgba(7,29,44,.88) 55%,rgba(7,29,44,.94) 100%);}
 
-  /* ── the menu, as in the tool ── */
-  .rail{position:fixed;left:var(--sp-3);top:var(--sp-3);bottom:var(--sp-3);width:var(--rail-w);z-index:30;display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) 14px var(--sp-2);border-radius:var(--r-lg);background:var(--glass-2);-webkit-backdrop-filter:var(--blur-lg);backdrop-filter:var(--blur-lg);border:1px solid var(--glass-line);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);overflow-y:auto;scrollbar-width:none;transition:width var(--dur) ease-out;}
-  .rail::-webkit-scrollbar{display:none;}
-  .rail-brand{display:flex;align-items:center;justify-content:center;padding:0 8px var(--sp-1);min-height:64px;border-radius:var(--r);line-height:0;}
-  .rail-brand .logo-full{height:64px;width:auto;display:block;}
-  .rail-brand .logo-icon{height:38px;width:auto;display:none;}
-  .rail-nav{display:flex;flex-direction:column;gap:4px;}
-  .rail-item{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;border:1px solid transparent;background:none;border-radius:var(--r);padding:10px 12px 10px 16px;font-family:var(--body);font-size:.92rem;font-weight:600;color:var(--text-soft);text-align:left;text-decoration:none;position:relative;cursor:pointer;transition:background var(--dur) ease-out,color var(--dur) ease-out,box-shadow var(--dur) ease-out;}
-  .rail-item svg{flex:none;}
-  .rail-item .ri-l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;}
-  .rail-item:hover{background:rgba(255,255,255,.72);color:var(--primary);box-shadow:var(--glow);}
-  .rail-item[aria-current="page"]{background:linear-gradient(90deg,rgba(7,74,117,.10),rgba(240,253,250,.6));color:var(--primary);border-color:var(--glass-line);font-weight:700;}
-  .rail-item[aria-current="page"]::before{content:"";position:absolute;left:5px;top:50%;transform:translateY(-50%);width:3px;height:20px;border-radius:3px;background:var(--accent);}
-  .rail-sep{height:1px;background:var(--glass-line);margin:var(--sp-1) 4px;flex:none;}
-  .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;}
-  .rail-collapse{align-self:flex-start;border:1px solid var(--glass-line);background:rgba(255,255,255,.6);border-radius:var(--r-pill);width:32px;height:32px;color:var(--primary);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-  .rail-collapse:hover{background:#fff;box-shadow:var(--glow);}
-  .rail-collapse svg{transition:transform var(--dur) ease-out;}
-  body.rail-mini{--rail-w:78px;}
-  body.rail-mini .rail-brand .logo-full{display:none;}
-  body.rail-mini .rail-brand .logo-icon{display:block;}
-  body.rail-mini .ri-l{display:none;}
-  body.rail-mini .rail-item{justify-content:center;padding:10px 0;}
-  body.rail-mini .rail-collapse{align-self:center;}
-  body.rail-mini .rail-collapse svg{transform:rotate(180deg);}
-  :root[data-theme="dark"] .rail-brand .logo-icon{filter:brightness(0) invert(1);}
-  :root[data-theme="dark"] .rail-item:hover{background:rgba(255,255,255,.07);}
-  :root[data-theme="dark"] .rail-item[aria-current="page"]{background:linear-gradient(90deg,rgba(156,201,234,.16),rgba(156,201,234,.04));}
-  :root[data-theme="dark"] .rail-collapse{background:rgba(255,255,255,.06);}
-
-  .shell{display:flex;flex-direction:column;min-width:0;min-height:100vh;margin-left:calc(var(--rail-w) + var(--sp-5));padding-right:var(--sp-4);transition:margin-left var(--dur) ease-out;}
+  /* ── shell: one column, the width of the screen ── */
+  .shell{display:flex;flex-direction:column;min-width:0;min-height:100vh;max-width:1920px;margin:0 auto;padding:0 var(--edge);}
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:8px 0 0;}
-  .topbar .brand{display:none;line-height:0;border-radius:var(--r);}
-  .topbar .brand img{height:46px;width:auto;display:block;}
+  .topbar .brand{display:block;line-height:0;border-radius:var(--r);}
+  .topbar .brand img{height:52px;width:auto;display:block;}
   .topbar-right{display:flex;align-items:center;gap:14px;margin-left:auto;}
   .topbar .tagline{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);white-space:nowrap;}
   .burger{display:none;width:46px;height:46px;border:1px solid var(--glass-line);border-radius:var(--r);background:var(--glass-2);flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none;cursor:pointer;}
   .burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--primary);}
-  main{flex:1;width:100%;max-width:1080px;padding:var(--sp-2) 0 var(--sp-6);}
+  main{flex:1;width:100%;min-width:0;padding:var(--sp-2) 0 var(--sp-6);}
+  /* ---- the menu, as in the tool: every page in one row under the heading, kept at the top of the screen ---- */
+  .tool-item{
+    position:relative; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    flex:1 1 180px; min-width:0; min-height:84px; padding:12px 12px;
+    border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-2); color:var(--primary);
+    font-family:inherit; font-size:13px; font-weight:600; line-height:1.25; text-align:center; text-decoration:none; cursor:pointer;
+    box-shadow:var(--sh-1); transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .tool-item svg{ width:26px; height:26px; flex-shrink:0; }
+  .tool-item:hover{ border-color:rgba(244,125,72,.55); box-shadow:var(--glow); }
+  .tool-item:hover svg{ color:var(--orange); }
+  .tool-item:disabled{ opacity:.5; cursor:not-allowed; box-shadow:none; }
+  .tool-item .tool-d{ font-size:11.5px; font-weight:400; color:var(--text-soft); }
+  .tool-item[aria-current="page"], .tool-item[aria-pressed="true"]{ border-color:var(--orange); background:var(--glass-3); box-shadow:inset 0 -3px 0 var(--orange), var(--sh-1); }
+  /* ---- the menu: every page in one row under the heading, kept at the top of the screen while the page scrolls ---- */
+  .menu-mark{ height:1px; margin-bottom:-1px; }
+  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; align-items:stretch; gap:10px; padding:10px 0; margin:calc(-1 * 10px) 0 6px; }
+  .menu-bar::before{ content:""; position:absolute; z-index:-1; top:0; bottom:0; left:calc(-1 * var(--edge)); right:calc(-1 * var(--edge)); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-bottom:1px solid var(--glass-line); box-shadow:var(--sh-1); opacity:0; transition:opacity .15s ease; pointer-events:none; }
+  .menu-bar.stuck::before{ opacity:1; }
+  .menu-bar .tool-item{ flex-direction:row; gap:10px; min-height:52px; padding:8px 12px; font-size:13.5px; }
+  .menu-bar .tool-item svg{ width:22px; height:22px; }
+  .menu-bar .tool-item .tool-l{ min-width:0; overflow-wrap:break-word; }
+  .menu-bar > .tool-item{ flex:0 0 auto; min-width:118px; }
+  .page-menu{ display:flex; gap:10px; flex:1 1 0; min-width:0; margin:0; }
+  .page-menu .tool-item{ flex:1 1 0; }
+  .page-menu .tool-d{ display:none; }
+  @media (max-width:760px){
+    .menu-bar{ gap:6px; padding:8px 0; }
+    .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; border-radius:var(--r); }
+    .menu-bar .tool-item svg{ width:19px; height:19px; }
+    .menu-bar > .tool-item{ min-width:0; flex:0 0 38px; }
+    .menu-bar > .tool-item .tool-l{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+    .page-menu{ gap:6px; }
+  }
   main:focus{outline:none;box-shadow:none;}
 
   .menu-scrim{position:fixed;inset:0;z-index:40;background:rgba(7,29,44,.42);}
@@ -411,11 +416,10 @@
   a.link-btn{text-decoration:none;}
 
   @media (max-width:900px){
-    :root{--sp-5:32px;--sp-6:44px;}
-    .rail{display:none;}
-    .shell{margin-left:0;padding:0;}
-    .topbar{position:sticky;top:0;z-index:28;min-height:64px;padding:8px var(--sp-2);background:var(--glass-3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--glass-line);}
-    .topbar .brand{display:block;}
+    :root{--sp-5:32px;--sp-6:44px;--edge:var(--sp-2);}
+    .shell{padding:0;}
+    .topbar{min-height:64px;padding:8px var(--sp-2);background:var(--glass-3);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-bottom:1px solid var(--glass-line);}
+    .topbar .brand img{height:46px;}
     .burger{display:flex;}
     .topbar .tagline{font-size:.68rem;letter-spacing:.1em;}
     main{padding:var(--sp-2) var(--sp-2) var(--sp-6);}
@@ -451,26 +455,6 @@
 <div id="mesh" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i></div>
 <div id="meshVeil" aria-hidden="true"></div>
 
-<!-- The menu, as in the tool -->
-<aside class="rail" id="rail" aria-label="Main">
-  <a class="rail-brand" href="/#/" aria-label="Outreach home">
-    <img class="logo-full" data-logo src="/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" width="128" height="64">
-    <img class="logo-icon" src="/assets/tsg-icon.png" alt="" width="38" height="37">
-  </a>
-  <nav class="rail-nav">
-    <a class="rail-item" href="/#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="ri-l">Home</span></a>
-    <a class="rail-item" href="/#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="ri-l">Generate Emails</span></a>
-    <a class="rail-item" href="/#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="ri-l">Project Follow-Up</span></a>
-    <a class="rail-item" href="/#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="ri-l">Property Reports</span></a>
-    <a class="rail-item" href="/#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="ri-l">Share</span></a>
-  </nav>
-  <div class="rail-foot">
-    <a class="rail-item" href="/tutorial.html" aria-current="page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="ri-l">Tutorial</span></a>
-    <div class="rail-sep"></div>
-    <button class="rail-collapse" type="button" id="railCollapse" aria-label="Collapse sidebar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-  </div>
-</aside>
-
 <div class="shell">
 
 <header class="topbar">
@@ -496,6 +480,19 @@
     </div>
   </div>
 </div>
+
+<!-- The menu, as in the tool -->
+<div class="menu-mark" id="menuMark" aria-hidden="true"></div>
+<nav class="menu-bar" id="menuBar" aria-label="Main">
+  <a class="tool-item" href="/#/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="tool-l">Home</span></a>
+  <div class="tool-menu page-menu" id="pageMenu">
+    <a class="tool-item" href="/#/generate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="tool-l">Generate Emails</span></a>
+    <a class="tool-item" href="/#/followup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Project Follow-Up</span></a>
+    <a class="tool-item" href="/#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
+    <a class="tool-item" href="/#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
+  </div>
+  <a class="tool-item" id="menuTutorial" href="/tutorial.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
+</nav>
 
 <p class="sample-note">&#9432;&nbsp; A practice copy. The brokers, contacts, addresses, emails and board are made up; nothing is sent, read or saved.</p>
 
@@ -551,7 +548,7 @@
 
 <script>
 /* The tutorial is a simulation. It makes no API call, asks for no sign-in and stores nothing but the
-   theme and sidebar preferences the tool already keeps. The sample data below is invented.
+   theme preference the tool already keeps. The sample data below is invented.
    What each step says the tool does is taken from the tool itself (index.html and api/); the field
    list in FIELD_CATS mirrors api/src/shared/fields.js, and tests/e2e-test.js checks that it still does. */
 (function(){
@@ -1526,7 +1523,7 @@ function renderFields(stage){
     '<p class="hint">Pick a source. Orange marks what the outreach itself runs on; blue is kept with the property for later.</p>' +
     '<div class="tabs" role="tablist" aria-label="Source">' + TABS.map(t => '<button type="button" class="seg-btn" role="tab" data-tab="' + t[0] + '" aria-selected="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join('') + '</div>' +
     '<div class="tab-panel" id="fldPanel" role="tabpanel"></div></div>' +
-    '<div class="card"><h2 style="margin-bottom:10px;">That is the whole outreach</h2><p class="hint">Ready to run one for real? The written guide covers the template options, dark mode and the sidebar.</p>' +
+    '<div class="card"><h2 style="margin-bottom:10px;">That is the whole outreach</h2><p class="hint">Ready to run one for real? The written guide covers the template options, dark mode and focus mode.</p>' +
     '<div class="end-row"><a class="primary-link" href="/#/generate">Open Generate Emails &rarr;</a><a class="link-btn" href="/#/followup">Open Project Follow-Up</a><a class="link-btn" href="/guide.html">Written guide</a></div></div>';
   function panel(){
     $$('#fldCard [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
@@ -1738,7 +1735,7 @@ window.addEventListener('hashchange', () => { const i = CH.findIndex(c => '#' + 
 const start = CH.findIndex(c => '#' + c.id === location.hash);
 go(start >= 0 ? start : 0, false);
 
-/* ───────────────────────── page chrome: theme, sidebar, menu ───────────────────────── */
+/* ───────────────────────── page chrome: theme, menu ───────────────────────── */
 const store = { get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} } };
 const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
 function applyTheme(){
@@ -1755,8 +1752,8 @@ function toggleTheme(){
 $('#btnTheme').addEventListener('click', toggleTheme);
 $('#mmTheme').addEventListener('click', toggleTheme);
 applyTheme();
-if (store.get('rail') === 'mini') document.body.classList.add('rail-mini');
-$('#railCollapse').addEventListener('click', () => { store.set('rail', document.body.classList.toggle('rail-mini') ? 'mini' : 'full'); });
+// the menu gets a backing once the page has scrolled under it
+if ('IntersectionObserver' in window) new IntersectionObserver(es => $('#menuBar').classList.toggle('stuck', !es[0].isIntersecting && es[0].boundingClientRect.top < 0), { threshold: 0 }).observe($('#menuMark'));
 function menu(open){
   $('#mobileMenu').hidden = !open; $('#menuScrim').hidden = !open;
   $('#burger').setAttribute('aria-expanded', String(open));

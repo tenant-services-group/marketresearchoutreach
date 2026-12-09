@@ -520,7 +520,7 @@ async function errorTracking() {
   await page.unroute('**/api/projects**');
 
   // Someone who is not named in ADMIN_EMAILS does not get the Errors link, or the list.
-  ok(!(await page.locator('.rail-item[data-nav="errors"]').isVisible()), 'the Errors link is not shown to someone not named in ADMIN_EMAILS');
+  ok(!(await page.locator('#menuBar [data-nav="errors"]').isVisible()), 'the Errors link is not shown to someone not named in ADMIN_EMAILS');
   await page.goto(base(4380) + '/#/errors');
   await page.waitForFunction(() => /open only to/.test(document.getElementById('errorsStatus').textContent));
   eq(await page.locator('#errorsList .err-row').count(), 0, 'and the list stays closed to them');
@@ -529,10 +529,10 @@ async function errorTracking() {
   // The person named in ADMIN_EMAILS.
   s = await open(4380, { login: 'boss@tsgtest.com' });
   page = s.page;
-  ok(!(await page.locator('.rail-item[data-nav="errors"]').isVisible()), 'the Errors link is not shown before signing in');
+  ok(!(await page.locator('#menuBar [data-nav="errors"]').isVisible()), 'the Errors link is not shown before signing in');
   await page.click('#signInBtn');
-  await page.waitForFunction(() => document.querySelector('.rail-item[data-nav="errors"]').style.display !== 'none');
-  await page.click('.rail-item[data-nav="errors"]');
+  await page.waitForFunction(() => document.querySelector('#menuBar [data-nav="errors"]').style.display !== 'none');
+  await page.click('#menuBar [data-nav="errors"]');
   await page.waitForFunction(() => document.querySelectorAll('#errorsList .err-row').length > 0);
   eq(await text(page, '#pageH1'), 'Errors', 'the Errors link opens the Errors page');
   const rows = await page.$$eval('#errorsList .err-row', a => a.map(r => ({ kind: r.querySelector('.err-kind').textContent, msg: r.querySelector('.err-msg').textContent, meta: r.querySelectorAll('.err-meta')[0].textContent, who: r.querySelectorAll('.err-meta')[1].textContent })));
@@ -565,7 +565,7 @@ async function errorTracking() {
   await s.page.waitForFunction(() => document.getElementById('signInBtn').textContent === 'boss');
   await s.page.evaluate(() => setStatus('genStatus', 'Kept without an email.', 'error'));
   for (let i = 0; i < 60 && !((await tables(4381)).OutreachErrors || []).length; i++) await new Promise(r => setTimeout(r, 50));
-  ok(((await tables(4381)).OutreachErrors || []).some(e => e.message === 'Kept without an email.') && !(await s.page.locator('.rail-item[data-nav="errors"]').isVisible()), 'where it is not set up, errors are kept and no Errors link is shown');
+  ok(((await tables(4381)).OutreachErrors || []).some(e => e.message === 'Kept without an email.') && !(await s.page.locator('#menuBar [data-nav="errors"]').isVisible()), 'where it is not set up, errors are kept and no Errors link is shown');
   await s.close();
   await reset(4380);
 }
@@ -1281,11 +1281,11 @@ async function repliesByHand() {
     'the page opens on the response report alone: the two boxes are closed');
   eq(await raw.evaluate(() => ['propsCard', 'mondayCard', 'shareCard'].map(id => document.getElementById(id).closest('.view').id)), ['viewReports', 'viewSharing', 'viewSharing'],
     'the Property Report and the two ways to share are on pages of their own, not under the response report');
-  await raw.click('.rail-item[data-nav="sharing"]');
+  await raw.click('#menuBar [data-nav="sharing"]');
   await raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
   eq([await raw.locator('#shareOptions button .tool-l').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [['Update Monday.com', 'Share with Broker'], true, true, 'Choose a project first.'],
     'the Share page offers Monday.com and Share with Broker, and both wait for a project');
-  await raw.click('.rail-item[data-nav="followup"]');
+  await raw.click('#menuBar [data-nav="followup"]');
   await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
   await raw.click('#projectsOpenBtn');
   ok(await raw.locator('#projectsDialog').isVisible() && await raw.locator('#projectsList .result-row').first().isVisible(), 'Saved projects opens the list in a box over the page');
@@ -1317,10 +1317,10 @@ async function repliesByHand() {
   ok(!(await raw.locator('#projectsDialog').isVisible()), 'the box of projects closes behind it');
   eq([await raw.locator('#respNext .next-label').textContent(), await raw.locator('#respNext button').allInnerTexts()], ['Finished reviewing?', ['Update Monday.com', 'Share with Broker', 'Open the Property Report']],
     'with a project\'s replies listed, updating Monday.com, Share with Broker and the Property Report are one press away');
-  await raw.click('.rail-item[data-nav="sharing"]');
+  await raw.click('#menuBar [data-nav="sharing"]');
   await raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
   eq([await raw.inputValue('#sharingProject'), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker')], [pr, false, false], 'and the Share page offers both for that project, already chosen');
-  await raw.click('.rail-item[data-nav="followup"]');
+  await raw.click('#menuBar [data-nav="followup"]');
   await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
 
   // Monday.com is not set up here: the replies are worked all the same.
@@ -1625,21 +1625,21 @@ async function collectFromMailbox() {
    so it must work signed out, call nothing, and say what the tool really reads. */
 async function tutorial() {
   console.log('The Tutorial');
-  // The menu entry, in the sidebar and in the phone menu, and the line on the home page.
+  // The menu entry, in the row of pages and in the phone menu, and the line on the home page.
   const s = await open(4380, { hash: '#/' });
   const { page } = s;
-  eq(await page.locator('#rail .rail-foot a.rail-item').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry');
+  eq(await page.locator('#menuBar a[href="/tutorial.html"]').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry');
   eq(await page.locator('#mobileMenu a[href="/tutorial.html"]').evaluate(a => a.textContent.trim()), 'Tutorial', 'the phone menu has it too');
   ok(/tutorial/i.test(await page.locator('.home-tutorial a').innerText()) && await page.locator('.home-tutorial a').getAttribute('href') === '/tutorial.html', 'the home page points to it');
 
   const asked = [];
   page.on('request', r => { if (/\/api\/|graph\.microsoft|login\.microsoftonline|monday\.com/.test(r.url())) asked.push(r.url()); });
-  await page.click('#rail .rail-foot a.rail-item');
+  await page.click('#menuBar a[href="/tutorial.html"]');
   await page.waitForFunction(() => window.__tutorial && document.querySelector('#coachTasks li'));
   asked.length = 0;   // what the tool's own page asked for while it was open does not count
   eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
   eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'share', 'connections', 'fields'], 'its nine chapters');
-  ok(await page.locator('#rail a[aria-current="page"]').innerText() === 'Tutorial', 'the menu stays beside it, with Tutorial marked');
+  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Generate Emails', 'Project Follow-Up', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
   const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
   const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
 
@@ -2130,7 +2130,7 @@ async function shareWithBroker() {
   ok(/also written to the Monday\.com board “Outreach board”/.test(await text(page, '#bvBoard')), 'it says the choices also go to the board');
   const heads = await page.$$eval('#bvTable thead th', ths => ths.map(t => t.textContent));
   eq(heads.slice(0, 5), ['Property', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments'], 'the three choices and the Broker Comments sit beside each property');
-  ok(await page.evaluate(() => document.body.classList.contains('rail-mini')), 'the side menu folds to its icons in the Broker View, leaving the width to the table');
+  ok(await page.evaluate(() => !document.getElementById('rail') && document.querySelector('main').getBoundingClientRect().width >= document.documentElement.clientWidth - 66), 'there is no side menu: the Broker View has the width of the screen for the table');
   eq(heads.length, 8, 'followed by the three columns shared, and no others');
   ok(heads.slice(5).includes('City'), 'the shared columns are named', heads);
   const row = addr => page.locator('#bvTable tbody tr', { hasText: addr });
@@ -2268,7 +2268,7 @@ async function shareWithBroker() {
 
   // On a phone the table scrolls inside its own frame, not the page.
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('.shell')).marginLeft === '0px');   // the side rail slides away
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.shell')).paddingLeft === '0px');   // the phone layout: the page runs to the edges of the screen
   const fit = await page.evaluate(() => ({ page: document.documentElement.scrollWidth <= window.innerWidth + 1, table: document.querySelector('.bv-wrap').scrollWidth > document.querySelector('.bv-wrap').clientWidth }));
   const wide = fit.page ? [] : await page.evaluate(() => Array.from(document.querySelectorAll('#viewShare *, .hero *')).filter(e => !e.closest('.bv-wrap') && e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.tagName + '#' + e.id + '.' + e.className).slice(0, 8));
   ok(fit.page && fit.table, 'on a phone the page fits the screen and the table scrolls sideways within it', { fit, wide });
@@ -2303,7 +2303,7 @@ async function shareWithBroker() {
   ok(true, 'half a link says so');
   await page.goto(base(4380) + '/#/followup');
   await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
-  ok(!(await page.evaluate(() => document.body.classList.contains('wide') || document.body.classList.contains('rail-mini'))), 'the other pages keep their own width, and the side menu opens again');
+  ok(await page.evaluate(() => !document.body.classList.contains('wide') && document.querySelector('main').getBoundingClientRect().width >= document.documentElement.clientWidth - 66), 'the other pages are not marked as the Broker View, and have the width of the screen as well');
   await s.close();
   await reset(4380);
 }
@@ -2344,7 +2344,21 @@ async function reviewFlow() {
   // The four pages, as cards: on the home page with what each is for, and over each page to move between them.
   eq(await page.locator('#pageMenu .tool-item').evaluateAll(as => as.map(a => [a.querySelector('.tool-l').textContent, a.getAttribute('href'), a.querySelector('.tool-d').getClientRects().length > 0])),
     [['Generate Emails', '#/generate', true], ['Project Follow-Up', '#/followup', true], ['Property Reports', '#/reports', true], ['Share', '#/share', true]], 'the home page shows a card for each of the four pages, with what it is for');
-  eq((await page.locator('#rail .rail-nav .rail-item .ri-l').allInnerTexts()).slice(0, 5), ['Home', 'Generate Emails', 'Project Follow-Up', 'Property Reports', 'Share'], 'the side menu lists the same pages');
+  // One menu: there is no side menu, the logo is top left with the tagline opposite, and every page is in one row under the heading.
+  const menuRow = () => page.evaluate(() => {
+    const seen = Array.from(document.querySelectorAll('#menuBar .tool-item')).filter(a => a.getClientRects().length);
+    const bar = document.getElementById('menuBar').getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
+    return { labels: seen.map(a => a.querySelector('.tool-l').textContent), rows: new Set(seen.map(a => Math.round(a.getBoundingClientRect().top))).size,
+      fills: Math.round(seen[0].getBoundingClientRect().left) === Math.round(main.left) && Math.round(seen[seen.length - 1].getBoundingClientRect().right) === Math.round(main.right),
+      screen: main.width >= document.documentElement.clientWidth - 66, top: Math.round(bar.top), cut: seen.filter(a => a.scrollWidth > a.clientWidth + 1).length };
+  });
+  const menu = await menuRow();
+  eq([menu.labels, menu.rows, menu.fills, menu.screen, menu.cut], [['Home', 'Generate Emails', 'Project Follow-Up', 'Property Reports', 'Share', 'Tutorial'], 1, true, true, 0],
+    'the menu is one row across the screen: Home, the four pages and the Tutorial', menu);
+  ok(await page.evaluate(() => !document.getElementById('rail') && !document.querySelector('aside')), 'there is no side menu');
+  const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
+    return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
+  eq(corner, { logo: true, tagline: true, text: 'Built for the Tenant.' }, 'the logo is at the top left, with the tagline opposite it');
   await page.click('#pageMenu .tool-item[data-nav="reports"]');
   await active('viewReports');
   eq([await page.locator('#pageH1').innerText(), await page.locator('#pageMenu .tool-item[aria-current="page"] .tool-l').innerText(), await page.locator('#pageMenu').isVisible()], ['Property Reports', 'Property Reports', true], 'a card opens its page, and the cards stay over it with that page marked');

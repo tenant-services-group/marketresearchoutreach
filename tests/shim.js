@@ -8,6 +8,8 @@
      • the Monday.com step is on the Share page, beside Share with Broker;
      • Property data is the Property Reports page.
 
+   Later the side menu was taken away: every page is reached from the row of cards under the heading.
+
    This takes a check to the place its control moved to, so each check still says what it is checking.
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses
    nothing but the page's own controls (the menu's links, the buttons that open a box, a reply's line).
@@ -42,7 +44,7 @@ async function goTo(raw, place) {
   if (!(await raw.evaluate(v => document.getElementById(v).classList.contains('active'), view))) {
     await raw.evaluate(nav => {
       document.querySelectorAll('dialog[open]').forEach(d => d.close());
-      document.querySelector('.rail-item[data-nav="' + nav + '"]').click();
+      document.querySelector('#menuBar [data-nav="' + nav + '"]').click();
     }, NAV[view]);
     await raw.waitForFunction(v => document.getElementById(v).classList.contains('active'), view);
   }

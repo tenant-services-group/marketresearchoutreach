@@ -17,11 +17,11 @@ Everything is served from the one `src/index.html` file; the pages are hash rout
 | `/tutorial.html` | **Tutorial** | An interactive practice copy of one whole outreach, opened from **Tutorial** in the menu. See *Tutorial* below |
 | `/guide.html` | **Written guide** | The screenshot how-to (linked from the Tutorial) |
 
-The four page cards sit over each of those pages as well, with the current one marked, and the side menu lists the same pages. One project is carried between Project Follow-Up, Property Reports and Share: the project chosen on one is the project chosen on the others. "Sign in" appears on every tool page; "Reset all" only on Generate Emails, where the saved contact list lives.
+There is no side menu. The TSG logo is top left with the tagline opposite, and under the heading of every page (the Tutorial included) one row of cards is the menu: Home, the four pages, and Tutorial, with Errors beside it for an admin. The row stays at the top of the screen while the page scrolls, and the current page is marked. On the home page the four page cards are taller and say what each is for. Every page uses the width of the screen (up to 1920px); on a phone the row shrinks to icons with short labels, and the burger menu is still there. One project is carried between Project Follow-Up, Property Reports and Share: the project chosen on one is the project chosen on the others. "Sign in" appears on every tool page; "Reset all" only on Generate Emails, where the saved contact list lives.
 
 ## Tutorial
 
-`src/tutorial.html` is a simulation, one file with its script inline. It uses invented sample data and **calls nothing**: no sign-in, no API route, no mailbox, no board. The only things it stores are the theme and sidebar preferences the tool already keeps. It carries the tool's menu, so it reads as a page of the tool.
+`src/tutorial.html` is a simulation, one file with its script inline. It uses invented sample data and **calls nothing**: no sign-in, no API route, no mailbox, no board. The only things it stores are the theme preference the tool already keeps. It carries the tool's menu, so it reads as a page of the tool.
 
 Nine chapters, each with a few things to try and a short "How it works". A chapter has its own link (`/tutorial.html#read`), and "Start this chapter again" puts its sample back.
 
@@ -276,6 +276,8 @@ Board *sharing* is a visibility setting and is unrelated to any of this — maki
 ## Share with Broker
 
 The **Share** page (`#/share`) → pick a project → **Share with Broker** (also from **Share** on a saved project, **Share with Broker** under the reply list, and the Property Report's toolbar). What was collected for the project is emailed to a TSG broker, who reviews it in the **Broker View** on this site instead of on the Monday.com board. `#/share` alone is the Share page; `#/share/<project>/<share>` is the Broker View, and a link cut short still opens the Broker View, which says it is incomplete.
+
+**Where the Broker View is.** A Broker View exists only once a project has been shared: it is the table of that project's properties as the broker was sent it. Share with Broker opens with **Broker Views shared so far**, each with **Open Broker View** and **Copy link**; a project that has not been shared says so there, and that sharing it to your own address is the way to look at the table first.
 
 **The form.** To (TSG addresses only: the domains in `ALLOWED_EMAIL_DOMAINS` when that is set, otherwise the sender's own domain; up to 20), a subject, a message typed in the page, and the columns to include. **Include all columns** shares every column that holds something for the project, including what is collected later; unticking it lists the columns by category to tick one by one. The address is always shown. Where `MONDAY_API_TOKEN` is set, the share can also name a Monday.com board (see below).
 
