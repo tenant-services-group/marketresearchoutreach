@@ -772,6 +772,27 @@ async function readDocument(file, name, token) {
     await fetch(off + '/mock/reset');
   }
 
+  console.log('Monday.com: every board and its groups, however many the account holds');
+  {
+    // The stand-in account (dev-server.js) holds 864 objects over five pages of 200, most of them
+    // sub-item boards, docs and custom objects; the two boards people ask for are the oldest.
+    await fetch(BASE + '/mock/reset');
+    let r = await api('GET', '/api/monday/boards');
+    ok(r.status === 503 && /not connected/i.test(r.data.error), 'where Monday.com is not set up the board list says so', r);
+    await fetch(`${BASE}/mock/monday?on=1`);
+    r = await api('GET', '/api/monday/boards');
+    const boards = (r.data && r.data.boards) || [];
+    eq([r.status, boards.length, new Set(boards.map(b => b.id)).size], [200, 289, 289], 'every board is listed, past the first page, each one once');
+    ok(boards.every(b => /^(Project board \d+|Outreach board|Dallas Retail 2019)$/.test(b.name)), 'sub-item boards, docs and custom objects are left out');
+    eq([boards[0].id, boards[boards.length - 1].id], ['1000', '88'], 'newest first, as Monday lists them');
+    eq(boards.filter(b => b.id === '88').map(b => [b.name, b.workspaceId, b.groups]), [['Dallas Retail 2019', '5', [{ id: 'g_up', title: 'Uptown' }, { id: 'g_de', title: 'Deep Ellum' }]]], 'the oldest board is found, with its groups');
+    eq(boards.filter(b => b.id === '77').map(b => b.groups), [[{ id: 'g1', title: 'Market' }]], 'and so is the board before it');
+    ok(boards.every(b => Array.isArray(b.groups) && b.groups.length), 'every board carries its groups');
+    const ws = r.data.workspaces || [];
+    eq([ws.length, new Set(ws.map(w => w.id)).size, ws[0].name, ws[100] && ws[100].name], [101, 101, 'Research Department', 'Workspace 100'], 'every workspace is listed, past the first hundred');
+    await fetch(BASE + '/mock/reset');
+  }
+
   console.log('Share with Broker: a share, the Broker View, the board and the report');
   {
     await fetch(BASE + '/mock/reset');

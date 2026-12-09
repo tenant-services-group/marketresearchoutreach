@@ -418,7 +418,7 @@ function mockPipedrive(req, res, body, url) {
   send(404, { success: false, error: 'not found' });
 }
 
-/* ── Monday.com: one board with the three columns a broker sets, and an item per address ── */
+/* ── Monday.com: an account of many boards; board 77 has the three columns a broker sets, and an item per address ── */
 const MONDAY_COLUMNS = [
   { id: 'name', title: 'Name', type: 'name', settings_str: '{}' },
   { id: 'aff', title: 'Affirmatives', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Possible Affirmative', 1: '*Affirmative', 2: '* Non-Affirmative', 5: '' }, labels_positions_v2: { 1: 0, 0: 1, 2: 2, 5: 3 }, labels_colors: { 0: { color: '#fdab3d' }, 1: { color: '#00c875' }, 2: { color: '#df2f4a' } } }) },
@@ -426,6 +426,23 @@ const MONDAY_COLUMNS = [
   { id: 'elim', title: 'Elimination Reason', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Landlord Constraints', 7: 'Pending', 9: 'Too Small' }, labels_colors: { 0: { color: '#fdab3d' }, 7: { color: '#579bfc' } } }) },
   { id: 'notes', title: 'Notes', type: 'long_text', settings_str: '{}' },
 ];
+// What the account holds, newest first, as Monday lists it: mostly sub-item boards, docs and
+// custom objects, with the boards people work on spread among them. The two boards the checks
+// use are the oldest, on the fifth page of 200; one board shows on two pages, as one made
+// while the list is read does. 101 workspaces: one more than a page of them.
+const mondayBoard = (id, name, groups, type) => ({ id, name, url: `https://tsg.monday.example/boards/${id}`, board_kind: 'public', type: type || 'board', workspace: { id: '5' }, groups });
+const MONDAY_OBJECTS = (() => {
+  const list = [];
+  for (let i = 0; i < 860; i++) {
+    const type = i % 3 === 0 ? 'board' : ['sub_items_board', 'custom_object', 'sub_items_board', 'document'][i % 4];
+    list.push(mondayBoard(String(1000 + i), type === 'board' ? `Project board ${i}` : `Subitems of ${i}`, [{ id: 'topics', title: 'Group Title' }], type));
+  }
+  list.splice(200, 0, list[198]);
+  list.push(mondayBoard('77', 'Outreach board', [{ id: 'g1', title: 'Market' }]));
+  list.push(mondayBoard('88', 'Dallas Retail 2019', [{ id: 'g_up', title: 'Uptown' }, { id: 'g_de', title: 'Deep Ellum' }]));
+  return list;
+})();
+const MONDAY_WORKSPACES = [{ id: '5', name: 'Research Department' }].concat(Array.from({ length: 100 }, (_, i) => ({ id: String(600 + i), name: `Workspace ${i + 1}` })));
 const mondayFresh = () => ({ on: false, columns: MONDAY_COLUMNS, items: [], log: [], fail: false });
 let mondayState = mondayFresh();
 // A sign-in's display name, when a check does not give one: ana.lopez@… is Ana Lopez.
@@ -473,7 +490,11 @@ function mockMonday(req, res, body, url) {
       items_page: { items: mondayState.items.map(it => ({ id: it.id, name: it.name, column_values: mondayState.columns.filter(c => c.id !== 'name').map(c => ({ id: c.id, text: it.values[c.id] || '' })) })) } }] } });
   }
   if (/workspaces/.test(query)) {
-    return send(200, { data: { workspaces: [{ id: '5', name: 'Research Department' }], boards: [{ id: '77', name: 'Outreach board', url: 'https://tsg.monday.example/boards/77', board_kind: 'public', type: 'board', workspace: { id: '5' }, groups: [{ id: 'g1', title: 'Market' }] }] } });
+    // A page at a time, as Monday gives it: the page asked for, of the size written in the query.
+    const page = Math.max(1, parseInt(v.page, 10) || 1);
+    const size = (re, d) => parseInt((re.exec(query) || [])[1], 10) || d;
+    const slice = (list, n) => list.slice((page - 1) * n, page * n);
+    return send(200, { data: { workspaces: slice(MONDAY_WORKSPACES, size(/workspaces\s*\(\s*limit:\s*(\d+)/, 25)), boards: slice(MONDAY_OBJECTS, size(/boards\s*\(\s*limit:\s*(\d+)/, 25)) } });
   }
   send(200, { errors: [{ message: 'the stand-in does not answer this query' }] });
 }

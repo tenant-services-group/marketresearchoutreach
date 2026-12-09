@@ -300,6 +300,48 @@ async function signInAndSave() {
 
 // The Sign in button at the top of every page: when it cannot sign the person in, it says why,
 // on the page the person is on. (The reason used to be written only on Project Follow-up.)
+async function mondayBoards() {
+  console.log('Sync to Monday.com: any board the account holds, and a group on it');
+  // The stand-in account (dev-server.js) holds 864 objects over five pages; the boards asked for
+  // here are the oldest two, which a single page of the newest 200 never reached.
+  await reset(4380);
+  await fetch(base(4380) + '/mock/monday?on=1');
+  const s = await open(4380, { signedIn: 'ana@tsgtest.com' });
+  const page = s.page;
+  let sent = null;
+  await s.context.route('**/api/monday/sync', route => {
+    sent = route.request().postDataJSON();
+    route.fulfill({ json: { ok: true, boardId: sent.target.boardId, boardUrl: 'https://tsg.monday.example/boards/' + sent.target.boardId, created: sent.rows.length, failed: [] } });
+  });
+  const options = sel => page.$$eval(sel + ' option', os => os.map(o => o.textContent));
+  const chosen = sel => page.$eval(sel, el => el.selectedOptions[0] ? el.selectedOptions[0].textContent : '');
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#mondayOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#mondayBoard option').length > 1);
+  await page.check('input[name="mondayTarget"][value="existing"]');
+  ok(await page.locator('#mondayBoard').isVisible() && await page.locator('#mondayGroup').isVisible(), 'adding to an existing board offers a board and a group on it');
+  const all = await options('#mondayBoard');
+  eq([all.length, all.includes('Outreach board'), all.includes('Dallas Retail 2019'), all.some(n => /^Subitems/.test(n))], [289, true, true, false], 'every board is offered, the oldest included, and nothing that is not a board');
+  eq((await options('#mondayWorkspace')).length, 102, 'every workspace is offered for a new board');
+
+  await page.fill('#mondayBoardFilter', 'dallas retail');
+  eq([await options('#mondayBoard'), await options('#mondayGroup')], [['Dallas Retail 2019'], ['(first group on the board)', 'Uptown', 'Deep Ellum']], 'a search by name finds an old board and lists its groups');
+  await page.fill('#mondayBoardFilter', 'deep ellum');
+  eq([await options('#mondayBoard'), await chosen('#mondayGroup')], [['Dallas Retail 2019'], 'Deep Ellum'], 'a search by group name finds the board and picks that group');
+  await page.fill('#mondayBoardFilter', '');
+  await page.selectOption('#mondayBoard', { label: 'Outreach board' });
+  eq(await options('#mondayGroup'), ['(first group on the board)', 'Market'], 'the groups follow the board chosen');
+  await page.selectOption('#mondayBoard', { label: 'Dallas Retail 2019' });
+  await page.selectOption('#mondayGroup', { label: 'Uptown' });
+  await shot(page, 'monday-board-and-group');
+  await page.click('#mondayGoBtn');
+  await page.waitForFunction(() => /Synced/.test(document.getElementById('mondayStatus').textContent));
+  eq([sent.target, sent.rows.length], [{ type: 'existing', boardId: '88', groupId: 'g_up' }, 3], 'the sync goes to the board and group chosen');
+  eq(s.errors, [], 'board and group: no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 async function signInButton() {
   console.log('Sign in button');
   await reset(4380);
@@ -2058,7 +2100,7 @@ async function shareWithBroker() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

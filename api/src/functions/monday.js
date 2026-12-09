@@ -60,26 +60,55 @@ app.http('monday', {
   },
 });
 
+// Monday hands its list over a page at a time, and what it calls a board includes every
+// sub-item board, doc and custom object. One page of 200 was therefore well under 100 real
+// boards, newest first, and a board older than those could not be found or its groups chosen.
+// Every page is read, a few at a time, until Monday has no more.
+const BOARDS_PER_PAGE = 200;
+const WORKSPACES_PER_PAGE = 100;
+const PAGES_AT_ONCE = 4;
+const MAX_PAGES = 100;        // a stop for a list that never ends: 20,000 objects
+
+const LIST_PAGE = `
+  query ($page: Int!) {
+    workspaces (limit: ${WORKSPACES_PER_PAGE}, page: $page) { id name }
+    boards (limit: ${BOARDS_PER_PAGE}, page: $page, order_by: created_at) {
+      id name url board_kind type
+      workspace { id }
+      groups { id title }
+    }
+  }`;
+
 async function listBoards() {
-  const data = await monday(`
-    query {
-      workspaces (limit: 100) { id name }
-      boards (limit: 200, order_by: created_at) {
-        id name url board_kind type
-        workspace { id }
-        groups { id title }
+  const workspaces = [], boards = [];
+  const seenWs = new Set(), seenBoard = new Set();   // something made mid-read can show on two pages
+  for (let first = 1, more = true; more && first <= MAX_PAGES; first += PAGES_AT_ONCE) {
+    const pages = await Promise.all(
+      Array.from({ length: PAGES_AT_ONCE }, (_, i) => monday(LIST_PAGE, { page: first + i })));
+    for (const data of pages) {
+      const ws = ((data && data.workspaces) || []).filter(Boolean);
+      const bs = ((data && data.boards) || []).filter(Boolean);
+      if (!ws.length && !bs.length) more = false;      // past the end of both lists
+      for (const w of ws) {
+        const id = String(w.id);
+        if (seenWs.has(id)) continue;
+        seenWs.add(id);
+        workspaces.push({ id, name: w.name });
       }
-    }`);
-  const workspaces = (data.workspaces || []).filter(Boolean).map(w => ({ id: String(w.id), name: w.name }));
-  const boards = (data.boards || [])
-    .filter(b => b && b.type === 'board' && b.board_kind !== 'private_template')
-    .map(b => ({
-      id: String(b.id),
-      name: b.name,
-      url: b.url,
-      workspaceId: b.workspace ? String(b.workspace.id) : null,
-      groups: (b.groups || []).filter(Boolean).map(g => ({ id: String(g.id), title: g.title })),
-    }));
+      for (const b of bs) {
+        const id = String(b.id);
+        if (b.type !== 'board' || b.board_kind === 'private_template' || seenBoard.has(id)) continue;
+        seenBoard.add(id);
+        boards.push({
+          id,
+          name: b.name,
+          url: b.url,
+          workspaceId: b.workspace ? String(b.workspace.id) : null,
+          groups: (b.groups || []).filter(Boolean).map(g => ({ id: String(g.id), title: g.title })),
+        });
+      }
+    }
+  }
   return json(200, { ok: true, workspaces, boards });
 }
 
