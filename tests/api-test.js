@@ -419,6 +419,31 @@ async function readDocument(file, name, token) {
       ok(quoteFound('Suite 110 4,200 RSF', flyerText.toLowerCase().replace(/\s+/g, ' ')) && !figuresFound('rate', '$12,000', new Set(['12,000'])) && MAX_ATTACHMENT >= 20000, 'more of a long flyer is read, and only sizes are matched by their figure');
     }
 
+    // a figure quoted per month: there is no monthly field, so it is worked out per SF per year when one size is known
+    {
+      const { cleanReply } = require('../api/src/shared/replymap');
+      const said = 'We have 2,366 SF available. Asking $29.50 NNN is about $1,700 per month.';
+      const read = (data, onFile, text) => {
+        const rec = { pid: 'p1', row: { address: '6065 Sports Village Rd' }, data: onFile || {}, meta: {} };
+        const e = cleanReply({ properties: [{ known: 1, status: 'affirmative', status_quote: null, notes: [], data }], unassigned: [] }, { records: [rec], known: [rec], text: text || said }).entries[0];
+        return e.values.map(v => [v.key, v.value, v.calc ? v.calc.text : '']);
+      };
+      const d = (key, value, quote) => ({ key, value, quote: quote || said });
+      eq(read([d('sf', '2,366 SF'), d('rate', '$29.50 NNN'), d('expenses', '$1,700.00 per month')]),
+        [['sf', '2,366 SF', ''], ['rate', '$29.50 + NNN', ''], ['expenses', '$8.62', '$1,700.00 per month × 12 ÷ 2,366 SF = $8.62 per SF per year'], ['notes', 'NNN Est. worked out from $1,700.00 per month over 2,366 SF.', '']],
+        '"$29.50 NNN is about $1,700 per month": the rate keeps its lease type, and the monthly NNN is worked out per SF per year, with the sum and a note of the monthly figure');
+      eq(read([d('rate', '$29.50 NNN'), d('expenses', '$1,700.00 per month')], { sf: '2,366 SF' })[1].slice(0, 2), ['expenses', '$8.62'], 'the size on file is used when the reply gives none');
+      const noSize = read([d('rate', '$29.50 NNN'), d('expenses', '$1,700.00 per month')]);
+      ok(noSize[1][1] === '$1,700.00 per month' && /monthly amount.*was not worked out/i.test(noSize[1][2]) && noSize.length === 2, 'with no size the monthly figure is kept as written, and says why', noSize);
+      eq(read([d('sf', 'Suite 100 | 2,000 SF\nSuite 200 | 3,000 SF', 'x'), d('expenses', '$1,700 per month', 'NNN is $1,700 per month')], {}, 'Suite 100 2,000 SF Suite 200 3,000 SF NNN is $1,700 per month')[1][1], '$1,700.00 per month',
+        'nor is it worked out over several suites: which one it is for is not known');
+      eq(read([d('rate', '$2.50 per SF per month NNN', '$2.50 per SF per month NNN')], {}, 'Rent is $2.50 per SF per month NNN').slice(0, 1), [['rate', '$30.00 + NNN', '$2.50 per SF per month × 12 = $30.00 per SF per year']],
+        'a rate per SF per month is the same figure times twelve, lease type kept');
+      eq(read([d('sf', '2,366 SF', '2,366 SF'), d('rate', '$29.50 NNN', '$29.50 NNN'), d('expenses', '$5,816 per month', 'about $5,816 per month')], {}, '2,366 SF at $29.50 NNN, about $5,816 per month').map(v => v.slice(0, 2)),
+        [['sf', '2,366 SF'], ['rate', '$29.50 + NNN'], ['notes', 'Base rent is about $5,816.00 per month.']], 'a monthly figure that is the rent said again is not kept as an NNN estimate');
+      eq(read([d('sf', '2,366 SF', '2,366 SF'), d('expenses', '$8.50', 'NNNs run $8.50')], {}, '2,366 SF. NNNs run $8.50')[1], ['expenses', '$8.50', ''], 'a yearly figure is left as it is');
+    }
+
     // where the model is not set up
     const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
     const offMe = (await (await fetch(off + '/mock/token')).json()).token;

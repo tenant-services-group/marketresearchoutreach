@@ -261,6 +261,9 @@ function readReply(user) {
     add('rate', (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || /asking (\$[\d.]+ per square foot)/i.exec(line) || [])[1]);
     // the amounts as a model hands them over: with their unit and the words around them
     add('expenses', (/(\$[\d.]+(?:\/SF| per square foot) (?:in OPEX|for NNN expenses))/i.exec(line) || [])[1]);
+    // "$29.50 NNN" is a rate with its lease type; "NNN is about $1,700 per month" is a monthly estimate, handed over with its period
+    add('rate', (/asking (\$[\d.]+ (?:NNN|FS|MG))\b/i.exec(line) || [])[1]);
+    add('expenses', (/NNN (?:is|are|runs?) (?:about |around )?(\$[\d,.]+ per month)/i.exec(line) || [])[1]);
     add('ti', (/TI of (\$[\d.]+-\$[\d.]+\/SF)/i.exec(line) || [])[1]);
     add('availdate', (/available (\d{4}-\d{2}-\d{2})/i.exec(line) || [])[1]);
     add('flyer', (/(https?:\/\/\S+?)[.)]?(?:\s|$)/.exec(line) || [])[1]);
