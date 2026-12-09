@@ -5,9 +5,15 @@
  *
  *   POST   …/files            keep a file: the raw bytes as the body, its name in x-file-name.
  *                             ?from=&date= when it came with a broker's reply (whose, and when).
+ *                             ?label= what the file is listed as ("Flyer", "Floor Plan", …).
  *                             → { ok, file, files, already }   `already`: the same file was on record
  *   GET    …/files/{fid}      the file, as a download
+ *   PATCH  …/files/{fid}      body: { label } → { ok, file, files }   what the file is listed as; '' clears it
  *   DELETE …/files/{fid}      → { ok, files }
+ *
+ * A file's `label` is the name it goes by where the property is shown: in Property data, in the
+ * Broker View and, in the Market Survey tool, as the link's name. A file with none goes by its
+ * own file name.
  *
  * Which kinds of file are kept, the size limit and where the bytes live: shared/files.js.
  * What a record says about its files: shared/records.js.
@@ -17,7 +23,7 @@ const records = require('../shared/records');
 const files = require('../shared/files');
 const { projectOf } = require('../shared/project');
 const { requireUser } = require('../shared/auth');
-const { HttpError, json, handle, readBody } = require('../shared/http');
+const { HttpError, json, handle, readBody, readJson } = require('../shared/http');
 const { sanitizeFilename, sanitizeText, fileExtension } = require('../shared/validate');
 
 const FID_RE = /^[A-Za-z0-9_-]{6,40}$/;
@@ -47,6 +53,8 @@ app.http('propertyFiles', {
     const from = sanitizeText(request.query.get('from'), 254).toLowerCase();
     const file = { id: files.newId(), name, type: files.TYPES[ext], size: buf.length, hash, src: from ? 'reply' : 'upload', by: user.email, at: new Date().toISOString() };
     if (from) { file.from = from; file.date = sanitizeText(request.query.get('date'), 40); }
+    const label = files.cleanLabel(request.query.get('label'));
+    if (label) file.label = label;
     await files.put(project.id, pid, file.id, buf, file.type);
     let after;
     try {
@@ -67,13 +75,29 @@ app.http('propertyFiles', {
 
 app.http('propertyFile', {
   route: 'projects/{id}/properties/{pid}/files/{fid}',
-  methods: ['GET', 'DELETE'],
+  methods: ['GET', 'PATCH', 'DELETE'],
   authLevel: 'anonymous',
   handler: handle(async request => {
     const user = await requireUser(request);
     const project = await projectOf(request.params.id);
     const { pid, fid } = request.params;
     if (!FID_RE.test(String(fid || ''))) throw new HttpError(404, 'That file was not found.');
+
+    if (request.method === 'PATCH') {
+      const body = await readJson(request, 8 * 1024);
+      if (typeof body.label !== 'string') throw new HttpError(400, 'Nothing to change: give the name the file is listed as.');
+      const label = files.cleanLabel(body.label);
+      let found = false;
+      const after = await records.changeFiles(project.id, pid, user, list => {
+        const f = list.find(x => x.id === fid);
+        found = !!f;
+        if (!f || (f.label || '') === label) return null;
+        if (label) f.label = label; else delete f.label;
+        return list;
+      });
+      if (!found) throw new HttpError(404, 'That file was not found.');
+      return json(200, { ok: true, file: after.find(f => f.id === fid), files: after });
+    }
 
     if (request.method === 'DELETE') {
       let found = false;

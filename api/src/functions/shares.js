@@ -119,7 +119,7 @@ async function viewOf(project, share) {
     const cells = {};
     for (const c of columns) { const v = c.kind === 'files' ? '' : shares.cellOf(rec, c); if (v) cells[c.key] = v; }
     const p = { pid: rec.pid, address: rec.row.address || rec.row.propertyName, place: [rec.row.city, [rec.row.state, rec.row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), cells, broker: effective(rec, board, choices) };
-    if (columns.some(c => c.kind === 'files')) p.files = (rec.files || []).map(f => ({ id: f.id, name: f.name, size: f.size, type: f.type }));
+    if (columns.some(c => c.kind === 'files')) p.files = (rec.files || []).map(f => ({ id: f.id, name: f.name, label: f.label || '', size: f.size, type: f.type }));
     return p;
   });
   return {
@@ -251,6 +251,9 @@ function logo() {
 }
 const day = iso => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Chicago' }) : ''; };
 
+// A file as the report lists it: what it is listed as, then its file name.
+const fileLine = f => (f.label && f.label !== f.name ? `${f.label}: ${f.name}` : f.name);
+
 function reportOf(project, share, view) {
   const widthOf = (label, values, min, max) => Math.max(min, Math.min(max, Math.max(label.length + 4, ...values.map(v => Math.max(...String(v || '').split('\n').map(l => l.length)) + 2))));
   const colorOf = (key, label) => { const c = view.choices.find(x => x.key === key); const l = c && c.labels.find(x => x.label === label); return l ? l.color : '#c4c4c4'; };
@@ -258,12 +261,12 @@ function reportOf(project, share, view) {
   const columns = [{ header: 'Property Address', width: widthOf('Property Address', props.map(p => p.address), 26, 44) }]
     .concat(view.choices.map(c => ({ header: c.title, width: 22 })))
     .concat([{ header: 'Broker Comments', width: 44 }])
-    .concat(view.columns.map(c => ({ header: c.label, width: c.kind === 'url' ? 34 : widthOf(c.label, props.map(p => c.kind === 'files' ? (p.files || []).map(f => f.name).join('\n') : p.cells[c.key]), 12, 46) })));
+    .concat(view.columns.map(c => ({ header: c.label, width: c.kind === 'url' ? 34 : widthOf(c.label, props.map(p => c.kind === 'files' ? (p.files || []).map(fileLine).join('\n') : p.cells[c.key]), 12, 46) })));
   const rows = props.map(p => [p.address]
     .concat(view.choices.map(c => (p.broker[c.key] ? { text: p.broker[c.key], color: colorOf(c.key, p.broker[c.key]) } : '')))
     .concat([p.broker.comment || ''])
     .concat(view.columns.map(c => {
-      if (c.kind === 'files') return (p.files || []).map(f => f.name).join('\n');
+      if (c.kind === 'files') return (p.files || []).map(fileLine).join('\n');
       const v = p.cells[c.key] || '';
       return c.kind === 'url' && /^https?:\/\/\S+$/i.test(v) ? { text: v, link: v } : v;
     })));

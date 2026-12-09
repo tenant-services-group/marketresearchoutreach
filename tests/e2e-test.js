@@ -971,6 +971,9 @@ async function replies() {
   eq(await keeps(lake), [['Keep flyer.pdf with this property', true], ['Keep terms.docx with this property', false], ['Keep broken.png with this property', false]], 'a flyer is ticked for the property its text names; other attachments wait for a tick');
   eq((await keeps(pine)).map(k => k[1]), [false, false, false], 'and not for another property in the same reply');
   eq(await row(0).locator('.rr-keep').count(), 0, 'a reply with no attachments offers none');
+  // each is kept under the name it will be listed as, guessed from the file and the person's to change
+  eq(await lake.locator('.rr-keep-as input').evaluateAll(ins => ins.map(i => i.value)), ['Flyer', '', 'Photo'], 'each attachment is offered with the name it will be listed as');
+  await lake.locator('.rr-keep-row', { hasText: 'terms.docx' }).locator('.rr-keep-as input').fill('Lease Terms');
   await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
   await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
   const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
@@ -985,6 +988,7 @@ async function replies() {
   const lakeFiles = JSON.parse(lakeRec.filesJson);
   eq(lakeFiles.map(f => [f.name, f.type, f.src, f.from, f.date, f.by]), [['flyer.pdf', 'application/pdf', 'reply', 'omar@stream.example', '2026-12-03T10:00:00Z', 'ben@tsgtest.com'], ['terms.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'reply', 'omar@stream.example', '2026-12-03T10:00:00Z', 'ben@tsgtest.com']], 'the record lists the files with whose reply they came with');
   eq((await blobsNow()).map(b => [b.name, b.size]), lakeFiles.map(f => [`${pr}/${lakeRec.rowKey}/${f.id}`, f.size]), 'the files themselves are in file storage, under the project and property');
+  eq([lakeFiles.map(f => f.label), /flyer\.pdf is kept with this property ✓, listed as Flyer/.test(await lake.innerText())], [['Flyer', 'Lease Terms'], true], 'each file is kept under the name it was given');
   ok(!t.OutreachProperties.some(e => e.address === '88 Pine St'), 'a property that was not ticked gets nothing');
   eq(parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd'), 'dataJson'), { sf: '3,000 SF', rate: '$24.00 + NNN', yearbuilt: '1999', parking: '5/1,000 SF' }, 'the flyer\'s values are on the property\'s record');
 
@@ -1065,6 +1069,148 @@ async function replies() {
   eq(Object.keys(sentToMonday[0].replies[0]).includes('fields'), false, 'and Monday gets what it got before');
   eq(s2.errors, [], 'no script errors');
   await s2.close();
+}
+
+/* The replies sent to a board that already holds something: the person is asked before anything
+   is replaced, the email itself reaches the item, a later reply in a completed thread is pending
+   again, and the attachments are kept with their property under a name, for the Broker View. */
+async function repliesToBoard() {
+  console.log('Project Follow-up: a board that already holds data, a later reply, and attachments kept');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Frisco Office', subjects: ['42 Lake Rd', '77 Hand St'], drafts: [
+    { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' },
+    { email: 'ann@cbre.example', name: 'Ann', subject: '77 Hand St' },
+  ] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '42 Lake Rd', leasingCompany: 'Stream', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '77 Hand St', firstName: 'Ann', lastName: 'Lee', email: 'ann@cbre.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const mondayNow = async (q = '') => (await fetch(base(4380) + '/mock/monday' + q)).json();
+  const boardRow = async name => (await mondayNow()).items.find(x => x.name === name);
+  // the board spells the street out, and its row already holds a note and a size
+  await mondayNow('?on=1&items=' + encodeURIComponent('42 Lake Road|77 Hand St'));
+  await mondayNow('?set=' + encodeURIComponent('42 Lake Road:notes:Left a voicemail 11/20.') + '&set=' + encodeURIComponent('42 Lake Road:sf:2,000 SF'));
+  const flyer = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const plan = Buffer.concat([flyer, Buffer.from('\n% floor plan\n')]);
+  const messages = [
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '',
+      body: { content: 'We have 3,000 SF available. Flyer and floor plan attached.\n\nFrom: Ben\nSent: Monday, November 30, 2026\nSubject: 42 Lake Rd\n\nIs anything available?' } },
+    { id: 'm3', from: { emailAddress: { address: 'ann@cbre.example', name: 'Ann Lee' } }, subject: 'RE: 77 Hand St', receivedDateTime: '2026-12-03T11:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Yes, 2,500 SF available.' } },
+  ];
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const { page } = s;
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/messages\/m[25]\/attachments/.test(u)) return route.fulfill({ json: { value: /m2/.test(u)
+      ? [{ name: 'flyer.pdf', isInline: false, size: flyer.length, contentBytes: flyer.toString('base64') }, { name: '42 Lake Rd - Floor Plan.pdf', isInline: false, size: plan.length, contentBytes: plan.toString('base64') }]
+      : [] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [{ id: '77', name: 'Outreach board', groups: [] }] } }));
+  const fetchReplies = async n => {
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(k => document.querySelectorAll('#respList .result-row').length === k && !document.getElementById('respFetchBtn').disabled, n);
+  };
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  const goStatus = re => page.waitForFunction(src => new RegExp(src).test(document.getElementById('respGoStatus').textContent), re.source);
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await fetchReplies(2);
+  await page.check('input[name="respTarget"][value="existing"]');
+  await page.selectOption('#respBoard', '77');
+  ok(/left blank, the broker’s message goes there/i.test(await row('Omar Reyes').locator('.note-label').innerText()) && /you are asked first whether to add to it or replace it/.test(await text(page, '#respMondayHint')),
+    'the page says what a board gets: the note or the message, and that existing data is asked about first');
+
+  // Asked first.
+  await page.click('#respGoBtn');
+  await page.locator('#respReplace').waitFor({ state: 'visible' });
+  const asks = await text(page, '#respReplace');
+  ok(/Add to or replace existing data\?/i.test(asks) && /1 row on this board already holds something these replies would change/.test(asks), 'a board that already holds something is asked about before anything is written', asks);
+  ok(/42 Lake Road — Notes: “Left a voicemail 11\/20\.” → “We have 3,000 SF available\. Flyer and floor plan attached\. \*File Attached\*”/.test(asks) && /42 Lake Road — Square footage: “2,000 SF” → what this reply says, read when it is processed/.test(asks),
+    'each row is named with what it holds now and what would replace it', asks);
+  eq([(await mondayNow()).log.length, await page.locator('#respList .sent-badge').count()], [0, 0], 'nothing is written and nothing is marked while the question is open');
+  await shot(page, 'followup-replace-existing');
+  await page.click('#respReplaceCancel');
+  eq([await page.locator('#respReplace').isVisible(), (await statusOf(page, 'respGoStatus')).text, (await mondayNow()).log.length], [false, 'Nothing was changed.', 0], 'Cancel leaves the board as it was');
+
+  // Keep what is there: only the blanks are filled; the email and the files still arrive.
+  await page.click('#respGoBtn');
+  await page.locator('#respReplace').waitFor({ state: 'visible' });
+  await page.click('#respReplaceKeep');
+  await goStatus(/Updated 2 items/);
+  const kept = (await statusOf(page, 'respGoStatus')).text;
+  ok(/Updated 2 items — existing data kept on 1 row — 2 emails posted to the items’ updates/.test(kept) && /2 files kept with their properties\./.test(kept) && !/replaced/.test(kept), 'the result says what was kept, that the emails were posted and that the files were kept', kept);
+  let lake = await boardRow('42 Lake Road');
+  eq([lake.values.notes, lake.values.sf, lake.values.estatus, lake.values.erecv, (await mondayNow()).items.length], ['Left a voicemail 11/20.', '2,000 SF', '*Email Received', '2026-12-03', 2], 'what the row held is still there, the status and date are set, and the row is not doubled');
+  eq(lake.updates, ['Reply from Omar Reyes (omar@stream.example), received 2026-12-03 10:00 UTC\nSubject: RE: 42 Lake Rd\nWe have 3,000 SF available. Flyer and floor plan attached.\nAttachments: flyer.pdf, 42 Lake Rd - Floor Plan.pdf'],
+    'the broker\'s message is on the item\'s updates');
+  eq([lake.files.map(f => f.name), (await boardRow('77 Hand St')).values.notes], [['flyer.pdf', '42 Lake Rd - Floor Plan.pdf'], 'Yes, 2,500 SF available.'], 'both attachments are in the File column, and a row with no note typed gets the broker\'s message in Notes');
+  eq(await page.locator('#respList .sent-badge').count(), 2, 'the replies are marked completed');
+  let t = await tables(4380);
+  const filesOf = (tt, a) => JSON.parse(tt.OutreachProperties.find(e => e.address === a).filesJson || '[]');
+  eq([filesOf(t, '42 Lake Rd').map(f => [f.name, f.label, f.src, f.from]), filesOf(t, '77 Hand St')], [[['flyer.pdf', 'Flyer', 'reply', 'omar@stream.example'], ['42 Lake Rd - Floor Plan.pdf', 'Floor Plan', 'reply', 'omar@stream.example']], []],
+    'both attachments are kept with the property they came for, each under a name');
+
+  // A later reply in the same thread: pending again.
+  messages.unshift({ id: 'm5', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-08T09:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Update: the suite is now 9,000 SF and the rate dropped.' } });
+  await fetchReplies(2);
+  eq([await row('Omar Reyes').locator('.new-badge').innerText(), await row('Omar Reyes').locator('.sent-badge').count(), await row('Ann Lee').locator('.sent-badge').count(), /1<\/b> pending/.test(await page.locator('#respSummary').innerHTML())],
+    ['New reply since completed', 0, 1, true], 'a reply that came in after its thread was completed is pending again, and says why; the other thread stays completed');
+  await page.click('#respGoBtn');
+  await page.locator('#respReplace').waitFor({ state: 'visible' });
+  ok(/→ “Update: the suite is now 9,000 SF and the rate dropped\.”/.test(await text(page, '#respReplace')), 'the new information is shown against what the board holds');
+  await page.click('#respReplaceYes');
+  await goStatus(/Updated 1 item/);
+  const replaced = (await statusOf(page, 'respGoStatus')).text;
+  ok(/Updated 1 item — existing data replaced on 1 row — 1 email posted to the items’ updates/.test(replaced), 'Replace existing data writes over what was there, and says so', replaced);
+  lake = await boardRow('42 Lake Road');
+  eq([lake.values.notes, lake.values.erecv, lake.updates.length, lake.files.length], ['Update: the suite is now 9,000 SF and the rate dropped.', '2026-12-08', 2, 2], 'the row now holds the new reply; its message is added under the first');
+  await fetchReplies(2);
+  eq([await page.locator('#respList .sent-badge').count(), await page.locator('#respList .new-badge').count()], [2, 0], 'once sent, the thread is completed again');
+
+  // A third reply, added to what the row holds: nothing on the board is deleted.
+  messages.unshift({ id: 'm6', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-10T14:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Also: the second floor is open, 4,500 SF.' } });
+  await fetchReplies(2);
+  await page.click('#respGoBtn');
+  await page.locator('#respReplace').waitFor({ state: 'visible' });
+  eq([await page.locator('#respReplace button').allInnerTexts(), await page.evaluate(() => document.activeElement.id)], [['Add to existing data', 'Replace existing data', 'Keep what is there, fill blanks only', 'Cancel'], 'respReplaceAdd'],
+    'the question offers to add to what is there, first, before replacing it');
+  await page.click('#respReplaceAdd');
+  await goStatus(/Updated 1 item/);
+  const added = (await statusOf(page, 'respGoStatus')).text;
+  ok(/Updated 1 item — new data added to what 1 row already held — 1 email posted to the items’ updates/.test(added) && !/replaced/.test(added), 'Add to existing data says what it did', added);
+  lake = await boardRow('42 Lake Road');
+  eq([lake.values.notes, lake.values.erecv, lake.updates.length, lake.files.length], ['Update: the suite is now 9,000 SF and the rate dropped.\n\n12/10/2026: Also: the second floor is open, 4,500 SF.', '2026-12-10', 3, 2],
+    'the earlier note is still on the row, with the new one under it and dated; the message is added to the updates');
+
+  // The files, named: in Property data and in the Broker View.
+  await page.click('#projectsList .proj-data');
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 2);
+  const li = page.locator('#propsList .pd-item', { hasText: '42 Lake Rd' });
+  await li.locator('summary').click();
+  await li.locator('.pd-file').nth(1).waitFor();
+  eq(await li.locator('.pd-file').evaluateAll(ls => ls.map(l => [l.querySelector('.pd-file-name').textContent, l.querySelector('.pd-file-label').value])), [['flyer.pdf', 'Flyer'], ['42 Lake Rd - Floor Plan.pdf', 'Floor Plan']], 'each kept file shows the name it is listed as');
+  await li.locator('.pd-file', { hasText: 'flyer.pdf' }).locator('.pd-file-label').fill('Marketing Flyer');
+  await li.locator('.pd-file', { hasText: 'flyer.pdf' }).locator('.pd-file-label').press('Tab');
+  await li.locator('.pd-foot .note-save', { hasText: 'flyer.pdf is listed as Marketing Flyer ✓' }).waitFor();
+  t = await tables(4380);
+  eq(filesOf(t, '42 Lake Rd').map(f => f.label), ['Marketing Flyer', 'Floor Plan'], 'and the name can be changed there');
+  await shot(page, 'followup-files-named');
+  const share = await call('POST', `/api/projects/${pr}/shares`, { to: ['ben@tsgtest.com'], message: 'Two for Frisco.', columns: 'all' });
+  await page.goto(base(4380) + `/#/share/${pr}/${share.share.id}`);
+  await page.waitForFunction(() => document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2);
+  const heads = await page.$$eval('#bvTable thead th', ths => ths.map(th => th.textContent.trim()));
+  const bvRow = page.locator('#bvTable tbody tr', { hasText: '42 Lake Rd' });
+  eq([heads.includes('Files'), await bvRow.locator('.bv-file').allInnerTexts(), await bvRow.locator('.bv-file').first().getAttribute('title')], [true, ['Marketing Flyer', 'Floor Plan'], 'flyer.pdf'], 'the Broker View lists the reply\'s attachments, under their names');
+  const [dl] = await Promise.all([page.waitForEvent('download'), bvRow.locator('.bv-file', { hasText: 'Floor Plan' }).click()]);
+  eq(dl.suggestedFilename(), '42 Lake Rd - Floor Plan.pdf', 'and each opens as the file it is');
+  await shot(page, 'broker-view-files');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
 }
 
 /* The replies worked without the reader finding everything and without a board: the page leads
@@ -2100,7 +2246,7 @@ async function shareWithBroker() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

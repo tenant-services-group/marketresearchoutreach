@@ -15,11 +15,27 @@
  *     { target: {type:'existing', boardId} | {type:'new', workspaceId, name},
  *       replies: [{ fromEmail, fromName, receivedAt, subject, bodyText, note, addresses:[..],
  *                   fields?: { address: { squareFootage, flyerLink } } }] }
- *     → { ok, boardId, boardUrl, updated, createdItems, unmatched:[..], claudeSkipped,
- *         results:[{address, notes, squareFootage, flyerLink, fromEmail, receivedAt}], failed:[..] }
+ *     → { ok, boardId, boardUrl, updated, createdItems, unmatched:[..], claudeSkipped, messages,
+ *         results:[{address, notes, squareFootage, flyerLink, fromEmail, receivedAt, replaced?, kept?, added?}], failed:[..] }
+ *     The body may carry `existing`, for a Notes, Square footage or Flyer Link that already holds
+ *     something different on the board: 'keep' leaves it as it is (`kept` names the columns) and
+ *     fills only what is blank; 'add' puts the reply's value with what is there (`added`): the
+ *     note under the earlier ones, the size beside the earlier size. Without it the reply's
+ *     values replace what is there (`replaced`). See shared/boardmerge.js.
+ *
+ *   POST /api/respond/check → body: { target: {boardId}, replies: [the same, without attachments; hasFiles?] }
+ *     → { ok, matched, new, conflicts: [{ address, item, column, current, incoming, unread? }] }
+ *     Reads the board and changes nothing: the rows that already hold something these replies
+ *     would write over, so the page can ask "Replace existing data?" first.
+ *
+ * A row is found by its name (the property address), or by the same street written another way
+ * ("123 Elm Street" for "123 Elm St."); every page of the board is read, so a row on a long board
+ * is updated rather than added twice.
  *
  * The Monday Notes column comes from `note` — text the user typed on the reply in
- * the response report. Claude no longer writes notes; it only extracts
+ * the response report — or, when nothing was typed, from the broker's own message (the reply
+ * without the thread quoted under it). The whole message is also posted on the item's updates,
+ * once per reply. Claude no longer writes notes; it only extracts
  * { squareFootage, flyerLinks } from the reply body, and that extraction is
  * best-effort: with no ANTHROPIC_API_KEY the run still completes (claudeSkipped
  * is set and those two columns are simply left blank).
@@ -28,9 +44,10 @@
  * given, each to its own row, and Claude is not asked — so a reply about three buildings no
  * longer puts one building's square footage on all three rows.
  * Board updates per matched address:
- *   Email Status → "*Email Received", Elimination Reason → "Pending",
- *   Email Received Date → reply date, Notes → user note, Square footage /
- *   Flyer Link → extracted.
+ *   Email Status → "*Email Received", Elimination Reason → "Pending" (only while the row has
+ *   none: a reason chosen since is not put back), Email Received Date → reply date,
+ *   Notes → user note or the message, Square footage / Flyer Link → extracted,
+ *   attachments → the File column (a file of the same name already there is not added again).
  * Data Status and Affirmatives are intentionally left for manual review.
  *
  * App Settings: ANTHROPIC_API_KEY (optional — enables square footage / flyer link
@@ -39,7 +56,9 @@
  */
 
 const { app } = require('@azure/functions');
-const { createBoard, ensureColumns, listItems, createItem, updateItem, addFileToItem } = require('../shared/monday-client');
+const { createBoard, ensureColumns, listItems, itemUpdates, addUpdate, createItem, updateItem, addFileToItem } = require('../shared/monday-client');
+const { looseStreet, messageOf } = require('../shared/replymap');
+const { mergeRow, same, DATA_COLUMNS, FILE_NOTE, MAX_NOTES } = require('../shared/boardmerge');
 const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
 const docintel = require('../shared/docintel');
@@ -53,6 +72,7 @@ const MAX_REPLIES = 50;
 const MAX_BODY = 12000;
 const MAX_FILES_PER_REPLY = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per attachment
+const MAX_MESSAGE = 6000;                // the email as posted on the item's updates
 
 const clean = (v, max) =>
   String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, max);
@@ -93,14 +113,10 @@ app.http('config', {
   }),
 });
 
-app.http('respond', {
-  methods: ['POST'],
-  authLevel: 'anonymous',
-  route: 'respond',
-  handler: async (request, context) => {
+const respondHandler = work => async (request, context) => {
     try {
       await requireUser(request);
-      return await processReplies(request, context);
+      return await work(request, context);
     } catch (err) {
       if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('respond API error:', err.message);
@@ -113,8 +129,10 @@ app.http('respond', {
         debug: debugInfo(err),
       });
     }
-  },
-});
+};
+
+app.http('respond', { methods: ['POST'], authLevel: 'anonymous', route: 'respond', handler: respondHandler((request, context) => processReplies(request, context)) });
+app.http('respondCheck', { methods: ['POST'], authLevel: 'anonymous', route: 'respond/check', handler: respondHandler(request => checkReplies(request)) });
 
 // ---------- Claude extraction ----------
 
@@ -175,12 +193,54 @@ function perAddressFields(raw) {
   return out;
 }
 
-async function processReplies(request, context) {
-  let body = {};
-  try { body = await request.json(); } catch (err) {}
+const escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** "2026-12-02 15:00 UTC" from an ISO time; the day alone when there is no time. */
+const whenOf = iso => { const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/.exec(String(iso || '')); return m ? m[1] + (m[2] ? ' ' + m[2] + ' UTC' : '') : ''; };
+/** The line that names a reply on an item's updates; the same reply is not posted twice. */
+const stampOf = reply => `(${reply.fromEmail}), received ${whenOf(reply.receivedAt) || 'date unknown'}`;
+function updateHtml(reply) {
+  const head = `Reply from ${reply.fromName || reply.fromEmail} ${stampOf(reply)}`;
+  const files = reply.attachments.map(a => a.name).concat(reply.skippedAttachments);
+  return '<p><strong>' + escapeHtml(head) + '</strong>' + (reply.subject ? '<br>Subject: ' + escapeHtml(reply.subject) : '') + '</p>'
+    + '<p>' + escapeHtml(messageOf(reply.bodyText).slice(0, MAX_MESSAGE)).replace(/\n/g, '<br>') + '</p>'
+    + (files.length ? '<p>Attachments: ' + escapeHtml(files.join(', ')) + '</p>' : '');
+}
 
-  const target = body.target || {};
-  const replies = (Array.isArray(body.replies) ? body.replies.slice(0, MAX_REPLIES) : [])
+/* ── what the board already holds ─────────────────────────────────────────── */
+
+/** The Notes a reply sends: the note typed on it, or else the broker's message; and a mark when files came with it. */
+function notesOf(reply) {
+  const base = reply.note || messageOf(reply.bodyText).slice(0, MAX_NOTES - FILE_NOTE.length - 1);
+  const filed = reply.attachments.length || reply.skippedAttachments.length || reply.hasFiles;
+  return [base, filed ? FILE_NOTE : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * The board's items, found by address: by the item's name as written, and failing that by the
+ * same street written another way ("123 Elm Street" for "123 Elm St."), when only one item is that.
+ * Each item comes with what it holds in Notes, Square footage, Flyer Link, the File column and
+ * Elimination Reason.
+ */
+async function boardIndex(boardId, colId) {
+  const keys = ['notes', 'squareFootage', 'flyerLink', 'file', 'eliminationReason'].filter(k => colId[k]);
+  const items = await listItems(boardId, keys.map(k => colId[k]));
+  const byName = new Map(), byStreet = new Map();
+  for (const it of items) {
+    const held = {};
+    for (const k of keys) held[k] = it.values[colId[k]] || '';
+    const item = { id: it.id, name: it.name, held };
+    const name = it.name.trim().toLowerCase();
+    if (!byName.has(name)) byName.set(name, item);
+    const street = looseStreet(it.name);
+    if (street) byStreet.set(street, byStreet.has(street) ? null : item);     // null: more than one item is that street
+  }
+  const add = item => { byName.set(item.name.trim().toLowerCase(), item); };
+  const find = address => byName.get(String(address).trim().toLowerCase()) || byStreet.get(looseStreet(address)) || null;
+  return { find, add, count: items.length };
+}
+
+function cleanReplies(raw, withFiles) {
+  return (Array.isArray(raw) ? raw.slice(0, MAX_REPLIES) : [])
     .map(r => ({
       fromEmail: clean(r.fromEmail, 254).toLowerCase(),
       fromName: clean(r.fromName, 120),
@@ -189,15 +249,67 @@ async function processReplies(request, context) {
       note: clean(r.note, 1000),
       bodyText: String(r.bodyText == null ? '' : r.bodyText).slice(0, MAX_BODY),
       addresses: (Array.isArray(r.addresses) ? r.addresses : []).map(a => clean(a, 255)).filter(Boolean),
-      attachments: (Array.isArray(r.attachments) ? r.attachments : [])
+      attachments: !withFiles ? [] : (Array.isArray(r.attachments) ? r.attachments : [])
         .map(a => ({ name: clean(a && a.name, 200) || 'attachment.pdf', contentBytes: String((a && a.contentBytes) || '') }))
         .filter(a => a.contentBytes && a.contentBytes.length <= Math.ceil(MAX_FILE_BYTES * 4 / 3) + 8)
         .slice(0, MAX_FILES_PER_REPLY),
       skippedAttachments: (Array.isArray(r.skippedAttachments) ? r.skippedAttachments : [])
         .map(n => clean(n, 200)).filter(Boolean).slice(0, 10),
+      hasFiles: !!r.hasFiles,
       fields: perAddressFields(r.fields),
     }))
     .filter(r => r.fromEmail && r.bodyText);
+}
+
+/**
+ * Before anything is written: which rows of the board already hold something these replies would
+ * write over. Reads the board; changes nothing.
+ */
+async function checkReplies(request) {
+  let body = {};
+  try { body = await request.json(); } catch (err) {}
+  const boardId = clean(body.target && body.target.boardId, 30);
+  if (!boardId) return json(400, { ok: false, error: 'boardId is required.' });
+  const replies = cleanReplies(body.replies, false);
+  if (!replies.length) return json(400, { ok: false, error: 'No replies were provided.' });
+  const { colId } = await ensureColumns(boardId, false);
+  const index = await boardIndex(boardId, colId);
+  const conflicts = [];
+  let matched = 0, fresh = 0;
+  const seen = new Set();
+  for (const reply of replies) {
+    for (const address of reply.addresses) {
+      const item = index.find(address);
+      if (!item) { fresh++; continue; }
+      matched++;
+      const own = reply.fields ? (reply.fields[address.trim().toLowerCase()] || { squareFootage: '', flyerLink: '' }) : null;
+      const incoming = { notes: notesOf(reply), squareFootage: own ? own.squareFootage : null, flyerLink: own ? own.flyerLink : null };
+      for (const [key, title] of DATA_COLUMNS) {
+        const current = item.held[key] || '';
+        if (!colId[key] || !current || seen.has(item.id + key)) continue;
+        // null: the reply was not read on the page, so what it says is only known once it is processed
+        if (incoming[key] === null) { seen.add(item.id + key); conflicts.push({ address, item: item.name, column: title, current: current.slice(0, 400), incoming: '', unread: true }); continue; }
+        const mine = key === 'notes' ? incoming.notes.replace(FILE_NOTE, '') : incoming[key];
+        const theirs = key === 'notes' ? current.replace(FILE_NOTE, '') : current;
+        if (!mine.trim() || same(theirs, mine, key)) continue;
+        seen.add(item.id + key);
+        conflicts.push({ address, item: item.name, column: title, current: current.slice(0, 400), incoming: incoming[key].slice(0, 400) });
+      }
+    }
+  }
+  return json(200, { ok: true, boardId, matched, new: fresh, conflicts: conflicts.slice(0, 200) });
+}
+
+async function processReplies(request, context) {
+  let body = {};
+  try { body = await request.json(); } catch (err) {}
+
+  const target = body.target || {};
+  // What happens to a column of the board that already holds something different (shared/boardmerge.js):
+  // 'keep' leaves it and fills only what is blank; 'add' puts the reply's value with what is there;
+  // anything else, the reply's value replaces it, as before.
+  const mode = body.existing === 'keep' ? 'keep' : body.existing === 'add' ? 'add' : 'replace';
+  const replies = cleanReplies(body.replies, true);
   if (!replies.length) return json(400, { ok: false, error: 'No replies were provided.' });
 
   // Resolve target board
@@ -217,12 +329,10 @@ async function processReplies(request, context) {
   const colType = ensured.colType || {};
   boardUrl = boardUrl || ensured.boardUrl;
 
-  // Existing items on the board, matched by name (= property address)
-  const items = await listItems(boardId);
-  const itemByName = {};
-  items.forEach(it => { itemByName[it.name.trim().toLowerCase()] = it.id; });
+  // The items on the board, found by address, each with what it already holds.
+  const index = await boardIndex(boardId, colId);
 
-  let updated = 0, createdItems = 0, claudeSkipped = false;
+  let updated = 0, createdItems = 0, claudeSkipped = false, messages = 0;
   const results = [];
   const unmatched = [];
   const failed = [];
@@ -240,30 +350,13 @@ async function processReplies(request, context) {
     }
     if (extract.skipped) claudeSkipped = true;
     const receivedDate = (reply.receivedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
-    const cv = {};
-    // A column the board doesn't have is left unmapped by ensureColumns, so
-    // skip it rather than writing to an "undefined" column id.
-    const setCv = (key, value) => { if (colId[key]) cv[colId[key]] = value; };
-    setCv('emailStatus',       { label: '*Email Received' });
-    setCv('eliminationReason', { label: 'Pending' });
-    setCv('emailReceivedDate', { date: receivedDate });
     // Link column: only when a URL was actually in the reply body.
     // Attached files go to the item's File column (uploaded below).
     const flyerUrl = extract.flyerLinks[0] || '';
     const attachmentNames = reply.attachments.map(a => a.name);
-    let notes = reply.note;
-    if (attachmentNames.length || reply.skippedAttachments.length) {
-      notes = (notes ? notes + ' ' : '') + '*File Attached*';
-    }
-    if (notes)                 setCv('notes', { text: notes.slice(0, 2000) });
-    // Flyer Link is a link column on boards we create and plain text on the
-    // template-cloned boards — write whichever shape the column really is.
-    const withData = (base, sf, url) => {
-      const out = Object.assign({}, base);
-      if (sf && colId.squareFootage) out[colId.squareFootage] = sf;
-      if (url && colId.flyerLink) out[colId.flyerLink] = colType.flyerLink === 'link' ? { url, text: 'Flyer' } : url;
-      return out;
-    };
+    // Notes: what the person typed on the reply, or else the broker's own message.
+    const notes = notesOf(reply).slice(0, MAX_NOTES);
+    const stamp = stampOf(reply);
 
     const addresses = reply.addresses.length ? reply.addresses : ['(no address matched)'];
     for (const address of addresses) {
@@ -272,7 +365,6 @@ async function processReplies(request, context) {
       const own = reply.fields ? (reply.fields[address.trim().toLowerCase()] || { squareFootage: '', flyerLink: '' }) : null;
       const sf = own ? own.squareFootage : extract.squareFootage;
       const url = own ? own.flyerLink : flyerUrl;
-      const rowCv = withData(cv, sf, url);
       const rowResult = {
         address,
         fromEmail: reply.fromEmail,
@@ -288,25 +380,68 @@ async function processReplies(request, context) {
         continue;
       }
       try {
-        let itemId = itemByName[address.trim().toLowerCase()];
-        if (itemId) {
-          await updateItem(boardId, itemId, rowCv);
+        let item = index.find(address);
+        const held = item ? item.held : {};
+        // A column the board doesn't have is left unmapped by ensureColumns, so
+        // skip it rather than writing to an "undefined" column id.
+        const cv = {};
+        const setCv = (key, value) => { if (colId[key]) cv[colId[key]] = value; };
+        setCv('emailStatus',       { label: '*Email Received' });
+        setCv('emailReceivedDate', { date: receivedDate });
+        // "Pending" is where a row starts; a reason a broker has since chosen is not put back to it.
+        if (!held.eliminationReason) setCv('eliminationReason', { label: 'Pending' });
+        // Flyer Link is a link column on boards we create and plain text on the
+        // template-cloned boards — write whichever shape the column really is.
+        const incoming = { notes, squareFootage: sf, flyerLink: url };
+        const shape = { notes: v => ({ text: v }), squareFootage: v => v, flyerLink: v => (colType.flyerLink === 'link' ? { url: v, text: 'Flyer' } : v) };
+        const has = {};
+        for (const [key] of DATA_COLUMNS) has[key] = !!colId[key];
+        const { write, replaced, kept, added } = mergeRow(held, incoming, { mode, types: colType, has, when: receivedDate });
+        for (const [key] of DATA_COLUMNS) if (write[key] !== undefined) cv[colId[key]] = shape[key](write[key]);
+        if (item) {
+          await updateItem(boardId, item.id, cv);
           updated++;
         } else {
-          const createCv = Object.assign({}, rowCv);
+          const createCv = Object.assign({}, cv);
           if (reply.fromEmail && colId.contactEmail) createCv[colId.contactEmail] = { email: reply.fromEmail, text: reply.fromEmail };
-          itemId = await createItem(boardId, address, createCv);
-          itemByName[address.trim().toLowerCase()] = itemId;
+          item = { id: await createItem(boardId, address, createCv), name: address, held: {}, isNew: true };
+          index.add(item);
           createdItems++;
         }
+        // What the row holds now, for a later reply about the same address in this run.
+        for (const [key] of DATA_COLUMNS) if (write[key] !== undefined) item.held[key] = write[key];
+        if (!item.held.eliminationReason) item.held.eliminationReason = 'Pending';
+
+        // The email itself, on the item's updates. A reply posted before is not posted again.
+        try {
+          const before = item.isNew && !item.posted ? [] : await itemUpdates(item.id);
+          if (!(item.posted || []).includes(stamp) && !before.some(t => t.includes(stamp))) {
+            await addUpdate(item.id, updateHtml(reply));
+            messages++;
+          }
+          item.posted = (item.posted || []).concat(stamp);
+          rowResult.message = true;
+        } catch (err) {
+          failed.push({ address, error: 'Email message: ' + String(err.message).slice(0, 150) });
+          context.error('update post failed:', err.message);
+        }
+
+        // Attachments, to the File column. A file of the same name already on the row stays as it is.
+        const onRow = (() => { let t = String(item.held.file || ''); try { t += ' ' + decodeURIComponent(t); } catch (e) { /* as written */ } return t.toLowerCase(); })();
         for (const att of (colId.file ? reply.attachments : [])) {
+          const name = att.name.toLowerCase();
+          if (onRow.includes(name) || onRow.includes(encodeURIComponent(att.name).toLowerCase()) || onRow.includes(name.replace(/\s+/g, '_'))) continue;
           try {
-            await addFileToItem(itemId, colId.file, att.name, Buffer.from(att.contentBytes, 'base64'));
+            await addFileToItem(item.id, colId.file, att.name, Buffer.from(att.contentBytes, 'base64'));
+            item.held.file = (item.held.file || '') + ' ' + att.name;
           } catch (err) {
             failed.push({ address, error: 'File "' + att.name + '": ' + String(err.message).slice(0, 150) });
             context.error('file upload failed:', err.message);
           }
         }
+        if (replaced.length) rowResult.replaced = replaced;
+        if (kept.length) rowResult.kept = kept;
+        if (added.length) rowResult.added = added;
         results.push(rowResult);
       } catch (err) {
         failed.push({ address, error: String(err.message).slice(0, 200) });
@@ -316,5 +451,5 @@ async function processReplies(request, context) {
     await new Promise(res => setTimeout(res, 200));
   }
 
-  return json(200, { ok: true, boardId, boardUrl, updated, createdItems, unmatched, results, failed, claudeSkipped });
+  return json(200, { ok: true, boardId, boardUrl, updated, createdItems, unmatched, results, failed, claudeSkipped, messages });
 }

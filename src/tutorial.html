@@ -1055,7 +1055,7 @@ function renderReplies(stage){
         '<div class="email">' + esc(r.fromEmail) + ' — ' + r.date + '</div><div class="subj">' + esc(r.addresses.join(' | ')) + '</div>' +
         (r.attachments.length ? '<div class="subj">&#128206; ' + esc(r.attachments.join(', ')) + '</div>' : '') +
         '<details><summary>Preview reply</summary><pre>' + esc(replyText(r)) + '</pre></details>' +
-        '<div class="note-row"><div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated</span><span class="note-save" data-save="' + r.key + '"></span></div>' +
+        '<div class="note-row"><div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span><span class="note-save" data-save="' + r.key + '"></span></div>' +
         '<textarea class="resp-note" data-note="' + r.key + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type" aria-label="Your note on the reply from ' + esc(r.fromName) + '">' + esc(st.notes[r.key] || '') + '</textarea></div></div>' +
         '<div class="result-actions"><button type="button" class="copy-btn" data-read="' + r.key + '">' + (read ? 'Read again' : 'Read with AI') + '</button>' +
         '<button type="button" class="copy-btn" data-done="' + r.key + '">' + (done ? 'Mark pending' : 'Mark completed') + '</button></div></div>';
@@ -1223,7 +1223,7 @@ function renderUpdate(stage){
     '<div class="tabs" role="group" aria-label="Compare"><button type="button" class="seg-btn" data-view="before" aria-pressed="false">Before the reply</button><button type="button" class="seg-btn" data-view="after" aria-pressed="true">After the reply</button></div>' +
     '<div id="updItem"></div></div>' +
     '<div class="card" id="updMonday"><h2 style="margin-bottom:4px;">Process replies &amp; update Monday</h2>' +
-    '<p class="hint">A board is optional. With one, each pending reply is sent to the board the properties live on; Data Status and Affirmatives are left for your review. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
+    '<p class="hint">A board is optional. With one, each pending reply is sent to the board the properties live on, and the email itself is posted on the item’s updates; Data Status and Affirmatives are left for your review. Where a row already holds different Notes, Square footage or Flyer Link, you are asked first whether to add to it or replace it. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="updBoardSel">Board</label><select id="updBoardSel"><option>' + esc(BOARD) + '</option></select></div><div></div></div>' +
     '<button type="button" class="primary" id="updGo">Process replies &amp; update Monday</button><div class="status" id="updStatus"></div><div id="updBoard"></div></div>';
 
@@ -1245,7 +1245,7 @@ function renderUpdate(stage){
       }).join('') + '</div>';
     });
     html += '<div class="pd-group">Files</div>' + (files.length
-      ? files.map(k => '<div class="pd-file"><b>' + esc(k.name) + '</b><span class="pd-sub">' + esc(from) + '</span></div>').join('')
+      ? files.map(k => '<div class="pd-file"><b>' + esc(k.name) + '</b><span class="pd-sub">listed as Flyer · ' + esc(from) + '</span></div>').join('')
       : '<div class="pd-sub">No files kept with this property' + (after ? '.' : ' yet.') + '</div>') +
       '<div class="pd-foot">Read with AI — ' + esc(REPORT) + ', page 1. Added ' + SAVED_ON + '.' + (after ? ' Values marked “from a reply” carry whose reply, its date, and who saved it.' : '') + '</div></div></div>';
     $('#updItem').innerHTML = html;
@@ -1409,7 +1409,7 @@ const CONNS = [
   { id: 'monday', name: 'Monday.com', sub: 'The outreach board', dir: '⇄',
     what: 'The board is where the outreach is tracked. The tool writes to it at three moments.',
     out: ['Sync to Monday.com (review step): one item per property, named by its address, with Property Name, Leasing Company Name, First Name, Last Name, Contact Email and City; Email Status “*Email Sent”; Emails Sent set to today.',
-          'Process replies & update Monday: Email Status “*Email Received”, Email Received Date, Elimination Reason “Pending”, Notes, Square footage, Flyer Link, and the attachments in the File column.',
+          'Process replies & update Monday: Email Status “*Email Received”, Email Received Date, Elimination Reason “Pending” (only while the row has none), Notes, Square footage, Flyer Link, the attachments in the File column, and the email message on the item’s updates. Data already on a row is added to or replaced only after you are asked.',
           'Broker View, when the share names a board: Affirmatives, Broker Choice and Elimination Reason, on the item named for the address, each time the broker makes a choice.'],
     inn: ['The workspaces, boards and groups to choose from.', 'For the Broker View: the board’s own labels for those three columns, and the values already on it.'],
     note: 'Data Status is never written, and Affirmatives only from the Broker View; they are otherwise yours to set. Columns are only created on boards this tool creates. On an existing board a column it does not find is skipped, and the board’s structure is left alone.' },
@@ -1428,7 +1428,7 @@ const CONNS = [
     what: 'Used only at Process replies & update Monday, for a reply that was not read with AI.',
     out: ['The text of the reply.'],
     inn: ['The available square footage as stated, and any links to a flyer or listing.'],
-    note: 'Best effort: when it is not set up, the run still completes and those two columns stay blank. It never writes the Notes column; that is your own text.' },
+    note: 'Best effort: when it is not set up, the run still completes and those two columns stay blank. It never writes the Notes column; that is your own note, or the broker’s message when you typed none.' },
   { id: 'storage', name: 'TSG storage', sub: 'Projects, property records, kept files', dir: '⇄',
     what: 'TSG’s own Azure storage holds what the tool remembers between visits.',
     out: ['Each project: the contact emails, subject lines, date, your notes and completed marks.',
@@ -1507,6 +1507,8 @@ function renderFields(stage){
       '<li>Without Read with AI, processing still finds two things in the reply text: the square footage and a flyer link.</li></ul>'],
     ['flyer', 'Attached flyer', '<h3>Read</h3><p>Attached PDFs and images are read as text together with the reply, into the same fields as the email. Other kinds of attachment are named as not read.</p>' +
       '<h3>Kept</h3><ul><li>Each attachment is offered under each property as “Keep <i>name</i> with this property”. A flyer is ticked for the property its text names.</li>' +
+      '<li>A reply that is processed without being read keeps its attachments with the properties it is about, so nothing is left behind in the mailbox.</li>' +
+      '<li>Each file has a name it is <b>listed as</b>: Flyer, Floor Plan, Site Plan or anything you type. The Broker View and the Market Survey tool show the file under that name.</li>' +
       '<li>Kept files appear in Property data, under Files, with whose reply they came from. A file can also be attached there by hand.</li>' +
       '<li>PDFs, images, Word, Excel, PowerPoint, CSV and text files; 10 MB a file; 10 files a property.</li></ul>' +
       '<h3>Monday.com</h3><ul><li>At Process replies &amp; update Monday, a reply’s attachments are uploaded to the item’s File column.</li>' +
@@ -1586,8 +1588,8 @@ const CH = [
     ],
     learn: [
       'Only contacts who have answered are listed. One who is not listed has not answered yet: press <b>Check for replies</b> again whenever you like. A second email to that broker is written in Outlook; the tool does not send reminders.',
-      'Your note is saved on the project, so it is still there on another day or another computer. If a Monday.com board is updated, it is what goes to the board’s Notes column.',
-      '<b>Mark completed</b> takes a reply out of the next upload to Monday. Replies that are processed are marked completed for you. Searching the mailbox uses no AI; only <b>Read with AI</b> does, once for each reply you read.',
+      'Your note is saved on the project, so it is still there on another day or another computer. If a Monday.com board is updated, it is what goes to the board’s Notes column; with no note, the broker’s message goes there.',
+      '<b>Mark completed</b> takes a reply out of the next upload to Monday. Replies that are processed are marked completed for you. When the same broker answers again in that thread, the reply is pending again and marked <b>New reply since completed</b>. Searching the mailbox uses no AI; only <b>Read with AI</b> does, once for each reply you read.',
       '<b>Read with AI</b>, on each reply, is the next chapter.',
     ] },
   { id: 'read', key: 'read', nav: 'Read a reply', title: 'Read a reply with AI',
@@ -1616,7 +1618,8 @@ const CH = [
     learn: [
       'Each value that came from a reply is marked <b>from a reply</b>, with whose reply, its date and who saved it. A value typed in by hand is marked <b>edited</b>.',
       'Sending the list again never overwrites a value that was corrected by hand or collected from a reply.',
-      'On the board, each address gets its own Square footage and Flyer Link, and every row of the reply gets the note, the received date and the attachments. Data Status and Affirmatives are left for you.',
+      'On the board, each address gets its own Square footage and Flyer Link, and every row of the reply gets the note, the received date and the attachments, and the email is posted on the item’s updates. Data Status and Affirmatives are left for you.',
+      'When a row already holds different Notes, Square footage or Flyer Link, the tool asks first: <b>Add to existing data</b> (the new note under the earlier ones, the new size beside the earlier size), <b>Replace existing data</b>, <b>Keep what is there, fill blanks only</b>, or <b>Cancel</b>. A reply’s attachments are also kept with its properties, so they show in the Broker View.',
       'Replies go up in small batches. If one fails, the status says how many already went up, and pressing the button again continues with the rest.',
       'A board is optional. <b>Do not update Monday.com</b> marks the replies completed and sends nothing; the notes and the values you saved stay with the project, ready for <b>Share with Broker</b>.',
     ] },
