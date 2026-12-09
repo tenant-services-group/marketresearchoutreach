@@ -12,6 +12,8 @@
  *                                                → { ok, share }     recipients must be TSG addresses
  *   GET   /api/projects/{id}/shares/{sid}        → what the Broker View shows: { ok, project, share, sharedBy,
  *                                                  columns, choices, board, properties }
+ *                                                  a property with a reply email kept has `email` (who, when);
+ *                                                  its text is GET /api/projects/{id}/emails/{pid}
  *   PATCH /api/projects/{id}/shares/{sid}        body: { email: 'sent' | 'draft' | 'failed' }  how the email went, or
  *                                                      { state: 'finished' | 'open', note? }   Finished Making Selections, or
  *                                                      { draft: true }                          Save Draft: who stopped part-way, and when
@@ -38,6 +40,7 @@ const path = require('path');
 const { app } = require('@azure/functions');
 const shares = require('../shared/shares');
 const records = require('../shared/records');
+const replyEmails = require('../shared/replyemails');
 const mondayClient = require('../shared/monday-client');
 const xlsxwrite = require('../shared/xlsxwrite');
 const { getClient, PARTITION } = require('../shared/store');
@@ -115,10 +118,16 @@ async function viewOf(project, share) {
   const board = await boardOf(share);
   const choices = choicesFor(board);
   const columns = shares.inViewOrder(shares.columnsFor(share, recs));
+  // The reply email kept for a property when the project was shared: who wrote it and when. Its
+  // text is asked for when it is opened. Without the list, the properties still show.
+  let mail = new Map();
+  try { mail = await replyEmails.heads(project.id); } catch (err) { /* no Email button, nothing else lost */ }
   const properties = recs.map(rec => {
     const cells = {};
     for (const c of columns) { const v = c.kind === 'files' ? '' : shares.cellOf(rec, c); if (v) cells[c.key] = v; }
     const p = { pid: rec.pid, address: rec.row.address || rec.row.propertyName, place: [rec.row.city, [rec.row.state, rec.row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '), cells, broker: effective(rec, board, choices) };
+    const m = mail.get(rec.pid);
+    if (m) p.email = { fromName: m.fromName, fromEmail: m.fromEmail, subject: m.subject, receivedAt: m.receivedAt };
     if (columns.some(c => c.kind === 'files')) p.files = (rec.files || []).map(f => ({ id: f.id, name: f.name, label: f.label || '', size: f.size, type: f.type }));
     return p;
   });
