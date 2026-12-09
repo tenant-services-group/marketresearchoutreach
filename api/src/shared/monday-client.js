@@ -121,14 +121,60 @@ async function ensureColumns(boardId, allowCreate) {
   return { colId, colType, boardUrl: board.url };
 }
 
-/** List all items (id + name) on a board, up to 500. */
-async function listItems(boardId) {
-  const data = await monday(
-    'query ($id: [ID!]) { boards (ids: $id) { items_page (limit: 500) { items { id name } } } }',
-    { id: [boardId] }
+/**
+ * Every item on a board: [{ id, name, values: { column id: text } }], with what each holds in the
+ * columns asked for (`columnIds`; none asked for, none read). Monday hands a board over 500 items
+ * at a time: every page is read, up to 5,000 items, so a row on a long board is found and
+ * updated instead of being added a second time.
+ */
+const ITEMS_PER_PAGE = 500;
+const MAX_ITEM_PAGES = 10;
+async function listItems(boardId, columnIds) {
+  const cols = (columnIds || []).filter(Boolean).map(String);
+  const fields = cols.length ? 'id name column_values (ids: $cols) { id text }' : 'id name';
+  const colVar = cols.length ? ', $cols: [String!]' : '';
+  const vars = extra => Object.assign(cols.length ? { cols } : {}, extra);
+  const shape = it => {
+    const values = {};
+    for (const cv of it.column_values || []) if (cv && cv.text) values[cv.id] = String(cv.text);
+    return { id: String(it.id), name: it.name || '', values };
+  };
+  const first = await monday(
+    `query ($id: [ID!]${colVar}) { boards (ids: $id) { items_page (limit: ${ITEMS_PER_PAGE}) { cursor items { ${fields} } } } }`,
+    vars({ id: [String(boardId)] })
   );
-  const board = data.boards && data.boards[0];
-  return (board && board.items_page && board.items_page.items) || [];
+  const board = first.boards && first.boards[0];
+  let page = board && board.items_page;
+  const out = ((page && page.items) || []).map(shape);
+  for (let n = 1; page && page.cursor && n < MAX_ITEM_PAGES; n++) {
+    const next = await monday(
+      `query ($cursor: String!${colVar}) { next_items_page (limit: ${ITEMS_PER_PAGE}, cursor: $cursor) { cursor items { ${fields} } } }`,
+      vars({ cursor: page.cursor })
+    );
+    page = next.next_items_page;
+    for (const it of (page && page.items) || []) out.push(shape(it));
+  }
+  return out;
+}
+
+/* ── the email itself, on the item ─────────────────────────────────────────── */
+/** The text of an item's latest updates, newest first (what was posted on it before). */
+async function itemUpdates(itemId) {
+  const data = await monday(
+    'query ($id: [ID!]) { items (ids: $id) { updates (limit: 25) { text_body } } }',
+    { id: [String(itemId)] }
+  );
+  const item = data.items && data.items[0];
+  return ((item && item.updates) || []).map(u => String((u && u.text_body) || ''));
+}
+
+/** Post an update on an item (its conversation, where Monday keeps an item's emails and notes). */
+async function addUpdate(itemId, html) {
+  const data = await monday(
+    'mutation ($item: ID!, $body: String!) { create_update (item_id: $item, body: $body) { id } }',
+    { item: String(itemId), body: html }
+  );
+  return String(data.create_update.id);
 }
 
 /** Create an item; groupId is optional — Monday's first group is used without it. */
@@ -163,7 +209,7 @@ async function addFileToItem(itemId, columnId, filename, buffer) {
     'mutation ($file: File!) { add_file_to_column (item_id: ' + Number(itemId) +
     ', column_id: ' + JSON.stringify(String(columnId)) + ', file: $file) { id } }');
   fd.append('variables[file]', new Blob([buffer]), filename || 'attachment.pdf');
-  const res = await fetch('https://api.monday.com/v2/file', {
+  const res = await fetch(MONDAY_URL.replace(/\/+$/, '') + '/file', {
     method: 'POST',
     headers: { 'Authorization': token, 'API-Version': '2024-10' },
     body: fd,
@@ -250,4 +296,4 @@ async function setLabels(boardId, itemId, values) {
 
 const isConfigured = () => !!process.env.MONDAY_API_TOKEN;
 
-module.exports = { monday, COLUMNS, CHOICES, defaultChoices, boardChoices, setLabels, isConfigured, createBoard, ensureColumns, listItems, createItem, updateItem, addFileToItem };
+module.exports = { monday, COLUMNS, CHOICES, defaultChoices, boardChoices, setLabels, isConfigured, createBoard, ensureColumns, listItems, itemUpdates, addUpdate, createItem, updateItem, addFileToItem };

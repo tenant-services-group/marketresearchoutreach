@@ -775,6 +775,17 @@
   .pd-file{ display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; font-size:13px; padding:5px 0; border-bottom:1px solid var(--glass-line); }
   .pd-file-name{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:var(--accent-text); cursor:pointer; text-decoration:underline; text-align:left; overflow-wrap:anywhere; }
   .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .pd-file-label, .rr-keep-as input{ width:150px; max-width:100%; padding:3px 7px; font:inherit; font-size:12.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
+  .rr-keep-row{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
+  .rr-keep-as{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft); margin-top:6px; }
+  .replace-box{ margin-top:14px; padding:12px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13.5px; }
+  .replace-box h4{ margin:0 0 6px; font-size:14px; color:var(--primary); }
+  .replace-box p{ margin:0 0 8px; }
+  .replace-box ul{ margin:0 0 10px; padding-left:18px; max-height:220px; overflow:auto; }
+  .replace-box li{ margin:0 0 6px; overflow-wrap:anywhere; }
+  .replace-box .was{ color:var(--text-soft); }
+  .replace-box .btn-row{ margin-top:0; }
+  .new-badge{ display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; background:var(--orange); color:#fff; vertical-align:middle; }
   .pd-files-add{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-soft); }
   .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
   .pd-extra b{ color:var(--text); font-weight:600; }
@@ -1406,7 +1417,7 @@
       </div>
       <div id="respList"></div>
       <h3 class="share-h" id="respMondayH">Monday.com (optional)</h3>
-      <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you save with Read with AI, are kept with the project either way. Choose a board only if the replies should also be written to one.</p>
+      <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you save with Read with AI, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to replace it. A reply&rsquo;s attachments are also kept with its property, so they show in Property data and the Broker View.</p>
       <div class="monday-choice">
         <label><input type="radio" name="respTarget" value="none"> Do not update Monday.com</label>
         <label><input type="radio" name="respTarget" value="existing" checked> Update an existing board</label>
@@ -1436,7 +1447,18 @@
         <button type="button" class="primary" id="respGoBtn" style="width:auto;">Process replies &amp; update Monday</button>
         <button type="button" class="link-btn" id="respExcelBtn" style="display:none;">Download Excel report</button>
       </div>
+      <div class="replace-box" id="respReplace" style="display:none;" role="group" aria-labelledby="respReplaceH">
+        <h4 id="respReplaceH">Replace existing data?</h4>
+        <p id="respReplaceText"></p>
+        <ul id="respReplaceList"></ul>
+        <div class="btn-row">
+          <button type="button" class="primary" id="respReplaceYes" style="width:auto;">Replace existing data</button>
+          <button type="button" class="link-btn" id="respReplaceKeep">Keep what is there, fill blanks only</button>
+          <button type="button" class="link-btn" id="respReplaceCancel">Cancel</button>
+        </div>
+      </div>
       <div class="status" id="respGoStatus"></div>
+      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
       <div class="next-steps" id="respNext">
         <span class="next-label">Next</span>
         <span class="next-text">See what is on file for each property, then send it to a broker to review.</span>
@@ -4410,6 +4432,11 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     respReplies.forEach(r => {
       r.key = r.fromEmail + '|' + normalizeSubject(r.subject);
       r.completed = completedSet.has(r.key);
+      // A reply that came in after its thread was marked completed is new information: it is
+      // pending again, so it can be sent to the board and its files kept.
+      const doneAt = (respProjectDetail.completedAt || {})[r.key];
+      r.newSince = !!(r.completed && doneAt && r.receivedAt && Date.parse(r.receivedAt) > Date.parse(doneAt));
+      if (r.newSince) r.completed = false;
       r.note = savedNotes[r.key] || '';
       const ai = respAi[r.key];
       if (ai && ai.fields){ r.fields = ai.fields; mergeAddresses(r, ai.addAddresses || []); }
@@ -4533,10 +4560,14 @@ async function readReply(idx){
     // text names the property, or any attachment when the reply is about one property only.
     const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
     ai.entries.forEach(e => {
+      const used = {};
       e.keep = storable.map(a => {
         const read = attachments.find(x => x.name === a.name);
         const about = !!(read && e.row.address && addressesInText([e.row.address], read.text).length);
-        return { name: a.name, tick: about || ai.entries.length === 1, saved: false };
+        // Listed as: guessed from the file's name; two of a kind are told apart by number.
+        let label = guessFileLabel(a.name);
+        if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
+        return { name: a.name, tick: about || ai.entries.length === 1 || fileNames(a.name, e.row.address), saved: false, label };
       });
     });
     // A property added by hand that the reader also found is one card: the reader's.
@@ -4575,7 +4606,7 @@ function handEntry(r){
     pid: '', isNew: true, manual: true, include: true,
     row: { address: '', propertyName: '', city: '', state: '', zip: '' },
     status: '', statusQuote: '', storedStatus: '', statusProtected: false, pick: '',
-    values: [], keep: storable.map(a => ({ name: a.name, tick: false, saved: false }))
+    values: [], keep: storable.map(a => ({ name: a.name, tick: false, saved: false, label: guessFileLabel(a.name) }))
   };
 }
 async function addHandProperty(idx){
@@ -4765,7 +4796,9 @@ function renderReplyAi(idx){
     });
     if (e.notesLeftOut) sub(e.notesLeftOut + ' note' + (e.notesLeftOut === 1 ? ' was' : 's were') + ' left out: the wording ' + (e.notesLeftOut === 1 ? 'it rests' : 'they rest') + ' on was not found in the email.').style.marginLeft = '0';
     (e.keep || []).forEach(k => {
-      if (k.saved){ sub(k.name + ' is kept with this property ✓').style.marginLeft = '0'; return; }
+      if (k.saved){ sub(k.name + ' is kept with this property ✓' + (k.label ? ', listed as ' + k.label : '')).style.marginLeft = '0'; return; }
+      const line = document.createElement('div');
+      line.className = 'rr-keep-row';
       const lab = document.createElement('label');
       lab.className = 'rr-keep';
       const cb = document.createElement('input');
@@ -4774,7 +4807,22 @@ function renderReplyAi(idx){
       cb.addEventListener('change', function(){ k.tick = this.checked; });
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode('Keep ' + k.name + ' with this property'));
-      card.appendChild(lab);
+      // What the file is listed as, in Property data, the Broker View and the market survey.
+      const as = document.createElement('label');
+      as.className = 'rr-keep-as';
+      as.appendChild(document.createTextNode('listed as'));
+      const name = document.createElement('input');
+      name.type = 'text';
+      name.maxLength = 60;
+      name.value = k.label || '';
+      name.placeholder = 'Flyer, Floor Plan…';
+      name.setAttribute('list', 'fileLabels');
+      name.setAttribute('aria-label', 'What ' + k.name + ' is listed as');
+      name.addEventListener('input', function(){ k.label = this.value.trim(); });
+      as.appendChild(name);
+      line.appendChild(lab);
+      line.appendChild(as);
+      card.appendChild(line);
     });
     const same = e.values.length - open(e).length;
     if (same) sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
@@ -4923,7 +4971,7 @@ async function saveReplyAi(idx, btn, ind){
         if (!a) continue;
         ind.textContent = 'Keeping ' + k.name + '…';
         try {
-          await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt });
+          await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt, label: k.label || '' });
           k.saved = true;
           filesKept++;
         } catch (err) {
@@ -5046,6 +5094,14 @@ async function flushNoteSave(idx){
   }
 }
 
+// What marks replies completed: their keys, and for each the time its reply was received, so a
+// later reply in the same thread is pending again instead of hidden behind the mark.
+function completedBody(replies){
+  const completedAt = {};
+  replies.forEach(r => { if (r.receivedAt) completedAt[r.key] = r.receivedAt; });
+  return { addCompleted: replies.map(r => r.key), completedAt };
+}
+
 function renderRespList(){
   const pending = respReplies.filter(r => !r.completed).length;
   const matched = respReplies.filter(r => r.addresses.length).length;
@@ -5061,7 +5117,8 @@ function renderRespList(){
     const row = document.createElement('div');
     row.className = 'result-row' + (r.completed ? ' sent' : '');
     row.innerHTML = '<div class="result-meta">' +
-      '<div class="name">' + escapeHtml(r.fromName || r.fromEmail) + (r.completed ? '<span class="sent-badge">&#10003; Completed</span>' : '') + '</div>' +
+      '<div class="name">' + escapeHtml(r.fromName || r.fromEmail) + (r.completed ? '<span class="sent-badge">&#10003; Completed</span>' : '') +
+        (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>' : '') + '</div>' +
       '<div class="email">' + escapeHtml(r.fromEmail) + ' \u2014 ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
       (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
@@ -5069,7 +5126,7 @@ function renderRespList(){
       '<details><summary>Preview reply</summary><pre>' + escapeHtml(r.bodyText.slice(0, 1200)) + '</pre></details>' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
-        '<div class="note-head"><span class="note-label">Your note \u2014 saved with the project, and sent to Monday Notes if a board is updated</span>' +
+        '<div class="note-head"><span class="note-label">Your note \u2014 saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker\u2019s message goes there)</span>' +
         '<span class="note-save" data-idx="' + idx + '"></span></div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms\u2026 saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
@@ -5093,12 +5150,13 @@ function renderRespList(){
       const r = respReplies[Number(this.dataset.idx)];
       const marking = !r.completed;
       r.completed = marking;
+      r.newSince = false;
       renderRespList();
       try {
         await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(marking ? { addCompleted: [r.key] } : { removeCompleted: [r.key] })
+          body: JSON.stringify(marking ? completedBody([r]) : { removeCompleted: [r.key] })
         });
       } catch (err) { /* state already reflected locally; saved next time */ }
     });
@@ -5116,15 +5174,15 @@ function renderRespList(){
 }
 
 document.getElementById('respAllDoneBtn').addEventListener('click', async function(){
-  const keys = respReplies.filter(r => !r.completed).map(r => r.key);
-  if (!keys.length || !respProjectDetail) return;
-  respReplies.forEach(r => { r.completed = true; });
+  const marked = respReplies.filter(r => !r.completed);
+  if (!marked.length || !respProjectDetail) return;
+  respReplies.forEach(r => { r.completed = true; r.newSince = false; });
   renderRespList();
   try {
     await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ addCompleted: keys })
+      body: JSON.stringify(completedBody(marked))
     });
   } catch (err) { /* reflected locally; saved next time */ }
 });
@@ -5185,33 +5243,125 @@ function localRespResults(replies){
   return out;
 }
 
-document.getElementById('respGoBtn').addEventListener('click', async function(){
+// ---- a reply's attachments, kept with its property ----
+// When replies are processed (to a board or not), their attachments are kept with the properties
+// they are about, so they show in Property data and in the Broker View. A reply saved with Read
+// with AI is left as it was ticked there. A file that names one of the reply's addresses goes to
+// that property only; a file that names none goes to each property of the reply, up to four.
+const KEEP_SPREAD = 4;
+function fileNames(name, address){
+  const num = (/^\s*(\d+[a-z]?)\b/i.exec(address || '') || [])[1];
+  if (!num) return false;
+  const words = looseAddr(address).split(' ').filter(w => w.length > 2 && w !== num.toLowerCase());
+  const n = ' ' + looseAddr(String(name || '').replace(/\.[a-z0-9]+$/i, '')) + ' ';
+  return n.indexOf(' ' + num.toLowerCase() + ' ') !== -1 && words.some(w => n.indexOf(' ' + w + ' ') !== -1);
+}
+async function keepReplyFiles(replies){
+  const out = { kept: 0, problems: [] };
+  if (!filesReady() || !respProjectDetail) return out;
+  const todo = replies.filter(r => r.addresses.length && !(respAi[r.key] && respAi[r.key].fields) &&
+    r.attachments.some(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1));
+  if (!todo.length) return out;
+  let props;
+  try { props = await loadRespProps(); } catch (err) { return out; }
+  for (const r of todo){
+    const recs = [];
+    r.addresses.forEach(address => {
+      const want = looseAddr(address);
+      const rec = props.find(p => looseAddr(p.row.address) === want);
+      if (rec && recs.indexOf(rec) === -1) recs.push(rec);
+    });
+    if (!recs.length) continue;
+    const used = {};
+    for (const a of r.attachments){
+      if (FILE_EXT.indexOf(fileExt(a.name)) === -1) continue;
+      const named = recs.filter(rec => fileNames(a.name, rec.row.address));
+      const where = named.length ? named : recs;
+      if (where.length > KEEP_SPREAD){
+        out.problems.push(a.name + ' was not kept: the reply is about ' + where.length + ' properties. Keep it from Read with AI or Property data.');
+        continue;
+      }
+      let label = guessFileLabel(a.name);
+      if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
+      for (const rec of where){
+        try {
+          const data = await keepFile(respProjectDetail.id, rec.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt, label });
+          rec.files = data.files;
+          if (!data.already) out.kept++;
+        } catch (err) {
+          out.problems.push(a.name + ' was not kept: ' + err.message);
+        }
+      }
+    }
+  }
+  if (out.kept && propsProject && propsProject.id === respProjectDetail.id) loadProps();
+  return out;
+}
+function keptFilesText(files){
+  return (files.kept ? ' ' + files.kept + ' file' + (files.kept === 1 ? '' : 's') + ' kept with ' + (files.kept === 1 ? 'its property' : 'their properties') + '.' : '') +
+    (files.problems.length ? ' ' + files.problems.join(' ') : '');
+}
+
+// ---- "Replace existing data?" ----
+// Before an existing board is written to, the API says which rows already hold something these
+// replies would change. The person then chooses: replace it, or keep it and fill only what is blank.
+function hideReplace(){
+  document.getElementById('respReplace').style.display = 'none';
+}
+function showReplace(check){
+  const rows = check.conflicts || [];
+  const items = new Set(rows.map(c => c.item)).size;
+  document.getElementById('respReplaceText').textContent = items + ' row' + (items === 1 ? '' : 's') +
+    ' on this board already hold' + (items === 1 ? 's' : '') + ' something these replies would change. ' +
+    'The email itself is added to each item’s updates either way, and new attachments are added to its files.';
+  const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+  const list = document.getElementById('respReplaceList');
+  list.innerHTML = rows.slice(0, 30).map(c =>
+    '<li><b>' + escapeHtml(c.item) + '</b> — ' + escapeHtml(c.column) + ': <span class="was">“' + escapeHtml(cut(c.current, 160)) + '”</span> → ' +
+    (c.unread ? 'what this reply says, read when it is processed' : '“' + escapeHtml(cut(c.incoming, 160)) + '”') + '</li>').join('') +
+    (rows.length > 30 ? '<li>and ' + (rows.length - 30) + ' more</li>' : '');
+  document.getElementById('respReplace').style.display = '';
+  document.getElementById('respReplaceYes').focus({ preventScroll: true });
+}
+document.getElementById('respReplaceYes').addEventListener('click', function(){ hideReplace(); runRespond('replace'); });
+document.getElementById('respReplaceKeep').addEventListener('click', function(){ hideReplace(); runRespond('keep'); });
+document.getElementById('respReplaceCancel').addEventListener('click', function(){ hideReplace(); setStatus('respGoStatus', 'Nothing was changed.', ''); });
+['respBoard', 'respBoardFilter'].forEach(id => document.getElementById(id).addEventListener('change', hideReplace));
+document.querySelectorAll('input[name="respTarget"]').forEach(r => r.addEventListener('change', hideReplace));
+
+document.getElementById('respGoBtn').addEventListener('click', function(){ hideReplace(); runRespond(''); });
+
+// `existing`: '' asks first when the board already holds something; 'replace' and 'keep' are the answers.
+async function runRespond(existing){
+  const btn = document.getElementById('respGoBtn');
+  if (btn.disabled) return;
   const pendingReplies = respReplies.filter(r => !r.completed);
   if (!pendingReplies.length){
-    setStatus('respGoStatus', respTarget() === 'none' ? 'All replies are already marked completed.' : 'All replies are marked completed \u2014 nothing to upload.', 'warn');
+    setStatus('respGoStatus', respTarget() === 'none' ? 'All replies are already marked completed.' : 'All replies are marked completed — nothing to upload.', 'warn');
     return;
   }
   // Without a board: the replies are marked completed and nothing leaves the tool.
   if (respTarget() === 'none'){
-    const btn = this;
     btn.disabled = true;
     try {
       Object.keys(noteSaveTimers).forEach(k => flushNoteSave(Number(k)));
       respResults = localRespResults(pendingReplies);
-      const keys = pendingReplies.map(r => r.key);
-      pendingReplies.forEach(r => { r.completed = true; });
+      const files = await keepReplyFiles(pendingReplies);
+      const body = completedBody(pendingReplies);
+      pendingReplies.forEach(r => { r.completed = true; r.newSince = false; });
       renderRespList();
       let saved = true;
       try {
         const res = await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ addCompleted: keys })
+          body: JSON.stringify(body)
         });
         saved = !!(await readApiJson(res)).ok;
       } catch (err) { saved = false; }
-      setStatus('respGoStatus', keys.length + ' repl' + (keys.length === 1 ? 'y' : 'ies') + ' marked completed. Nothing was sent to Monday.com.' +
-        (saved ? '' : ' The marks could not be saved just now; they are kept on this page.'), saved ? 'ok' : 'warn');
+      const n = body.addCompleted.length;
+      setStatus('respGoStatus', n + ' repl' + (n === 1 ? 'y' : 'ies') + ' marked completed. Nothing was sent to Monday.com.' + keptFilesText(files) +
+        (saved ? '' : ' The marks could not be saved just now; they are kept on this page.'), saved && !files.problems.length ? 'ok' : 'warn');
     } finally {
       document.getElementById('respExcelBtn').style.display = respResults.length ? '' : 'none';
       btn.disabled = false;
@@ -5229,33 +5379,59 @@ document.getElementById('respGoBtn').addEventListener('click', async function(){
     if (!boardId){ setStatus('respGoStatus', 'Choose a board.', 'error'); return; }
     target = { type: 'existing', boardId };
   }
-  const btn = this;
   btn.disabled = true;
+  // An existing board is asked first what it already holds. When the answer cannot be had, the
+  // replies go on as before; the board itself then says what is wrong.
+  if (!isNew && !existing){
+    setStatus('respGoStatus', 'Checking what the board already holds…', '');
+    let check = null;
+    try {
+      const res = await apiFetch('/api/respond/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: { boardId: target.boardId }, replies: pendingReplies.filter(r => r.addresses.length).map(r => ({
+          fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText,
+          note: r.note || '', addresses: r.addresses, fields: r.fields, hasFiles: !!(r.attachments.length || (r.skippedAttachments || []).length)
+        })) })
+      });
+      check = await readApiJson(res);
+    } catch (err) { check = null; }
+    if (check && check.ok && check.conflicts && check.conflicts.length){
+      setStatus('respGoStatus', '', '');
+      btn.disabled = false;
+      showReplace(check);
+      return;
+    }
+  }
   // One POST carrying every pending reply (each with up to 3 base64 attachments)
   // overran the Static Web Apps body limit and the API timeout. Send the replies in
   // batches, marking each one completed as it lands so a retry resumes rather than
   // re-uploading what already went up.
   const batches = buildReplyBatches(pendingReplies);
   let curTarget = target;
-  const totals = { updated: 0, createdItems: 0, unmatched: [], failed: [], claudeSkipped: false, boardUrl: '' };
+  const totals = { updated: 0, createdItems: 0, unmatched: [], failed: [], claudeSkipped: false, boardUrl: '', messages: 0 };
+  const files = { kept: 0, problems: [] };
   respResults = [];
   let doneReplies = 0;
   try {
     for (let b = 0; b < batches.length; b++){
       const batch = batches[b];
       setStatus('respGoStatus', 'Claude is reading ' + pendingReplies.length + ' repl' + (pendingReplies.length === 1 ? 'y' : 'ies') +
-        ' and updating Monday\u2026 this can take a minute' +
+        ' and updating Monday… this can take a minute' +
         (batches.length > 1 ? ' (batch ' + (b + 1) + ' of ' + batches.length + ')' : '') + '.', '');
+      const sent = { target: curTarget, replies: batch };
+      if (existing === 'keep') sent.existing = 'keep';
       const res = await apiFetch('/api/respond', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target: curTarget, replies: batch })
+        body: JSON.stringify(sent)
       });
       const data = await readApiJson(res);
       if (!data.ok) throw new Error(data.error || 'Processing failed.');
       respResults = respResults.concat(data.results || []);
       totals.updated      += data.updated || 0;
       totals.createdItems += data.createdItems || 0;
+      totals.messages     += data.messages || 0;
       totals.unmatched     = totals.unmatched.concat(data.unmatched || []);
       totals.failed        = totals.failed.concat(data.failed || []);
       if (data.claudeSkipped) totals.claudeSkipped = true;
@@ -5264,37 +5440,49 @@ document.getElementById('respGoBtn').addEventListener('click', async function(){
       // so a "new board" run creates exactly one board.
       if (data.boardId) curTarget = { type: 'existing', boardId: data.boardId };
 
+      // The same attachments, kept with their properties (Property data, the Broker View).
+      const more = await keepReplyFiles(batch);
+      files.kept += more.kept;
+      files.problems = files.problems.concat(more.problems);
+
       // Mark this batch completed now, not after the whole loop — a failure on a
       // later batch must not make these replies upload a second time.
-      const uploadedKeys = batch.filter(r => r.addresses.length).map(r => r.key);
-      if (uploadedKeys.length && respProjectDetail){
-        batch.forEach(r => { if (r.addresses.length) r.completed = true; });
+      const uploaded = batch.filter(r => r.addresses.length);
+      if (uploaded.length && respProjectDetail){
+        uploaded.forEach(r => { r.completed = true; r.newSince = false; });
         renderRespList();
         apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ addCompleted: uploadedKeys })
+          body: JSON.stringify(completedBody(uploaded))
         }).catch(function(){});
       }
       doneReplies += batch.length;
     }
+    const rowsWith = key => respResults.filter(x => x[key] && x[key].length).length;
+    const replaced = rowsWith('replaced'), keptRows = rowsWith('kept');
+    const tail = keptFilesText(files).trim();
     const el = document.getElementById('respGoStatus');
-    el.className = 'status ' + (totals.failed.length ? 'warn' : 'ok');
+    el.className = 'status ' + (totals.failed.length || files.problems.length ? 'warn' : 'ok');
     el.innerHTML = 'Updated ' + totals.updated + ' item' + (totals.updated === 1 ? '' : 's') +
       (totals.createdItems ? ', created ' + totals.createdItems : '') +
-      (totals.unmatched.length ? ' \u2014 ' + totals.unmatched.length + ' unmatched for manual review' : '') +
-      (totals.failed.length ? ' \u2014 ' + totals.failed.length + ' failed' : '') +
-      (totals.claudeSkipped ? ' \u2014 square footage/flyer extraction skipped (Claude isn\u2019t configured)' : '') +
-      (totals.boardUrl ? '. <a href="' + escapeHtml(totals.boardUrl) + '" target="_blank" rel="noopener">Open the board</a>' : '');
+      (replaced ? ' — existing data replaced on ' + replaced + ' row' + (replaced === 1 ? '' : 's') : '') +
+      (keptRows ? ' — existing data kept on ' + keptRows + ' row' + (keptRows === 1 ? '' : 's') : '') +
+      (totals.messages ? ' — ' + totals.messages + ' email' + (totals.messages === 1 ? '' : 's') + ' posted to the items’ updates' : '') +
+      (totals.unmatched.length ? ' — ' + totals.unmatched.length + ' unmatched for manual review' : '') +
+      (totals.failed.length ? ' — ' + totals.failed.length + ' failed' : '') +
+      (totals.claudeSkipped ? ' — square footage/flyer extraction skipped (Claude isn’t configured)' : '') +
+      (totals.boardUrl ? '. <a href="' + escapeHtml(totals.boardUrl) + '" target="_blank" rel="noopener">Open the board</a>' : '') +
+      (tail ? (totals.boardUrl ? ' \u2014 ' : '. ') + escapeHtml(tail) : '');
   } catch (err) {
-    if (doneReplies > 0) err.message += ' \u2014 ' + doneReplies + ' of ' + pendingReplies.length +
+    if (doneReplies > 0) err.message += ' — ' + doneReplies + ' of ' + pendingReplies.length +
       ' replies were already uploaded and are marked completed; click the button again to continue with the rest.';
     setStatus('respGoStatus', err.message, 'error');
   } finally {
     document.getElementById('respExcelBtn').style.display = respResults.length ? '' : 'none';
     btn.disabled = false;
   }
-});
+}
 
 document.getElementById('respExcelBtn').addEventListener('click', function(){
   if (!respResults.length) return;
@@ -5573,6 +5761,18 @@ function buildPropBody(rec, item){
 // ---- the files kept with a property: a broker's flyer from a reply, or a file attached here ----
 const FILE_EXT = ['pdf','jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif','doc','docx','xls','xlsx','xlsm','ppt','pptx','csv','txt'];
 const FILE_MAX = 10 * 1024 * 1024;
+// What a file is listed as, guessed from its name; the person can change it wherever the file shows.
+function guessFileLabel(name){
+  const n = ' ' + String(name || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, ' ') + ' ';
+  if (/ floor ?plans? | space ?plans? | test ?fit | suite plans? | fp | layout /.test(n)) return 'Floor Plan';
+  if (/ site ?plans? | survey | plat /.test(n)) return 'Site Plan';
+  if (/ fact ?sheet | spec ?sheet /.test(n)) return 'Fact Sheet';
+  if (/ brochure | om | offering | package /.test(n)) return 'Brochure';
+  if (/ fl[yi]er /.test(n)) return 'Flyer';
+  const ext = fileExt(name);
+  if (['jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif'].indexOf(ext) !== -1) return 'Photo';
+  return ext === 'pdf' ? 'Flyer' : '';
+}
 function filesReady(){
   return !!(appConfig && appConfig.features && appConfig.features.files);
 }
@@ -5583,9 +5783,12 @@ function fileUrl(projectId, pid, fid){
   return '/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(pid) + '/files' + (fid ? '/' + encodeURIComponent(fid) : '');
 }
 // Stores one file with a property. `source` says whose reply it came with; none for a file attached by hand.
+// `source.label` is what the file is listed as ("Flyer", "Floor Plan").
 async function keepFile(projectId, pid, blob, name, source){
-  const q = source && source.from ? '?from=' + encodeURIComponent(source.from) + '&date=' + encodeURIComponent(source.date || '') : '';
-  const res = await apiFetch(fileUrl(projectId, pid) + q, {
+  const q = [];
+  if (source && source.from) q.push('from=' + encodeURIComponent(source.from), 'date=' + encodeURIComponent(source.date || ''));
+  if (source && source.label) q.push('label=' + encodeURIComponent(source.label));
+  const res = await apiFetch(fileUrl(projectId, pid) + (q.length ? '?' + q.join('&') : ''), {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
     body: blob
@@ -5639,6 +5842,32 @@ function buildPropFiles(rec, item, box){
     meta.textContent = fileSize(f.size) + ' — ' + (f.src === 'reply'
       ? 'from the reply of ' + (f.from || 'a broker') + (f.date ? ' received ' + shortDate(f.date) : '')
       : 'attached' + (f.by ? ' by ' + f.by : '') + (f.at ? ' on ' + shortDate(f.at) : ''));
+    // What the file is listed as (in the Broker View and the market survey); its own name when blank.
+    const label = document.createElement('input');
+    label.type = 'text';
+    label.className = 'pd-file-label';
+    label.maxLength = 60;
+    label.value = f.label || '';
+    label.placeholder = 'Listed as: Flyer…';
+    label.setAttribute('list', 'fileLabels');
+    label.setAttribute('aria-label', 'What ' + f.name + ' is listed as');
+    label.addEventListener('change', async function(){
+      const want = this.value.trim();
+      if (want === (f.label || '')) return;
+      this.disabled = true;
+      try {
+        const data = await readApiJson(await apiFetch(fileUrl(propsProject.id, rec.pid, f.id), {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: want })
+        }));
+        if (!data.ok) throw new Error(data.error || 'the name could not be saved');
+        rec.files = data.files;
+        refresh();
+        say(want ? f.name + ' is listed as ' + data.file.label + ' ✓' : f.name + ' is listed by its file name ✓', 'ok');
+      } catch (err) {
+        this.disabled = false;
+        say('Not saved — ' + err.message, 'error');
+      }
+    });
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'copy-btn pd-file-del';
@@ -5665,6 +5894,7 @@ function buildPropFiles(rec, item, box){
       }
     });
     line.appendChild(name);
+    line.appendChild(label);
     line.appendChild(meta);
     line.appendChild(del);
     box.appendChild(line);
@@ -6285,7 +6515,7 @@ function renderBrokerTable(){
   const cell = (p, c) => {
     if (c.kind === 'files'){
       return (p.files || []).length
-        ? p.files.map(file => '<button type="button" class="bv-file" data-pid="' + escapeHtml(p.pid) + '" data-fid="' + escapeHtml(file.id) + '">' + escapeHtml(file.name) + '</button>').join('')
+        ? p.files.map(file => '<button type="button" class="bv-file" data-pid="' + escapeHtml(p.pid) + '" data-fid="' + escapeHtml(file.id) + '" title="' + escapeHtml(file.name) + '">' + escapeHtml(file.label || file.name) + '</button>').join('')
         : '<span class="bv-none">—</span>';
     }
     if (c.kind === 'contact'){

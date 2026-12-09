@@ -425,7 +425,23 @@ const MONDAY_COLUMNS = [
   { id: 'choice', title: 'Broker Choice', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Maybe', 1: 'Yes', 2: 'No', 5: 'Pending' }, labels_positions_v2: { 1: 0, 0: 1, 2: 2, 5: 3 }, labels_colors: { 0: { color: '#fdab3d' }, 1: { color: '#00c875' }, 2: { color: '#df2f4a' }, 5: { color: '#c4c4c4' } } }) },
   { id: 'elim', title: 'Elimination Reason', type: 'status', settings_str: JSON.stringify({ labels: { 0: 'Landlord Constraints', 7: 'Pending', 9: 'Too Small' }, labels_colors: { 0: { color: '#fdab3d' }, 7: { color: '#579bfc' } } }) },
   { id: 'notes', title: 'Notes', type: 'long_text', settings_str: '{}' },
+  // what the response report writes, named as the Market Research Emails Board template names them
+  { id: 'estatus', title: 'Email Status', type: 'status', settings_str: JSON.stringify({ labels: { 0: '*Email Sent', 1: '*Email Received' } }) },
+  { id: 'erecv', title: 'Email Received Date', type: 'date', settings_str: '{}' },
+  { id: 'sf', title: 'Square footage', type: 'text', settings_str: '{}' },
+  { id: 'flink', title: 'Flyer Link', type: 'text', settings_str: '{}' },
+  { id: 'ffile', title: 'Flyer Attachment', type: 'file', settings_str: '{}' },
+  { id: 'cemail', title: 'Contact Email', type: 'email', settings_str: '{}' },
 ];
+// What a column's value reads as (its `text`), from what was written to it.
+function mondayText(column, val) {
+  if (val == null || val === '') return '';
+  if (typeof val === 'string') return val;
+  if (column.type === 'status') return val.label || '';
+  if (column.type === 'date') return val.date || '';
+  if (column.type === 'link') return (val.text ? val.text + ' - ' : '') + (val.url || '');
+  return val.text || '';
+}
 // What the account holds, newest first, as Monday lists it: mostly sub-item boards, docs and
 // custom objects, with the boards people work on spread among them. The two boards the checks
 // use are the oldest, on the fifth page of 200; one board shows on two pages, as one made
@@ -443,15 +459,33 @@ const MONDAY_OBJECTS = (() => {
   return list;
 })();
 const MONDAY_WORKSPACES = [{ id: '5', name: 'Research Department' }].concat(Array.from({ length: 100 }, (_, i) => ({ id: String(600 + i), name: `Workspace ${i + 1}` })));
-const mondayFresh = () => ({ on: false, columns: MONDAY_COLUMNS, items: [], log: [], fail: false });
+const mondayFresh = () => ({ on: false, columns: MONDAY_COLUMNS, items: [], log: [], fail: false, pageSize: 0, nextId: 9500, asked: [], failUpdates: false });
 let mondayState = mondayFresh();
 // A sign-in's display name, when a check does not give one: ana.lopez@… is Ana Lopez.
 const nameOf = email => String(email).split('@')[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+
+/** Write column values to an item the way Monday does; the error it would answer with, or ''. */
+function mondayWrite(item, cv, makeLabels) {
+  for (const [col, val] of Object.entries(cv)) {
+    const column = mondayState.columns.find(c => c.id === col);
+    if (!column) return `column ${col} not found`;
+    if (column.type === 'file') return 'file columns are not set this way';
+    if (column.type === 'status' && val) {
+      const labels = Object.values(JSON.parse(column.settings_str).labels || {});
+      if (!labels.includes(val.label) && !makeLabels) return `This status label doesn't exist: ${val.label}`;
+    }
+    const text = mondayText(column, val);
+    if (text) item.values[col] = text; else delete item.values[col];
+  }
+  return '';
+}
 
 function mockMonday(req, res, body, url) {
   const send = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
   if (url.pathname === '/mock/monday') {
     // ?on=1&items=addr|addr  &noChoice=1 (a board without a Broker Choice column)  &set=addr:colId:label  &fail=1
+    // &pageSize=n (the board hands its items over n at a time)  &failUpdates=1 (an update cannot be posted)
+    // → { on, items: [{ id, name, values, updates: [text], files: [{ column, name, size }] }], log, asked: [what was asked of it] }
     const q = url.searchParams;
     require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards();   // what the API remembers of the board
     if (q.get('on')) {
@@ -461,11 +495,27 @@ function mockMonday(req, res, body, url) {
       if (q.get('noChoice')) mondayState.columns = MONDAY_COLUMNS.filter(c => c.id !== 'choice');
       mondayState.items = String(q.get('items') || '').split('|').filter(Boolean).map((name, i) => ({ id: String(9000 + i), name, values: {} }));
     }
-    if (q.get('set')) { const [name, col, label] = q.get('set').split(':'); const it = mondayState.items.find(x => x.name === name); if (it) it.values[col] = label; }
+    for (const one of q.getAll('set')) { const [name, col, ...rest] = one.split(':'); const it = mondayState.items.find(x => x.name === name); if (it) it.values[col] = rest.join(':'); }
     if (q.get('fail')) mondayState.fail = q.get('fail') === '1';
-    return send(200, { on: mondayState.on, items: mondayState.items, log: mondayState.log });
+    if (q.get('pageSize')) mondayState.pageSize = parseInt(q.get('pageSize'), 10) || 0;
+    if (q.get('failUpdates')) mondayState.failUpdates = q.get('failUpdates') === '1';
+    return send(200, { on: mondayState.on, items: mondayState.items, log: mondayState.log, asked: mondayState.asked });
   }
   if (req.headers.authorization !== 'mock-monday-token') return send(401, { errors: [{ message: 'Not authenticated' }] });
+  if (url.pathname.endsWith('/file')) {
+    // A file for an item's File column, as the multipart endpoint takes it.
+    const raw = body.toString('latin1');
+    const m = /add_file_to_column\s*\(\s*item_id:\s*(\d+)\s*,\s*column_id:\s*\\?"([^"\\]+)/.exec(raw);
+    const file = /name="variables\[file\]";\s*filename="([^"]*)"\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)\r\n--/.exec(raw);
+    const item = m && mondayState.items.find(x => x.id === m[1]);
+    if (!item || !file) return send(200, { errors: [{ message: 'Item not found' }] });
+    if (mondayState.fail) return send(200, { errors: [{ message: 'User unauthorized to perform action' }] });
+    const name = Buffer.from(file[1], 'latin1').toString('utf8');
+    (item.files = item.files || []).push({ column: m[2], name, size: file[2].length });
+    item.values[m[2]] = ((item.values[m[2]] ? item.values[m[2]] + ', ' : '') + `https://tsg.monday.example/protected_static/1/resources/${item.files.length}/${encodeURIComponent(name)}`);
+    mondayState.asked.push('file');
+    return send(200, { data: { add_file_to_column: { id: String(700 + item.files.length) } } });
+  }
   let q = {};
   try { q = JSON.parse(body.toString('utf8')); } catch (e) { return send(400, { errors: [{ message: 'bad body' }] }); }
   const query = String(q.query || ''), v = q.variables || {};
@@ -474,15 +524,57 @@ function mockMonday(req, res, body, url) {
     const item = mondayState.items.find(x => x.id === String(v.item));
     if (!item || String(v.board) !== '77') return send(200, { errors: [{ message: 'Item not found' }] });
     const cv = JSON.parse(v.cv);
-    for (const [col, val] of Object.entries(cv)) {
-      const column = mondayState.columns.find(c => c.id === col);
-      if (!column) return send(200, { errors: [{ message: `column ${col} not found` }] });
-      const labels = Object.values(JSON.parse(column.settings_str).labels || {});
-      if (val && !labels.includes(val.label)) return send(200, { errors: [{ message: `This status label doesn't exist: ${val.label}` }] });
-      if (val) item.values[col] = val.label; else delete item.values[col];
-    }
+    const bad = mondayWrite(item, cv, /create_labels_if_missing/.test(query));
+    if (bad) return send(200, { errors: [{ message: bad }] });
     mondayState.log.push({ item: item.name, cv });
+    mondayState.asked.push('change');
     return send(200, { data: { change_multiple_column_values: { id: item.id } } });
+  }
+  if (/create_item/.test(query)) {
+    if (mondayState.fail) return send(200, { errors: [{ message: 'User unauthorized to perform action' }] });
+    if (String(v.board) !== '77') return send(200, { errors: [{ message: 'Board not found' }] });
+    const item = { id: String(mondayState.nextId++), name: String(v.name), values: {} };
+    const bad = mondayWrite(item, JSON.parse(v.cv || '{}'), /create_labels_if_missing/.test(query));
+    if (bad) return send(200, { errors: [{ message: bad }] });
+    mondayState.items.push(item);
+    mondayState.log.push({ item: item.name, created: true, cv: JSON.parse(v.cv || '{}') });
+    mondayState.asked.push('create');
+    return send(200, { data: { create_item: { id: item.id } } });
+  }
+  if (/create_update/.test(query)) {
+    const item = mondayState.items.find(x => x.id === String(v.item));
+    if (!item) return send(200, { errors: [{ message: 'Item not found' }] });
+    if (mondayState.failUpdates) return send(200, { errors: [{ message: 'User unauthorized to perform action' }] });
+    // text_body: the update as plain text, the way Monday hands it back
+    const text = String(v.body || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+    (item.updates = item.updates || []).unshift(text);
+    mondayState.asked.push('update');
+    return send(200, { data: { create_update: { id: String(800 + item.updates.length) } } });
+  }
+  if (/updates\s*\(/.test(query)) {
+    const item = mondayState.items.find(x => x.id === String((v.id || [])[0]));
+    mondayState.asked.push('updates');
+    return send(200, { data: { items: item ? [{ updates: (item.updates || []).map(t => ({ text_body: t })) }] : [] } });
+  }
+  // The board's items, a page at a time (the response report reads every page before it writes).
+  const pageOf = (start) => {
+    const n = mondayState.pageSize || parseInt((/limit:\s*(\d+)/.exec(query) || [])[1], 10) || 500;
+    const cols = (v.cols || []).map(String);
+    const items = mondayState.items.slice(start, start + n).map(it => ({ id: it.id, name: it.name, column_values: cols.map(c => ({ id: c, text: it.values[c] || '' })) }));
+    return { cursor: start + n < mondayState.items.length ? 'at:' + (start + n) : null, items };
+  };
+  if (/next_items_page/.test(query)) {
+    mondayState.asked.push('page');
+    return send(200, { data: { next_items_page: pageOf(parseInt(String(v.cursor || '').replace('at:', ''), 10) || 0) } });
+  }
+  if (/items_page/.test(query) && /cursor/.test(query)) {
+    if (String((v.id || [])[0]) !== '77') return send(200, { data: { boards: [] } });
+    mondayState.asked.push('page');
+    return send(200, { data: { boards: [{ items_page: pageOf(0) }] } });
+  }
+  if (/columns\s*\{\s*id\s+title\s+type\s*\}/.test(query)) {
+    if (String((v.id || [])[0]) !== '77') return send(200, { data: { boards: [] } });
+    return send(200, { data: { boards: [{ id: '77', url: 'https://tsg.monday.example/boards/77', columns: mondayState.columns.map(c => ({ id: c.id, title: c.title, type: c.type })) }] } });
   }
   if (/settings_str/.test(query)) {
     if (String((v.id || [])[0]) !== '77') return send(200, { data: { boards: [] } });

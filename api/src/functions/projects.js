@@ -16,9 +16,12 @@
  *                                 Opened flags are carried forward by email address.
  *   PATCH  /api/projects/{id}   → incremental updates; body may combine:
  *                                 { openedEmails:["a@b.com", ...] }      mark drafts opened
- *                                 { addCompleted:[key], removeCompleted:[key] }
+ *                                 { addCompleted:[key], removeCompleted:[key], completedAt?: {key: time} }
  *                                     reply keys ("email|normalized subject") the user
- *                                     marked completed in the response report
+ *                                     marked completed in the response report. completedAt
+ *                                     says which reply of the thread that was (when it was
+ *                                     received), so a later reply in the same thread is
+ *                                     pending again instead of hidden behind the mark
  *                                 { notes: {key: "text", ...} }          per-reply notes;
  *                                     merged in, an empty string removes the note
  *                                 { addThreads:[{email,name,subject}], since? }   more email threads
@@ -66,6 +69,8 @@ const threadSubject = s => String(s || '').replace(/^\s*((re|fw|fwd)\s*:\s*)+/i,
 const threadKey = d => `${d.email}|${threadSubject(d.subject)}`;
 const isoDate = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
 const parseJson = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (err) { return fallback; } };
+// A reply key can be a long list of addresses; the time a thread was completed at is kept under a short form of it.
+const keyHash = key => require('crypto').createHash('sha1').update(String(key)).digest('hex').slice(0, 14);
 
 const TOO_MUCH_SUBJECT = 'The subjects of these emails are too long to keep together — untick some.';
 
@@ -153,10 +158,14 @@ async function getProject(id) {
     try { completed = JSON.parse(e.completedJson || '[]'); } catch (err) {}
     let notes = {};
     try { notes = JSON.parse(e.notesJson || '{}') || {}; } catch (err) {}
+    // When each completed thread was completed: the time its reply was received, by reply key.
+    const at = parseJson(e.completedAtJson, {});
+    const completedAt = {};
+    for (const k of completed) if (typeof k === 'string' && at[keyHash(k)]) completedAt[k] = at[keyHash(k)];
     return json(200, {
       ok: true,
       project: {
-        id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts, completed, notes,
+        id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts, completed, completedAt, notes,
         collect: e.collected ? parseJson(e.collectJson, {}) : null,
       },
     });
@@ -391,6 +400,13 @@ async function patchProject(request, id) {
       return json(400, { ok: false, error: 'This project has too many completed marks to store.' });
     }
     update.completedJson = completedJson;
+    const at = parseJson(entity.completedAtJson, {});
+    const given = body.completedAt && typeof body.completedAt === 'object' && !Array.isArray(body.completedAt) ? body.completedAt : {};
+    addCompleted.forEach(k => { const t = isoDate(given[k]); if (t) at[keyHash(k)] = t; else delete at[keyHash(k)]; });
+    removeCompleted.forEach(k => { delete at[keyHash(k)]; });
+    const kept = new Set(Array.from(set).map(keyHash));
+    for (const h of Object.keys(at)) if (!kept.has(h)) delete at[h];
+    update.completedAtJson = JSON.stringify(at);
   }
 
   if (noteEntries.length) {

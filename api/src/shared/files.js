@@ -50,6 +50,9 @@ function looksLike(buf, ext) {
   }
 }
 
+/** What a file is listed as: a short name on one line ("Flyer", "Floor Plan - Suite 300"). */
+const cleanLabel = v => String(v == null ? '' : v).replace(/[\u0000-\u001F|<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+
 const newId = () => crypto.randomBytes(9).toString('base64url');
 const hashOf = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
 const pathOf = (projectId, pid, fid) => `${projectId}/${pid}/${fid}`;
@@ -103,4 +106,4 @@ async function removeProject(projectId) {
   return n;
 }
 
-module.exports = { TYPES, KINDS, MAX_BYTES, MAX_PER_PROPERTY, looksLike, newId, hashOf, isConfigured, put, get, remove, removeProject };
+module.exports = { TYPES, KINDS, MAX_BYTES, MAX_PER_PROPERTY, looksLike, cleanLabel, newId, hashOf, isConfigured, put, get, remove, removeProject };

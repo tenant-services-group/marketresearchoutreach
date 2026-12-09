@@ -23,8 +23,9 @@
  *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
  *           of the Monday.com columns of the same names.
  *   files   what is kept with the property (a broker's flyer, a file attached by hand):
- *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date? }].
- *           The bytes are in Blob Storage (files.js) and are fetched through the API by id.
+ *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date?, label? }].
+ *           `label` is what the file is listed as ("Flyer", "Floor Plan"); without one it goes by
+ *           its file name. The bytes are in Blob Storage (files.js) and are fetched through the API by id.
  *
  * and is handed out with `values`: `data` plus the five survey fields written from the row
  * (name, address in full, brokerco, brokername, brokeremail), so a reader that knows the survey's

@@ -109,6 +109,17 @@ async function readDocument(file, name, token) {
     ok(put.data.ok, 'a regenerate updates the project', put);
     const got = await api('GET', '/api/projects/' + pid1);
     ok(got.data.project.owner === 'dev.user@tsgnational.com' && got.data.project.drafts[0].opened === true && got.data.project.notes['a|b'] === 'call back', 'the owner, opened marks and notes survive a regenerate', got.data.project);
+
+    // completed marks: which reply of a thread was marked, so a later reply in it is pending again
+    const key1 = 'jane.smith@cushwake.example|5700 granite pkwy', key2 = 'oreyes@stream.example|1 main st';
+    let done = await api('PATCH', '/api/projects/' + pid1, { addCompleted: [key1, key2], completedAt: { [key1]: '2026-12-02T15:00:00Z', 'someone@else.example|x': '2026-01-01T00:00:00Z' } });
+    let marks = (await api('GET', '/api/projects/' + pid1)).data.project;
+    eq([done.data.ok, marks.completed.slice().sort(), marks.completedAt], [true, [key1, key2].sort(), { [key1]: '2026-12-02T15:00:00.000Z' }], 'a completed mark is kept with the time its reply was received; a mark given none has none');
+    await api('PATCH', '/api/projects/' + pid1, { addCompleted: [key1], completedAt: { [key1]: '2026-12-05T09:30:00Z' } });
+    eq((await api('GET', '/api/projects/' + pid1)).data.project.completedAt, { [key1]: '2026-12-05T09:30:00.000Z' }, 'marking a later reply of the thread moves the time on');
+    await api('PATCH', '/api/projects/' + pid1, { removeCompleted: [key1, key2] });
+    marks = (await api('GET', '/api/projects/' + pid1)).data.project;
+    eq([marks.completed, marks.completedAt], [[], {}], 'a mark taken off takes its time with it');
   }
 
   console.log('property records');
@@ -392,6 +403,22 @@ async function readDocument(file, name, token) {
     eq(['123 Elm Street, Suite 400', '123 Elm St #200', '9 Main St Ste. 4B', '100 Main St, 3rd Floor', '42 Lake Rd Unit A'].map(looseStreet), ['123 elm st', '123 elm st', '9 main st', '100 main st', '42 lake rd'], 'a suite, unit or floor is not part of the street');
     eq(['100 Flamingo Rd', '100 Stemmons Fwy', '5 United Way', '77 Floor Covering Ln'].map(looseStreet), ['100 flamingo rd', '100 stemmons fwy', '5 united way', '77 floor covering ln'], 'a street name that starts like "Fl", "Ste" or "Unit" is kept whole');
 
+    // the size on offer, from a flyer that words it another way
+    {
+      const { cleanReply, quoteFound, figuresFound, MAX_ATTACHMENT } = require('../api/src/shared/replymap');
+      const rec = { pid: 'p1', row: { address: '42 Lake Rd' }, data: {}, meta: {} };
+      const flyerText = 'LAKESIDE CENTER\n42 Lake Rd\nAVAILABLE\nSuite 110   |   4,200 RSF\nTotal Available: 12,000 square feet\nParking 4/1,000';
+      const sizeOf = raw => { const e = cleanReply({ properties: [Object.assign({ known: 1, status: 'unknown', notes: [] }, raw)], unassigned: [] }, { records: [rec], known: [rec], text: flyerText }).entries[0]; return e.values.filter(v => ['sf', 'directavail', 'maxcontig', 'parking'].includes(v.key)).map(v => [v.key, v.value, v.verified]); };
+      eq(sizeOf({ data: [{ key: 'directavail', value: '12,000', quote: 'Total Available: 12,000 square feet' }] }), [['sf', '12,000 SF', true], ['directavail', '12,000', true]],
+        'a flyer\'s "total available" is also the size on offer: SF is filled from it');
+      eq(sizeOf({ data: [{ key: 'maxcontig', value: '4,200 SF', quote: 'Suite 110 | 4,200 RSF' }] }).map(v => v[0] + ' ' + v[2]), ['sf true', 'maxcontig true'], 'so is the largest block, and a quote that differs only in spacing still counts as found');
+      eq(sizeOf({ data: [{ key: 'sf', value: '4,200 SF', quote: 'the suite is forty-two hundred feet' }, { key: 'directavail', value: '12,000 SF', quote: 'Total Available: 12,000 square feet' }] }), [['sf', '4,200 SF', true], ['directavail', '12,000 SF', true]],
+        'a size the reader did give is kept as given; one whose figure is in the flyer is ticked even when the quote is reworded');
+      eq(sizeOf({ data: [{ key: 'sf', value: '9,999 SF', quote: 'about ten thousand feet' }, { key: 'parking', value: '4/1,000 SF', quote: 'parking is four per thousand' }] }), [['sf', '9,999 SF', false], ['parking', '4/1,000 SF', false]],
+        'a size that is nowhere in the text still waits for a check, and so does any other value whose quote is not found');
+      ok(quoteFound('Suite 110 4,200 RSF', flyerText.toLowerCase().replace(/\s+/g, ' ')) && !figuresFound('rate', '$12,000', new Set(['12,000'])) && MAX_ATTACHMENT >= 20000, 'more of a long flyer is read, and only sizes are matched by their figure');
+    }
+
     // where the model is not set up
     const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
     const offMe = (await (await fetch(off + '/mock/token')).json()).token;
@@ -490,6 +517,21 @@ async function readDocument(file, name, token) {
     eq([r.data.file.src, r.data.file.type, r.data.files.length], ['upload', 'image/png', 2], 'a file attached by hand');
     recs = (await api('GET', base + '/properties')).data.properties;
     eq([recs[0].files.map(x => x.name), recs[1].files], [['Granite Flyer (final).pdf', 'photo.png'], []], 'the record lists its files');
+
+    // what a file is listed as: "Flyer", "Floor Plan" — its own name when none is given
+    const plan = Buffer.concat([flyer, Buffer.from('\n% floor plan')]);
+    r = await up(m, plan, 'Suite 200.pdf', '?label=' + encodeURIComponent('  Floor Plan <b>|x  '));
+    const planFile = r.data.file;
+    eq([r.status, planFile.label, planFile.name], [200, 'Floor Plan b x', 'Suite 200.pdf'], 'a file can be kept under the name it is listed as; markup and the separator are taken out', r.data);
+    r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: 'Flyer' });
+    eq([r.status, r.data.file.label, r.data.files.map(x => x.label || '')], [200, 'Flyer', ['Flyer', '']], 'a kept file can be named afterwards');
+    ok((await api('PATCH', `${base}/properties/${g}/files/${f.id}`, {})).status === 400 && (await api('PATCH', `${base}/properties/${g}/files/nosuchfile`, { label: 'x' })).status === 404
+      && (await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: 'x' }, { token: '' })).status === 401, 'naming a file needs a name, a file that is there, and the sign-in');
+    r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: 'x'.repeat(200) });
+    eq(r.data.file.label.length, 60, 'a name is kept to 60 characters');
+    r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: '' });
+    eq([r.status, 'label' in r.data.file], [200, false], 'an empty name clears it: the file goes by its own name again');
+    await api('DELETE', `${base}/properties/${m}/files/${planFile.id}`);
 
     // handed back as a download, to signed-in people only
     const dl = await fetch(`${BASE}${base}/properties/${g}/files/${f.id}`, { headers: { 'X-TSG-Auth': ME } });
@@ -790,6 +832,74 @@ async function readDocument(file, name, token) {
     ok(boards.every(b => Array.isArray(b.groups) && b.groups.length), 'every board carries its groups');
     const ws = r.data.workspaces || [];
     eq([ws.length, new Set(ws.map(w => w.id)).size, ws[0].name, ws[100] && ws[100].name], [101, 101, 'Research Department', 'Workspace 100'], 'every workspace is listed, past the first hundred');
+    await fetch(BASE + '/mock/reset');
+  }
+
+  console.log('the response report: a board that already holds something');
+  {
+    await fetch(BASE + '/mock/reset');
+    const mondayNow = async (q = '') => (await fetch(`${BASE}/mock/monday${q}`)).json();
+    const item = async name => (await mondayNow()).items.find(x => x.name === name);
+    const setQ = pairs => '?' + pairs.map(x => 'set=' + encodeURIComponent(x)).join('&');
+    // the board hands its items over two at a time: the row asked for is on the second page
+    await mondayNow('?on=1&pageSize=2&items=' + encodeURIComponent('4100 Meridian Pkwy|220 Lakeshore Blvd|9 Elm Street|500 Oak Ave'));
+    await mondayNow(setQ(['9 Elm Street:notes:Called 11/20, waiting on the landlord.', '9 Elm Street:sf:5,000 SF', '9 Elm Street:elim:Too Small', '500 Oak Ave:flink:https://old.example/oak.pdf']));
+    const pdf = Buffer.from('%PDF-1.4 flyer').toString('base64');
+    const reply = (over = {}) => Object.assign({
+      fromEmail: 'Bo@Brokerage.example', fromName: 'Bo Diaz', receivedAt: '2026-12-02T15:00:00Z', subject: 'RE: 9 Elm St.', note: '',
+      bodyText: 'We have 7,200 SF available at $31.00 NNN.\nFlyer attached.\n\nFrom: Dev User\nSent: Monday, November 30, 2026\nTo: Bo Diaz\nSubject: 9 Elm St.\n\nIs anything available?',
+      addresses: ['9 Elm St.', '77 New Rd'],
+      fields: { '9 elm st.': { squareFootage: '7,200 SF', flyerLink: 'https://bro.example/elm.pdf' }, '77 new rd': { squareFootage: '', flyerLink: '' } },
+    }, over);
+    const check = (replies, boardId = '77') => api('POST', '/api/respond/check', { target: { boardId }, replies });
+    const send = (replies, existing) => api('POST', '/api/respond', Object.assign({ target: { type: 'existing', boardId: '77' }, replies }, existing ? { existing } : {}));
+
+    ok((await check([reply()], '')).status === 400 && (await check([])).status === 400 && (await api('POST', '/api/respond/check', { target: { boardId: '77' }, replies: [reply()] }, { token: '' })).status === 401,
+      'the check needs a board, replies and the sign-in');
+    let r = await check([reply({ hasFiles: true })]);
+    eq([r.status, r.data.matched, r.data.new, r.data.conflicts], [200, 1, 1, [
+      { address: '9 Elm St.', item: '9 Elm Street', column: 'Notes', current: 'Called 11/20, waiting on the landlord.', incoming: 'We have 7,200 SF available at $31.00 NNN.\nFlyer attached. *File Attached*' },
+      { address: '9 Elm St.', item: '9 Elm Street', column: 'Square footage', current: '5,000 SF', incoming: '7,200 SF' },
+    ]], 'before anything is written, the rows that already hold something a reply would change are listed: the row is found under another spelling of its street, on a later page', r.data);
+    eq((await mondayNow()).log.length, 0, 'the check changes nothing on the board');
+    r = await check([reply({ fields: undefined, addresses: ['9 Elm St.'] })]);
+    eq(r.data.conflicts.map(c => [c.column, !!c.unread]), [['Notes', false], ['Square footage', true]], 'for a reply not read on the page, the square footage is only known once it is processed: the row is still named');
+    r = await check([reply({ note: 'Called 11/20, waiting on the landlord.', fields: { '9 elm st.': { squareFootage: '5,000 sf', flyerLink: '' } }, addresses: ['9 Elm St.'] })]);
+    eq(r.data.conflicts, [], 'a reply that says what the board already says is no conflict');
+    r = await check([reply({ addresses: ['500 Oak Ave'], fields: { '500 oak ave': { squareFootage: '', flyerLink: 'https://new.example/oak.pdf' } }, note: 'x' })]);
+    eq(r.data.conflicts.map(c => [c.column, c.current, c.incoming]), [['Flyer Link', 'https://old.example/oak.pdf', 'https://new.example/oak.pdf']], 'a different flyer link is one');
+
+    // keep what is there: only the blanks are filled
+    r = await send([reply({ attachments: [{ name: 'Elm flyer.pdf', contentBytes: pdf }] })], 'keep');
+    let elm = await item('9 Elm Street'), fresh = await item('77 New Rd');
+    eq([r.data.updated, r.data.createdItems, r.data.messages, r.data.failed, r.data.results.map(x => [x.address, x.kept || [], x.replaced || []])], [1, 1, 2, [], [['9 Elm St.', ['Notes', 'Square footage'], []], ['77 New Rd', [], []]]], '"keep": the reply is processed and says what it left alone', r.data);
+    eq([elm.values.notes, elm.values.sf, elm.values.flink, elm.values.estatus, elm.values.erecv, elm.values.elim], ['Called 11/20, waiting on the landlord.', '5,000 SF', 'https://bro.example/elm.pdf', '*Email Received', '2026-12-02', 'Too Small'],
+      'what the row held is kept, the blank Flyer Link is filled, the status and date are set, and the reason a broker chose is not put back to Pending');
+    eq([fresh.values.notes, fresh.values.elim, fresh.values.cemail, (await mondayNow()).items.length], ['We have 7,200 SF available at $31.00 NNN.\nFlyer attached. *File Attached*', 'Pending', 'bo@brokerage.example', 5], 'an address the board does not have becomes a new row, once');
+    // the email itself
+    eq(elm.updates, ['Reply from Bo Diaz (bo@brokerage.example), received 2026-12-02 15:00 UTC\nSubject: RE: 9 Elm St.\nWe have 7,200 SF available at $31.00 NNN.\nFlyer attached.\nAttachments: Elm flyer.pdf'],
+      'the broker\'s message is posted on the item\'s updates, without the thread quoted under it');
+    eq([elm.files.map(x => [x.column, x.name]), fresh.files.length], [[['ffile', 'Elm flyer.pdf']], 1], 'the attachment goes to the row\'s File column');
+
+    // replace: the newer reply's values go over what is there
+    r = await send([reply({ attachments: [{ name: 'Elm flyer.pdf', contentBytes: pdf }] })]);
+    elm = await item('9 Elm Street');
+    eq([r.data.updated, r.data.createdItems, r.data.messages, r.data.results[0].replaced, r.data.results[0].kept], [2, 0, 0, ['Notes', 'Square footage'], undefined], 'without "keep" the reply replaces what the row holds, and says so; the same email is not posted a second time', r.data);
+    eq([elm.values.notes, elm.values.sf, elm.values.elim, elm.updates.length, elm.files.length, (await mondayNow()).items.length], ['We have 7,200 SF available at $31.00 NNN.\nFlyer attached. *File Attached*', '7,200 SF', 'Too Small', 1, 1, 5],
+      'the row now holds the reply; its file is not added twice and no row is doubled');
+    // a later reply from the same broker: new information for the same row
+    r = await send([reply({ receivedAt: '2026-12-09T10:15:00Z', note: 'Now 8,000 SF; rate dropped.', addresses: ['9 Elm Street'], fields: { '9 elm street': { squareFootage: '8,000 SF', flyerLink: '' } }, attachments: [{ name: 'Elm floor plan.pdf', contentBytes: pdf }] })]);
+    elm = await item('9 Elm Street');
+    eq([r.data.messages, r.data.results[0].replaced, elm.values.notes, elm.values.sf, elm.values.flink, elm.values.erecv, elm.updates.length, elm.files.map(x => x.name)],
+      [1, ['Notes', 'Square footage'], 'Now 8,000 SF; rate dropped. *File Attached*', '8,000 SF', 'https://bro.example/elm.pdf', '2026-12-09', 2, ['Elm flyer.pdf', 'Elm floor plan.pdf']],
+      'a later reply updates the row: the typed note and the new size replace the old, a link it does not give is left, its message and file are added');
+    // when the updates cannot be posted, the row is still written and the reason is given
+    await mondayNow('?failUpdates=1');
+    r = await send([reply({ receivedAt: '2026-12-10T08:00:00Z', addresses: ['220 Lakeshore Blvd'], fields: { '220 lakeshore blvd': { squareFootage: '3,000 SF', flyerLink: '' } } })]);
+    eq([r.data.updated, r.data.messages, r.data.failed.map(x => /^Email message: /.test(x.error)), (await item('220 Lakeshore Blvd')).values.sf], [1, 0, [true], '3,000 SF'], 'a board that refuses the update still gets its row, and the failure is named');
+    const { messageOf } = require('../api/src/shared/replymap');
+    eq([messageOf('Yes, 2,000 SF.\n\nOn Mon, Nov 30, 2026 at 9:00 AM Dev User <dev@x.com> wrote:\n> Is anything available?'), messageOf('Available now.\n________________________________\nFrom: Dev\nSent: Monday'), messageOf('-----Original Message-----\nFrom: Dev'), messageOf('From: me to you, nothing quoted')],
+      ['Yes, 2,000 SF.', 'Available now.', '-----Original Message-----\nFrom: Dev', 'From: me to you, nothing quoted'], 'the thread quoted under a reply is cut off, however the mail program marks it; a reply that is only a quote is kept whole');
     await fetch(BASE + '/mock/reset');
   }
 

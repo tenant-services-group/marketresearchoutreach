@@ -25,8 +25,10 @@ const { FIELDS, BY_KEY } = require('./fields');
 const { makeRow } = require('./extractmap');
 
 const MAX_BODY = 12000;
-const MAX_ATTACHMENT = 9000;
-const MAX_ATTACHMENTS_TOTAL = 24000;
+// A flyer is often a brochure of several pages with its availability table near the end: enough
+// of each attachment is read to reach it. (At 9,000 characters the size was regularly cut off.)
+const MAX_ATTACHMENT = 20000;
+const MAX_ATTACHMENTS_TOTAL = 48000;
 const MAX_KNOWN = 80;
 const STATUSES = ['affirmative', 'possible', 'non-affirmative'];
 const TYPE_HINT = { currency: 'a dollar figure', date: 'a date', url: 'a web address', textarea: 'text' };
@@ -158,6 +160,7 @@ function replyPrompt({ reply, known, text }) {
     '- "status": "affirmative" when the reply offers available space at that property; "non-affirmative" when it says nothing is available, the space is leased, or it is not a fit; "possible" when space may come available or the answer is conditional; "unknown" when the reply does not say. "status_quote" is the phrase that says so, or null.',
     '- "data" lists what is stated about that property, each as a key from the list below, its value, and "quote": the exact words of the email or attachment the value was taken from, copied verbatim (at most 200 characters).',
     '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once.',
+    '- "sf" is the size of the space on offer, and it is wanted whenever the reply OR an attached flyer gives one, however it is worded: "Available: 4,200 SF", "±5,200 RSF", "2,500 - 10,000 SF", "up to 12,000 square feet", "divisible to 3,000 SF", a line of a suite or availability table, or the whole building when the whole building is offered. A flyer is the usual place for it: read its headline, its availability table and its floor plan labels. A range stays a range ("2,500-10,000 SF"). The narrower size keys (maxcontig, smallest, directavail, subletavail, bldgsf, typfloor) are given IN ADDITION when the text states them as such, never instead of "sf".',
     '- A web link to a flyer, brochure or listing for the property goes in "flyer".',
     '- "rate" is the dollar amount followed by the lease type when the reply gives one: "$32.00 NNN", "$28.50 FS", "$24.00 MG". A rate quoted with NNN, CAM or operating expenses on top of it is an NNN rate. Leave the unit out ("PSF", "/SF/yr"): the label carries it.',
     '- "expenses" (the NNN estimate) and the other dollar keys are the dollar amount alone: "$7.55", not "$7.55/SF in OPEX"; a range is written "$60.00-$70.00". Give "ltype" as well when the lease type is stated.',
@@ -193,10 +196,16 @@ function replyPrompt({ reply, known, text }) {
 
 /* ── checking the answer ──────────────────────────────────────────────────── */
 const squash = s => String(s || '').toLowerCase().replace(/[\s ]+/g, ' ').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").trim();
-/** True when the quoted words are in the email (spacing and capitals aside). */
+// Letters and digits only: a flyer read off a page breaks a line, drops a comma or swaps a dash
+// where the model's quote does not, and the words are the same words.
+const bare = s => squash(s).replace(/[^a-z0-9]+/g, '');
+/** True when the quoted words are in the email (spacing, capitals and punctuation aside). */
 function quoteFound(quote, haystack) {
   const q = squash(quote).replace(/^["'…. ]+|["'…. ]+$/g, '');
-  return q.length >= 3 && haystack.includes(q);
+  if (q.length < 3) return false;
+  if (haystack.includes(q)) return true;
+  const b = bare(q);
+  return b.length >= 6 && bare(haystack).includes(b);
 }
 
 // Words that carry nothing once a field's value is taken out of a note ("Rate is $38.00 NNN",
@@ -204,6 +213,18 @@ function quoteFound(quote, haystack) {
 const FILLER = new Set(['rate', 'rates', 'asking', 'asks', 'size', 'space', 'spaces', 'suite', 'suites', 'available', 'availability', 'term', 'terms', 'lease', 'with', 'this', 'that', 'there', 'have', 'from', 'will', 'which', 'starting', 'date', 'year', 'years', 'built', 'building', 'square', 'feet', 'foot', 'parking', 'ratio', 'link', 'here',
   'landlord', 'owner', 'plus', 'expense', 'expenses', 'opex', 'triple', 'gross', 'modified', 'full', 'service', 'annual', 'annually', 'month', 'months', 'monthly', 'about', 'approximately', 'estimate', 'estimated', 'quoted', 'quoting', 'offered', 'offering', 'currently', 'allowance', 'tenant', 'improvement', 'improvements', 'base', 'rent', 'rental', 'price', 'priced', 'total', 'additional', 'charges', 'amount', 'dollars', 'each', 'also', 'they', 'their', 'would', 'between', 'range', 'ranges', 'ranging', 'property', 'type']);
 const figuresIn = s => (String(s).match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => String(parseFloat(x.replace(/,/g, ''))));
+/**
+ * A size read from a flyer's table is often quoted by the model across cells the page does not
+ * hold in that order, so the quote is not found although the size is right there. For the size
+ * fields the figure itself is looked for: true when every figure of three digits or more in the
+ * value is a figure the email or its attachments state (a suite number is not held against it).
+ */
+const SIZE_KEYS = new Set(['sf', 'maxcontig', 'maxfloorcontig', 'smallest', 'directavail', 'directvacant', 'subletavail', 'subletvacant', 'bldgsf', 'typfloor']);
+function figuresFound(key, value, figures) {
+  if (!SIZE_KEYS.has(key)) return false;
+  const mine = figuresIn(value).filter(n => n.replace('.', '').length >= 3);
+  return mine.length > 0 && mine.every(n => figures.has(n));
+}
 /**
  * True when a note says nothing beyond values that are already in the fields: it repeats one word
  * for word, or every figure in it is a figure a field holds, and what is left is filler.
@@ -247,6 +268,21 @@ function withLeaseType(found) {
 }
 
 /**
+ * SF Available is the size a survey compares on. When the model filed the size on offer only under
+ * a narrower key (what is directly available, or the largest contiguous space), that same stated
+ * size is SF Available too: it is copied, with its quote, and the narrower key is kept.
+ */
+const SIZE_STANDINS = ['directavail', 'maxcontig'];
+function sizeOnOffer(found, entry) {
+  if (found.some(v => v.key === 'sf') || entry.values.some(v => v.key === 'sf')) return;
+  const from = SIZE_STANDINS.map(k => found.find(v => v.key === k)).find(Boolean);
+  if (!from) return;
+  const f = BY_KEY.get('sf');
+  const value = mapping.normalizeValue(f, /\b(sf|sq)/i.test(from.value) ? from.value : `${from.value} SF`);
+  if (value) found.unshift({ key: 'sf', label: f.label, value, said: from.said, quote: from.quote, verified: from.verified });
+}
+
+/**
  * What the model returned → entries the page can show:
  *   [{ pid, isNew, row, address, status, statusQuote,
  *      values: [{ key, label, value, quote, verified, stored, state: 'new'|'same'|'changed', protected, storedBy }] }]
@@ -254,6 +290,7 @@ function withLeaseType(found) {
  */
 function cleanReply(raw, { records, known, text }) {
   const hay = squash(text);
+  const stated = new Set(figuresIn(text));
   const str = v => (typeof v === 'string' ? v : '');
   const entries = [];
   const byPid = new Map();
@@ -298,8 +335,9 @@ function cleanReply(raw, { records, known, text }) {
       let value = mapping.normalizeValue(f, sanitizeText(d.value, 2000));
       if (f.type === 'url' && !/^https?:\/\/\S+$/i.test(value)) value = '';
       if (!value) continue;
-      found.push({ key: f.key, label: f.label, value, said: str(d.value), quote: sanitizeText(d.quote, 240), verified: quoteFound(d.quote, hay) });
+      found.push({ key: f.key, label: f.label, value, said: str(d.value), quote: sanitizeText(d.quote, 240), verified: quoteFound(d.quote, hay) || figuresFound(f.key, value, stated) });
     }
+    sizeOnOffer(found, entry);
     withLeaseType(found);
     for (const v of found) {
       entry.said.push(v.said, v.value);
@@ -350,4 +388,21 @@ function cleanReply(raw, { records, known, text }) {
   return { entries: entries.filter(e => e.values.length || e.status || e.isNew).slice(0, 40), unassigned };
 }
 
-module.exports = { replySchema, replyPrompt, cleanReply, sourceText, knownFor, findRecord, looseStreet, quoteFound, restatesAField, STATUSES, MAX_BODY };
+/* ── the broker's own words ───────────────────────────────────────────────── */
+// Where the thread quoted under a reply begins: Outlook's "From: … Sent: …" block and its rule,
+// "-----Original Message-----", "On … wrote:", and lines quoted with ">".
+const QUOTE_START = [/^-{2,}\s*original message\s*-{2,}/i, /^_{8,}$/, /^on\b.{6,300}\bwrote:$/i, /^>/];
+/** The reply without the inquiry quoted beneath it. The whole text when no quoted thread is found. */
+function messageOf(bodyText) {
+  const lines = String(bodyText == null ? '' : bodyText).replace(/\r/g, '').split('\n');
+  let cut = -1;
+  for (let i = 0; i < lines.length && cut === -1; i++) {
+    const line = lines[i].trim();
+    if (QUOTE_START.some(re => re.test(line))) cut = i;
+    else if (/^from:\s*\S/i.test(line) && lines.slice(i + 1, i + 5).some(l => /^(sent|date|to|subject):/i.test(l.trim()))) cut = i;
+  }
+  const own = (cut === -1 ? lines : lines.slice(0, cut)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return own || String(bodyText || '').trim();
+}
+
+module.exports = { messageOf, replySchema, replyPrompt, cleanReply, sourceText, knownFor, findRecord, looseStreet, quoteFound, figuresFound, restatesAField, STATUSES, MAX_BODY, MAX_ATTACHMENT };
