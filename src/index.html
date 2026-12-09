@@ -587,73 +587,105 @@
     margin-bottom:6px;
   }
   .crumb:hover{ text-decoration:underline; }
-  .home-grid{
-    display:grid;
-    grid-template-columns:1fr;
-    gap:20px;
+  /* ---- small cards: the four pages, and the things a page opens ---- */
+  .tool-menu{ display:flex; flex-wrap:wrap; gap:10px; margin:0 0 16px; }
+  .tool-item{
+    position:relative; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    flex:1 1 132px; max-width:210px; min-height:84px; padding:12px 12px;
+    border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-2); color:var(--primary);
+    font-family:inherit; font-size:13px; font-weight:600; line-height:1.25; text-align:center; text-decoration:none; cursor:pointer;
+    box-shadow:var(--sh-1); transition:border-color .15s ease, box-shadow .15s ease, background .15s ease;
   }
-  @media (min-width:700px){
-    .home-grid{ grid-template-columns:1fr 1fr; }
-  }
-  .home-card{
-    display:flex;
-    flex-direction:column;
-    background:var(--glass-1);
-    -webkit-backdrop-filter:var(--blur);
-    backdrop-filter:var(--blur);
-    border:1px solid var(--glass-line);
-    border-radius:var(--r-lg);
-    box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);
-    padding:20px 22px 16px;
-    text-decoration:none;
-    color:inherit;
-    transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
-  }
-  .home-card:hover{
-    border-color:rgba(244,125,72,.55);
-    box-shadow:var(--glow);
-    transform:translateY(-2px);
-  }
-  .home-icon{
-    width:46px;
-    height:46px;
-    border-radius:11px;
-    background:var(--navy);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    margin-bottom:12px;
-    flex-shrink:0;
-  }
-  .home-card:hover .home-icon{ background:var(--orange); }
-  .home-icon svg{ width:24px; height:24px; display:block; }
-  .home-card h3{
-    font-family:var(--display);
-    font-size:20px;
-    margin:0 0 6px;
-    color:var(--primary);
-  }
-  .home-card p{
-    margin:0 0 10px;
-    font-size:13.5px;
-    color:var(--text-soft);
-  }
-  .home-card ul{
-    margin:0 0 12px;
-    padding-left:18px;
-    font-size:13px;
-    color:var(--text-soft);
-  }
-  .home-card ul li{ margin-bottom:3px; }
-  .home-open{
-    margin-top:auto;
-    font-size:13px;
-    font-weight:700;
-    color:var(--accent-text);
-    text-transform:uppercase;
-    letter-spacing:0.06em;
-  }
-  .home-tutorial{ text-align:center; margin:20px 0 0; font-size:13.5px; color:var(--text-soft); }
+  .tool-item svg{ width:26px; height:26px; flex-shrink:0; }
+  .tool-item:hover{ border-color:rgba(244,125,72,.55); box-shadow:var(--glow); }
+  .tool-item:hover svg{ color:var(--orange); }
+  .tool-item:disabled{ opacity:.5; cursor:not-allowed; box-shadow:none; }
+  .tool-item .tool-d{ font-size:11.5px; font-weight:400; color:var(--text-soft); }
+  .tool-item.wide{ flex:1 1 220px; max-width:330px; }
+  .tool-item[aria-current="page"], .tool-item[aria-pressed="true"]{ border-color:var(--orange); background:var(--glass-3); box-shadow:inset 0 -3px 0 var(--orange), var(--sh-1); }
+  .page-menu{ display:none; }
+  body.with-menu .page-menu{ display:flex; }
+  .page-menu .tool-d{ display:none; }
+  body.home .page-menu{ gap:14px; }
+  body.home .page-menu .tool-item{ flex:1 1 180px; max-width:none; min-height:128px; font-size:15px; }
+  body.home .page-menu .tool-d{ display:block; font-size:12.5px; }
+  /* ---- a box over the page (Saved projects, New project from my mailbox) ---- */
+  dialog.pop{ width:min(960px, calc(100vw - 24px)); max-height:calc(100vh - 32px); padding:0; border:0; border-radius:var(--r-lg); background:transparent; color:inherit; overflow:auto; }
+  dialog.pop::backdrop{ background:rgba(4,25,40,.55); }
+  dialog.pop > .card{ margin:0; background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .pop-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:4px; }
+  .pop-head h2{ margin:0; }
+  .pop-x{ border:1px solid var(--glass-line); background:var(--glass-2); color:var(--primary); width:34px; height:34px; border-radius:50%; font-size:20px; line-height:1; cursor:pointer; flex-shrink:0; }
+  .pop-x:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
+  /* ---- "What each button does" ---- */
+  details.how{ margin:0 0 14px; font-size:13px; }
+  details.how summary{ cursor:pointer; color:var(--accent-text); font-weight:600; }
+  details.how dl{ margin:8px 0 0; display:grid; grid-template-columns:minmax(120px,190px) 1fr; gap:6px 14px; padding:12px 14px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--inset-bg); }
+  details.how dt{ font-weight:700; color:var(--primary); }
+  details.how dd{ margin:0; color:var(--text-soft); line-height:1.45; }
+  @media (max-width:640px){ details.how dl{ grid-template-columns:1fr; } details.how dd{ margin-bottom:6px; } }
+  /* ---- the response report: completion, the list of subjects, a reply that opens ---- */
+  body.roomy main{ max-width:1280px; }
+  .resp-progress{ border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-3); padding:12px 14px; margin:0 0 12px; }
+  .rp-top{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  .rp-title{ font-family:var(--display); font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
+  .rp-pct{ font-family:var(--display); font-size:22px; font-weight:700; color:var(--primary); }
+  .rp-bar{ height:10px; border-radius:999px; background:var(--inset-bg); border:1px solid var(--glass-line); overflow:hidden; margin:6px 0 8px; }
+  .rp-bar i{ display:block; height:100%; background:var(--orange); border-radius:999px; transition:width .25s ease; }
+  .rp-text{ font-size:13px; color:var(--text-soft); }
+  .rp-text b{ color:var(--primary); }
+  .rp-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .st-chip{ display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--primary); white-space:nowrap; }
+  .st-chip.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
+  .st-chip.possible{ color:var(--warn-t); border-color:var(--warn-t); }
+  .st-chip.non-affirmative{ color:var(--text-soft); }
+  .st-chip.none{ color:var(--accent-text); border-color:rgba(244,125,72,.55); border-style:dashed; }
+  .resp-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+  @media (min-width:980px){ .resp-layout{ grid-template-columns:250px minmax(0,1fr); } .resp-nav{ position:sticky; top:12px; max-height:calc(100vh - 24px); } }
+  .resp-nav{ overflow:auto; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-3); padding:6px; max-height:260px; }
+  .resp-nav .rn-h{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); padding:6px 8px 4px; }
+  .rn-item{ display:block; width:100%; text-align:left; border:0; border-left:3px solid transparent; background:transparent; color:inherit; font:inherit; padding:7px 8px; border-radius:0 6px 6px 0; cursor:pointer; }
+  .rn-item:hover{ background:var(--inset-bg); }
+  .rn-item[aria-current="true"]{ border-left-color:var(--orange); background:var(--inset-bg); }
+  .rn-subj{ display:block; font-size:12.5px; font-weight:600; color:var(--primary); line-height:1.3; overflow-wrap:anywhere; }
+  .rn-from{ display:block; font-size:11.5px; color:var(--text-soft); margin-top:2px; }
+  .rn-item.done .rn-subj{ color:var(--text-soft); font-weight:400; }
+  .rn-mark{ float:right; margin-left:6px; font-size:11px; font-weight:700; color:var(--ok-t); }
+  .rn-mark.none{ color:var(--accent-text); }
+  #respList .result-row{ display:block; padding:0; overflow:hidden; scroll-margin-top:12px; }
+  .reply-head{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:0; background:transparent; color:inherit; font:inherit; padding:12px 14px; cursor:pointer; }
+  .reply-head:hover{ background:var(--inset-bg); }
+  .reply-head .tw{ flex-shrink:0; width:10px; color:var(--accent-text); transition:transform .15s ease; }
+  .result-row.open > .reply-head .tw{ transform:rotate(90deg); }
+  .reply-head .rh-main{ flex:1; min-width:0; }
+  .reply-head .name{ display:block; font-weight:700; font-size:14px; color:var(--primary); }
+  .reply-head .rh-subj{ display:block; font-size:12.5px; color:var(--text-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .reply-head .rh-chips{ display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; flex-shrink:0; max-width:45%; }
+  .reply-body{ display:none; padding:0 14px 14px; }
+  .result-row.open > .reply-body{ display:block; }
+  .reply-actions{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:0 0 12px; padding:12px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--inset-bg); }
+  @media (max-width:860px){ .reply-actions{ grid-template-columns:1fr 1fr; } }
+  .reply-actions .ra{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .reply-actions .ra button{ width:100%; white-space:normal; height:auto; min-height:34px; line-height:1.25; padding-left:8px; padding-right:8px; overflow:visible; }
+  .reply-actions .ra small{ font-size:11.5px; line-height:1.35; color:var(--text-soft); }
+  .reply-actions .ra .note-save{ min-height:0; }
+  .rr-save{ background:var(--navy); color:#fff; border-color:var(--navy); }
+  .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
+  details.reply-mail{ margin-top:8px; }
+  details.reply-mail pre{ max-height:420px; overflow:auto; }
+  /* The status of a property is the person's own decision: it is the most visible control on its card. */
+  .rr-status-wrap{ display:flex; align-items:center; gap:8px; }
+  .rr-status-wrap .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
+  .rr-head select.rr-status{ padding:7px 12px; font-size:13.5px; font-weight:700; border-radius:999px; border:2px dashed var(--orange); color:var(--accent-text); background:var(--glass-3); min-width:170px; }
+  .rr-head select.rr-status.set{ border-style:solid; border-color:var(--navy); background:var(--navy); color:#fff; }
+  .rr-head select.rr-status option{ color:var(--text); background:var(--bg); font-weight:400; }
+  .rr-suggest{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .rr-suggest .link-btn{ padding:3px 10px; font-size:12px; }
+  .rr-sub.calc{ color:var(--primary); font-weight:600; }
+  .rr-prop.fresh{ animation:rrFresh 1.6s ease-out 1; }
+  @keyframes rrFresh{ 0%{ box-shadow:0 0 0 3px var(--orange); } 100%{ box-shadow:0 0 0 3px rgba(244,125,72,0); } }
+  @media (prefers-reduced-motion:reduce){ .rr-prop.fresh{ animation:none; outline:2px solid var(--orange); } }
+  .home-tutorial{ text-align:center; margin:8px 0 0; font-size:13.5px; color:var(--text-soft); }
   .home-tutorial a{ color:var(--primary); font-weight:600; }
   .home-tutorial a:hover{ color:var(--accent-text); }
   /* ---- saved projects search / paging ---- */
@@ -840,7 +872,6 @@
   :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
   :root[data-theme="dark"] .hero h1{color:var(--accent);}
   :root[data-theme="dark"] .review-table th{background:#123A53;}
-  :root[data-theme="dark"] .home-icon{background:#123A53;}
   :root[data-theme="dark"] .step-num{color:#2A1206;}
   :root[data-theme="dark"] button.primary{background:#123A53;border-color:rgba(156,201,234,.25);}
   :root[data-theme="dark"] button.primary:hover{background:#16405A;}
@@ -951,7 +982,9 @@
   <nav class="rail-nav">
     <a class="rail-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="ri-l">Home</span></a>
     <a class="rail-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="ri-l">Generate Emails</span></a>
-    <a class="rail-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="ri-l">Project Follow-up</span></a>
+    <a class="rail-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="ri-l">Project Follow-Up</span></a>
+    <a class="rail-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="ri-l">Property Reports</span></a>
+    <a class="rail-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="ri-l">Share</span></a>
     <a class="rail-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="ri-l">Errors</span></a>
   </nav>
   <div class="rail-foot">
@@ -990,48 +1023,15 @@
 <p class="signin-note" id="signInNote" role="alert"></p>
 
 
+<!-- The four pages, in the order they are worked: small cards on the home page and at the top of each page -->
+<nav class="tool-menu page-menu" id="pageMenu" aria-label="Pages">
+    <a class="tool-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="tool-l">Generate Emails</span><span class="tool-d">Turn a property report into outreach drafts</span></a>
+    <a class="tool-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Project Follow-Up</span><span class="tool-d">Work the replies that came back</span></a>
+    <a class="tool-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span><span class="tool-d">What is on file for each property</span></a>
+    <a class="tool-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span><span class="tool-d">Update Monday.com or send it to a broker</span></a>
+</nav>
+
 <div class="view" id="viewHome">
-  <div class="home-grid">
-
-    <a class="home-card" href="#/generate">
-      <span class="home-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h11A1.5 1.5 0 0 1 17 6.5v9A1.5 1.5 0 0 1 15.5 17h-11A1.5 1.5 0 0 1 3 15.5z"></path>
-          <path d="M3.4 6.1 10 11.2l6.6-5.1"></path>
-          <path d="M19.5 3.5v4M21.5 5.5h-4"></path>
-        </svg>
-      </span>
-      <h3>Generate Emails</h3>
-      <p>Turn a property report into ready-to-send outreach drafts.</p>
-      <ul>
-        <li>Extract contacts from a PDF or Excel file</li>
-        <li>Review and fix the list, sync it to Monday.com</li>
-        <li>Pick a template and subject, generate one draft per contact</li>
-      </ul>
-      <span class="home-open">Open &rarr;</span>
-    </a>
-
-    <a class="home-card" href="#/followup">
-      <span class="home-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 4.5h11a2 2 0 0 1 2 2v13l-3.5-2.4L10 19.5 6.5 17.1 3 19.5v-13a2 2 0 0 1 1-1.7z"></path>
-          <path d="M7 9h7M7 12.5h4.5"></path>
-          <path d="m16.5 12.5 2.2 2.2 4-4.3"></path>
-        </svg>
-      </span>
-      <h3>Project Follow-up</h3>
-      <p>Pick up a saved send and work the replies that came back.</p>
-      <ul>
-        <li>Search every project you've saved</li>
-        <li>Pull broker replies straight from your mailbox</li>
-        <li>Bring in outreach that was sent from Outlook</li>
-        <li>Read replies with AI and share them with a broker</li>
-        <li>Update Monday.com, if the project has a board</li>
-      </ul>
-      <span class="home-open">Open &rarr;</span>
-    </a>
-
-  </div>
   <p class="home-tutorial">New to the tool? <a href="/tutorial.html">Take the tutorial &rarr;</a></p>
 </div>
 
@@ -1279,7 +1279,7 @@
     <h2><span class="step-num">5</span> Generate</h2>
     <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
     <div class="field-item" style="margin-bottom:12px;">
-      <label for="projectName">Project name &mdash; saves this send to Project Follow-up (required)</label>
+      <label for="projectName">Project name &mdash; saves this send to Project Follow-Up (required)</label>
       <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
     </div>
     <button class="primary" id="generateBtn" disabled>Generate drafts</button>
@@ -1317,15 +1317,22 @@
 
 <div class="view" id="viewFollowup">
 
+  <div class="tool-menu" id="followTools">
+    <button type="button" class="tool-item wide" id="projectsOpenBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tool-l">Saved projects</span><span class="tool-d" id="projectsOpenCount">Open a project and check its replies</span></button>
+    <button type="button" class="tool-item wide" id="collectOpenBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 2h6l1-2h5"/></svg><span class="tool-l">New project from my mailbox</span><span class="tool-d">For outreach that was sent from Outlook</span></button>
+  </div>
+
+  <div class="status" id="projectsStatus" style="margin:-6px 0 12px;"></div>
+
+  <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
-    <h2 style="margin-bottom:4px;">Saved projects</h2>
-    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. A project is worked in three steps, in this order down the page: <b>Check replies</b>, <b>Property data</b>, <b>Share with Broker</b>. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
+    <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
+    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or sends the report to a broker. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
       </span>
       <button type="button" class="link-btn" id="loadProjectsBtn">Refresh</button>
-      <button type="button" class="link-btn" id="collectOpenBtn">New project from my mailbox</button>
       <label style="font-size:13px; cursor:pointer; white-space:nowrap;"><input type="checkbox" id="showAllProjects" style="accent-color:var(--orange);"> Show everyone's projects</label>
     </div>
     <p class="proj-count" id="projectsCount" style="display:none;"></p>
@@ -1333,12 +1340,14 @@
     <div class="proj-more">
       <button type="button" class="link-btn" id="viewAllProjectsBtn" style="display:none;"></button>
     </div>
-    <div class="status" id="projectsStatus"></div>
+    <div class="status" id="projectsPopStatus"></div>
   </div>
+  </dialog>
 
+  <dialog class="pop" id="collectDialog" aria-labelledby="collectH">
   <div class="card" id="collectCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">New project from my mailbox</h2>
-    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. This step only finds the emails: it matches the words and addresses you give, and nothing is read with AI here. The saved project then opens in the response report below, like any other. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <div class="pop-head"><h2 id="collectH">New project from my mailbox</h2><button type="button" class="pop-x" data-close="collectDialog" aria-label="Close">&times;</button></div>
+    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. This step only finds the emails: it matches the words and addresses you give, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="collectTarget">Save to</label>
@@ -1387,14 +1396,27 @@
     </div>
     <div class="status" id="collectSaveStatus"></div>
   </div>
+  </dialog>
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a saved project and check for replies: the replies from that project&rsquo;s contacts are found in your mailbox. Type your notes on each reply &mdash; they save automatically. <b>Read with AI</b> reads a reply and its attached flyers, sorts what it finds by property (size, rate, term, dates, status), and shows it for you to confirm before anything is kept in the project&rsquo;s property data. It also writes short notes on what the fields do not hold, and an attached flyer can be kept with its property at the same time. <b>Read all with AI</b> does this for every reply that is not completed, and <b>Add a property</b> takes a property or a detail by hand. Updating Monday.com is optional. What is kept is under <b>Property data</b>, and <b>Share with Broker</b> sends it to a broker to review.</p>
+    <p class="hint">Pick a project and check for replies. Open a reply from the list, set a status for each property it is about, add what it says to the Property Report, and mark it completed. Nothing leaves this page until you share it.</p>
+    <details class="how" id="respHow">
+      <summary>What each button does</summary>
+      <dl>
+        <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>latest email of each thread</b> is read, and what is quoted under it from earlier emails is not taken as the answer. Nothing is saved yet. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it.</dd>
+        <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
+        <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed.</dd>
+        <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
+        <dt>Your note</dt><dd>Saved with the project as you type.</dd>
+      </dl>
+    </details>
     <div class="fields-grid">
       <div class="field-item">
         <label for="respProject">Project</label>
-        <select id="respProject"><option value="">Load projects first&hellip;</option></select>
+        <select id="respProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
       </div>
       <div class="field-item">
         <label>&nbsp;</label>
@@ -1403,21 +1425,88 @@
     </div>
     <div class="btn-row" style="margin-top:4px;">
       <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin:0;" disabled>Check for replies</button>
-      <button type="button" class="link-btn" id="respPropsBtn" disabled>Property data</button>
-      <button type="button" class="link-btn" id="respShareBtn" disabled>Share with Broker</button>
     </div>
     <div class="status" id="respStatus"></div>
     <div id="respFound" style="display:none; margin-top:12px;">
+      <div class="resp-progress" id="respProgress"></div>
       <div class="review-summary" id="respSummary"></div>
       <div class="resp-toolbar">
-        <button type="button" class="link-btn" id="respAllDoneBtn">Mark all completed</button>
-        <button type="button" class="link-btn" id="respReadAllBtn">Read all with AI</button>
+        <button type="button" class="link-btn" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you add it to the Property Report.">Read all with AI</button>
+        <button type="button" class="link-btn" id="respOpenAllBtn" title="Opens or folds every reply in the list.">Open all</button>
+        <button type="button" class="link-btn" id="respAllDoneBtn" title="Marks every reply as done and folds it away. Saves nothing else and removes nothing.">Mark all completed</button>
         <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
         <span class="note-save" id="respReadStatus"></span>
       </div>
-      <div id="respList"></div>
-      <h3 class="share-h" id="respMondayH">Monday.com (optional)</h3>
-      <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you save with Read with AI, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to add to it or replace it. A reply&rsquo;s attachments are also kept with its property, so they show in Property data and the Broker View.</p>
+      <div class="resp-layout">
+        <nav class="resp-nav" id="respNav" aria-label="Replies, by subject"></nav>
+        <div id="respList"></div>
+      </div>
+      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
+      <div class="next-steps" id="respNext">
+        <span class="next-label">Finished reviewing?</span>
+        <span class="next-text">Send what you kept where it is needed. Both are on the <b>Share</b> page, and neither is required.</span>
+        <button type="button" class="primary" id="respNextMondayBtn" style="width:auto; margin:0;">Update Monday.com</button>
+        <button type="button" class="primary" id="respNextShareBtn" style="width:auto; margin:0;">Share with Broker</button>
+        <button type="button" class="link-btn" id="respNextPropsBtn">Open the Property Report</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="view" id="viewReports">
+
+  <div class="card" id="reportsPickCard">
+    <h2 style="margin-bottom:4px;">Property Reports</h2>
+    <p class="hint">A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Add to Property Report</b> on a reply in Project Follow-Up, or it was added by hand there with <b>Add a property</b>. The reports are shared with the team.</p>
+    <div class="fields-grid">
+      <div class="field-item">
+        <label for="reportsProject">Project</label>
+        <select id="reportsProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="propsCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Property Report <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report and from the replies. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
+    <div class="proj-toolbar">
+      <span class="search-wrap">
+        <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
+      </span>
+      <button type="button" class="link-btn" id="propsShareBtn">Share with Broker</button>
+      <button type="button" class="link-btn" id="propsReloadBtn">Refresh</button>
+      <button type="button" class="link-btn" id="propsCloseBtn">Close</button>
+    </div>
+    <p class="proj-count" id="propsCount" style="display:none;"></p>
+    <div id="propsList"></div>
+    <div class="status" id="propsStatus"></div>
+  </div>
+
+</div>
+
+<div class="view" id="viewSharing">
+
+  <div class="card" id="sharePickCard">
+    <h2 style="margin-bottom:4px;">Share</h2>
+    <p class="hint">Two ways to pass on what was collected for a project. Use either, both or neither: everything you kept is in the Property Report whatever you choose here.</p>
+    <div class="fields-grid">
+      <div class="field-item">
+        <label for="sharingProject">Project</label>
+        <select id="sharingProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
+      </div>
+    </div>
+    <div class="tool-menu" id="shareOptions">
+      <button type="button" class="tool-item wide" id="shareOptMonday" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span class="tool-l">Update Monday.com</span><span class="tool-d">Write the project&rsquo;s replies to a board</span></button>
+      <button type="button" class="tool-item wide" id="shareOptBroker" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Broker</span><span class="tool-d">Email the Property Report for a broker to review</span></button>
+    </div>
+    <div class="status" id="sharingStatus"></div>
+  </div>
+
+  <div class="card" id="mondayCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Update Monday.com <span id="mondayProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you add to the Property Report, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply that is not completed updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to add to it or replace it. A reply&rsquo;s attachments are also kept with its property, so they show in the Property Report and the Broker View.</p>
+    <p class="review-summary" id="mondayPending"></p>
       <div class="monday-choice">
         <label><input type="radio" name="respTarget" value="none"> Do not update Monday.com</label>
         <label><input type="radio" name="respTarget" value="existing" checked> Update an existing board</label>
@@ -1459,30 +1548,6 @@
         </div>
       </div>
       <div class="status" id="respGoStatus"></div>
-      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
-      <div class="next-steps" id="respNext">
-        <span class="next-label">Next</span>
-        <span class="next-text">See what is on file for each property, then send it to a broker to review.</span>
-        <button type="button" class="link-btn" id="respNextPropsBtn">Property data</button>
-        <button type="button" class="link-btn" id="respNextShareBtn">Share with Broker</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="card" id="propsCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">Property data <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
-    <div class="proj-toolbar">
-      <span class="search-wrap">
-        <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
-      </span>
-      <button type="button" class="link-btn" id="propsShareBtn">Share with Broker</button>
-      <button type="button" class="link-btn" id="propsReloadBtn">Refresh</button>
-      <button type="button" class="link-btn" id="propsCloseBtn">Close</button>
-    </div>
-    <p class="proj-count" id="propsCount" style="display:none;"></p>
-    <div id="propsList"></div>
-    <div class="status" id="propsStatus"></div>
   </div>
 
   <div class="card" id="shareCard" style="display:none;">
@@ -1582,7 +1647,9 @@
   <div class="mm-head"><span class="mm-title">Menu</span><button class="mm-close" type="button" id="mmClose" aria-label="Close menu">&times;</button></div>
   <a class="mm-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
   <a class="mm-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Generate Emails</a>
-  <a class="mm-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Project Follow-up</a>
+  <a class="mm-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Project Follow-Up</a>
+  <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
+  <a class="mm-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
   <a class="mm-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>Errors</a>
   <div class="mm-sep"></div>
   <a class="mm-item" href="/tutorial.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
@@ -1610,8 +1677,9 @@ function reportApiFailure(message, detail){
   p.timer = setTimeout(function(){ if (errTrack.pending === p){ errTrack.pending = null; reportError('api', p.message, { detail: p.detail }); } }, 4000);
 }
 function currentPageName(){
-  var key = (location.hash || '').replace(/^#\/?/, '').split('?')[0];
-  return /^(generate|followup|errors|share)$/.test(key) ? key : 'home';
+  var parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
+  if (parts[0] === 'share') return parts.filter(Boolean).length < 2 ? 'sharing' : 'share';   // the Share page, or a broker's link
+  return /^(generate|followup|reports|errors)$/.test(parts[0]) ? parts[0] : 'home';
 }
 function reportError(kind, message, extra){
   try {
@@ -2523,7 +2591,7 @@ function updateReviewSummary(){
   const note = document.getElementById('reviewStored');
   note.textContent = stored
     ? stored + ' other detail' + (stored === 1 ? '' : 's') + ' from the report ' + (stored === 1 ? 'is' : 'are') +
-      ' kept with these properties (size, rate, building facts). They aren\u2019t shown here \u2014 they\u2019re saved with the project when you generate the drafts, and can be viewed under Project Follow-up.'
+      ' kept with these properties (size, rate, building facts). They aren\u2019t shown here \u2014 they\u2019re saved with the project when you generate the drafts, and can be viewed on the Property Reports page.'
     : '';
   note.classList.toggle('visible', !!stored);
 }
@@ -3093,7 +3161,7 @@ function setupDragDrop(boxId, inputId, handler){
 document.getElementById('generateBtn').addEventListener('click', function(){
   setStatus('genStatus','','');
   if (!document.getElementById('projectName').value.trim()){
-    setStatus('genStatus', 'Enter a project name — it saves this send so you can find it later in Project Follow-up.', 'error');
+    setStatus('genStatus', 'Enter a project name — it saves this send so you can find it later in Project Follow-Up.', 'error');
     document.getElementById('projectName').focus();
     return;
   }
@@ -3195,7 +3263,7 @@ async function saveProject(){
   // Saving needs the sign-in; the drafts above are ready either way.
   if (!(await ensureSignedIn())){
     setStatus('genStatus', appConfig
-      ? 'Drafts are ready, but the project isn’t saved yet — sign in (top of the page), then click Generate again to save it for Project Follow-up.'
+      ? 'Drafts are ready, but the project isn’t saved yet — sign in (top of the page), then click Generate again to save it for Project Follow-Up.'
       : 'Drafts are ready, but the project didn’t save — the projects API isn’t reachable yet.', 'warn');
     return;
   }
@@ -3323,6 +3391,11 @@ function renderProjects(){
         (q ? ' matching project' + (matches.length === 1 ? '' : 's') : ' saved project' + (matches.length === 1 ? '' : 's')) +
         (!q && matches.length > shown.length ? ' \u2014 most recent first' : '') + '.';
   }
+  // The card that opens this list says how many there are.
+  document.getElementById('projectsOpenCount').textContent = allProjects.length
+    ? allProjects.length + ' project' + (allProjects.length === 1 ? '' : 's') + '. Open one and check its replies'
+    : 'Open a project and check its replies';
+  setStatus('projectsPopStatus', allProjects.length ? '' : 'No projects to show yet.', '');
   if (matches.length > PROJECT_PREVIEW){
     moreBtn.style.display = '';
     moreBtn.textContent = projectsExpanded ? 'Show only the 5 most recent' : 'View all ' + matches.length;
@@ -3347,10 +3420,10 @@ function renderProjects(){
             : 'Shared with a broker' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')) + '</span>' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
-        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '">Check replies</button>' +
-        '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '">Property data</button>' +
-        (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '">Share with Broker</button>' : '') +
-        '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '">Delete</button></div>';
+        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Project Follow-Up and looks in your mailbox for its replies">Check replies</button>' +
+        '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' +
+        (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with a broker">Share</button>' : '') +
+        '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '" title="Deletes this project with its Property Report and files. Asks once more first.">Delete</button></div>';
     list.appendChild(row);
   });
 
@@ -3369,7 +3442,7 @@ function renderProjects(){
   list.querySelectorAll('.proj-share').forEach(btn => {
     btn.addEventListener('click', function(){
       const pr = allProjects.find(p => p.id === this.dataset.id);
-      if (pr) openShare(pr.id, pr.name);
+      if (pr) openSharing(pr.id);
     });
   });
 
@@ -3402,9 +3475,10 @@ function renderProjects(){
           }
           if (propsProject && propsProject.id === id) closeProps();
           if (shareProject && shareProject.id === id) closeShare();
+          if (respProjectDetail && respProjectDetail.id === id) clearReplies();
           loadProjects();
         } catch (err) {
-          setStatus('projectsStatus', 'Couldn’t delete that project — ' + err.message, 'error');
+          setStatus('projectsPopStatus', 'Couldn’t delete that project — ' + err.message, 'error');
           this.disabled = false;
           this.textContent = 'Delete';
           this.dataset.confirm = '';
@@ -3435,15 +3509,17 @@ async function loadProjects(){
     }
     projectsLoaded = true;
     allProjects = data.projects;
-    // The project picker below always offers every project, search or not.
-    const sel = document.getElementById('respProject');
-    const keep = sel.value;
-    sel.innerHTML = '<option value="">Choose a project\u2026</option>' +
-      allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' threads' : ' drafts') + ')</option>').join('');
-    if (keep && allProjects.some(pr => pr.id === keep)) sel.value = keep;
+    // The project pickers (Project Follow-Up, Property Reports, Share) always offer every project, search or not.
+    const keep = document.getElementById('respProject').value;
+    document.querySelectorAll('select.proj-pick').forEach(sel => {
+      sel.innerHTML = '<option value="">Choose a project\u2026</option>' +
+        allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' thread' : ' draft') + (pr.draftCount === 1 ? '' : 's') + ')</option>').join('');
+      if (keep && allProjects.some(pr => pr.id === keep)) sel.value = keep;
+    });
     fillCollectTargets();
     updateRespReady();
     renderProjects();
+    syncProjectPages();
     if (!allProjects.length){
       setStatus('projectsStatus', (qs ? 'No projects saved under your account yet \u2014 check "Show everyone\u2019s projects" for the full list, or ' : 'No saved projects yet \u2014 ') + 'add a project name in step 5 of Generate Emails before generating.', '');
       return;
@@ -3677,7 +3753,7 @@ function setAccount(account, quiet){
   checkErrorsAccess();
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
-  if (projectsLoaded || document.getElementById('viewFollowup').classList.contains('active')) loadProjects();
+  if (projectsLoaded || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) loadProjects();
   // A share link opened before signing in.
   if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid, brokerAt.sid);
 }
@@ -3796,7 +3872,7 @@ async function checkErrorsAccess(){
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Project Follow-up', errors: 'Errors', share: 'Broker View' };
+const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Project Follow-Up', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Broker View' };
 async function loadErrors(){
   const list = document.getElementById('errorsList');
   const mailNote = document.getElementById('errorsMail');
@@ -3873,43 +3949,107 @@ function currentUser(){
   return msalAccount && msalAccount.username ? msalAccount.username.toLowerCase() : '';
 }
 
-document.getElementById('respProject').addEventListener('change', updateRespReady);
+// ---- the boxes over the page: Saved projects, New project from my mailbox ----
+function openPop(id){
+  const d = document.getElementById(id);
+  if (!d.open) d.showModal();
+}
+function closePops(){
+  document.querySelectorAll('dialog.pop[open]').forEach(d => d.close());
+}
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', function(){ document.getElementById(this.dataset.close).close(); }));
+// A click beside the box (on the dimmed page) closes it, as Esc does.
+document.querySelectorAll('dialog.pop').forEach(d => d.addEventListener('click', function(e){ if (e.target === d) d.close(); }));
+document.getElementById('projectsOpenBtn').addEventListener('click', function(){
+  openPop('projectsDialog');
+  if (!projectsLoaded) loadProjects();
+});
+
+// ---- the project being worked: one choice, followed by Project Follow-Up, Property Reports and Share ----
+function projectName(id){
+  const pr = allProjects.find(p => p.id === id);
+  if (pr) return pr.name;
+  if (respProjectDetail && respProjectDetail.id === id) return respProjectDetail.name;
+  const o = Array.from(document.getElementById('respProject').options).find(x => x.value === id);
+  return o ? o.textContent : '';
+}
+// A project saved a moment ago is offered before the list has been read again.
+function ensureProjectOption(id, name){
+  document.querySelectorAll('select.proj-pick').forEach(sel => {
+    if (Array.from(sel.options).some(o => o.value === id)) return;
+    const o = document.createElement('option');
+    o.value = id;
+    o.textContent = name || 'This project';
+    sel.appendChild(o);
+  });
+}
+function setWorkProject(id){
+  document.querySelectorAll('select.proj-pick').forEach(sel => {
+    if (!id || Array.from(sel.options).some(o => o.value === id)) sel.value = id || '';
+  });
+  // The replies on screen belong to one project: choosing another clears them.
+  if (respProjectDetail && respProjectDetail.id !== id) clearReplies();
+  updateRespReady();
+}
+function clearReplies(){
+  respReplies = [];
+  respProjectDetail = null;
+  respFetched = '';
+  document.getElementById('respFound').style.display = 'none';
+  setStatus('respStatus', '', '');
+}
+// The page is drawn at once, without waiting for the browser to report the new address.
+function goTo(hash){
+  if (location.hash === hash) return;
+  location.hash = hash;
+  showPage();
+}
+document.getElementById('respProject').addEventListener('change', function(){ setWorkProject(this.value); });
+document.getElementById('reportsProject').addEventListener('change', function(){
+  setWorkProject(this.value);
+  if (this.value) openProps(this.value, projectName(this.value)); else closeProps();
+});
+document.getElementById('sharingProject').addEventListener('change', function(){
+  setWorkProject(this.value);
+  showSharing();
+});
 
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;
   document.getElementById('respFetchBtn').disabled = !(msalAccount && picked);
-  // The two steps that follow the replies, for the project chosen here.
-  document.getElementById('respPropsBtn').disabled = !picked;
-  document.getElementById('respShareBtn').disabled = !picked;
 }
 // The project chosen in the response report: { id, name }.
 function respPicked(){
   const sel = document.getElementById('respProject');
   if (!sel.value) return null;
-  const pr = allProjects.find(p => p.id === sel.value);
-  return { id: sel.value, name: pr ? pr.name : (respProjectDetail && respProjectDetail.id === sel.value ? respProjectDetail.name : sel.options[sel.selectedIndex].textContent) };
+  return { id: sel.value, name: projectName(sel.value) };
 }
-['respPropsBtn', 'respNextPropsBtn'].forEach(id => document.getElementById(id).addEventListener('click', function(){
+// "Finished reviewing?": the three places the kept data goes from here.
+document.getElementById('respNextPropsBtn').addEventListener('click', function(){
   const pr = respPicked();
   if (pr) openProps(pr.id, pr.name);
-}));
-['respShareBtn', 'respNextShareBtn'].forEach(id => document.getElementById(id).addEventListener('click', function(){
+});
+document.getElementById('respNextShareBtn').addEventListener('click', function(){
   const pr = respPicked();
   if (pr) openShare(pr.id, pr.name);
-}));
-// "Check replies" on a saved project: the same as choosing it below and pressing Check for replies.
+});
+document.getElementById('respNextMondayBtn').addEventListener('click', function(){
+  const pr = respPicked();
+  if (pr) openMondayStep(pr.id);
+});
+// "Check replies" on a saved project: the same as choosing it in the response report and pressing Check for replies.
 async function checkRepliesFor(id){
   const sel = document.getElementById('respProject');
   if (!Array.from(sel.options).some(o => o.value === id)) return;
-  sel.value = id;
-  updateRespReady();
-  document.getElementById('responseCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  closePops();
+  setWorkProject(id);
+  goTo('#/followup');
   if (!msalAccount && !(await ensureSignedIn())){
     setStatus('respStatus', 'Sign in (top of the page) to search your mailbox.', 'warn');
     return;
   }
   updateRespReady();
-  document.getElementById('respFetchBtn').click();
+  await fetchReplies(id);
 }
 
 async function graphToken(){
@@ -4048,11 +4188,13 @@ function openCollect(){
   if (!to.value) to.value = localDay(new Date());
   fillCollectTargets();
   loadCollectFolders();
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  openPop('collectDialog');
 }
 function closeCollect(){
-  document.getElementById('collectCard').style.display = 'none';
+  const d = document.getElementById('collectDialog');
+  if (d.open) d.close(); else document.getElementById('collectCard').style.display = 'none';
 }
+document.getElementById('collectDialog').addEventListener('close', function(){ document.getElementById('collectCard').style.display = 'none'; });
 document.getElementById('collectOpenBtn').addEventListener('click', openCollect);
 document.getElementById('collectCloseBtn').addEventListener('click', closeCollect);
 
@@ -4232,20 +4374,14 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
     collectState.rows = [];
     document.getElementById('collectFound').style.display = 'none';
     document.getElementById('collectName').value = '';
-    setStatus('collectSaveStatus', said + '. Its emails are listed in the response report below.' + warn, warn ? 'warn' : 'ok');
-    // Straight on to the same report every project uses.
+    setStatus('collectSaveStatus', said + '. Its emails are listed in the response report.' + warn, warn ? 'warn' : 'ok');
+    // Straight on to the same report every project uses. The box closes so the report is in
+    // view; it stays open when something still has to be read here.
     await loadProjects();
-    const sel = document.getElementById('respProject');
-    if (!Array.from(sel.options).some(o => o.value === id)){
-      const o = document.createElement('option');
-      o.value = id;
-      o.textContent = name || 'This project';
-      sel.appendChild(o);
-    }
-    sel.value = id;
-    updateRespReady();
-    document.getElementById('respFetchBtn').click();
-    document.getElementById('responseCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    ensureProjectOption(id, name);
+    setWorkProject(id);
+    if (!warn) closeCollect();
+    fetchReplies(id);
   } catch (err) {
     setStatus('collectSaveStatus', 'Not saved — ' + err.message, 'error');
   } finally {
@@ -4306,10 +4442,12 @@ async function loadRespProps(){
   return respProps.list;
 }
 
-document.getElementById('respFetchBtn').addEventListener('click', async function(){
-  const projectId = document.getElementById('respProject').value;
-  if (!projectId || !msalAccount) return;
-  const btn = this;
+let respFetched = '';         // the project whose replies were looked for in this visit
+document.getElementById('respFetchBtn').addEventListener('click', function(){ fetchReplies(document.getElementById('respProject').value); });
+/** Looks in the signed-in mailbox for a project's replies and lists them. True when the mailbox was read. */
+async function fetchReplies(projectId){
+  if (!projectId || !msalAccount) return false;
+  const btn = document.getElementById('respFetchBtn');
   btn.disabled = true;
   setStatus('respStatus', 'Loading project and searching your mailbox\u2026', '');
   try {
@@ -4393,11 +4531,15 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
 
     // The project's properties on file: what "Add a property" offers, and for a collected
     // project (no subject built from addresses) what each email is matched to.
+    // They also give each reply the status its properties already have.
     respProps = { id: projectId, list: null };
-    if (collect && respReplies.length){
+    if (respReplies.length){
       try {
-        const streets = (await loadRespProps()).map(p => p.row.address).filter(Boolean);
-        respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
+        const onFile = await loadRespProps();
+        if (collect){
+          const streets = onFile.map(p => p.row.address).filter(Boolean);
+          respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
+        }
       } catch (err) { /* the replies still list; Read with AI finds the properties */ }
     }
 
@@ -4448,8 +4590,10 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
         ? 'None of this project\u2019s emails were found in your mailbox since ' + shortDate(since) + '. They are searched for in the mailbox of whoever is signed in.'
         : 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
       document.getElementById('respFound').style.display = 'none';
-      return;
+      respFetched = projectId;
+      return true;
     }
+    respFetched = projectId;
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
     setStatus('respStatus', cutShort
@@ -4463,17 +4607,20 @@ document.getElementById('respFetchBtn').addEventListener('click', async function
     } catch (err) {
       respMondayUnavailable(/not (set up|configured)|MONDAY_API_TOKEN/i.test(err.message) ? 'it is not set up on this site' : 'it could not be reached');
     }
+    return true;
   } catch (err) {
     setStatus('respStatus', err.message, 'error');
+    return false;
   } finally {
     btn.disabled = false;
+    updateRespReady();
   }
-});
+}
 
 // ---- a reply read with AI: one entry per property, confirmed before it is kept ----
 // "Read with AI" sends the reply's text, and the text of its attached flyers, to the reply
 // reader. What comes back is sorted by property, each value with the words it was taken from.
-// Nothing is stored until "Save to property records": ticked values go to the project's
+// Nothing is stored until "Add to Property Report": ticked values go to the project's
 // records (marked as coming from this reply), a property the broker added is created, and the
 // Monday step then writes each address its own Square footage and Flyer Link.
 const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
@@ -4554,7 +4701,9 @@ async function readReply(idx){
       // A property the broker added waits for a tick. Where the project has no list at all
       // (collected from a mailbox), every property found is a candidate and starts ticked.
       e.include = !e.isNew || data.listed === false;
-      e.pick = e.statusProtected ? e.storedStatus : (e.status || e.storedStatus);
+      // The status is the person's own decision: it starts at what is on file (No status when
+      // nothing is), and what the reader suggests is shown beside it, not chosen for them.
+      e.pick = e.storedStatus || '';
       return e;
     });
     // A reply's attachments can be kept with a property. Ticked from the start: a flyer whose
@@ -4594,7 +4743,7 @@ async function readReply(idx){
 // ---- a property or a detail added by hand ----
 // The reader does not find everything, and a reply can be about a property it could not place.
 // "Add a property" puts a card on the reply for a property on file or a new one, and "Add a
-// detail" puts a field on any card. They are saved with the rest, by Save to property records.
+// detail" puts a field on any card. They are saved with the rest, by Add to Property Report.
 function replyPanel(r){
   let ai = respAi[r.key];
   if (!ai) ai = respAi[r.key] = { state: 'done', msg: '', entries: [], unassigned: [], notes: [], listed: true };
@@ -4620,9 +4769,50 @@ async function addHandProperty(idx){
   if (panel.state === 'saved'){ panel.state = 'done'; panel.msg = ''; }
   const e = handEntry(r);
   panel.entries.push(e);
-  renderReplyAi(respReplies.indexOf(r));
-  const first = document.querySelector('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop:last-of-type .rr-hand select, .rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop:last-of-type .rr-hand input');
+  const at = respReplies.indexOf(r);
+  if (!r.open){ r.open = true; syncOpen(); }
+  renderReplyAi(at);
+  // The new card is shown: the page moves to it, it is outlined for a moment, and typing can start.
+  const cards = document.querySelectorAll('.rr-slot[data-idx="' + at + '"] .rr-prop');
+  const card = cards[cards.length - 1];
+  if (!card) return;
+  card.classList.add('fresh');
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const first = card.querySelector('.rr-hand select, .rr-hand input');
   if (first) first.focus({ preventScroll: true });
+  const said = document.querySelector('#respList .result-row[data-idx="' + at + '"] .resp-add');
+  const ind = said && said.parentNode.querySelector('.note-save');
+  if (ind){ ind.textContent = 'A blank property card was added below.'; ind.className = 'note-save ra-ind ok'; }
+}
+// The status of a property that is on file is saved as soon as it is chosen: it is the person's
+// own decision, like a value corrected in the Property Report. A property that is not on file
+// yet takes its status when it is added to the report.
+async function saveStatusNow(e, ind){
+  const say = (text, cls) => { if (ind){ ind.textContent = text; ind.className = 'note-save' + (cls ? ' ' + cls : ''); } };
+  if (!respProjectDetail) return;
+  if (!e.pid){ say(e.pick ? 'Saved when you add this property to the Property Report.' : '', ''); return; }
+  if (e.pick === e.storedStatus) return;
+  const want = e.pick, projectId = respProjectDetail.id;
+  say('Saving…', '');
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(e.pid), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: want })
+    }));
+    if (!data.ok) throw new Error(data.error || 'The status was not saved.');
+    e.storedStatus = data.property.status || '';
+    e.statusProtected = true;
+    if (respProps.list && respProps.id === projectId){
+      const at = respProps.list.findIndex(x => x.pid === e.pid);
+      if (at !== -1) respProps.list[at] = data.property;
+    }
+    if (propsProject && propsProject.id === projectId) loadProps();
+    if (e.pick === want) say('Status saved ✓', 'ok');
+    renderRespMeta();
+  } catch (err) {
+    say('Status not saved — ' + err.message, 'error');
+  }
 }
 // A hand-added card pointed at a property on file: it shows what is on file, like any other card.
 function handEntryOnFile(e, rec){
@@ -4656,6 +4846,10 @@ function renderReplyAi(idx){
   const ai = r && respAi[r.key];
   if (!slot) return;
   slot.innerHTML = '';
+  // "Add to Property Report" has something to save once the reply holds a property card.
+  const saveBtn = document.querySelector('#respList .rr-save[data-idx="' + idx + '"]');
+  if (saveBtn) saveBtn.disabled = !(ai && ai.entries && ai.entries.length) || ai.state === 'reading';
+  if (!respDrawing) renderRespMeta();
   if (!ai || (!ai.msg && !ai.entries)) return;
   const box = document.createElement('div');
   box.className = 'rr';
@@ -4683,15 +4877,32 @@ function renderReplyAi(idx){
     addr.className = 'rr-addr';
     addr.textContent = typing && !e.row.address ? 'Property added by hand' : rowLine(e.row);
     const sel = document.createElement('select');
-    sel.className = 'rr-status';
+    sel.className = 'rr-status' + (e.pick ? ' set' : '');
     sel.setAttribute('aria-label', 'Status of ' + rowLine(e.row));
     sel.innerHTML = '<option value="">No status</option>' + Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '">' + STATUS_LABELS[k] + '</option>').join('');
     sel.value = e.pick || '';
-    sel.addEventListener('change', function(){ e.pick = this.value; e.pickedByHand = true; });
+    const stInd = document.createElement('span');
+    stInd.className = 'note-save';
+    const choose = value => {
+      e.pick = value; e.pickedByHand = true;
+      sel.value = value;
+      sel.classList.toggle('set', !!value);
+      renderRespMeta();
+      saveStatusNow(e, stInd);
+    };
+    sel.addEventListener('change', function(){ choose(this.value); });
     head.appendChild(addr);
     const tools = document.createElement('span');
     tools.className = 'rr-tools';
-    tools.appendChild(sel);
+    const stWrap = document.createElement('label');
+    stWrap.className = 'rr-status-wrap';
+    const stLabel = document.createElement('span');
+    stLabel.className = 'st-l';
+    stLabel.textContent = 'Status';
+    stWrap.appendChild(stLabel);
+    stWrap.appendChild(sel);
+    tools.appendChild(stInd);
+    tools.appendChild(stWrap);
     if (e.manual){
       const rm = document.createElement('button');
       rm.type = 'button';
@@ -4738,7 +4949,25 @@ function renderReplyAi(idx){
       });
       card.appendChild(hand);
     }
-    if (e.status && e.statusQuote) sub('Suggested ' + STATUS_LABELS[e.status] + ': “' + e.statusQuote + '”', 'quote').style.marginLeft = '0';
+    if (e.status){
+      // What the reader suggests is offered, never chosen: one press takes it.
+      const sg = sub('', 'rr-suggest');
+      sg.style.marginLeft = '0';
+      const words = document.createElement('span');
+      words.className = 'rr-sub quote';
+      words.style.margin = '0';
+      words.textContent = 'Suggested ' + STATUS_LABELS[e.status] + (e.statusQuote ? ': “' + e.statusQuote + '”' : '');
+      sg.appendChild(words);
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'link-btn rr-use';
+      use.textContent = 'Use ' + STATUS_LABELS[e.status];
+      use.title = 'Sets the status of this property to what the reader suggests';
+      use.style.display = e.pick === e.status ? 'none' : '';
+      use.addEventListener('click', function(){ choose(e.status); use.style.display = 'none'; });
+      sel.addEventListener('change', function(){ use.style.display = e.pick === e.status ? 'none' : ''; });
+      sg.appendChild(use);
+    }
     if (e.storedStatus && e.status && e.status !== e.storedStatus){
       sub('On file: ' + STATUS_LABELS[e.storedStatus] + (e.statusProtected ? ' (set by hand — kept unless you change it here)' : ''), '').style.marginLeft = '0';
     }
@@ -4793,6 +5022,8 @@ function renderReplyAi(idx){
       // One sentence often gives several values: it is quoted once, under the first.
       if (v.quote && v.quote !== lastQuote) sub('“' + v.quote + '”', 'quote');
       lastQuote = v.quote;
+      // A monthly figure turned into dollars per square foot per year: the sum is shown.
+      if (v.calc && v.calc.text) sub((v.calc.done ? 'Worked out from a monthly figure: ' : '') + v.calc.text + (v.calc.done ? '. Check it before you add it.' : ''), v.calc.done ? 'calc' : 'check');
       if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
     });
     if (e.notesLeftOut) sub(e.notesLeftOut + ' note' + (e.notesLeftOut === 1 ? ' was' : 's were') + ' left out: the wording ' + (e.notesLeftOut === 1 ? 'it rests' : 'they rest') + ' on was not found in the email.').style.marginLeft = '0';
@@ -4863,26 +5094,6 @@ function renderReplyAi(idx){
   }
   (ai.notes || []).forEach(n => msg(n));
 
-  const foot = document.createElement('div');
-  foot.className = 'rr-foot';
-  const ind = document.createElement('span');
-  ind.className = 'note-save';
-  if (entries.length){
-    const save = document.createElement('button');
-    save.type = 'button';
-    save.className = 'copy-btn rr-save';
-    save.textContent = 'Save to property records';
-    save.addEventListener('click', function(){ saveReplyAi(respReplies.indexOf(r), save, ind); });
-    foot.appendChild(save);
-  }
-  const addProp = document.createElement('button');
-  addProp.type = 'button';
-  addProp.className = 'link-btn rr-add-prop';
-  addProp.textContent = '+ Add a property';
-  addProp.addEventListener('click', function(){ addHandProperty(respReplies.indexOf(r)); });
-  foot.appendChild(addProp);
-  foot.appendChild(ind);
-  box.appendChild(foot);
   slot.appendChild(box);
 }
 
@@ -4921,7 +5132,7 @@ async function saveReplyAi(idx, btn, ind){
   // Attachments ticked to be kept: on a property already on file, or on one being added now.
   const withFiles = ai.entries.filter(e => !(e.isNew && !e.include) && (e.keep || []).some(k => k.tick && !k.saved));
   if (!items.length && !withFiles.length){
-    ind.textContent = 'Nothing is ticked to save.';
+    ind.textContent = 'Nothing is ticked to add.';
     ind.className = 'note-save';
     return;
   }
@@ -5005,14 +5216,14 @@ async function saveReplyAi(idx, btn, ind){
     mergeAddresses(r, addAddresses);
     ai.state = 'saved';
     const what = [];
-    if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the property records');
+    if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the Property Report');
     if (added) what.push(added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added');
     if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' kept');
-    ai.msg = 'Saved ✓ ' + what.join(', ') +
+    ai.msg = 'Added ✓ ' + what.join(', ') +
       (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
       (noteFilled ? ' The notes were copied to your note below.' : '') +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
-    // An added property shows in the saved-projects count and the Property data card.
+    // An added property shows in the saved-projects count and the Property Report.
     if (data.propertyCount !== undefined){
       const pr = allProjects.find(p => p.id === respProjectDetail.id);
       if (pr){ pr.propertyCount = data.propertyCount; renderProjects(); }
@@ -5053,7 +5264,7 @@ document.getElementById('respReadAllBtn').addEventListener('click', async functi
     tell();
     await Promise.all([worker(), worker()]);
     const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
-    ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Review each one and save what is right.';
+    ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Open each one, set its status and add what is right to the Property Report.';
   } finally {
     this.disabled = false;
   }
@@ -5103,48 +5314,161 @@ function completedBody(replies){
   return { addCompleted: replies.map(r => r.key), completedAt };
 }
 
+// ---- where each reply stands ----
+// A reply's statuses, one per property it is about: from its cards when it was read or a property
+// was added in this visit, otherwise from what is on file for the addresses it matched.
+function replyStatuses(r){
+  const ai = respAi[r.key];
+  const cards = ai && ai.entries ? ai.entries.filter(e => !e.isNew || e.include) : [];
+  if (cards.length) return cards.map(e => e.pick || '');
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  const recs = r.addresses.map(a => list.find(p => looseAddr(p.row.address) === looseAddr(a))).filter(Boolean);
+  return recs.length ? recs.map(p => p.status || '') : [''];
+}
+// A reply has its status once every property on it has one.
+function statusSet(r){ return replyStatuses(r).every(Boolean); }
+function statusChips(list){
+  const n = {};
+  list.forEach(st => { n[st] = (n[st] || 0) + 1; });
+  return ['affirmative', 'possible', 'non-affirmative', ''].filter(k => n[k]).map(k =>
+    '<span class="st-chip ' + (k || 'none') + '">' + (k ? STATUS_LABELS[k] : 'No status') + (n[k] > 1 || list.length > 1 ? ' ' + n[k] : '') + '</span>').join('');
+}
+let respDrawing = false;      // the whole list is being drawn: the summary is drawn once, at the end
+
+// The completion bar, the list of subjects and the chips on each reply. Drawn on their own when
+// a status changes, so a reply that is open keeps its place and what is typed in it.
+function renderRespMeta(){
+  const total = respReplies.length;
+  if (!total) return;
+  const withStatus = respReplies.filter(statusSet).length;
+  const done = respReplies.filter(r => r.completed).length;
+  const pct = Math.round(withStatus / total * 100);
+  const all = [];
+  respReplies.forEach(r => replyStatuses(r).forEach(st => all.push(st)));
+  document.getElementById('respProgress').innerHTML =
+    '<div class="rp-top"><span class="rp-title">Completion</span><span class="rp-pct">' + pct + '%</span></div>' +
+    '<div class="rp-bar" role="progressbar" aria-label="Replies with a status" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + withStatus + '"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="rp-text"><b>' + withStatus + '</b> of <b>' + total + '</b> repl' + (total === 1 ? 'y has' : 'ies have') + ' a status — <b>' + done + '</b> marked completed. ' +
+      'A reply counts once every property on it has a status.</div>' +
+    '<div class="rp-chips">' + statusChips(all) + '</div>';
+
+  const nav = document.getElementById('respNav');
+  nav.innerHTML = '<div class="rn-h">Replies</div>';
+  respReplies.forEach((r, idx) => {
+    if (respHideDone && r.completed) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rn-item' + (r.completed ? ' done' : '');
+    b.dataset.idx = idx;
+    if (r.open) b.setAttribute('aria-current', 'true');
+    const set = statusSet(r);
+    b.innerHTML = (r.completed ? '<span class="rn-mark" title="Completed">✓</span>' : !set ? '<span class="rn-mark none" title="No status yet">●</span>' : '') +
+      '<span class="rn-subj">' + escapeHtml(stripReplyPrefix(r.subject) || '(no subject)') + '</span>' +
+      '<span class="rn-from">' + escapeHtml(r.fromName || r.fromEmail) + '</span>';
+    b.title = (r.completed ? 'Completed. ' : '') + (set ? 'Status set.' : 'No status yet.');
+    b.addEventListener('click', function(){ openReply(idx, true); });
+    nav.appendChild(b);
+  });
+  document.querySelectorAll('#respList .result-row').forEach(row => {
+    const r = respReplies[Number(row.dataset.idx)];
+    const chips = row.querySelector('.rh-chips');
+    if (r && chips) chips.innerHTML = statusChips(replyStatuses(r));
+  });
+  if (document.getElementById('mondayCard').style.display !== 'none') renderMondayPanel();
+}
+// Which replies are open: the classes follow the list, without drawing it again.
+function syncOpen(){
+  document.querySelectorAll('#respList .result-row').forEach(row => {
+    const r = respReplies[Number(row.dataset.idx)];
+    row.classList.toggle('open', !!(r && r.open));
+    const head = row.querySelector('.reply-head');
+    if (head) head.setAttribute('aria-expanded', r && r.open ? 'true' : 'false');
+  });
+  document.querySelectorAll('#respNav .rn-item').forEach(b => {
+    const r = respReplies[Number(b.dataset.idx)];
+    if (r && r.open) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  const shown = respReplies.filter(r => !(respHideDone && r.completed));
+  document.getElementById('respOpenAllBtn').textContent = shown.length && shown.every(r => r.open) ? 'Fold all' : 'Open all';
+}
+// From the list of subjects: that reply opens, the others fold, and the page moves to it.
+function openReply(idx, only){
+  respReplies.forEach((r, i) => { if (i === idx) r.open = true; else if (only) r.open = false; });
+  syncOpen();
+  const row = document.querySelector('#respList .result-row[data-idx="' + idx + '"]');
+  if (row && only) row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function renderRespList(){
   const pending = respReplies.filter(r => !r.completed).length;
   const matched = respReplies.filter(r => r.addresses.length).length;
   const done = respReplies.length - pending;
   document.getElementById('respSummary').innerHTML =
-    '<b>' + respReplies.length + '</b> repl' + (respReplies.length === 1 ? 'y' : 'ies') + ' found \u2014 <b>' +
+    '<b>' + respReplies.length + '</b> repl' + (respReplies.length === 1 ? 'y' : 'ies') + ' found — <b>' +
     matched + '</b> matched to properties, <b>' + pending + '</b> pending' +
     (done ? ', ' + done + ' completed (excluded' + (respHideDone ? ', hidden' : '') + ')' : '') + '.';
   const list = document.getElementById('respList');
   list.innerHTML = '';
+  respDrawing = true;
   respReplies.forEach((r, idx) => {
     if (respHideDone && r.completed) return;
     const row = document.createElement('div');
-    row.className = 'result-row' + (r.completed ? ' sent' : '');
-    row.innerHTML = '<div class="result-meta">' +
-      '<div class="name">' + escapeHtml(r.fromName || r.fromEmail) + (r.completed ? '<span class="sent-badge">&#10003; Completed</span>' : '') +
-        (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>' : '') + '</div>' +
-      '<div class="email">' + escapeHtml(r.fromEmail) + ' \u2014 ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
+    row.className = 'result-row' + (r.completed ? ' sent' : '') + (r.open ? ' open' : '');
+    row.dataset.idx = idx;
+    const ra = (btn, text) => '<div class="ra">' + btn + '<small>' + text + '</small><span class="note-save ra-ind"></span></div>';
+    row.innerHTML =
+      // The line that is always shown: who, about what, and where the reply stands.
+      '<button type="button" class="reply-head" aria-expanded="' + (r.open ? 'true' : 'false') + '">' +
+        '<span class="tw" aria-hidden="true">&#9656;</span>' +
+        '<span class="rh-main"><span class="name">' + escapeHtml(r.fromName || r.fromEmail) + (r.completed ? '<span class="sent-badge">&#10003; Completed</span>' : '') +
+          (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>' : '') + '</span>' +
+        '<span class="rh-subj">' + escapeHtml(stripReplyPrefix(r.subject) || '(no subject)') + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</span></span>' +
+        '<span class="rh-chips"></span></button>' +
+      '<div class="reply-body">' +
+      // What can be done with the reply, each with what it does.
+      '<div class="reply-actions">' +
+        (replyReaderReady() ? ra('<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>',
+          'Reads this email and its flyers and fills in a card per property below. Saves nothing.') : '') +
+        ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '">Add a property</button>', 'Adds a blank property card to this reply, to fill in by hand.') +
+        ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Add to Property Report</button>', 'Saves the ticked values, the status and the ticked files to this project’s Property Report.') +
+        ra('<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button>',
+          r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing.') +
+      '</div>' +
+      '<div class="result-meta">' +
+      '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
       (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Too large to upload (kept in Outlook): ' + escapeHtml(r.skippedAttachments.join(', ')) + '</div>' : '') +
-      '<details><summary>Preview reply</summary><pre>' + escapeHtml(r.bodyText.slice(0, 1200)) + '</pre></details>' +
+      // The whole email, as it was received: what the cards below were read from.
+      '<details class="reply-mail" open><summary>Email message</summary><pre>' + escapeHtml(r.bodyText) + '</pre></details>' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
-        '<div class="note-head"><span class="note-label">Your note \u2014 saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker\u2019s message goes there)</span>' +
+        '<div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span>' +
         '<span class="note-save" data-idx="' + idx + '"></span></div>' +
-        '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms\u2026 saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
+        '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
       '</div>' +
-      '<div class="result-actions">' +
-        (replyReaderReady() ? '<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>' : '') +
-        '<button type="button" class="copy-btn resp-add" data-idx="' + idx + '">Add a property</button>' +
-        '<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button></div>';
+      '</div>';
     list.appendChild(row);
     renderReplyAi(idx);
   });
+  respDrawing = false;
   document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
+  list.querySelectorAll('.reply-head').forEach(head => {
+    head.addEventListener('click', function(){
+      const r = respReplies[Number(this.parentNode.dataset.idx)];
+      r.open = !r.open;
+      syncOpen();
+    });
+  });
   list.querySelectorAll('.resp-read').forEach(btn => {
     btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx)); });
   });
   list.querySelectorAll('.resp-add').forEach(btn => {
     btn.addEventListener('click', function(){ addHandProperty(Number(this.dataset.idx)); });
+  });
+  list.querySelectorAll('.rr-save').forEach(btn => {
+    btn.addEventListener('click', function(){ saveReplyAi(Number(this.dataset.idx), this, this.parentNode.querySelector('.note-save')); });
   });
   list.querySelectorAll('.resp-done').forEach(btn => {
     btn.addEventListener('click', async function(){
@@ -5152,6 +5476,7 @@ function renderRespList(){
       const marking = !r.completed;
       r.completed = marking;
       r.newSince = false;
+      if (marking) r.open = false;          // a completed reply folds away
       renderRespList();
       try {
         await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
@@ -5172,12 +5497,14 @@ function renderRespList(){
       if (noteSaveTimers[idx] !== undefined) flushNoteSave(idx);
     });
   });
+  renderRespMeta();
+  syncOpen();
 }
 
 document.getElementById('respAllDoneBtn').addEventListener('click', async function(){
   const marked = respReplies.filter(r => !r.completed);
   if (!marked.length || !respProjectDetail) return;
-  respReplies.forEach(r => { r.completed = true; r.newSince = false; });
+  respReplies.forEach(r => { r.completed = true; r.newSince = false; r.open = false; });
   renderRespList();
   try {
     await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
@@ -5186,6 +5513,13 @@ document.getElementById('respAllDoneBtn').addEventListener('click', async functi
       body: JSON.stringify(completedBody(marked))
     });
   } catch (err) { /* reflected locally; saved next time */ }
+});
+
+document.getElementById('respOpenAllBtn').addEventListener('click', function(){
+  const shown = respReplies.filter(r => !(respHideDone && r.completed));
+  const open = !(shown.length && shown.every(r => r.open));
+  shown.forEach(r => { r.open = open; });
+  syncOpen();
 });
 
 document.getElementById('respHideDone').addEventListener('change', function(){
@@ -5225,7 +5559,7 @@ document.querySelectorAll('input[name="respTarget"]').forEach(r => {
 function respMondayUnavailable(why){
   setRespTarget('none', false);
   document.querySelectorAll('input[name="respTarget"]').forEach(r => { if (r.value !== 'none') r.disabled = true; });
-  document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you save with Read with AI, are kept with the project.';
+  document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you add to the Property Report, are kept with the project.';
 }
 
 // The rows of the Excel report when no board is updated: what the page holds for each reply.
@@ -5279,7 +5613,7 @@ async function keepReplyFiles(replies){
       const named = recs.filter(rec => fileNames(a.name, rec.row.address));
       const where = named.length ? named : recs;
       if (where.length > KEEP_SPREAD){
-        out.problems.push(a.name + ' was not kept: the reply is about ' + where.length + ' properties. Keep it from Read with AI or Property data.');
+        out.problems.push(a.name + ' was not kept: the reply is about ' + where.length + ' properties. Keep it from Read with AI or the Property Report.');
         continue;
       }
       let label = guessFileLabel(a.name);
@@ -5333,7 +5667,39 @@ document.getElementById('respReplaceCancel').addEventListener('click', function(
 ['respBoard', 'respBoardFilter'].forEach(id => document.getElementById(id).addEventListener('change', hideReplace));
 document.querySelectorAll('input[name="respTarget"]').forEach(r => r.addEventListener('change', hideReplace));
 
-document.getElementById('respGoBtn').addEventListener('click', function(){ hideReplace(); runRespond(''); });
+document.getElementById('respGoBtn').addEventListener('click', async function(){
+  hideReplace();
+  if (await repliesForSharing()) runRespond('');
+});
+// The Monday step works on the replies of the project chosen on the Share page. When they have
+// not been looked for in this visit, the first press finds them and says how many there are;
+// nothing is written anywhere until the button is pressed again.
+async function repliesForSharing(){
+  const id = document.getElementById('sharingProject').value || document.getElementById('respProject').value;
+  if (!id){ setStatus('respGoStatus', 'Choose a project first.', 'warn'); return false; }
+  if (respProjectDetail && respProjectDetail.id === id && respFetched === id) return true;
+  if (!msalAccount && !(await ensureSignedIn())){ setStatus('respGoStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return false; }
+  setStatus('respGoStatus', 'Looking in your mailbox for this project\u2019s replies\u2026', '');
+  setWorkProject(id);
+  const read = await fetchReplies(id);
+  renderMondayPanel();
+  if (!read){ setStatus('respGoStatus', document.getElementById('respStatus').textContent || 'The replies could not be looked for.', 'error'); return false; }
+  const pending = respReplies.filter(r => !r.completed).length;
+  setStatus('respGoStatus', !respReplies.length ? (document.getElementById('respStatus').textContent || 'No replies were found for this project.')
+    : pending ? pending + ' repl' + (pending === 1 ? 'y is' : 'ies are') + ' not completed. Review them on Project Follow-Up, or press the button again to process them as they are.'
+    : 'Every reply of this project is already completed.', 'warn');
+  return false;
+}
+function renderMondayPanel(){
+  const id = document.getElementById('sharingProject').value;
+  document.getElementById('mondayProjectName').textContent = id ? '\u2014 ' + projectName(id) : '';
+  const loaded = !!(id && respProjectDetail && respProjectDetail.id === id && respFetched === id);
+  const pending = respReplies.filter(r => !r.completed).length;
+  document.getElementById('mondayPending').innerHTML = !loaded
+    ? 'This project\u2019s replies have not been looked for in this visit. The button looks in your mailbox first and tells you what it found.'
+    : !respReplies.length ? 'No replies were found for this project.'
+    : '<b>' + pending + '</b> of <b>' + respReplies.length + '</b> repl' + (respReplies.length === 1 ? 'y' : 'ies') + (pending === 1 ? ' is' : ' are') + ' not completed and will be processed.';
+}
 
 // `existing`: '' asks first when the board already holds something; 'add', 'replace' and 'keep' are the answers.
 async function runRespond(existing){
@@ -5988,7 +6354,7 @@ async function loadProps(){
     propsRecords = data.properties || [];
     renderProps();
     setStatus('propsStatus', propsRecords.length ? '' :
-      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again.', '');
+      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Add to Property Report on Project Follow-Up.', '');
   } catch (err) {
     propsRecords = [];
     setStatus('propsStatus', err.message, 'error');
@@ -5996,12 +6362,13 @@ async function loadProps(){
 }
 
 function openProps(id, name){
-  propsProject = { id, name };
-  document.getElementById('propsProjectName').textContent = '— ' + name;
+  propsProject = { id, name: name || projectName(id) };
+  setWorkProject(id);
+  document.getElementById('propsProjectName').textContent = '— ' + propsProject.name;
   document.getElementById('propsSearch').value = '';
-  const card = document.getElementById('propsCard');
-  card.style.display = 'block';
-  card.scrollIntoView({behavior:'smooth'});
+  document.getElementById('propsCard').style.display = 'block';
+  closePops();
+  goTo('#/reports');
   loadProps();
 }
 function closeProps(){
@@ -6013,7 +6380,10 @@ function closeProps(){
 document.getElementById('propsSearch').addEventListener('input', renderProps);
 document.getElementById('propsReloadBtn').addEventListener('click', loadProps);
 document.getElementById('propsShareBtn').addEventListener('click', function(){ if (propsProject) openShare(propsProject.id, propsProject.name); });
-document.getElementById('propsCloseBtn').addEventListener('click', closeProps);
+document.getElementById('propsCloseBtn').addEventListener('click', function(){
+  document.getElementById('reportsProject').value = '';
+  closeProps();
+});
 
 // ================= Restore a previously finalized list =================
 // The session blob must be read BEFORE the list restore: the silent
@@ -6310,7 +6680,9 @@ async function loadShareForm(){
     setStatus('shareStatus', err.message, 'error');
   }
 }
-function openShare(id, name){
+// The Share page: a project, and two things to do with what was collected for it.
+let sharingOpt = '';          // 'monday' | 'broker' | ''
+function startShare(id, name){
   shareProject = { id, name };
   shareData = null;
   document.getElementById('shareProjectName').textContent = '— ' + name;
@@ -6321,15 +6693,78 @@ function openShare(id, name){
   document.getElementById('shareResult').className = 'share-result';
   document.getElementById('shareList').innerHTML = '';
   document.getElementById('shareListH').style.display = 'none';
-  const card = document.getElementById('shareCard');
-  card.style.display = 'block';
-  card.scrollIntoView({behavior:'smooth'});
+  document.getElementById('shareCard').style.display = 'block';
   loadShareForm();
+}
+// Draws the Share page for the project chosen on it.
+function showSharing(){
+  const id = document.getElementById('sharingProject').value;
+  const monday = document.getElementById('shareOptMonday'), broker = document.getElementById('shareOptBroker');
+  monday.disabled = broker.disabled = !id;
+  if (!id) sharingOpt = '';
+  monday.setAttribute('aria-pressed', sharingOpt === 'monday' ? 'true' : 'false');
+  broker.setAttribute('aria-pressed', sharingOpt === 'broker' ? 'true' : 'false');
+  setStatus('sharingStatus', id ? (sharingOpt ? '' : 'Choose what to do with this project.') : 'Choose a project first.', '');
+  document.getElementById('mondayCard').style.display = sharingOpt === 'monday' ? 'block' : 'none';
+  if (sharingOpt === 'monday'){
+    renderMondayPanel();
+    // The board lists, the first time they are needed here.
+    if (!document.getElementById('respBoard').options.length && !document.querySelector('input[name="respTarget"][value="existing"]').disabled){
+      (mondayLoaded ? Promise.resolve() : loadMondayLists()).then(syncRespBoardLists).catch(function(err){
+        respMondayUnavailable(/not (set up|configured)|MONDAY_API_TOKEN/i.test(err.message) ? 'it is not set up on this site' : 'it could not be reached');
+      });
+    }
+  }
+  if (sharingOpt === 'broker'){
+    if (!shareProject || shareProject.id !== id) startShare(id, projectName(id));
+    else document.getElementById('shareCard').style.display = 'block';
+  } else {
+    document.getElementById('shareCard').style.display = 'none';
+  }
+}
+document.getElementById('shareOptMonday').addEventListener('click', function(){ sharingOpt = 'monday'; showSharing(); });
+document.getElementById('shareOptBroker').addEventListener('click', function(){ sharingOpt = 'broker'; showSharing(); });
+function openShare(id, name){
+  setWorkProject(id);
+  sharingOpt = 'broker';
+  startShare(id, name || projectName(id));
+  closePops();
+  goTo('#/share');
+  showSharing();
+}
+// "Share" on a saved project: the Share page on that project, with both ways offered and neither chosen.
+function openSharing(id){
+  setWorkProject(id);
+  sharingOpt = '';
+  closePops();
+  goTo('#/share');
+  showSharing();
+}
+function openMondayStep(id){
+  setWorkProject(id);
+  sharingOpt = 'monday';
+  closePops();
+  goTo('#/share');
+  showSharing();
 }
 function closeShare(){
   shareProject = null;
   shareData = null;
   document.getElementById('shareCard').style.display = 'none';
+  if (sharingOpt === 'broker'){
+    sharingOpt = '';
+    document.getElementById('shareOptBroker').setAttribute('aria-pressed', 'false');
+  }
+}
+// The pages that work a project show the one that is chosen, once the list of projects is read.
+function syncProjectPages(){
+  const active = id => document.getElementById(id).classList.contains('active');
+  if (active('viewReports')){
+    const id = document.getElementById('reportsProject').value;
+    if (id && (!propsProject || propsProject.id !== id)) openProps(id, projectName(id));
+    else if (!id && propsProject) closeProps();
+  }
+  if (active('viewSharing')) showSharing();
 }
 document.getElementById('shareCloseBtn').addEventListener('click', closeShare);
 document.getElementById('shareAll').addEventListener('change', updateShareColsNote);
@@ -6859,7 +7294,7 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
       }), mail);
       setStatus('bvSaveStatus', 'Marked finished. ' + toName + ' has been emailed from your mailbox.', 'ok');
     } catch (err) {
-      setStatus('bvSaveStatus', 'Marked finished. The email to ' + toName + ' could not be sent from your mailbox (' + err.message + '); they will see it under Project Follow-up.', 'warn');
+      setStatus('bvSaveStatus', 'Marked finished. The email to ' + toName + ' could not be sent from your mailbox (' + err.message + '); they will see it under Project Follow-Up.', 'warn');
     }
   } catch (err) {
     setStatus('bvSaveStatus', err.message, 'error');
@@ -6882,13 +7317,14 @@ document.getElementById('bvReopenBtn').addEventListener('click', async function(
 });
 
 // ================= Pages (home / generate / follow-up / broker view) =================
-// Everything lives in this one file, so the two tools are separate hash routes
-// over the same document: #/generate and #/followup, with the card menu at #/.
+// Everything lives in this one file, so the pages are separate hash routes over the same
+// document: #/generate, #/followup, #/reports and #/share, with the card menu at #/ and at the
+// top of each of the four. A broker's link is #/share/<project>/<share>.
 const PAGES = {
   home: {
     view: 'viewHome',
     title: 'Outreach',
-    sub: 'Two tools: build and send the outreach, then follow up on the replies.',
+    sub: 'Build and send the outreach, work the replies, keep what they say in a Property Report, and share it.',
     doc: 'TSG Outreach'
   },
   generate: {
@@ -6899,9 +7335,21 @@ const PAGES = {
   },
   followup: {
     view: 'viewFollowup',
-    title: 'Project Follow-up',
-    sub: 'Open a saved project, pull the replies from your mailbox, keep what they say with each property, and share it with a broker.',
-    doc: 'Project Follow-up — TSG Outreach'
+    title: 'Project Follow-Up',
+    sub: 'Open a saved project, pull the replies from your mailbox, and keep what they say with each property.',
+    doc: 'Project Follow-Up — TSG Outreach'
+  },
+  reports: {
+    view: 'viewReports',
+    title: 'Property Reports',
+    sub: 'What is on file for each property of a project: the outreach list, what the replies said, the status and the files.',
+    doc: 'Property Reports — TSG Outreach'
+  },
+  sharing: {
+    view: 'viewSharing',
+    title: 'Share',
+    sub: 'Update a Monday.com board with a project’s replies, or send its Property Report to a broker to review.',
+    doc: 'Share — TSG Outreach'
   },
   errors: {
     view: 'viewErrors',
@@ -6920,7 +7368,10 @@ const PAGES = {
 // How the person last left the side menu ("mini" or "full"); read here because the page is shown before the shell below is set up.
 function railKept(){ try { return localStorage.getItem('rail'); } catch (e) { return null; } }
 function showPage(){
-  const key = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/')[0];
+  const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
+  // #/share is the Share page; #/share/<project>/<share> is the Broker View a share email links to
+  // (a link cut short still opens the Broker View, which says it is incomplete).
+  const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0];
   const name = PAGES[key] ? key : 'home';
   const page = PAGES[name];
   Object.keys(PAGES).forEach(k => {
@@ -6937,12 +7388,17 @@ function showPage(){
   document.getElementById('signInBtn').style.display = name === 'home' ? 'none' : '';
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
+  document.body.classList.toggle('with-menu', ['home', 'generate', 'followup', 'reports', 'sharing'].indexOf(name) !== -1);
+  document.body.classList.toggle('roomy', name === 'followup');   // the list of subjects sits beside the replies
+  if (name !== 'followup') closePops();
   document.body.classList.toggle('wide', name === 'share');      // the Broker View is a wide table
   // …so the side menu folds to its icons there, and returns to how the person left it elsewhere.
   document.body.classList.toggle('rail-mini', name === 'share' || railKept() === 'mini');
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
-  // Saved projects load themselves the first time the follow-up page is opened.
-  if (name === 'followup' && !projectsLoaded) loadProjects();
+  // Saved projects load themselves the first time a page that works a project is opened.
+  if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
+    if (!projectsLoaded) loadProjects(); else syncProjectPages();
+  }
   if (name === 'errors') loadErrors();
   window.scrollTo(0, 0);
 }

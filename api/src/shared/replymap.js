@@ -15,6 +15,8 @@
  *
  * A rate is written as its dollar amount and lease type ("$32.00 + NNN"), and a dollar field such
  * as the NNN estimate as the amount alone ("$7.55"): see normalizeRate and normalizeAmount.
+ * A figure quoted per month is turned into the yearly figure per square foot those fields hold,
+ * from the size of the space, and the sum is shown with the value: see perSfYear.
  *
  * Nothing here writes to a record. The entries go back to the page, the person confirms them,
  * and records.applyReply() stores what was confirmed.
@@ -163,7 +165,11 @@ function replyPrompt({ reply, known, text }) {
     '- "sf" is the size of the space on offer, and it is wanted whenever the reply OR an attached flyer gives one, however it is worded: "Available: 4,200 SF", "±5,200 RSF", "2,500 - 10,000 SF", "up to 12,000 square feet", "divisible to 3,000 SF", a line of a suite or availability table, or the whole building when the whole building is offered. A flyer is the usual place for it: read its headline, its availability table and its floor plan labels. A range stays a range ("2,500-10,000 SF"). The narrower size keys (maxcontig, smallest, directavail, subletavail, bldgsf, typfloor) are given IN ADDITION when the text states them as such, never instead of "sf".',
     '- A web link to a flyer, brochure or listing for the property goes in "flyer".',
     '- "rate" is the dollar amount followed by the lease type when the reply gives one: "$32.00 NNN", "$28.50 FS", "$24.00 MG". A rate quoted with NNN, CAM or operating expenses on top of it is an NNN rate. Leave the unit out ("PSF", "/SF/yr"): the label carries it.',
+    '  In "$29.50 NNN" and "$29.50 + NNN" the letters after the amount are the lease type of that base rate. They belong in "rate" and are NOT an "expenses" figure.',
     '- "expenses" (the NNN estimate) and the other dollar keys are the dollar amount alone: "$7.55", not "$7.55/SF in OPEX"; a range is written "$60.00-$70.00". Give "ltype" as well when the lease type is stated.',
+    '  "expenses" is what the tenant pays on top of the base rate, when the reply puts a figure on it: "NNN is about $1,700 per month", "NNNs run $8.50", "OPEX $7.55", "CAM, taxes and insurance are $6.10".',
+    '- A figure quoted PER MONTH keeps its period in the value, and "per SF" when it is quoted per square foot: "$1,700.00 per month", "$4,500.00 per month NNN", "$2.50 per SF per month". Do not turn it into a yearly figure yourself; the tool works that out from the size.',
+    '  Example: "Asking $29.50 NNN is about $1,700.00 per month" on a 2,366 SF space gives rate "$29.50 NNN" and expenses "$1,700.00 per month". A total rent per month with no rate per square foot ("rent is $4,500 a month") goes in "rate" as "$4,500.00 per month".',
     '- "notes" are the details of that property that none of the keys can hold, taken from the reply AND from its attachments (the flyer included): the condition the space is delivered in, build-out, what the landlord will or will not do, a restriction, an approval that is needed, timing that no date key holds, who decides, what happens next. Each note is ONE short factual statement in the third person, at most 25 words. A figure stays in a note only when no key can hold it ("Shell is delivered about 12 months after lease execution").',
     '  Before writing a note, look at the keys: a fact a key can hold goes in "data" and NOT in a note. A note never repeats, rewords or sums up what is in "data" or "status": not a size, suite, rate, expense, allowance, term, date, link, name or phone number. "The landlord is asking $32 plus $7.55 NNN" is not a note when the rate and the NNN estimate are in "data".',
     '  Also leave out: greetings, thanks, opinions, sales language, anything not stated, and any mention that a flyer, brochure, file or link is attached, enclosed or included.',
@@ -267,6 +273,85 @@ function withLeaseType(found) {
   rate.value = lines.map(l => (bare(l) ? mapping.normalizeValue(BY_KEY.get('rate'), `${l} ${code}`) : l)).join('\n');
 }
 
+/* ── a monthly figure in a field that holds dollars per square foot per year ─── */
+const PER_SF_YEAR = new Set(FIELDS.filter(f => /\(\$\/SF\/Yr\)/i.test(f.label)).map(f => f.key));      // rate, expenses, eest, utilcost
+const MONTH = /\b(?:mos?|months?|monthly|mth)(?![\w])/i;
+const PER_SF = /\b(?:p\.?s\.?f|r\.?s\.?f|sf|sq\.?\s*ft|square\s+(?:foot|feet))(?![\w])/i;
+// Below this, a figure "per month" may be a rate per square foot per month and is not treated as a total.
+const MONTHLY_TOTAL_MIN = 200;
+const dollars = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const AMOUNT = /\$?\s*(\d[\d,]*(?:\.\d+)?)/g;
+const amountsIn = s => Array.from(String(s || '').matchAll(AMOUNT)).map(m => ({ n: parseFloat(m[1].replace(/,/g, '')), end: m.index + m[0].length }));
+/** The words that follow a figure in the quote it came from, up to the next figure. */
+function afterFigure(quote, amount) {
+  const all = amountsIn(quote);
+  const at = all.findIndex(a => a.n === amount);
+  if (at === -1) return '';
+  const next = all[at + 1];
+  return quote.slice(all[at].end, Math.min(all[at].end + 40, next ? next.end : quote.length)).replace(/\$?\s*\d[\d,.]*$/, '');
+}
+/** A size given as one figure ("2,366 SF", "Suite 100 | 2,366 SF"): that figure. A range or several suites: 0. */
+function singleSize(value) {
+  const lines = String(value || '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines.length !== 1) return 0;
+  const part = lines[0].slice(lines[0].lastIndexOf('|') + 1);
+  const figures = figuresIn(part).map(Number).filter(n => n >= 100);
+  return figures.length === 1 ? figures[0] : 0;
+}
+/**
+ * Rate, NNN estimate and the like are dollars per square foot per year. A broker often gives the
+ * month instead ("NNN is about $1,700 per month", "$2.50/SF/month"). The figure is turned into
+ * the yearly one per square foot, and the sum is kept with the value (`calc`) so the person sees
+ * where it came from:
+ *   per SF per month          → × 12
+ *   a total per month         → × 12 ÷ the size of the space, when the size is one figure
+ * Without one size the monthly figure is kept as written, marked "per month", for the person to
+ * place. A monthly "NNN" that works out to the rate itself is the rent said a second way: it is
+ * not kept as expenses. Returns the lines to add to the notes (what each figure was worked out from).
+ */
+function perSfYear(found, rec) {
+  const lines = [];
+  const of = key => found.find(x => x.key === key);
+  const size = singleSize((of('sf') || {}).value || (rec && rec.data ? rec.data.sf : ''));
+  for (const v of found.slice()) {
+    if (!PER_SF_YEAR.has(v.key) || v.value.indexOf('\n') !== -1 || v.value.indexOf('|') !== -1) continue;
+    const mine = amountsIn(v.said);
+    if (mine.length !== 1) continue;                                   // a range, or no figure at all
+    const amount = mine[0].n;
+    const tail = afterFigure(v.quote, amount);
+    const monthly = MONTH.test(v.said) || (amount >= MONTHLY_TOTAL_MIN && MONTH.test(tail));
+    if (!monthly) continue;
+    const perSf = PER_SF.test(v.said) || (amount < MONTHLY_TOTAL_MIN && PER_SF.test(tail));
+    const name = v.label.replace(/\s*\(.*\)\s*$/, '');
+    const code = v.key === 'rate' ? leaseCode(v.said) : '';
+    const asWritten = dollars(amount) + (perSf ? ' per SF' : '') + ' per month';
+    let yearly = 0, sum = '';
+    if (perSf) { yearly = amount * 12; sum = `${asWritten} × 12`; }
+    else if (amount >= MONTHLY_TOTAL_MIN && size) { yearly = amount * 12 / size; sum = `${asWritten} × 12 ÷ ${size.toLocaleString('en-US')} SF`; }
+    if (!yearly) {
+      v.value = asWritten + (code ? ' ' + code : '');
+      v.calc = { done: false, text: amount < MONTHLY_TOTAL_MIN
+        ? 'A monthly figure. Check whether it is per square foot before it is kept.'
+        : 'A monthly amount. The size of the space is not on file as one figure, so the yearly figure per square foot was not worked out.' };
+      continue;
+    }
+    const perYear = Math.round(yearly * 100) / 100;
+    if (v.key === 'expenses') {
+      const rate = of('rate');
+      const base = rate && rate.value.indexOf('\n') === -1 ? amountsIn(rate.value) : [];
+      if (base.length === 1 && base[0].n > 0 && Math.abs(perYear - base[0].n) / base[0].n <= 0.03) {
+        found.splice(found.indexOf(v), 1);                              // the rent, said a second way
+        lines.push(`Base rent is about ${asWritten}.`);
+        continue;
+      }
+    }
+    v.value = mapping.normalizeValue(BY_KEY.get(v.key), dollars(perYear) + (code ? ' ' + code : ''));
+    v.calc = { done: true, from: asWritten, text: `${sum} = ${dollars(perYear)} per SF per year` };
+    lines.push(`${name} worked out from ${asWritten}${perSf ? '' : ` over ${size.toLocaleString('en-US')} SF`}.`);
+  }
+  return lines;
+}
+
 /**
  * SF Available is the size a survey compares on. When the model filed the size on offer only under
  * a narrower key (what is directly available, or the largest contiguous space), that same stated
@@ -312,7 +397,7 @@ function cleanReply(raw, { records, known, text }) {
         status: '', statusQuote: '', storedStatus: rec ? rec.status || '' : '',
         statusProtected: !!(rec && rec.meta && rec.meta.status && rec.meta.status.src === 'edit'),
         values: [],
-        notes: [], notesLeftOut: 0, rec, said: [],
+        notes: [], notesLeftOut: 0, rec, said: [], worked: [],
       };
       if (rec) byPid.set(rec.pid, entry);
       entries.push(entry);
@@ -338,6 +423,7 @@ function cleanReply(raw, { records, known, text }) {
       found.push({ key: f.key, label: f.label, value, said: str(d.value), quote: sanitizeText(d.quote, 240), verified: quoteFound(d.quote, hay) || figuresFound(f.key, value, stated) });
     }
     sizeOnOffer(found, entry);
+    for (const line of perSfYear(found, rec)) if (!entry.worked.includes(line)) entry.worked.push(line);
     withLeaseType(found);
     for (const v of found) {
       entry.said.push(v.said, v.value);
@@ -347,6 +433,7 @@ function cleanReply(raw, { records, known, text }) {
         key: v.key, label: v.label, value: v.value,
         quote: v.quote,
         verified: v.verified,
+        calc: v.calc || null,
         stored,
         state: !stored ? 'new' : stored === v.value ? 'same' : 'changed',
         protected: !!(meta && meta.src === 'edit'),
@@ -359,9 +446,12 @@ function cleanReply(raw, { records, known, text }) {
   for (const entry of entries) {
     const rec = entry.rec;
     delete entry.rec;
-    const fresh = entry.notes.filter(line => !restatesAField(line, entry.said));
+    // What a figure was worked out from is noted with the property, so the monthly amount the
+    // broker gave is not lost behind the yearly one.
+    const fresh = entry.notes.filter(line => !restatesAField(line, entry.said)).concat(entry.worked);
     delete entry.said;
     delete entry.notes;
+    delete entry.worked;
     const stored = rec ? rec.data.notes || '' : '';
     const have = new Set(stored.split('\n').map(squash).filter(Boolean));
     const added = fresh.filter(line => !have.has(squash(line)));
@@ -405,4 +495,4 @@ function messageOf(bodyText) {
   return own || String(bodyText || '').trim();
 }
 
-module.exports = { messageOf, replySchema, replyPrompt, cleanReply, sourceText, knownFor, findRecord, looseStreet, quoteFound, figuresFound, restatesAField, STATUSES, MAX_BODY, MAX_ATTACHMENT };
+module.exports = { messageOf, replySchema, replyPrompt, cleanReply, perSfYear, singleSize, sourceText, knownFor, findRecord, looseStreet, quoteFound, figuresFound, restatesAField, STATUSES, MAX_BODY, MAX_ATTACHMENT };

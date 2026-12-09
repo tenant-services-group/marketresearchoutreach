@@ -8,6 +8,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const XLSX = require('xlsx');
 const { chromium } = require('playwright');
+const { wrap } = require('./shim');
 
 const ROOT = path.join(__dirname, '..');
 const FX = path.join(__dirname, 'fx');
@@ -82,7 +83,7 @@ async function open(port, opts = {}) {
   await context.route(/fonts\.(googleapis|gstatic)\.com|raw\.githubusercontent\.com/, route => route.abort());
   if (opts.noApi) await context.route('**/api/**', route => route.abort());
   if (opts.head) await context.route(u => u.pathname === '/' || u.pathname === '/index.html', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: headHtml }));
-  const page = await context.newPage();
+  const page = wrap(await context.newPage());     // tests/shim.js: controls that moved are found where they are now
   const requests = [];
   page.on('request', r => requests.push(r.url()));
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -921,14 +922,16 @@ async function replies() {
   const notes = g.locator('.rr-val', { hasText: 'Notes' });
   eq([await notes.locator('textarea').inputValue(), await notes.locator('input[type=checkbox]').isChecked()], ['The landlord prefers a single tenant for the floor.', true], 'the notes hold what no field does: no figures, and nothing about an attachment');
   eq(await text(page, '#respReadAllBtn'), 'Read all with AI', 'one button reads every reply');
-  eq(await g.locator('.rr-status').inputValue(), 'affirmative', 'a status is suggested from the reply');
+  // No status is chosen for the person: the reader's suggestion is offered, with its words, and one press takes it.
+  eq(await g.locator('.rr-status').inputValue(), '', 'a property starts at No status: the reader does not choose one');
+  ok(/^Suggested Affirmative: “.+”\s*Use Affirmative$/.test(await g.locator('.rr-suggest').innerText()), 'a status is suggested from the reply, with the words behind it', await g.locator('.rr-suggest').innerText());
   ok(/we have Suite 300 at 6,167 SF/.test(await g.innerText()), 'each value shows the words it was taken from');
   const rate = g.locator('.rr-val', { hasText: 'Rate' });
   eq([await rate.locator('input[type=text]').inputValue(), await rate.locator('input[type=checkbox]').isChecked()], ['$38.00 + NNN', false], 'a value that would replace a hand correction is not ticked');
   ok(/On file: \$36\.00 \+ NNN — corrected by hand by ben@tsgtest\.com/.test(await g.innerText()), 'and says what is on file and who corrected it', await g.innerText());
   ok(await g.locator('.rr-val', { hasText: 'SF Available' }).locator('input[type=checkbox]').isChecked(), 'a new value found word for word is ticked');
   const mainSt = card(0, 1);
-  eq([await mainSt.locator('.rr-status').inputValue(), await mainSt.locator('.rr-val').count()], ['non-affirmative', 0], 'the second property is non-affirmative and has none of the first one\'s values');
+  eq([await mainSt.locator('.rr-status').inputValue(), /^Suggested Non-affirmative/.test(await mainSt.locator('.rr-suggest').innerText()), await mainSt.locator('.rr-val').count()], ['', true, 0], 'the second property is suggested as non-affirmative and has none of the first one\'s values');
   const oak = card(0, 2);
   ok(/900 Oak Ave, Irving, TX 75038/.test(await oak.innerText()) && /Not on this project/.test(await oak.innerText()), 'a property the broker added is flagged as not on the list');
   ok(!(await oak.locator('.rr-new input').isChecked()), 'and is not added until ticked');
@@ -937,12 +940,21 @@ async function replies() {
   eq(t.OutreachProperties.length, 4, 'reading stores nothing');
   await shot(page, 'followup-reply-read');
 
+  // The status is the person's: one press takes the suggestion, or it is chosen from the list. On a
+  // property that is on file it is saved as it is set.
+  await g.locator('.rr-use').click();
+  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-prop').textContent));
+  eq([await g.locator('.rr-status').inputValue(), await g.locator('.rr-use').isVisible(), (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status], ['affirmative', false, 'affirmative'], 'Use takes the suggested status, and it is saved on the property at once');
+  await mainSt.locator('.rr-status').selectOption('non-affirmative');
+  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[1].textContent));
+  eq((await tables(4380)).OutreachProperties.length, 4, 'setting a status adds no property');
+
   // Confirm and save.
   await rate.locator('input[type=checkbox]').check();
   await oak.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
-  ok(/Saved ✓ 6 values to the property records, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  ok(/Added ✓ 6 values to the Property Report, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
   eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
   t = await tables(4380);
@@ -979,9 +991,9 @@ async function replies() {
   const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
   eq((await blobsNow()).length, 0, 'nothing is stored before Save');
   await row(1).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
-  ok(/Saved ✓ 4 values to the property records, 2 files kept\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg), 'saving keeps the ticked files and says which one could not be kept', savedMsg);
+  ok(/Added ✓ 4 values to the Property Report, 2 files kept\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg), 'saving keeps the ticked files and says which one could not be kept', savedMsg);
   ok(/flyer\.pdf is kept with this property ✓/.test(await lake.innerText()) && (await lake.locator('.rr-keep').count()) === 1, 'a kept file shows as kept; the one that failed can be tried again');
   t = await tables(4380);
   const lakeRec = t.OutreachProperties.find(e => e.address === '42 Lake Rd');
@@ -1257,19 +1269,38 @@ async function repliesByHand() {
   let { page } = s;
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   const row = name => page.locator('#respList .result-row', { hasText: name });
-  const savedMsg = name => page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); return r && /Saved/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, name);
+  const savedMsg = name => page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); return r && /Added/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, name);
   const records = async () => (await tables(4380)).OutreachProperties;
 
-  // The page reads top to bottom: the projects, their replies, then Property data and Share with Broker.
-  eq(await text(page, '#collectOpenBtn'), 'New project from my mailbox', 'outreach sent from Outlook becomes a project with "New project from my mailbox"');
+  // The page is the response report under two buttons. Saved projects and New project from my mailbox
+  // each open in a box over it; the Property Report and the two ways to share are pages of their own.
+  const raw = page.raw;
+  eq(await raw.locator('#followTools .tool-item .tool-l').allInnerTexts(), ['Saved projects', 'New project from my mailbox'], 'outreach sent from Outlook becomes a project with "New project from my mailbox", beside Saved projects');
   ok(/nothing is read with AI here/i.test(await page.locator('#collectCard').textContent()), 'and its card says that collecting emails uses no AI');
-  eq(await page.evaluate(() => ['responseCard', 'propsCard', 'shareCard'].map(id => document.getElementById(id)).every((el, i, all) => !i || (all[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))), true,
-    'Property data and Share with Broker open below the response report, in the order they are used');
-  eq(await page.locator('#projectsList .result-row button').allInnerTexts(), ['Check replies', 'Property data', 'Share with Broker', 'Delete'], 'a saved project offers its three steps in order');
-  const tops = await page.locator('#projectsList .result-row button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top)));
-  const rowBox = await page.locator('#projectsList .result-row').first().boundingBox();
+  eq(await raw.evaluate(() => [document.getElementById('projectsDialog').open, document.getElementById('collectDialog').open, document.getElementById('responseCard').getClientRects().length > 0]), [false, false, true],
+    'the page opens on the response report alone: the two boxes are closed');
+  eq(await raw.evaluate(() => ['propsCard', 'mondayCard', 'shareCard'].map(id => document.getElementById(id).closest('.view').id)), ['viewReports', 'viewSharing', 'viewSharing'],
+    'the Property Report and the two ways to share are on pages of their own, not under the response report');
+  await raw.click('.rail-item[data-nav="sharing"]');
+  await raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+  eq([await raw.locator('#shareOptions button .tool-l').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [['Update Monday.com', 'Share with Broker'], true, true, 'Choose a project first.'],
+    'the Share page offers Monday.com and Share with Broker, and both wait for a project');
+  await raw.click('.rail-item[data-nav="followup"]');
+  await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
+  await raw.click('#projectsOpenBtn');
+  ok(await raw.locator('#projectsDialog').isVisible() && await raw.locator('#projectsList .result-row').first().isVisible(), 'Saved projects opens the list in a box over the page');
+  eq(await raw.locator('#projectsList .result-row button').allInnerTexts(), ['Check replies', 'Property Report', 'Share', 'Delete'], 'a saved project offers its three steps in order');
+  eq(await raw.locator('#projectsList .result-row button').evaluateAll(bs => bs.map(b => !!b.title)), [true, true, true, true], 'each of them says what it does when pointed at');
+  const tops = await raw.locator('#projectsList .result-row button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top)));
+  const rowBox = await raw.locator('#projectsList .result-row').first().boundingBox();
   ok(new Set(tops).size === 1 && rowBox.height < 130, 'the steps sit side by side, so a project is one short row', JSON.stringify({ tops, height: rowBox.height }));
-  ok(await page.locator('#respPropsBtn').isDisabled() && await page.locator('#respShareBtn').isDisabled(), 'the steps in the response report wait for a project');
+  await raw.click('#projectsDialog .pop-x');
+  ok(!(await raw.locator('#projectsDialog').isVisible()), 'and the box closes again');
+  await raw.click('#collectOpenBtn');
+  ok(await raw.locator('#collectDialog').isVisible() && await raw.locator('#collectCard').isVisible(), 'New project from my mailbox opens in a box of its own');
+  await raw.keyboard.press('Escape');
+  ok(!(await raw.locator('#collectDialog').isVisible()), 'which Escape closes');
+  ok(!(await raw.locator('#respNext').isVisible()), 'the next steps wait for a project\'s replies');
 
   // "Check replies" on a project opens its report and searches the mailbox.
   await page.click('#projectsList .proj-replies');
@@ -1283,10 +1314,17 @@ async function repliesByHand() {
   eq((await statusOf(page, 'respStatus')).text, '', 'so an older reply is found, and no warning about missing ones is needed');
   ok(/^2 replies found — \d matched to properties, 2 pending\.$/.test((await text(page, '#respSummary')).trim()), 'the summary counts what is pending, not what is "pending upload"', await text(page, '#respSummary'));
   ok(/saved with the project, and sent to Monday Notes if a board is updated/i.test(await row('Jane Smith').locator('.note-label').innerText()), 'the note says where it goes with and without a board');
-  ok(!(await page.locator('#respPropsBtn').isDisabled()) && !(await page.locator('#respShareBtn').isDisabled()), 'with a project chosen, Property data and Share with Broker are one press away');
+  ok(!(await raw.locator('#projectsDialog').isVisible()), 'the box of projects closes behind it');
+  eq([await raw.locator('#respNext .next-label').textContent(), await raw.locator('#respNext button').allInnerTexts()], ['Finished reviewing?', ['Update Monday.com', 'Share with Broker', 'Open the Property Report']],
+    'with a project\'s replies listed, updating Monday.com, Share with Broker and the Property Report are one press away');
+  await raw.click('.rail-item[data-nav="sharing"]');
+  await raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+  eq([await raw.inputValue('#sharingProject'), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker')], [pr, false, false], 'and the Share page offers both for that project, already chosen');
+  await raw.click('.rail-item[data-nav="followup"]');
+  await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
 
   // Monday.com is not set up here: the replies are worked all the same.
-  eq(await page.locator('#respMondayH').textContent(), 'Monday.com (optional)', 'the board is headed as optional');
+  ok(/neither is required/.test(await raw.locator('#respNext').innerText()) && /^Update Monday\.com/.test(await text(page, '#mondayCard h2')), 'the board is offered as optional', await raw.locator('#respNext').innerText());
   ok(/Monday\.com is not available here \(it is not set up on this site\), and it is not needed/.test(await text(page, '#respMondayHint')), 'where Monday.com is not set up it says so, and that it is not needed', await text(page, '#respMondayHint'));
   eq([await page.isChecked('input[name="respTarget"][value="none"]'), await page.isDisabled('input[name="respTarget"][value="existing"]'), await text(page, '#respGoBtn')], [true, true, 'Mark replies completed'], 'and the step is "Mark replies completed", with no board to choose');
 
@@ -1306,15 +1344,24 @@ async function repliesByHand() {
   let recs = await records();
   const rec = a => recs.find(e => e.address === a);
   eq([parse(rec('1871 Aloma Ave'), 'dataJson'), rec('1871 Aloma Ave').status],
-    [{ sf: '6,167 SF', rate: '$45.00 + NNN', expenses: '$10.00', ti: '$60.00-$70.00', notes: 'Space is delivered as a gray shell.', parking: '4/1,000 SF' }, 'affirmative'], 'what the reader found and the detail typed by hand are on the property\'s record');
+    [{ sf: '6,167 SF', rate: '$45.00 + NNN', expenses: '$10.00', ti: '$60.00-$70.00', notes: 'Space is delivered as a gray shell.', parking: '4/1,000 SF' }, ''], 'what the reader found and the detail typed by hand are on the property\'s record; no status was chosen, so none is kept');
+  // adding to the Property Report is not marking completed, and the other way round
+  ok(!(await row('Jane Smith').evaluate(r => r.classList.contains('sent'))) && JSON.parse((await tables(4380)).OutreachProjects[0].completedJson || '[]').length === 0, 'adding a reply to the Property Report does not mark it completed');
+  await aloma.locator('.rr-use').click();
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .rr-prop').textContent));
+  eq((await records()).find(e => e.address === '1871 Aloma Ave').status, 'affirmative', 'the suggested status is kept once it is taken');
 
   // A reply the reader finds nothing in: the property and its details are added by hand.
   await row('Omar Reyes').locator('.resp-read').click();
   await page.waitForFunction(() => /Nothing about a property was found in this reply\. If it is about one, add it by hand below\./.test(document.getElementById('respList').textContent), null, { timeout: 20000 });
   ok(true, 'a reply with nothing in it for the reader says so, and how to go on');
-  await row('Omar Reyes').locator('.rr-add-prop').click();
+  eq(await row('Omar Reyes').locator('.resp-add, .rr-add-prop').count(), 1, 'a reply has one "Add a property" button, not two');
+  await row('Omar Reyes').locator('.resp-add').click();
   const hand = row('Omar Reyes').locator('.rr-prop');
   await hand.locator('.rr-hand').waitFor();
+  // pressing it shows that something happened: the new card is said, brought into view and ready to type in
+  ok(/A blank property card was added below\./.test(await row('Omar Reyes').locator('.reply-actions').innerText()), '"Add a property" says a card was added', await row('Omar Reyes').locator('.reply-actions').innerText());
+  ok(await hand.evaluate(c => { const b = c.getBoundingClientRect(); return c.classList.contains('fresh') && c.contains(document.activeElement) && b.top >= 0 && b.top < window.innerHeight; }), 'and the new card is in view, marked, with the cursor in it');
   eq(await hand.locator('.rr-hand select option').allInnerTexts(), ['A new property (type its address)', '1871 Aloma Ave, Winter Park, FL 32789', '609 Virginia Dr, Orlando, FL 32803'], '"Add a property" offers the project\'s properties, or a new one');
   eq(await hand.locator('.rr-hand input').evaluateAll(els => els.map(e => e.placeholder)), ['Street address', 'City', 'State', 'Zip'], 'with fields for the address of a new one');
   await row('Omar Reyes').locator('.rr-save').click();
@@ -1346,7 +1393,7 @@ async function repliesByHand() {
   eq(await row('Omar Reyes').locator('.rr-prop').count(), 2, 'and one added by mistake removed');
   await row('Omar Reyes').locator('.rr-save').click();
   await savedMsg('Omar Reyes');
-  ok(/Saved ✓ 4 values to the property records, 1 property added\./.test(await row('Omar Reyes').locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row('Omar Reyes').locator('.rr-msg.ok').innerText());
+  ok(/Added ✓ 4 values to the Property Report, 1 property added\./.test(await row('Omar Reyes').locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row('Omar Reyes').locator('.rr-msg.ok').innerText());
   recs = await records();
   const vm = parse(rec('609 Virginia Dr'), 'metaJson');
   eq([parse(rec('609 Virginia Dr'), 'dataJson'), rec('609 Virginia Dr').status, vm.rate.src, vm.rate.from], [{ rate: '$32.00 + NNN', expenses: '$7.55', notes: 'Second-generation dental space.' }, 'possible', 'reply', 'omar@stream.example'],
@@ -1364,13 +1411,16 @@ async function repliesByHand() {
   eq(JSON.parse((await tables(4380)).OutreachProjects[0].completedJson || '[]').length, 2, 'the marks are saved with the project');
 
   // The next steps, from the foot of the report.
-  ok(/See what is on file for each property, then send it to a broker to review\./.test(await text(page, '#respNext')), 'the report ends by naming the next steps');
+  ok(/^\s*Finished reviewing\?\s*Send what you kept where it is needed\./i.test(await text(page, '#respNext')), 'the report ends by naming the next steps', await text(page, '#respNext'));
   await page.click('#respNextPropsBtn');
   await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 3);
-  ok(await page.locator('#propsCard').isVisible(), 'Property data opens from there');
+  ok(await raw.locator('#propsCard').isVisible() && await raw.locator('#viewReports.active').count() === 1 && /Winter Park/.test(await raw.locator('#propsProjectName').innerText()), 'the Property Report opens from there, on its own page');
   await page.click('#respNextShareBtn');
   await page.waitForFunction(() => /Winter Park/.test(document.getElementById('shareProjectName').textContent) && !document.getElementById('shareSendBtn').disabled);
-  ok(await page.locator('#shareCard').isVisible(), 'and so does Share with Broker, for the same project');
+  ok(await raw.locator('#shareCard').isVisible() && await raw.locator('#viewSharing.active').count() === 1 && await raw.getAttribute('#shareOptBroker', 'aria-pressed') === 'true', 'and so does Share with Broker, on the Share page, for the same project');
+  await page.click('#respNextMondayBtn');
+  await raw.locator('#mondayCard').waitFor();
+  eq([await raw.locator('#viewSharing.active').count(), await raw.getAttribute('#shareOptMonday', 'aria-pressed'), /Winter Park/.test(await raw.locator('#mondayProjectName').innerText())], [1, 'true', true], 'and the Monday.com step, on the same page');
   eq(s.errors, [], 'no script errors');
   await s.close();
 
@@ -1476,7 +1526,8 @@ async function collectFromMailbox() {
   await page.fill('#collectName', 'Plano search');
   await page.click('#collectSaveBtn');
   await saved(2);
-  ok(/Project “Plano search” saved with 2 email threads and 1 property\. Its emails are listed in the response report below\./.test((await statusOf(page, 'collectSaveStatus')).text), 'saving says what was kept', (await statusOf(page, 'collectSaveStatus')).text);
+  ok(/Project “Plano search” saved with 2 email threads and 1 property\. Its emails are listed in the response report\./.test((await statusOf(page, 'collectSaveStatus')).text), 'saving says what was kept', (await statusOf(page, 'collectSaveStatus')).text);
+  ok(!(await page.raw.locator('#collectDialog').isVisible()) && await page.raw.locator('#respList .result-row').first().isVisible(), 'the box closes on the saved project\'s replies');
   t = await tables(4380);
   const pe = t.OutreachProjects[0];
   eq([pe.name, pe.owner, pe.collected, pe.draftCount, JSON.parse(pe.draftsJson).map(d => [d.email, d.name, d.subject])],
@@ -1495,15 +1546,17 @@ async function collectFromMailbox() {
   await row(1).locator('.resp-read').click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[1].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await row(1).locator('.rr-addr').innerText()) && (await row(1).locator('.rr-new').count()) === 0, 'Read with AI sorts the reply under the listed property');
+  await row(1).locator('.rr-use').click();
+  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-prop').textContent));
   await row(1).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   await row(0).locator('.resp-read').click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   const lake = row(0).locator('.rr-prop');
   ok(/Not on this project’s list/.test(await lake.innerText()) && !(await lake.locator('.rr-new input').isChecked()), 'with a list on file, a property outside it waits for a tick');
   await lake.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
   const rec = a => t.OutreachProperties.find(e => e.address === a);
   eq([parse(rec('5700 Granite Pkwy'), 'dataJson').rate, rec('5700 Granite Pkwy').status], ['$38.00 + NNN', 'affirmative'], 'the values go to the listed property');
@@ -1550,7 +1603,7 @@ async function collectFromMailbox() {
   await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   ok(/Not on file yet — untick to leave it out/.test(await r2(0).locator('.rr-prop').innerText()) && await r2(0).locator('.rr-new input').isChecked(), 'with no list, a property found in a reply starts ticked');
   await r2(0).locator('.rr-save').click();
-  await p2.waitForFunction(() => /Saved/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await p2.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
   const fo = t.OutreachProjects.find(e => e.name === 'Folder only');
   eq([parse(fo, 'collectJson').folder, t.OutreachProperties.filter(e => e.partitionKey === fo.rowKey).map(e => e.address)], ['Inbox / Plano search', ['42 Lake Rd']], 'the property is created from the reply alone');
@@ -1664,8 +1717,13 @@ async function tutorial() {
   eq(await page.$$eval('#readMail .q.lit', m => m.map(x => x.textContent)), ['Asking rate is $34.50/SF NNN'], 'pointing at a value lights its words in the email');
   ok(!(await page.locator('#readOut .rr-val[data-q="park"] input[type=checkbox]').isChecked()) && /corrected by hand/.test(await page.locator('#readOut').innerText()), 'a hand-corrected value is left unticked');
   ok(/Not assigned to a property/.test(await page.locator('#readOut .rr-unassigned').innerText()), 'a value with no clear property is listed apart');
+  // the status is not chosen for the person: it is suggested, and one press takes it
+  eq([await page.locator('#readOut .rr-status').first().inputValue(), await page.locator('#readOut .rr-use').first().innerText()], ['', 'Use Affirmative'], 'the status starts at No status, with the reader\'s suggestion offered');
+  await page.click('#readOut .rr-use');
+  eq(await page.locator('#readOut .rr-status').first().inputValue(), 'affirmative', 'Use takes the suggestion');
+  eq(await page.locator('#readSave').innerText(), 'Add to Property Report', 'the save is named for where the values go');
   await page.click('#readSave');
-  ok(/7 values on 2 properties\. 1 hand-corrected value was kept\./.test(await page.locator('#readSaved').innerText()), 'saving says what was kept', await page.locator('#readSaved').innerText());
+  ok(/Added to the Property Report: 7 values on 2 properties\. 1 hand-corrected value was kept\./.test(await page.locator('#readSaved').innerText()), 'saving says what was kept', await page.locator('#readSaved').innerText());
   await allDone('chapter 5 can be completed');
 
   // 6. The record and the board change with the reply.
@@ -1692,7 +1750,7 @@ async function tutorial() {
   ok(/Emailed to d\.cole@tsg\.example from your own mailbox/.test(await text(page, '#shrStatus')), 'sharing says the email goes from your own mailbox');
   eq(await page.$$eval('#shrView .shr-view thead th', t => t.map(x => x.textContent)), ['Property', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments', 'Leasing Contact'], 'the Broker View shows the choices, the Broker Comments and only the columns ticked, laid out as in the tool');
   ok(/4100 Meridian Pkwy\s+Meridian Park Three/.test(await page.locator('#shrView .shr-view tbody tr').first().locator('td').first().innerText()), 'a property\'s name sits under its address', await page.locator('#shrView .shr-view tbody tr').first().locator('td').first().innerText());
-  eq([await page.inputValue('#shrView select[data-row="0"][data-key="affirmatives"]'), await page.locator('#shrView .shr-view tbody tr').first().locator('.from-reply').innerText()], ['*Affirmative', 'From the reply'], 'Affirmatives starts from what the reply said, and says so');
+  eq([await page.inputValue('#shrView select[data-row="0"][data-key="affirmatives"]'), await page.locator('#shrView .shr-view tbody tr').first().locator('.from-reply').innerText(), await page.inputValue('#shrView select[data-row="1"][data-key="affirmatives"]')], ['*Affirmative', 'From the reply', ''], 'Affirmatives starts from the status the property was given, and says so; a property with no status starts empty');
   await page.click('#shrDraft');
   ok(/^Draft saved\. The choices were already saved as they were made; the broker opens the same link to carry on/.test(await text(page, '#shrViewStatus')), 'Save Draft says what it does');
   await page.selectOption('#shrView select[data-row="0"][data-key="brokerChoice"]', 'Yes');
@@ -1947,11 +2005,17 @@ async function shareWithBroker() {
   ok(/4 properties/.test(await text(page, '#genStatus')), 'setup: project saved', await text(page, '#genStatus'));
   await page.goto(base(4380) + '/#/followup');
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
-  eq(await text(page, '#projectsList .proj-share'), 'Share with Broker', 'a saved project with properties offers Share with Broker');
+  eq(await text(page, '#projectsList .proj-share'), 'Share', 'a saved project with properties offers Share');
   ok(!(await page.locator('#shareCard').isVisible()), 'the share form is closed until asked for');
 
-  // The form.
+  // Share on a project opens the Share page on it: Monday.com or a broker, neither chosen yet.
   await page.click('#projectsList .proj-share');
+  await page.raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active') && !document.getElementById('shareOptBroker').disabled);
+  eq([await page.raw.inputValue('#sharingProject') !== '', await page.raw.locator('#shareOptions button .tool-l').allInnerTexts(), await page.raw.locator('#sharingStatus').innerText(), await page.raw.locator('#shareCard').isVisible(), await page.raw.locator('#mondayCard').isVisible()],
+    [true, ['Update Monday.com', 'Share with Broker'], 'Choose what to do with this project.', false, false], 'the Share page opens on the project and offers Monday.com and Share with Broker');
+
+  // The form.
+  await page.raw.click('#shareOptBroker');
   await page.waitForFunction(() => !document.getElementById('shareSendBtn').disabled);
   ok(/North Dallas/.test(await text(page, '#shareProjectName')), 'the form opens for the project');
   eq(await page.inputValue('#shareSubject'), 'North Dallas: Properties For Your Review', 'a subject is suggested, each word with a capital');
@@ -2115,6 +2179,7 @@ async function shareWithBroker() {
   await a2.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   ok(/Broker saved a draft/.test(await text(a2.page, '#projectsList')), 'Saved projects tells whoever shared it that a draft was saved', await text(a2.page, '#projectsList'));
   await a2.page.click('#projectsList .proj-share');
+  await a2.page.click('#shareOptBroker');
   await a2.page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 2);
   ok(/In progress: draft saved .+ — Ben Cho/.test(await text(a2.page, '#shareList .result-row >> nth=0')), 'and so does Shared so far', await text(a2.page, '#shareList .result-row >> nth=0'));
   await a2.close();
@@ -2176,7 +2241,7 @@ async function shareWithBroker() {
   await page.click('#bvFinishGo');
   await page.waitForFunction(() => document.getElementById('bvBanner').classList.contains('visible'));
   await page.waitForFunction(() => /could not be sent/.test(document.getElementById('bvSaveStatus').textContent));
-  ok(/Marked finished\. The email to Ana could not be sent from your mailbox \(consent_required.*\); they will see it under Project Follow-up\./.test(await text(page, '#bvSaveStatus')) && sent.length === 2, 'without permission to send, the selections are still marked finished and it says the notice did not go', await text(page, '#bvSaveStatus'));
+  ok(/Marked finished\. The email to Ana could not be sent from your mailbox \(consent_required.*\); they will see it under Project Follow-Up\./.test(await text(page, '#bvSaveStatus')) && sent.length === 2, 'without permission to send, the selections are still marked finished and it says the notice did not go', await text(page, '#bvSaveStatus'));
   await shot(page, 'broker-view-finished');
 
   // The first share carries every column. On a wide screen it is laid out to be read without scrolling sideways.
@@ -2217,6 +2282,7 @@ async function shareWithBroker() {
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   ok(/Broker finished making selections/.test(await text(page, '#projectsList')), 'Saved projects shows the broker has finished', await text(page, '#projectsList'));
   await page.click('#projectsList .proj-share');
+  await page.click('#shareOptBroker');
   await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 2);
   ok(/Finished making selections .* — Ben Cho/.test(await text(page, '#shareList .result-row >> nth=0')), 'Shared so far says who finished, and when', await text(page, '#shareList .result-row >> nth=0'));
   await page.click('#projectsList .proj-data');
@@ -2242,11 +2308,170 @@ async function shareWithBroker() {
   await reset(4380);
 }
 
+/* The pages as they are laid out now, checked as the person meets them (page.raw: no shim): the four
+   page cards, Project Follow-Up with its replies folded and listed by subject, the whole email, a
+   status that is the person's own with the completion rate that follows from it, what each button
+   does, a monthly figure worked out per SF per year, and the Property Reports and Share pages. */
+async function reviewFlow() {
+  console.log('The pages: cards, folded replies, status and completion, monthly figures');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Frisco retail', subjects: ['6065 Sports Village Rd', '42 Lake Rd'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '6065 Sports Village Rd' },
+    { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' },
+  ] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '6065 Sports Village Rd', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Frisco', state: 'TX', zip: '75033' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const janeBody = ['Hi Ben,', 'We have 2,366 SF available. Asking $29.50 NNN is about $1,700 per month.', 'Call me whenever suits you and I will walk you through it.', 'Thanks,', 'Jane'].join('\n');
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 6065 Sports Village Rd', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: janeBody } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: false, webLink: '', body: { content: '42 Lake Rd: nothing available, the building is fully leased.' } },
+  ];
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  const active = id => page.waitForFunction(v => document.getElementById(v).classList.contains('active'), id);
+  const records = async () => (await tables(4380)).OutreachProperties;
+  const completed = async () => JSON.parse((await tables(4380)).OutreachProjects[0].completedJson || '[]').length;
+
+  // The four pages, as cards: on the home page with what each is for, and over each page to move between them.
+  eq(await page.locator('#pageMenu .tool-item').evaluateAll(as => as.map(a => [a.querySelector('.tool-l').textContent, a.getAttribute('href'), a.querySelector('.tool-d').getClientRects().length > 0])),
+    [['Generate Emails', '#/generate', true], ['Project Follow-Up', '#/followup', true], ['Property Reports', '#/reports', true], ['Share', '#/share', true]], 'the home page shows a card for each of the four pages, with what it is for');
+  eq((await page.locator('#rail .rail-nav .rail-item .ri-l').allInnerTexts()).slice(0, 5), ['Home', 'Generate Emails', 'Project Follow-Up', 'Property Reports', 'Share'], 'the side menu lists the same pages');
+  await page.click('#pageMenu .tool-item[data-nav="reports"]');
+  await active('viewReports');
+  eq([await page.locator('#pageH1').innerText(), await page.locator('#pageMenu .tool-item[aria-current="page"] .tool-l').innerText(), await page.locator('#pageMenu').isVisible()], ['Property Reports', 'Property Reports', true], 'a card opens its page, and the cards stay over it with that page marked');
+  const how = await page.locator('#reportsPickCard .hint').innerText();
+  ok(/A property gets here in one of three ways/.test(how) && /Add to Property Report/.test(how) && /Add a property/.test(how), 'Property Reports says how a property gets there', how);
+  ok(!(await page.locator('#propsCard').isVisible()), 'and shows no report until a project is chosen');
+
+  // Project Follow-Up: the replies are folded, and listed by subject beside the report.
+  await page.click('#pageMenu .tool-item[data-nav="followup"]');
+  await active('viewFollowup');
+  await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2);
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  eq([await page.locator('#respList .result-row.open').count(), await page.locator('#respList .reply-body:visible').count()], [0, 0], 'every reply starts folded: a line each');
+  eq(await page.locator('#respNav .rn-item').evaluateAll(bs => bs.map(b => [b.querySelector('.rn-subj').textContent, b.querySelector('.rn-from').textContent])), [['6065 Sports Village Rd', 'Jane Smith'], ['42 Lake Rd', 'Omar Reyes']], 'the replies are listed by subject, to move between them');
+  const progress = async () => [await page.locator('#respProgress .rp-pct').innerText(), (await page.locator('#respProgress .rp-text').innerText()).replace(/\s+/g, ' '), await page.getAttribute('#respProgress .rp-bar', 'aria-valuenow')];
+  eq(await progress(), ['0%', '0 of 2 replies have a status — 0 marked completed. A reply counts once every property on it has a status.', '0'], 'the completion rate starts at nothing: no reply has a status yet');
+  eq(await page.locator('#respProgress .st-chip').allInnerTexts(), ['No status 2'], 'and every property is counted as No status');
+
+  // A subject in the list opens that reply and folds the others.
+  await page.click('#respNav .rn-item >> nth=1');
+  eq(await page.locator('#respList .result-row.open .reply-head .name').allInnerTexts(), ['Omar Reyes'], 'a subject opens its reply');
+  await page.click('#respNav .rn-item >> nth=0');
+  eq([await page.locator('#respList .result-row.open .reply-head .name').allInnerTexts(), await page.getAttribute('#respNav .rn-item >> nth=0', 'aria-current')], [['Jane Smith'], 'true'], 'the next subject opens the next reply and folds the one before');
+  const jane = row('Jane Smith');
+  eq([await jane.locator('details.reply-mail').evaluate(d => d.open), await jane.locator('details.reply-mail summary').innerText(), await jane.locator('details.reply-mail pre').innerText()], [true, 'Email message', janeBody], 'an open reply shows the whole email, not only the words a value came from');
+
+  // What each button does is written under it, and in one place over the list.
+  eq(await jane.locator('.reply-actions .ra').evaluateAll(as => as.map(a => [a.querySelector('button').textContent, a.querySelector('small').textContent.length > 20])),
+    [['Read with AI', true], ['Add a property', true], ['Add to Property Report', true], ['Mark completed', true]], 'the four buttons of a reply sit together, each with what it does');
+  ok(await jane.locator('.rr-save').isDisabled() && /Saves nothing/.test(await jane.locator('.reply-actions .ra', { hasText: 'Read with AI' }).locator('small').innerText()) && /Saves nothing else, removes nothing/.test(await jane.locator('.reply-actions .ra', { hasText: 'Mark completed' }).locator('small').innerText()),
+    'Add to Property Report waits for something to add; Read with AI and Mark completed say they save nothing to the report');
+  eq(await jane.locator('.reply-actions .ra button').evaluateAll(bs => bs.map(b => b.scrollWidth <= b.clientWidth + 1)), [true, true, true, true], 'no button\'s name is cut off');
+  const help = await page.locator('#respHow').evaluate(d => d.textContent.replace(/\s+/g, ' '));
+  ok(['Check for replies', 'Read with AI', 'Status', 'Add a property', 'Add to Property Report', 'Mark completed'].every(w => help.includes(w)) && /latest email/i.test(help), '"What each button does" explains them all, and that the latest email of a thread is read', help);
+
+  // Read with AI: "$29.50 NNN" is the rate; "about $1,700 per month" is worked out per SF per year.
+  await jane.locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 1, null, { timeout: 20000 });
+  const card = jane.locator('.rr-prop');
+  const valOf = label => card.locator('.rr-val', { hasText: label }).locator('input[type=text], textarea').inputValue();
+  eq([await valOf('SF Available'), await valOf('Rate'), await valOf('NNN Est.')], ['2,366 SF', '$29.50 + NNN', '$8.62'], 'a monthly NNN figure is kept per SF per year, and the rate keeps its lease type');
+  ok(/Worked out from a monthly figure: \$1,700\.00 per month × 12 ÷ 2,366 SF = \$8\.62 per SF per year\. Check it before you add it\./.test(await card.locator('.rr-sub.calc').innerText()), 'the sum is shown, to be checked', await card.locator('.rr-sub.calc').innerText());
+  eq(await valOf('Notes'), 'NNN Est. worked out from $1,700.00 per month over 2,366 SF.', 'and the monthly figure is kept in the notes');
+  eq(await records().then(rs => rs.map(r => [r.status || '', r.dataJson || '{}'])), [['', '{}'], ['', '{}']], 'reading saves nothing');
+
+  // The status is the person's: it starts at No status, and the completion rate follows it.
+  eq([await card.locator('.rr-status').inputValue(), await card.locator('.rr-status-wrap').innerText().then(t => /status/i.test(t)), await card.locator('.rr-use').innerText()], ['', true, 'Use Affirmative'], 'the status is not chosen by the reader: it starts at No status, labelled, with the suggestion offered');
+  eq((await progress())[0], '0%', 'a suggestion is not a status');
+  await card.locator('.rr-use').click();
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .rr-prop').textContent));
+  eq([(await progress()).slice(0, 2), await page.locator('#respProgress .st-chip').allInnerTexts(), await jane.locator('.rh-chips .st-chip').allInnerTexts()],
+    [['50%', '1 of 2 replies have a status — 0 marked completed. A reply counts once every property on it has a status.'], ['Affirmative 1', 'No status 1'], ['Affirmative']], 'with one reply given a status the completion rate is 50%, and the reply\'s line shows it');
+  eq((await records()).find(r => r.address === '6065 Sports Village Rd').status, 'affirmative', 'the status is saved on the property as it is set');
+  await card.locator('.rr-status').selectOption('');
+  await page.waitForFunction(() => document.querySelector('#respProgress .rp-pct').textContent === '0%');
+  await card.locator('.rr-status').selectOption('possible');
+  await page.waitForFunction(() => document.querySelector('#respProgress .rp-pct').textContent === '50%');
+  ok(true, 'taking the status away takes the reply out of the rate; choosing one puts it back');
+
+  // Add to Property Report keeps the values; it does not mark the reply completed.
+  await jane.locator('.rr-save').click();
+  await page.waitForFunction(() => /Added/.test((document.querySelector('#respList .rr-msg.ok') || {}).textContent || ''));
+  const rec = (await records()).find(r => r.address === '6065 Sports Village Rd');
+  eq([parse(rec, 'dataJson'), rec.status, await completed(), await jane.evaluate(r => r.classList.contains('sent'))],
+    [{ sf: '2,366 SF', rate: '$29.50 + NNN', expenses: '$8.62', notes: 'NNN Est. worked out from $1,700.00 per month over 2,366 SF.' }, 'possible', 0, false], 'Add to Property Report keeps the values and the status, and does not mark the reply completed');
+
+  // Mark completed folds the reply; it adds nothing to the report and removes nothing.
+  const before = JSON.stringify((await records()).map(r => [r.address, r.status, r.dataJson]));
+  await jane.locator('.resp-done').click();
+  await page.waitForFunction(() => !document.querySelector('#respList .result-row.open'));
+  await page.waitForFunction(() => /1<\/b> marked completed/.test(document.querySelector('#respProgress .rp-text').innerHTML));
+  for (let i = 0; i < 40 && await completed() !== 1; i++) await new Promise(r => setTimeout(r, 50));   // the mark is saved a moment after the press
+  eq([await jane.evaluate(r => [r.classList.contains('sent'), r.classList.contains('open')]), await completed(), JSON.stringify((await records()).map(r => [r.address, r.status, r.dataJson])) === before, await page.locator('#respList .result-row').count()],
+    [[true, false], 1, true, 2], 'Mark completed folds the reply and marks it on the project; the Property Report is untouched and the reply stays in the list');
+  ok(await page.locator('#respNav .rn-item.done .rn-subj').innerText() === '6065 Sports Village Rd', 'the list of subjects marks it completed');
+  await page.click('#respOpenAllBtn');
+  eq([await page.locator('#respList .result-row.open').count(), await page.locator('#respOpenAllBtn').innerText()], [2, 'Fold all'], 'Open all opens every reply at once');
+  await page.click('#respOpenAllBtn');
+  eq(await page.locator('#respList .result-row.open').count(), 0, 'and folds them again');
+  await page.check('#respHideDone');
+  eq([await page.locator('#respList .result-row').count(), await page.locator('#respNav .rn-item').count()], [1, 1], 'completed replies can be hidden from the list and from the subjects');
+  await page.uncheck('#respHideDone');
+
+  // Finished reviewing: the two ways to share, in plain sight, and the Property Report.
+  ok(await page.locator('#respNext').isVisible(), 'the report ends with what to do next');
+  await page.click('#respNextPropsBtn');
+  await active('viewReports');
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 2);
+  eq([await page.inputValue('#reportsProject'), /Frisco retail/.test(await page.locator('#propsProjectName').innerText()), /Possible/.test(await page.locator('#propsList .pd-item', { hasText: '6065 Sports Village Rd' }).locator('summary').innerText())], [pr, true, true],
+    'Open the Property Report shows the project\'s report on the Property Reports page, with what was added');
+  await page.click('#pageMenu .tool-item[data-nav="sharing"]');
+  await active('viewSharing');
+  eq([await page.locator('#pageH1').innerText(), await page.inputValue('#sharingProject'), await page.locator('#shareOptions button .tool-l').allInnerTexts(), await page.isDisabled('#shareOptMonday'), await page.locator('#mondayCard').isVisible(), await page.locator('#shareCard').isVisible()],
+    ['Share', pr, ['Update Monday.com', 'Share with Broker'], false, false, false], 'the Share page keeps the project and offers Monday.com and Share with Broker');
+  await page.click('#shareOptMonday');
+  ok(await page.locator('#mondayCard').isVisible() && !(await page.locator('#shareCard').isVisible()) && /^1 of 2 replies is not completed and will be processed\.$/.test(await page.locator('#mondayPending').innerText()), 'Update Monday.com opens the board step, and says how many replies it would send', await page.locator('#mondayPending').innerText());
+  await page.click('#shareOptBroker');
+  await page.waitForFunction(() => !document.getElementById('shareSendBtn').disabled);
+  ok(await page.locator('#shareCard').isVisible() && !(await page.locator('#mondayCard').isVisible()) && /Frisco retail/.test(await page.locator('#shareProjectName').innerText()), 'Share with Broker opens the share form for the same project');
+
+  // A phone: the cards, the list of subjects and an open reply fit the screen.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(base(4380) + '/#/followup');
+  await page.reload();
+  await active('viewFollowup');
+  await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2);
+  await page.click('#respOpenAllBtn');
+  await row('Omar Reyes').locator('.resp-add').click();
+  await row('Omar Reyes').locator('.rr-hand').waitFor();
+  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#respList .result-row.open').count(), await page.locator('#pageMenu .tool-item').count()], [0, 2, 4],
+    'on a phone the page does not scroll sideways, with the cards over it and the replies open');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, tutorial, pipedrive, shareWithBroker];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
