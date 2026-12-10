@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Shares: a project's collected information, handed to TSG brokers to review in the Broker View.
+ * Shares: a project's collected information, handed to the team to review in the Team View.
  *
  * One row per share in the OutreachShares table (PartitionKey = the project's id, RowKey = the
  * share's id, newest first). A share says who it was sent to, the message, which columns the
@@ -34,14 +34,14 @@ const ROW_COLUMNS = [
 ];
 const CAT_LABEL = new Map(CATEGORIES);
 // The record's "Comments" are what was noted about the property; a broker's own comment is a
-// column of its own in the Broker View, so the two are told apart by name.
+// column of its own in the Team View, so the two are told apart by name.
 const LABELS = { 'f.notes': 'Property Comments' };
 const COLUMNS = ROW_COLUMNS.map(([key, label]) => ({ key, label, group: 'Outreach columns', kind: 'row' }))
   .concat(FIELDS.map(f => ({ key: 'f.' + f.key, label: LABELS['f.' + f.key] || f.label, group: CAT_LABEL.get(f.cat) || 'Other', kind: f.type === 'url' ? 'url' : 'data', cat: f.cat })))
   .concat([{ key: 'files', label: 'Files', group: 'Other', kind: 'files' }]);
 const COLUMN_BY_KEY = new Map(COLUMNS.map(c => [c.key, c]));
 
-// How the Broker View and its report lay the columns out: the property's comments first (they
+// How the Team View and its report lay the columns out: the property's comments first (they
 // sit beside the broker's own), then what was collected about the space and the building, and
 // at the end who to contact and where the property is.
 const CONTACT_KEYS = ['leasingCompany', 'firstName', 'lastName', 'email'];
@@ -74,12 +74,12 @@ function columnsFor(share, recs) {
 const columnsWithData = recs => COLUMNS.filter(c => recs.some(r => cellOf(r, c))).map(c => ({ key: c.key, label: c.label, group: c.group }));
 
 /* ── who a share may go to ────────────────────────────────────────────────── */
-/** Brokers are TSG people: an address must be on a permitted domain, or the sender's own. */
+/** A share goes to TSG people: an address must be on a permitted domain, or the sender's own. */
 function cleanRecipients(raw, user) {
   const list = (Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/))
     .map(a => sanitizeText(a, 254).toLowerCase()).filter(Boolean);
   const to = Array.from(new Set(list));
-  if (!to.length) throw new HttpError(400, 'Add at least one broker to share with.');
+  if (!to.length) throw new HttpError(400, 'Add at least one person to share with.');
   if (to.length > LIMITS.to) throw new HttpError(400, `A share goes to up to ${LIMITS.to} people.`);
   const own = user.email.split('@')[1] || '';
   const allowed = config.entra.allowedEmailDomains.length ? config.entra.allowedEmailDomains : [own];

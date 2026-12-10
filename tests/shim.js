@@ -1,14 +1,14 @@
 'use strict';
-/* The browser checks were written against the Project Follow-up page as it was: Saved projects, New
+/* The browser checks were written against the Review Emails page (then Project Follow-up) as it was: Saved projects, New
    project from my mailbox, the response report with its Monday.com step, Property data and Share with
-   Broker all on one page, every reply open. The page was then reorganised:
+   Team (then Share with Broker) all on one page, every reply open. The page was then reorganised:
 
-     • Saved projects and New project from my mailbox open as boxes over Project Follow-Up;
+     • Saved projects and New project from my mailbox open as boxes over Review Emails;
      • a reply is a folded line in the response report until it is opened;
-     • the Monday.com step is on the Share page, beside Share with Broker;
+     • the Monday.com step is on the Share page, beside Share with Team;
      • Property data is the Property Reports page.
 
-   Later the side menu was taken away: every page is reached from the row of cards under the heading.
+   Later the side menu was taken away: every page is reached from the row of links under the heading.
 
    This takes a check to the place its control moved to, so each check still says what it is checking.
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses

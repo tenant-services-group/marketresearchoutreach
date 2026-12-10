@@ -85,23 +85,24 @@
   .tool-item[aria-current="page"], .tool-item[aria-pressed="true"]{ border-color:var(--orange); background:var(--glass-3); box-shadow:inset 0 -3px 0 var(--orange), var(--sh-1); }
   /* ---- the menu: every page in one row under the heading, kept at the top of the screen while the page scrolls ---- */
   .menu-mark{ height:1px; margin-bottom:-1px; }
-  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; align-items:stretch; gap:10px; padding:10px 0; margin:calc(-1 * 10px) 0 6px; }
+  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:8px 0; margin:calc(-1 * 8px) 0 8px; }
   .menu-bar::before{ content:""; position:absolute; z-index:-1; top:0; bottom:0; left:calc(-1 * var(--edge)); right:calc(-1 * var(--edge)); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-bottom:1px solid var(--glass-line); box-shadow:var(--sh-1); opacity:0; transition:opacity .15s ease; pointer-events:none; }
   .menu-bar.stuck::before{ opacity:1; }
-  .menu-bar .tool-item{ flex-direction:row; gap:10px; min-height:52px; padding:8px 12px; font-size:13.5px; }
-  .menu-bar .tool-item svg{ width:22px; height:22px; }
-  .menu-bar .tool-item .tool-l{ min-width:0; overflow-wrap:break-word; }
-  .menu-bar > .tool-item{ flex:0 0 auto; min-width:118px; }
-  .page-menu{ display:flex; gap:10px; flex:1 1 0; min-width:0; margin:0; }
-  .page-menu .tool-item{ flex:1 1 0; }
-  .page-menu .tool-d{ display:none; }
+  /* Each link is as wide as its own label: the row sits at the left and does not stretch across the page. */
+  .menu-bar .tool-item{ flex:0 0 auto; flex-direction:row; gap:8px; min-height:40px; padding:8px 14px; font-size:13.5px; white-space:nowrap; border-color:transparent; border-radius:var(--r); background:transparent; box-shadow:none; }
+  .menu-bar .tool-item svg{ width:18px; height:18px; }
+  .menu-bar .tool-item:hover{ border-color:transparent; background:var(--inset-bg); box-shadow:none; color:var(--accent-text); }
+  .menu-bar .tool-item[aria-current="page"]{ border-color:transparent; background:var(--inset-bg); box-shadow:inset 0 -3px 0 var(--orange); }
+  .page-menu{ display:flex; flex:0 1 auto; min-width:0; flex-wrap:wrap; gap:4px; margin:0; }
   @media (max-width:760px){
-    .menu-bar{ gap:6px; padding:8px 0; }
-    .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; border-radius:var(--r); }
+    .menu-bar{ flex-wrap:nowrap; align-items:stretch; gap:6px; padding:8px 0; }
+    .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; white-space:normal; }
     .menu-bar .tool-item svg{ width:19px; height:19px; }
+    .menu-bar .tool-item .tool-l{ min-width:0; overflow-wrap:break-word; }
     .menu-bar > .tool-item{ min-width:0; flex:0 0 38px; }
     .menu-bar > .tool-item .tool-l{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-    .page-menu{ gap:6px; }
+    .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
+    .page-menu .tool-item{ flex:1 1 0; }
   }
   main:focus{outline:none;box-shadow:none;}
 
@@ -431,7 +432,7 @@
     .fl-row.fill .v,.board td.flash{animation:none;}
     *{transition:none !important;}
   }
-  /* chapter 7: share with a broker */
+  /* chapter 7: share with the team */
   .shr-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:var(--sp-3);}
   @media (max-width:860px){.shr-grid{grid-template-columns:minmax(0,1fr);}}
   textarea.shr-msg{width:100%;min-height:110px;resize:vertical;padding:9px 12px;border:1px solid var(--line-strong);border-radius:var(--r);font-size:14px;line-height:1.5;background:var(--glass-3);color:var(--text);}
@@ -493,7 +494,7 @@
   <a class="tool-item" href="/#/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="tool-l">Home</span></a>
   <div class="tool-menu page-menu" id="pageMenu">
     <a class="tool-item" href="/#/generate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="tool-l">Generate Emails</span></a>
-    <a class="tool-item" href="/#/followup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Project Follow-Up</span></a>
+    <a class="tool-item" href="/#/review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
     <a class="tool-item" href="/#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" href="/#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
@@ -540,7 +541,7 @@
   <div class="mm-head"><span class="mm-title">Menu</span><button class="mm-close" type="button" id="mmClose" aria-label="Close menu">&times;</button></div>
   <a class="mm-item" href="/#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
   <a class="mm-item" href="/#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Generate Emails</a>
-  <a class="mm-item" href="/#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Project Follow-Up</a>
+  <a class="mm-item" href="/#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
   <a class="mm-item" href="/#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" href="/#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
   <div class="mm-sep"></div>
@@ -958,7 +959,7 @@ function renderSend(stage){
       '</div></label>').join('') +
     '<div class="status" id="sendSubjPreview"></div></div>' +
     '<div class="card"><h2><span class="step-num">5</span> Generate</h2><p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>' +
-    '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name — saves this send to Project Follow-Up (required)</label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly></div>' +
+    '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name — saves this send to Review Emails (required)</label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly></div>' +
     '<button type="button" class="primary" id="sendGo">Generate drafts</button><div class="status" id="sendStatus"></div></div>' +
     '<div class="card" id="sendResults" hidden><h2 style="margin-bottom:14px;">Draft emails</h2><div class="review-summary" id="sendCount"></div><div id="sendList"></div><div class="status" id="sendMailStatus"></div></div>';
 
@@ -990,7 +991,7 @@ function renderSend(stage){
     }).join('');
     const m = $('#sendMailStatus');
     m.className = 'status' + (st.mailed ? ' ok' : '');
-    m.textContent = st.mailed ? 'Sent from your own Outlook. The answer comes back to your mailbox, which is where Project Follow-Up looks for it.' : '';
+    m.textContent = st.mailed ? 'Sent from your own Outlook. The answer comes back to your mailbox, which is where Review Emails looks for it.' : '';
   }
   preview(); list();
 
@@ -1027,14 +1028,14 @@ function renderReplies(stage){
   const cs = contacts();
   const opened = S.send.generated ? Object.keys(S.send.sent).length : cs.length;
   stage.innerHTML = '<div class="card" id="repProjects"><h2 style="margin-bottom:4px;">Saved projects</h2>' +
-    '<p class="hint">On Project Follow-Up, <b>Saved projects</b> opens a box with every project, whether its emails were sent from this tool or from Outlook. Each one has <b>Check replies</b>, <b>Property Report</b> and <b>Share</b>. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>, which opens a box of its own.</p>' +
+    '<p class="hint">On Review Emails, <b>Saved projects</b> opens a box with every project, whether its emails were sent from this tool or from Outlook. Each one has <b>Check replies</b>, <b>Property Report</b> and <b>Share</b>. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>, which opens a box of its own.</p>' +
     '<div class="result-row"><div class="result-meta"><div class="name">' + esc(PROJECT) + '</div><div class="email">Saved ' + SAVED_ON + ' · ' + plural(cs.length, 'draft', 'drafts') + ', ' + opened + ' opened · ' + plural(S.rows.length, 'property', 'properties') + '</div></div>' +
     '<div class="result-actions"><button type="button" class="copy-btn" id="repCollect" aria-expanded="' + st.collect + '">New project from my mailbox</button></div></div>' +
     '<div class="explain" id="repCollectBox" hidden><b>New project from my mailbox</b> is for outreach written in Outlook, not sent from this tool. Nothing is read with AI here: the emails are matched by their words and addresses, in your browser.' +
     '<ol><li>Say where and when to look: an Outlook folder, a date range, optional words, and an optional property list.</li>' +
     '<li><b>Search my mailbox</b> lists the emails that contain one of the words or mention an address on the list, grouped into threads by sender and subject.</li>' +
     '<li>Tick the emails that belong and save them as a project. Only the sender and the subject of each ticked email are kept; the emails themselves are not stored.</li></ol>' +
-    'From then on the project works like any other: replies, notes, Read with AI, the Property Report, Share with Broker and, if the project has a board, Monday.</div></div>' +
+    'From then on the project works like any other: replies, notes, Read with AI, the Property Report, Share with Team and, if the project has a board, Monday.</div></div>' +
     '<div class="card" id="repCard"><h2 style="margin-bottom:4px;">Response report</h2>' +
     '<p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project’s contacts are pulled from your mailbox. In the tool each reply is a folded line, listed by subject beside the report; opening one shows the whole email, its buttons and your note.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="repProject">Project</label><select id="repProject"><option>' + esc(PROJECT) + '</option></select></div>' +
@@ -1232,7 +1233,7 @@ function renderUpdate(stage){
     '<div class="tabs" role="group" aria-label="Compare"><button type="button" class="seg-btn" data-view="before" aria-pressed="false">Before the reply</button><button type="button" class="seg-btn" data-view="after" aria-pressed="true">After the reply</button></div>' +
     '<div id="updItem"></div></div>' +
     '<div class="card" id="updMonday"><h2 style="margin-bottom:4px;">Share — Update Monday.com</h2>' +
-    '<p class="hint">The Share page has two options: <b>Update Monday.com</b> and <b>Share with Broker</b>. A board is optional. With one, each pending reply is sent to the board the properties live on, and the email itself is posted on the item’s updates; Data Status and Affirmatives are left for your review. Where a row already holds different Notes, Square footage or Flyer Link, you are asked first whether to add to it or replace it. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
+    '<p class="hint">The Share page has two options: <b>Update Monday.com</b> and <b>Share with Team</b>. A board is optional. With one, each pending reply is sent to the board the properties live on, and the email itself is posted on the item’s updates; Data Status and Affirmatives are left for your review. Where a row already holds different Notes, Square footage or Flyer Link, you are asked first whether to add to it or replace it. Without one, <b>Do not update Monday.com</b> marks the replies completed, and everything stays with the project.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="updBoardSel">Board</label><select id="updBoardSel"><option>' + esc(BOARD) + '</option></select></div><div></div></div>' +
     '<button type="button" class="primary" id="updGo">Process replies &amp; update Monday</button><div class="status" id="updStatus"></div><div id="updBoard"></div></div>';
 
@@ -1313,10 +1314,10 @@ function renderUpdate(stage){
   });
 }
 
-/* ───────────────────────── chapter 7: share with a broker ───────────────────────── */
+/* ───────────────────────── chapter 7: share with the team ───────────────────────── */
 const SHR_CHOICES = [
   ['affirmatives', 'Affirmatives', [['*Affirmative', '#00c875'], ['Possible Affirmative', '#fdab3d'], ['* Non-Affirmative', '#df2f4a'], ['No Response', '#8d8680']]],
-  ['brokerChoice', 'Broker Choice', [['Yes', '#00c875'], ['Maybe', '#fdab3d'], ['No', '#df2f4a'], ['Pending', '#8d8680']]],
+  ['brokerChoice', 'Team Choice', [['Yes', '#00c875'], ['Maybe', '#fdab3d'], ['No', '#df2f4a'], ['Pending', '#8d8680']]],
   ['eliminationReason', 'Elimination Reason', [['Landlord Constraints', '#fdab3d'], ['Physical Constraints', '#579bfc'], ['Market Mismatch', '#a25ddc'], ['Availability Issues', '#df2f4a'], ['Pending', '#8d8680'], ['N/A', '#5d7f95']]],
 ];
 const SHR_COLS = [['propertyName', 'Property Name'], ['leasingCompany', 'Leasing Company'], ['city', 'City']];
@@ -1325,8 +1326,8 @@ function renderShare(stage){
   const st = S.shr;
   const colorOf = (key, label) => { const c = SHR_CHOICES.find(x => x[0] === key)[2].find(l => l[0] === label); return c ? c[1] : ''; };
   const shownCols = () => SHR_COLS.filter(c => st.all || st.cols[c[0]]);
-  stage.innerHTML = '<div class="card" id="shrForm"><h2 style="margin-bottom:4px;">Share with Broker <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
-    '<p class="hint">Email what was collected for this project to a TSG broker. They open it in the Broker View instead of on the Monday.com board, make their selections, and mark them finished.</p>' +
+  stage.innerHTML = '<div class="card" id="shrForm"><h2 style="margin-bottom:4px;">Share with Team <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
+    '<p class="hint">Email what was collected for this project to the team. They open it in the Team View instead of on the Monday.com board, make their selections, and mark them finished.</p>' +
     '<div class="shr-grid"><div>' +
       '<div class="field-item"><label for="shrTo">To — TSG email addresses</label><input type="text" id="shrTo" value="' + SHR_BROKER + '" readonly></div>' +
       '<div class="field-item" style="margin-top:12px;"><label for="shrMsg">Message</label><textarea class="shr-msg" id="shrMsg">Here is what we have collected for ' + esc(PROJECT) + '.\n\nPlease review the properties, set your choices and add any comments.</textarea></div>' +
@@ -1336,7 +1337,7 @@ function renderShare(stage){
       '<label class="shr-all"><input type="checkbox" id="shrAll"' + (st.all ? ' checked' : '') + '> Include all columns</label>' +
       '<div class="shr-chips" id="shrCols"' + (st.all ? ' hidden' : '') + '>' + SHR_COLS.map(c => '<label><input type="checkbox" data-col="' + c[0] + '"' + (st.cols[c[0]] ? ' checked' : '') + '> ' + c[1] + '</label>').join('') + '</div>' +
     '</div></div>' +
-    '<div class="shr-bar"><button type="button" class="primary" id="shrGo">Share with Broker</button></div><div class="status" id="shrStatus"></div></div>' +
+    '<div class="shr-bar"><button type="button" class="primary" id="shrGo">Share with Team</button></div><div class="status" id="shrStatus"></div></div>' +
     '<div class="card" id="shrView" hidden></div>';
 
   function view(){
@@ -1344,7 +1345,7 @@ function renderShare(stage){
     box.hidden = !st.shared;
     const s = $('#shrStatus');
     s.className = 'status' + (st.shared ? ' ok' : '');
-    s.textContent = st.shared ? 'Emailed to ' + SHR_BROKER + ' from your own mailbox, with a button that opens the Broker View. Below is what the broker sees after signing in.' : '';
+    s.textContent = st.shared ? 'Emailed to ' + SHR_BROKER + ' from your own mailbox, with a button that opens the Team View. Below is what the team sees after signing in.' : '';
     if (!st.shared) return;
     const shown = shownCols();
     // As in the tool: the property's name sits under its address, the leasing contact has one column, the city comes last.
@@ -1356,10 +1357,10 @@ function renderShare(stage){
     // The reply email kept with a property when the project was shared: the latest email of its thread.
     const mailOf = r => REPLIES.find(rp => rp.addresses.includes(r.address));
     const fromReply = r => { const e = Object.keys(S.read.by).reduce((all, k) => all.concat(S.read.by[k].entries), []).find(x => !x.isNew && x.address === r.address); return e ? FROM_STATUS[e.pick] || '' : ''; };
-    box.innerHTML = '<h2 style="margin-bottom:4px;">Broker View <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
+    box.innerHTML = '<h2 style="margin-bottom:4px;">Team View <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
       '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Each change saves as it is made, so the review can be done in more than one sitting: <b>Save Draft</b>, then the same link again.</p>' +
-      '<div class="board shr-view"><div class="board-h"><b>Properties</b><span class="sim-tag">Outreach · Broker View · simulated</span></div><div class="board-wrap"><table><thead><tr><th>Property</th>' +
-      SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Broker Comments</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
+      '<div class="board shr-view"><div class="board-h"><b>Properties</b><span class="sim-tag">Outreach · Team View · simulated</span></div><div class="board-wrap"><table><thead><tr><th>Property</th>' +
+      SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Team Comments</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
       S.rows.map((r, i) => '<tr><td>' + esc(r.address) + (named && r.propertyName ? '<br><span class="hint" style="margin:0;">' + esc(r.propertyName) + '</span>' : '') +
         (mailOf(r) ? '<br><button type="button" class="bv-mail-btn" data-mail="' + mailOf(r).key + '" data-for="' + esc(r.address) + '">Reply email</button>' : '') + '</td>' + SHR_CHOICES.map(c => {
         const own = (st.picks[i] || {})[c[0]];
@@ -1369,14 +1370,14 @@ function renderShare(stage){
           c[2].map(l => '<option' + (l[0] === cur ? ' selected' : '') + '>' + esc(l[0]) + '</option>').join('') + '</select>' +
           (hint ? '<span class="hint from-reply" style="display:block;margin:2px 0 0;font-size:11px;text-align:center;">From the reply</span>' : '') + '</td>';
       }).join('') +
-      '<td><input type="text" data-note="' + i + '" value="' + esc(st.notes[i] || '') + '" placeholder="Add a comment" aria-label="' + esc('Broker Comments for ' + r.address) + '"' + dis + '></td>' +
+      '<td><input type="text" data-note="' + i + '" value="' + esc(st.notes[i] || '') + '" placeholder="Add a comment" aria-label="' + esc('Team Comments for ' + r.address) + '"' + dis + '></td>' +
       cols.map(c => '<td>' + (esc(r[c[0]]) || '<span class="none">—</span>') + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div></div>' +
       '<div class="shr-mail" id="shrMail" hidden></div>' +
       '<div class="shr-bar"><button type="button" class="link-btn" id="shrExcel">Download Excel report</button>' +
       (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="link-btn" id="shrDraft">Save Draft</button><button type="button" class="primary" id="shrFinish">Finished Making Selections</button>') + '</div>' +
-      '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'Marked finished. You are emailed from the broker’s mailbox with the counts and their note, and the project shows “Broker finished making selections” under Saved projects. The choices are locked until the broker reopens them.' : '') + '</div>' +
-      boardHtml([['Item', r => esc(r.address)]].concat(SHR_CHOICES.map(c => [c[1], r => { const v = (st.picks[S.rows.indexOf(r)] || {})[c[0]]; return v ? '<span class="pill" style="background:' + colorOf(c[0], v) + '">' + esc(v) + '</span>' : ''; }, 'from the Broker View'])), S.rows, st.flash);
+      '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'Marked finished. You are emailed from their mailbox with the counts and their note, and the project shows “Team finished making selections” under Saved projects. The choices are locked until they are reopened.' : '') + '</div>' +
+      boardHtml([['Item', r => esc(r.address)]].concat(SHR_CHOICES.map(c => [c[0] === 'brokerChoice' ? 'Broker Choice' : c[1], r => { const v = (st.picks[S.rows.indexOf(r)] || {})[c[0]]; return v ? '<span class="pill" style="background:' + colorOf(c[0], v) + '">' + esc(v) + '</span>' : ''; }, 'from the Team View'])), S.rows, st.flash);
     st.flash = null;
   }
   view();
@@ -1412,8 +1413,8 @@ function renderShare(stage){
     }
     if (e.target.id === 'shrFinish'){ st.finished = true; view(); refresh(); }
     else if (e.target.id === 'shrReopen'){ st.finished = false; view(); refresh(); }
-    else if (e.target.id === 'shrDraft'){ const s = $('#shrViewStatus'); s.className = 'status ok'; s.textContent = 'Draft saved. The choices were already saved as they were made; the broker opens the same link to carry on, and the project shows “Broker saved a draft” under Saved projects until they finish.'; }
-    else if (e.target.id === 'shrExcel'){ const s = $('#shrViewStatus'); s.className = 'status'; s.textContent = 'In the tool this downloads a formatted workbook: the address, the three choices, the Broker Comments and the shared columns, one row a property. Nothing is downloaded in the Tutorial.'; }
+    else if (e.target.id === 'shrDraft'){ const s = $('#shrViewStatus'); s.className = 'status ok'; s.textContent = 'Draft saved. The choices were already saved as they were made; the same link opens it again to carry on, and the project shows “Team saved a draft” under Saved projects until they finish.'; }
+    else if (e.target.id === 'shrExcel'){ const s = $('#shrViewStatus'); s.className = 'status'; s.textContent = 'In the tool this downloads a formatted workbook: the address, the three choices, the Team Comments and the shared columns, one row a property. Nothing is downloaded in the Tutorial.'; }
   });
 }
 
@@ -1425,19 +1426,19 @@ const CONNS = [
     inn: ['Nothing. Sending is done by you, in Outlook.'],
     note: 'Nothing is sent automatically. When a long address list arrives cut short, Copy body puts the full text on your clipboard to paste into the draft.' },
   { id: 'mailbox', name: 'Your Microsoft 365 mailbox', sub: 'Replies in, shares out', dir: '⇄',
-    what: 'Check for replies and New project from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Neither uses AI. Share with Broker sends from it.',
-    out: ['Share with Broker: one email to the TSG brokers you name, with your message, your signature and a button that opens the Broker View. It is kept in your Sent Items.',
-          'Finished Making Selections: one email from the broker’s mailbox to whoever shared the project.',
+    what: 'Check for replies and New project from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Neither uses AI. Share with Team sends from it.',
+    out: ['Share with Team: one email to the TSG people you name, with your message, your signature and a button that opens the Team View. It is kept in your Sent Items.',
+          'Finished Making Selections: one email from the mailbox of whoever finished, to whoever shared the project.',
           'Nothing else. The outreach itself is sent by you, in Outlook, and the tool never moves or deletes an email.'],
     inn: ['Emails received since the send from the project’s contacts: sender, date, subject, text and attachments.'],
-    note: 'The emails are not stored, with one exception: when you share a project with a broker, the latest reply of each thread is kept with the properties it is about, so the broker can read it in the Broker View. Otherwise what is kept is your note, the completed mark, and the values you confirm. A colleague who opens the project sees its Property Report, but finds the emails only if they are in their own mailbox.' },
+    note: 'The emails are not stored, with one exception: when you share a project with the team, the latest reply of each thread is kept with the properties it is about, so the team can read it in the Team View. Otherwise what is kept is your note, the completed mark, and the values you confirm. A colleague who opens the project sees its Property Report, but finds the emails only if they are in their own mailbox.' },
   { id: 'monday', name: 'Monday.com', sub: 'The outreach board', dir: '⇄',
     what: 'The board is where the outreach is tracked. The tool writes to it at three moments.',
     out: ['Sync to Monday.com (review step): one item per property, named by its address, with Property Name, Leasing Company Name, First Name, Last Name, Contact Email and City; Email Status “*Email Sent”; Emails Sent set to today.',
           'Process replies & update Monday: Email Status “*Email Received”, Email Received Date, Elimination Reason “Pending” (only while the row has none), Notes, Square footage, Flyer Link, the attachments in the File column, and the email message on the item’s updates. Data already on a row is added to or replaced only after you are asked.',
-          'Broker View, when the share names a board: Affirmatives, Broker Choice and Elimination Reason, on the item named for the address, each time the broker makes a choice.'],
-    inn: ['The workspaces, boards and groups to choose from.', 'For the Broker View: the board’s own labels for those three columns, and the values already on it.'],
-    note: 'Data Status is never written, and Affirmatives only from the Broker View; they are otherwise yours to set. Columns are only created on boards this tool creates. On an existing board a column it does not find is skipped, and the board’s structure is left alone.' },
+          'Team View, when the share names a board: Affirmatives, Team Choice (the board’s Broker Choice column) and Elimination Reason, on the item named for the address, each time a choice is made.'],
+    inn: ['The workspaces, boards and groups to choose from.', 'For the Team View: the board’s own labels for those three columns, and the values already on it.'],
+    note: 'Data Status is never written, and Affirmatives only from the Team View; they are otherwise yours to set. Columns are only created on boards this tool creates. On an existing board a column it does not find is skipped, and the board’s structure is left alone.' },
   { id: 'pipedrive', name: 'Pipedrive', sub: 'Your own contacts, as a list', dir: '←', state: 'Optional',
     what: 'Connect to Pipedrive, the fourth option in step 1, loads the people you own in your own Pipedrive account.',
     out: ['Nothing. The tool only reads Pipedrive: it never adds, changes or deletes anything there.'],
@@ -1459,7 +1460,7 @@ const CONNS = [
     out: ['Each project: the contact emails, subject lines, date, your notes and completed marks.',
           'One record per property: the nine columns, the details read from the report and the replies, and who changed what.',
           'Flyers you chose to keep with a property.',
-          'Each share with a broker, the broker’s choices and comments, and the title and phone of your signature.',
+          'Each share with the team, the team’s choices and comments, and the title and phone of your signature.',
           'Your Pipedrive connection, encrypted, until you disconnect.'],
     inn: ['The same, when a project is opened again, by you or a colleague.'],
     note: 'The records are the team’s: any signed-in TSG user can read and correct them. Kept files sit in a private container and are handed out only through the tool, as downloads.' },
@@ -1535,7 +1536,7 @@ function renderFields(stage){
     ['flyer', 'Attached flyer', '<h3>Read</h3><p>Attached PDFs and images are read as text together with the reply, into the same fields as the email. Other kinds of attachment are named as not read.</p>' +
       '<h3>Kept</h3><ul><li>Each attachment is offered under each property as “Keep <i>name</i> with this property”. A flyer is ticked for the property its text names.</li>' +
       '<li>A reply that is processed without being read keeps its attachments with the properties it is about, so nothing is left behind in the mailbox.</li>' +
-      '<li>Each file has a name it is <b>listed as</b>: Flyer, Floor Plan, Site Plan or anything you type. The Broker View and the Market Survey tool show the file under that name.</li>' +
+      '<li>Each file has a name it is <b>listed as</b>: Flyer, Floor Plan, Site Plan or anything you type. The Team View and the Market Survey tool show the file under that name.</li>' +
       '<li>Kept files appear in the Property Report, under Files, with whose reply they came from. A file can also be attached there by hand.</li>' +
       '<li>PDFs, images, Word, Excel, PowerPoint, CSV and text files; 20 MB a file; 10 files a property.</li></ul>' +
       '<h3>Monday.com</h3><ul><li>At Process replies &amp; update Monday, a reply’s attachments are uploaded to the item’s File column.</li>' +
@@ -1547,7 +1548,7 @@ function renderFields(stage){
     '<div class="tabs" role="tablist" aria-label="Source">' + TABS.map(t => '<button type="button" class="seg-btn" role="tab" data-tab="' + t[0] + '" aria-selected="' + (st.tab === t[0]) + '">' + t[1] + '</button>').join('') + '</div>' +
     '<div class="tab-panel" id="fldPanel" role="tabpanel"></div></div>' +
     '<div class="card"><h2 style="margin-bottom:10px;">That is the whole outreach</h2><p class="hint">Ready to run one for real? The written guide covers the template options, dark mode and focus mode.</p>' +
-    '<div class="end-row"><a class="primary-link" href="/#/generate">Open Generate Emails &rarr;</a><a class="link-btn" href="/#/followup">Open Project Follow-Up</a><a class="link-btn" href="/guide.html">Written guide</a></div></div>';
+    '<div class="end-row"><a class="primary-link" href="/#/generate">Open Generate Emails &rarr;</a><a class="link-btn" href="/#/review">Open Review Emails</a><a class="link-btn" href="/guide.html">Written guide</a></div></div>';
   function panel(){
     $$('#fldCard [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === st.tab)));
     $('#fldPanel').innerHTML = TABS.find(t => t[0] === st.tab)[2];
@@ -1607,7 +1608,7 @@ const CH = [
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
     ] },
   { id: 'replies', key: 'rep', nav: 'Check for replies', title: 'Follow up: check for replies',
-    lead: 'A few days after a send, Project Follow-Up pulls the brokers’ replies out of your mailbox and lines them up against the project.',
+    lead: 'A few days after a send, Review Emails pulls the brokers’ replies out of your mailbox and lines them up against the project.',
     render: renderReplies,
     tasks: [
       { t: 'Press <b>Check for replies</b>.', target: '#repGo', done: () => S.rep.checked },
@@ -1649,27 +1650,27 @@ const CH = [
       'Each value that came from a reply is marked <b>from a reply</b>, with whose reply, its date and who saved it. A value typed in by hand is marked <b>edited</b>.',
       'Sending the list again never overwrites a value that was corrected by hand or collected from a reply.',
       'On the board, each address gets its own Square footage and Flyer Link, and every row of the reply gets the note, the received date and the attachments, and the email is posted on the item’s updates. Data Status and Affirmatives are left for you.',
-      'When a row already holds different Notes, Square footage or Flyer Link, the tool asks first: <b>Add to existing data</b> (the new note under the earlier ones, the new size beside the earlier size), <b>Replace existing data</b>, <b>Keep what is there, fill blanks only</b>, or <b>Cancel</b>. A reply’s attachments are also kept with its properties, so they show in the Broker View.',
+      'When a row already holds different Notes, Square footage or Flyer Link, the tool asks first: <b>Add to existing data</b> (the new note under the earlier ones, the new size beside the earlier size), <b>Replace existing data</b>, <b>Keep what is there, fill blanks only</b>, or <b>Cancel</b>. A reply’s attachments are also kept with its properties, so they show in the Team View.',
       'Replies go up in small batches. If one fails, the status says how many already went up, and pressing the button again continues with the rest.',
-      'A board is optional. <b>Do not update Monday.com</b> marks the replies completed and sends nothing; the notes and the values you saved stay with the project, ready for <b>Share with Broker</b>.',
+      'A board is optional. <b>Do not update Monday.com</b> marks the replies completed and sends nothing; the notes and the values you saved stay with the project, ready for <b>Share with Team</b>.',
     ] },
-  { id: 'share', key: 'shr', nav: 'Share with a broker', title: 'Share the results with a broker',
-    lead: 'The other option on the Share page. What was collected goes to a TSG broker by email. They review it in the Broker View, on this site, instead of on the Monday.com board.',
+  { id: 'share', key: 'shr', nav: 'Share with the team', title: 'Share the results with the team',
+    lead: 'The other option on the Share page. What was collected goes to the team by email. They review it in the Team View, on this site, instead of on the Monday.com board.',
     render: renderShare,
     tasks: [
-      { t: 'Press <b>Share with Broker</b>.', target: '#shrGo', done: () => S.shr.shared },
-      { t: 'In the Broker View, press <b>Reply email</b> under an address to read what the landlord&rsquo;s broker wrote.', target: '#shrView .bv-mail-btn', done: () => !!S.shr.mailSeen },
-      { t: 'In the Broker View, set a <b>Broker Choice</b> for a property.', target: '#shrView select[data-key="brokerChoice"]', done: () => Object.keys(S.shr.picks).some(k => S.shr.picks[k].brokerChoice) },
+      { t: 'Press <b>Share with Team</b>.', target: '#shrGo', done: () => S.shr.shared },
+      { t: 'In the Team View, press <b>Reply email</b> under an address to read what the landlord&rsquo;s broker wrote.', target: '#shrView .bv-mail-btn', done: () => !!S.shr.mailSeen },
+      { t: 'In the Team View, set a <b>Team Choice</b> for a property.', target: '#shrView select[data-key="brokerChoice"]', done: () => Object.keys(S.shr.picks).some(k => S.shr.picks[k].brokerChoice) },
       { t: 'Press <b>Finished Making Selections</b>.', target: '#shrFinish', done: () => S.shr.finished },
     ],
     learn: [
-      'The email goes from <b>your own mailbox</b>, closes with your name, title and phone beside the TSG logo, and is kept in your Sent Items. A share goes to TSG addresses only, and the broker signs in with their TSG Microsoft account to open it.',
-      'The broker sees the address and the columns you ticked. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Broker Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
-      '<b>Reply email</b> opens the reply a property came with. The broker cannot open your mailbox, so sharing keeps a copy of the latest email of each thread with the properties it is about; <b>Update the reply emails</b> on the Share page replaces the copies when more replies have come in. Attachments are not copied.',
-      '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the broker’s own, and goes to the board, once they change it.',
-      'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Broker Choice and Elimination Reason are also written to the item of that address, and the choices offered are that board’s own labels. Comments stay in Outreach.',
-      '<b>Download Excel report</b> gives the same table as a formatted workbook, for the broker or for you.',
-      '<b>Save Draft</b> is for a review done in more than one sitting: the broker opens the same link to carry on, and Saved projects shows that a draft was saved.',
+      'The email goes from <b>your own mailbox</b>, closes with your name, title and phone beside the TSG logo, and is kept in your Sent Items. A share goes to TSG addresses only, and whoever receives it signs in with their TSG Microsoft account to open it.',
+      'The team sees the address and the columns you ticked. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Team Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
+      '<b>Reply email</b> opens the reply a property came with. The team cannot open your mailbox, so sharing keeps a copy of the latest email of each thread with the properties it is about; <b>Update the reply emails</b> on the Share page replaces the copies when more replies have come in. Attachments are not copied.',
+      '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the team’s own, and goes to the board, once they change it.',
+      'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Team Choice and Elimination Reason are also written to the item of that address (Team Choice to the board’s Broker Choice column), and the choices offered are that board’s own labels. Comments stay in Outreach.',
+      '<b>Download Excel report</b> gives the same table as a formatted workbook, for the team or for you.',
+      '<b>Save Draft</b> is for a review done in more than one sitting: the same link opens it again to carry on, and Saved projects shows that a draft was saved.',
       'Finished selections are locked, and you are told by email. <b>Reopen to make changes</b> unlocks them.',
     ] },
   { id: 'connections', key: 'conn', nav: 'Connections', title: 'What the tool is connected to',
@@ -1681,7 +1682,7 @@ const CH = [
     ],
     learn: [
       'The mailbox stays with the person: replies are read in your browser with your own Microsoft sign-in, and the emails are not copied anywhere.',
-      'The tool only ever <b>writes</b> to two places: the Monday.com board, and TSG’s own storage. Pipedrive is read, never changed. From your mailbox it sends only the two Share with Broker emails, and never moves or deletes one.',
+      'The tool only ever <b>writes</b> to two places: the Monday.com board, and TSG’s own storage. Pipedrive is read, never changed. From your mailbox it sends only the two Share with Team emails, and never moves or deletes one.',
       'Everything else works without a connection: if the service behind a step cannot be reached, the drafts still generate and the page says what is missing.',
     ] },
   { id: 'fields', key: 'flds', nav: 'What is read', title: 'What is read from each source',

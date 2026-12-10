@@ -1,6 +1,6 @@
 'use strict';
 /**
- * /api/projects/{id}/emails — the reply emails kept with a project's properties for the Broker View
+ * /api/projects/{id}/emails — the reply emails kept with a project's properties for the Team View
  * (signed-in TSG users only, like the property records). What is kept, and when, is set out in
  * shared/replyemails.js.
  *
