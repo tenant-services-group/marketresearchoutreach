@@ -1526,7 +1526,7 @@ function renderFields(stage){
       '<h3>Rules</h3><ul><li><b>One entry per property.</b> A reply about three buildings gives three cards; one building’s rate is never put on the others.</li>' +
       '<li><b>Nothing is guessed.</b> A value the reply does not tie to a property is listed apart as <i>Not assigned to a property</i>.</li>' +
       '<li>Every value shows the words it was taken from. When those words are not found in the email, the value is marked to check and left unticked.</li>' +
-      '<li>The latest email of a thread is read. Your own inquiry and earlier emails, quoted under it, are not read as an answer.</li>' +
+      '<li><b>The whole thread is read</b>: the latest email and the earlier ones quoted under it. An answer that a colleague forwarded, or that a broker and a landlord gave in two parts, is found; when two emails disagree, the newer one stands. What your own side wrote (the inquiry) is not read as an answer.</li>' +
       '<li><b>Monthly figures.</b> “$29.50 NNN” is a rate with its lease type. “NNN is about $1,700 per month” is a monthly total: with one size in the reply or on file it is worked out per SF per year (× 12 ÷ SF), the sum is shown, and the monthly figure is kept in the notes. Without one size it is kept as written.</li>' +
       '<li><b>The status is yours.</b> The reader suggests Affirmative, Possible or Non-affirmative; it stays No status until you choose.</li>' +
       '<li>A building the broker adds is flagged and only created when you tick it.</li>' +
@@ -1537,9 +1537,10 @@ function renderFields(stage){
       '<li>A reply that is processed without being read keeps its attachments with the properties it is about, so nothing is left behind in the mailbox.</li>' +
       '<li>Each file has a name it is <b>listed as</b>: Flyer, Floor Plan, Site Plan or anything you type. The Broker View and the Market Survey tool show the file under that name.</li>' +
       '<li>Kept files appear in the Property Report, under Files, with whose reply they came from. A file can also be attached there by hand.</li>' +
-      '<li>PDFs, images, Word, Excel, PowerPoint, CSV and text files; 10 MB a file; 10 files a property.</li></ul>' +
+      '<li>PDFs, images, Word, Excel, PowerPoint, CSV and text files; 20 MB a file; 10 files a property.</li></ul>' +
       '<h3>Monday.com</h3><ul><li>At Process replies &amp; update Monday, a reply’s attachments are uploaded to the item’s File column.</li>' +
-      '<li>An attachment over 10 MB stays in Outlook and is listed on the reply as too large to upload.</li></ul>'],
+      '<li>The board takes about 13 MB of files from one reply. A larger flyer is still read and kept with its property; the result line names it as not added to the board.</li>' +
+      '<li>An attachment over 20 MB stays in Outlook and is listed on the reply as not read here, with its size.</li></ul>'],
   ];
   stage.innerHTML = '<div class="card" id="fldCard"><h2 style="margin-bottom:4px;">What is read, source by source</h2>' +
     '<p class="hint">Pick a source. Orange marks what the outreach itself runs on; blue is kept with the property for later.</p>' +

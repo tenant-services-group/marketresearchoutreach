@@ -57,7 +57,7 @@
 
 const { app } = require('@azure/functions');
 const { createBoard, ensureColumns, listItems, itemUpdates, addUpdate, createItem, updateItem, addFileToItem } = require('../shared/monday-client');
-const { looseStreet, messageOf } = require('../shared/replymap');
+const { looseStreet, messageOf, answerOf, askingSide } = require('../shared/replymap');
 const { mergeRow, same, DATA_COLUMNS, FILE_NOTE, MAX_NOTES } = require('../shared/boardmerge');
 const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
@@ -69,9 +69,9 @@ const config = require('../shared/config');
 const { FIELDS, CATEGORIES } = require('../shared/fields');
 
 const MAX_REPLIES = 50;
-const MAX_BODY = 12000;
+const MAX_BODY = 24000;                  // a thread of several messages, as the reply reader takes it
 const MAX_FILES_PER_REPLY = 3;
-const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per attachment
+const MAX_FILE_BYTES = 13.5 * 1024 * 1024; // per attachment: what the page sends for one reply (18 MB in base64) is the most one can be
 const MAX_MESSAGE = 6000;                // the email as posted on the item's updates
 
 const clean = (v, max) =>
@@ -115,8 +115,8 @@ app.http('config', {
 
 const respondHandler = work => async (request, context) => {
     try {
-      await requireUser(request);
-      return await work(request, context);
+      const user = await requireUser(request);
+      return await work(request, context, user);
     } catch (err) {
       if (err instanceof HttpError) return json(err.status, { ok: false, error: err.message, code: err.code, debug: debugInfo({ message: err.detail || err.message }) });
       context.error('respond API error:', err.message);
@@ -131,8 +131,8 @@ const respondHandler = work => async (request, context) => {
     }
 };
 
-app.http('respond', { methods: ['POST'], authLevel: 'anonymous', route: 'respond', handler: respondHandler((request, context) => processReplies(request, context)) });
-app.http('respondCheck', { methods: ['POST'], authLevel: 'anonymous', route: 'respond/check', handler: respondHandler(request => checkReplies(request)) });
+app.http('respond', { methods: ['POST'], authLevel: 'anonymous', route: 'respond', handler: respondHandler((request, context, user) => processReplies(request, context, user)) });
+app.http('respondCheck', { methods: ['POST'], authLevel: 'anonymous', route: 'respond/check', handler: respondHandler((request, context, user) => checkReplies(request, user)) });
 
 // ---------- Claude extraction ----------
 
@@ -198,11 +198,22 @@ const escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').r
 const whenOf = iso => { const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?/.exec(String(iso || '')); return m ? m[1] + (m[2] ? ' ' + m[2] + ' UTC' : '') : ''; };
 /** The line that names a reply on an item's updates; the same reply is not posted twice. */
 const stampOf = reply => `(${reply.fromEmail}), received ${whenOf(reply.receivedAt) || 'date unknown'}`;
+/**
+ * The broker's words in a reply: the newest message, without the thread quoted under it. When a
+ * colleague passed the reply on, the newest message is theirs and the answer is the one under it
+ * (`answer`, set once the sender of the request is known: see answersOf).
+ */
+const wordsOf = reply => reply.answer || messageOf(reply.bodyText);
+function answersOf(replies, user) {
+  const asking = askingSide(user);
+  for (const reply of replies) reply.answer = answerOf(reply, asking);
+  return replies;
+}
 function updateHtml(reply) {
   const head = `Reply from ${reply.fromName || reply.fromEmail} ${stampOf(reply)}`;
   const files = reply.attachments.map(a => a.name).concat(reply.skippedAttachments);
   return '<p><strong>' + escapeHtml(head) + '</strong>' + (reply.subject ? '<br>Subject: ' + escapeHtml(reply.subject) : '') + '</p>'
-    + '<p>' + escapeHtml(messageOf(reply.bodyText).slice(0, MAX_MESSAGE)).replace(/\n/g, '<br>') + '</p>'
+    + '<p>' + escapeHtml(wordsOf(reply).slice(0, MAX_MESSAGE)).replace(/\n/g, '<br>') + '</p>'
     + (files.length ? '<p>Attachments: ' + escapeHtml(files.join(', ')) + '</p>' : '');
 }
 
@@ -210,7 +221,7 @@ function updateHtml(reply) {
 
 /** The Notes a reply sends: the note typed on it, or else the broker's message; and a mark when files came with it. */
 function notesOf(reply) {
-  const base = reply.note || messageOf(reply.bodyText).slice(0, MAX_NOTES - FILE_NOTE.length - 1);
+  const base = reply.note || wordsOf(reply).slice(0, MAX_NOTES - FILE_NOTE.length - 1);
   const filed = reply.attachments.length || reply.skippedAttachments.length || reply.hasFiles;
   return [base, filed ? FILE_NOTE : ''].filter(Boolean).join(' ');
 }
@@ -265,12 +276,12 @@ function cleanReplies(raw, withFiles) {
  * Before anything is written: which rows of the board already hold something these replies would
  * write over. Reads the board; changes nothing.
  */
-async function checkReplies(request) {
+async function checkReplies(request, user) {
   let body = {};
   try { body = await request.json(); } catch (err) {}
   const boardId = clean(body.target && body.target.boardId, 30);
   if (!boardId) return json(400, { ok: false, error: 'boardId is required.' });
-  const replies = cleanReplies(body.replies, false);
+  const replies = answersOf(cleanReplies(body.replies, false), user);
   if (!replies.length) return json(400, { ok: false, error: 'No replies were provided.' });
   const { colId } = await ensureColumns(boardId, false);
   const index = await boardIndex(boardId, colId);
@@ -300,7 +311,7 @@ async function checkReplies(request) {
   return json(200, { ok: true, boardId, matched, new: fresh, conflicts: conflicts.slice(0, 200) });
 }
 
-async function processReplies(request, context) {
+async function processReplies(request, context, user) {
   let body = {};
   try { body = await request.json(); } catch (err) {}
 
@@ -309,7 +320,7 @@ async function processReplies(request, context) {
   // 'keep' leaves it and fills only what is blank; 'add' puts the reply's value with what is there;
   // anything else, the reply's value replaces it, as before.
   const mode = body.existing === 'keep' ? 'keep' : body.existing === 'add' ? 'add' : 'replace';
-  const replies = cleanReplies(body.replies, true);
+  const replies = answersOf(cleanReplies(body.replies, true), user);
   if (!replies.length) return json(400, { ok: false, error: 'No replies were provided.' });
 
   // Resolve target board

@@ -248,7 +248,14 @@ function readReply(user) {
   const known = [...user.matchAll(/^(\d+): ([^,\n]+)/gm)].map(m => ({ n: +m[1], street: m[2].trim() }));
   const email = user.slice(user.indexOf('<email>') + 7, user.lastIndexOf('</email>'));
   const attAt = email.indexOf('<attachment');
-  const body = (attAt === -1 ? email : email.slice(0, attAt)).split(/\nFrom: .*\nSent: /)[0];
+  // The whole thread is read, as the model is asked to: the newest message, and every earlier one
+  // that the list "Who wrote the messages" does not give to the asking side. The newest comes
+  // first, so where two messages give the same thing the newer one is the one taken.
+  const whole = (attAt === -1 ? email : email.slice(0, attAt)).replace(/^(?:>\s?)+/gm, '');
+  const who = [...user.matchAll(/^\d+\. .*: (ASKING side|answering side|side not known)/gm)].map(m => m[1]);
+  const parts = whole.split(/\n(?=From: .*\n(?:Sent|Date|To|Subject): )|\n(?=On .{6,300} wrote:\n)/);
+  const body = (who.length === parts.length ? parts.filter((part, i) => i === 0 || who[i] !== 'ASKING side') : parts.slice(0, 1))
+    .map((part, i) => (i === 0 ? part : part.replace(/^(?:From|Sent|Date|To|Cc|Subject): .*$|^On .* wrote:$|^_{8,}$|^-{2,}.*-{2,}$/gm, ''))).join('\n');
   const subject = (/^Subject: (.*)$/m.exec(body) || [])[1] || '';
   const asked = known.filter(k => subject.toLowerCase().includes(k.street.toLowerCase()));
   const entries = new Map();

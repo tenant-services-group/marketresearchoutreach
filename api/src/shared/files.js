@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { HttpError } = require('./http');
 
 const CONTAINER = process.env.FILES_CONTAINER || 'outreach-files';
-const MAX_BYTES = 10 * 1024 * 1024;       // one file; the same line the response report draws for attachments
+const MAX_BYTES = 20 * 1024 * 1024;       // one file; the same line the response report draws for attachments, and the reader for a report
 const MAX_PER_PROPERTY = 10;
 
 // The kinds of file that are kept, and the type each is handed back as. The type comes from this
