@@ -1,6 +1,6 @@
 'use strict';
 /**
- * The reply emails kept with a project's properties, so a broker can read them in the Broker View.
+ * The reply emails kept with a project's properties, so a broker can read them in the Team View.
  *
  * A reply is read from the mailbox of whoever runs the outreach, in their browser; a broker cannot
  * open that mailbox. When a project is shared with a broker, the page sends the latest email of

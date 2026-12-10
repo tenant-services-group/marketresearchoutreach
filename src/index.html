@@ -575,39 +575,41 @@
   .tool-item:hover svg{ color:var(--orange); }
   .tool-item:disabled{ opacity:.5; cursor:not-allowed; box-shadow:none; }
   .tool-item .tool-d{ font-size:11.5px; font-weight:400; color:var(--text-soft); }
-  .tool-item.wide{ flex:1 1 260px; }
   .tool-item[aria-current="page"], .tool-item[aria-pressed="true"]{ border-color:var(--orange); background:var(--glass-3); box-shadow:inset 0 -3px 0 var(--orange), var(--sh-1); }
-  /* ---- the menu: every page in one row under the heading, kept at the top of the screen while the page scrolls ---- */
+  /* ---- tiles: the few things a page opens. Square, light orange, and only as wide as they need to be ---- */
+  .tool-menu.tiles{ gap:12px; }
+  .tool-item.tile{ flex:0 0 auto; width:152px; height:152px; min-height:0; padding:12px; background:var(--accent-50); border-color:rgba(244,125,72,.38); }
+  .tool-item.tile:hover{ border-color:var(--orange); }
+  @media (max-width:760px){ .tool-menu.tiles{ gap:10px; } .tool-item.tile{ width:136px; height:136px; padding:10px; } }
+  .tool-item.tile[aria-pressed="true"]{ background:var(--flag-bg); border-color:var(--orange); box-shadow:inset 0 -3px 0 var(--orange), var(--sh-1); }
+  /* ---- the menu: a row of links under the heading, kept at the top of the screen while the page scrolls ---- */
   .menu-mark{ height:1px; margin-bottom:-1px; }
-  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; align-items:stretch; gap:10px; padding:10px 0; margin:calc(-1 * 10px) 0 6px; }
+  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:8px 0; margin:calc(-1 * 8px) 0 8px; }
   .menu-bar::before{ content:""; position:absolute; z-index:-1; top:0; bottom:0; left:calc(-1 * var(--edge)); right:calc(-1 * var(--edge)); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-bottom:1px solid var(--glass-line); box-shadow:var(--sh-1); opacity:0; transition:opacity .15s ease; pointer-events:none; }
   .menu-bar.stuck::before{ opacity:1; }
-  .menu-bar .tool-item{ flex-direction:row; gap:10px; min-height:52px; padding:8px 12px; font-size:13.5px; }
-  .menu-bar .tool-item svg{ width:22px; height:22px; }
-  .menu-bar .tool-item .tool-l{ min-width:0; overflow-wrap:break-word; }
-  .menu-bar > .tool-item{ flex:0 0 auto; min-width:118px; }
-  .page-menu{ flex:1 1 0; min-width:0; flex-wrap:nowrap; margin:0; }
-  .page-menu .tool-item{ flex:1 1 0; }
-  .page-menu .tool-d{ display:none; }
-  body.home .menu-bar{ gap:14px; }
-  body.home .page-menu{ gap:14px; }
-  body.home .page-menu .tool-item{ flex-direction:column; gap:6px; min-height:128px; padding:12px; font-size:15px; }
-  body.home .page-menu .tool-item svg{ width:26px; height:26px; }
-  body.home .page-menu .tool-d{ display:block; font-size:12.5px; }
+  /* Each link is as wide as its own label: the row sits at the left and does not stretch across the page. */
+  .menu-bar .tool-item{ flex:0 0 auto; flex-direction:row; gap:8px; min-height:40px; padding:8px 14px; font-size:13.5px; white-space:nowrap; border-color:transparent; border-radius:var(--r); background:transparent; box-shadow:none; }
+  .menu-bar .tool-item svg{ width:18px; height:18px; }
+  .menu-bar .tool-item:hover{ border-color:transparent; background:var(--inset-bg); box-shadow:none; color:var(--accent-text); }
+  .menu-bar .tool-item[aria-current="page"]{ border-color:transparent; background:var(--inset-bg); box-shadow:inset 0 -3px 0 var(--orange); }
+  .page-menu{ flex:0 1 auto; min-width:0; flex-wrap:wrap; gap:4px; margin:0; }
   @media (max-width:760px){
-    .menu-bar{ gap:6px; padding:8px 0; }
-    .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; border-radius:var(--r); }
+    .menu-bar{ flex-wrap:nowrap; align-items:stretch; gap:6px; padding:8px 0; }
+    .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; white-space:normal; }
     .menu-bar .tool-item svg{ width:19px; height:19px; }
+    .menu-bar .tool-item .tool-l{ min-width:0; overflow-wrap:break-word; }
     .menu-bar > .tool-item{ min-width:0; flex:0 0 38px; }
     .menu-bar > .tool-item .tool-l{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-    .page-menu{ gap:6px; }
-    /* the home page keeps what each page is for: its four cards take rows of their own, under Home and Tutorial */
-    body.home .menu-bar{ position:relative; flex-wrap:wrap; gap:8px; }
-    body.home .menu-bar > .tool-item{ flex:1 1 0; flex-direction:row; gap:8px; font-size:13px; letter-spacing:0; min-height:46px; }
-    body.home .menu-bar > .tool-item .tool-l{ position:static; width:auto; height:auto; overflow:visible; clip:auto; }
-    body.home .page-menu{ order:3; flex:1 1 100%; flex-wrap:wrap; gap:8px; }
-    body.home .page-menu .tool-item{ flex:1 1 150px; min-height:104px; font-size:14px; letter-spacing:0; padding:10px; }
+    .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
+    .page-menu .tool-item{ flex:1 1 0; }
   }
+  /* ---- bookmarks: the sections of a long page, one press away. They follow the page down, under the menu ---- */
+  .jump-bar{ position:sticky; top:var(--menu-h, 56px); z-index:25; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; max-width:100%; margin:0 0 14px; padding:6px 10px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--sh-1); }
+  .jump-bar .jump-l{ font-family:var(--display); font-size:.7rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); padding:0 6px 0 4px; }
+  .jump{ border:1px solid var(--line-strong); border-radius:var(--r-pill); background:transparent; color:var(--primary); font:inherit; font-size:12.5px; font-weight:600; line-height:1.2; padding:6px 12px; cursor:pointer; white-space:nowrap; }
+  .jump:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
+  body.focus .jump-bar{ top:8px; }
+  @media (max-width:760px){ .jump-bar .jump-l{ display:none; } .jump{ padding:5px 10px; font-size:12px; } }
   /* ---- a box over the page (Saved projects, New project from my mailbox) ---- */
   dialog.pop{ width:min(960px, calc(100vw - 24px)); max-height:calc(100vh - 32px); padding:0; border:0; border-radius:var(--r-lg); background:transparent; color:inherit; overflow:auto; }
   dialog.pop::backdrop{ background:rgba(4,25,40,.55); }
@@ -671,7 +673,7 @@
   .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
   details.reply-mail{ margin-top:8px; }
   details.reply-mail pre{ max-height:420px; overflow:auto; }
-  /* ---- the reply email a property was shared with: its button in the Broker View, and the box it opens ---- */
+  /* ---- the reply email a property was shared with: its button in the Team View, and the box it opens ---- */
   .bv-mail-btn{ display:inline-flex; align-items:center; gap:5px; margin-top:6px; padding:3px 9px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
   .bv-mail-btn:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
   .bv-mail-btn svg{ width:13px; height:13px; flex:none; }
@@ -692,9 +694,6 @@
   .rr-prop.fresh{ animation:rrFresh 1.6s ease-out 1; }
   @keyframes rrFresh{ 0%{ box-shadow:0 0 0 3px var(--orange); } 100%{ box-shadow:0 0 0 3px rgba(244,125,72,0); } }
   @media (prefers-reduced-motion:reduce){ .rr-prop.fresh{ animation:none; outline:2px solid var(--orange); } }
-  .home-tutorial{ text-align:center; margin:8px 0 0; font-size:13.5px; color:var(--text-soft); }
-  .home-tutorial a{ color:var(--primary); font-weight:600; }
-  .home-tutorial a:hover{ color:var(--accent-text); }
   /* ---- saved projects search / paging ---- */
   .proj-toolbar{
     display:flex;
@@ -880,7 +879,17 @@
   :root[data-theme="dark"] .compose-btn{color:#2A1206;}
   :root[data-theme="dark"] .corner-btn[aria-pressed="true"]{background:#123A53;border-color:var(--line-strong);}
   :root[data-theme="dark"] .skip{background:var(--glass-3);color:var(--text);}
-  /* ---- share with broker ---- */
+  /* ---- share with the team ---- */
+  /* The projects chosen on the Share page: one chip each, with a cross that takes it off again. */
+  .pick-chips{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+  .pick-chips:empty{ display:none; }
+  .pick-chip{ display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:5px 6px 5px 12px; border:1px solid rgba(244,125,72,.4); border-radius:var(--r-pill); background:var(--accent-50); color:var(--primary); font-size:13px; font-weight:600; }
+  .pick-chip span{ overflow-wrap:anywhere; }
+  .pick-chip button{ flex:none; width:22px; height:22px; border:0; border-radius:50%; background:transparent; color:var(--accent-text); font-size:16px; line-height:1; cursor:pointer; }
+  .pick-chip button:hover{ background:rgba(244,125,72,.18); }
+  .share-group + .share-group{ margin-top:18px; }
+  .share-group h3.share-h{ margin:0 0 8px; }
+  .share-group .share-mail{ margin-top:8px; }
   .share-grid{ display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:var(--sp-3); }
   @media (max-width:860px){ .share-grid{ grid-template-columns:minmax(0,1fr); } }
   .share-grid .field-item{ margin-bottom:12px; }
@@ -910,7 +919,7 @@
   .share-pill.wait{ color:var(--accent-text); border-color:rgba(244,125,72,.4); background:var(--accent-50); }
   h3.share-h{ font-family:var(--display); font-size:.82rem; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); margin:22px 0 10px; }
 
-  /* ---- broker view ---- */
+  /* ---- team view ---- */
   .bv-from{ display:flex; gap:var(--sp-3); align-items:flex-start; flex-wrap:wrap; }
   .bv-from > div{ flex:1; min-width:240px; }
   .bv-project{ font-family:var(--display); font-size:1.25rem; font-weight:700; color:var(--primary); margin:0 0 2px; }
@@ -923,7 +932,7 @@
   .bv-toolbar select{ width:auto; min-width:190px; }
   .bv-toolbar button.primary{ width:auto; margin:0; }
   .bv-wrap{ overflow:auto; max-height:76vh; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--bg); }
-  /* The table is laid out to sit on the screen: the columns a broker fills in and the two
+  /* The table is laid out to sit on the screen: the columns the team fills in and the two
      comment columns take the width, and everything else is kept narrow and wraps. */
   table.bv{ border-collapse:separate; border-spacing:0; width:100%; font-size:12.5px; line-height:1.4; }
   table.bv th{
@@ -1001,26 +1010,33 @@
 <p class="signin-note" id="signInNote" role="alert"></p>
 
 
-<!-- The menu: every page in one row. It stays at the top of the screen while the page scrolls. The four
-     pages are in the order they are worked, and on the home page each says what it is for. -->
+<!-- The menu: every page in one row of links, each as wide as its label. It stays at the top of the
+     screen while the page scrolls. The four pages are in the order they are worked. -->
 <div class="menu-mark" id="menuMark" aria-hidden="true"></div>
 <nav class="menu-bar" id="menuBar" aria-label="Main">
   <a class="tool-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="tool-l">Home</span></a>
   <div class="tool-menu page-menu" id="pageMenu">
-    <a class="tool-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="tool-l">Generate Emails</span><span class="tool-d">Turn a property report into outreach drafts</span></a>
-    <a class="tool-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Project Follow-Up</span><span class="tool-d">Work the replies that came back</span></a>
-    <a class="tool-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span><span class="tool-d">What is on file for each property</span></a>
-    <a class="tool-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span><span class="tool-d">Update Monday.com or send it to a broker</span></a>
+    <a class="tool-item" data-nav="generate" href="#/generate" title="Turn a property report into outreach drafts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="tool-l">Generate Emails</span></a>
+    <a class="tool-item" data-nav="followup" href="#/review" title="Work the replies that came back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
+    <a class="tool-item" data-nav="reports" href="#/reports" title="What is on file for each property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
+    <a class="tool-item" data-nav="sharing" href="#/share" title="Update Monday.com or share it with the team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
   <a class="tool-item" id="menuTutorial" href="/tutorial.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
 </nav>
 
-<div class="view" id="viewHome">
-  <p class="home-tutorial">New to the tool? <a href="/tutorial.html">Take the tutorial &rarr;</a></p>
-</div>
+<!-- The home page is the heading and the menu: nothing else is on it. -->
+<div class="view" id="viewHome"></div>
 
 <div class="view" id="viewGenerate">
+
+  <nav class="jump-bar" id="genJump" aria-label="Sections of this page">
+    <span class="jump-l">Jump to</span>
+    <button type="button" class="jump" data-jump="contactCard">Get your contact list</button>
+    <button type="button" class="jump" data-jump="templateCard">Choose email template</button>
+    <button type="button" class="jump" data-jump="subjectCard">Choose subject line</button>
+    <button type="button" class="jump" data-jump="generateCard">Generate</button>
+  </nav>
 
   <div class="card" id="contactCard">
     <h2><span class="step-num">1</span> Get your contact list</h2>
@@ -1260,11 +1276,11 @@
     </label>
   </div>
 
-  <div class="card">
+  <div class="card" id="generateCard">
     <h2><span class="step-num">5</span> Generate</h2>
     <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
     <div class="field-item" style="margin-bottom:12px;">
-      <label for="projectName">Project name &mdash; saves this send to Project Follow-Up (required)</label>
+      <label for="projectName">Project name &mdash; saves this send to Review Emails (required)</label>
       <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
     </div>
     <button class="primary" id="generateBtn" disabled>Generate drafts</button>
@@ -1302,9 +1318,9 @@
 
 <div class="view" id="viewFollowup">
 
-  <div class="tool-menu" id="followTools">
-    <button type="button" class="tool-item wide" id="projectsOpenBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tool-l">Saved projects</span><span class="tool-d" id="projectsOpenCount">Open a project and check its replies</span></button>
-    <button type="button" class="tool-item wide" id="collectOpenBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 2h6l1-2h5"/></svg><span class="tool-l">New project from my mailbox</span><span class="tool-d">For outreach that was sent from Outlook</span></button>
+  <div class="tool-menu tiles" id="followTools">
+    <button type="button" class="tool-item tile" id="projectsOpenBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tool-l">Saved projects</span><span class="tool-d" id="projectsOpenCount">Open a project and check its replies</span></button>
+    <button type="button" class="tool-item tile" id="collectOpenBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 2h6l1-2h5"/></svg><span class="tool-l">New project from my mailbox</span><span class="tool-d">For outreach that was sent from Outlook</span></button>
   </div>
 
   <div class="status" id="projectsStatus" style="margin:-6px 0 12px;"></div>
@@ -1312,7 +1328,7 @@
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or sends the report to a broker. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
+    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
@@ -1431,7 +1447,7 @@
         <span class="next-label">Finished reviewing?</span>
         <span class="next-text">Send what you kept where it is needed. Both are on the <b>Share</b> page, and neither is required.</span>
         <button type="button" class="primary" id="respNextMondayBtn" style="width:auto; margin:0;">Update Monday.com</button>
-        <button type="button" class="primary" id="respNextShareBtn" style="width:auto; margin:0;">Share with Broker</button>
+        <button type="button" class="primary" id="respNextShareBtn" style="width:auto; margin:0;">Share with Team</button>
         <button type="button" class="link-btn" id="respNextPropsBtn">Open the Property Report</button>
       </div>
     </div>
@@ -1443,13 +1459,20 @@
 
   <div class="card" id="reportsPickCard">
     <h2 style="margin-bottom:4px;">Property Reports</h2>
-    <p class="hint">A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Add to Property Report</b> on a reply in Project Follow-Up, or it was added by hand there with <b>Add a property</b>. The reports are shared with the team.</p>
+    <p class="hint">A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Add to Property Report</b> on a reply in Review Emails, or it was added by hand there with <b>Add a property</b>. The reports are shared with the team.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="reportsProject">Project</label>
         <select id="reportsProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
       </div>
     </div>
+  </div>
+
+  <!-- Where the chosen project has been shared: who with, how far along they are, and the link to its Team View. -->
+  <div class="card" id="propsSharedCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Shared with Team <span id="propsSharedName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">Each time this project was shared: who it went to, where they are with it, and the link to its Team View.</p>
+    <div id="propsSharedList"></div>
   </div>
 
   <div class="card" id="propsCard" style="display:none;">
@@ -1459,7 +1482,7 @@
       <span class="search-wrap">
         <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
       </span>
-      <button type="button" class="link-btn" id="propsShareBtn">Share with Broker</button>
+      <button type="button" class="link-btn" id="propsShareBtn">Share with Team</button>
       <button type="button" class="link-btn" id="propsReloadBtn">Refresh</button>
       <button type="button" class="link-btn" id="propsCloseBtn">Close</button>
     </div>
@@ -1474,23 +1497,24 @@
 
   <div class="card" id="sharePickCard">
     <h2 style="margin-bottom:4px;">Share</h2>
-    <p class="hint">Two ways to pass on what was collected for a project. Use either, both or neither: everything you kept is in the Property Report whatever you choose here.</p>
+    <p class="hint">Two ways to pass on what was collected. Use either, both or neither: everything you kept is in the Property Report whatever you choose here. More than one project can be shared with the team at once; Monday.com is updated one project at a time.</p>
     <div class="fields-grid">
       <div class="field-item">
-        <label for="sharingProject">Project</label>
-        <select id="sharingProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
+        <label for="sharingProject">Projects &mdash; choose one or more</label>
+        <select id="sharingProject"><option value="">Load projects first&hellip;</option></select>
       </div>
     </div>
-    <div class="tool-menu" id="shareOptions">
-      <button type="button" class="tool-item wide" id="shareOptMonday" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span class="tool-l">Update Monday.com</span><span class="tool-d">Write the project&rsquo;s replies to a board</span></button>
-      <button type="button" class="tool-item wide" id="shareOptBroker" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Broker</span><span class="tool-d">Email the Property Report for a broker to review</span></button>
+    <div class="pick-chips" id="sharingPicked" aria-label="Projects chosen"></div>
+    <div class="tool-menu tiles" id="shareOptions">
+      <button type="button" class="tool-item tile" id="shareOptMonday" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span class="tool-l">Update Monday.com</span><span class="tool-d">Write a project&rsquo;s replies to a board</span></button>
+      <button type="button" class="tool-item tile" id="shareOptBroker" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Team</span><span class="tool-d">Email the Property Report for the team to review</span></button>
     </div>
     <div class="status" id="sharingStatus"></div>
   </div>
 
   <div class="card" id="mondayCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Update Monday.com <span id="mondayProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you add to the Property Report, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply that is not completed updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to add to it or replace it. A reply&rsquo;s attachments are also kept with its property, so they show in the Property Report and the Broker View.</p>
+    <p class="hint" id="respMondayHint">A board is not needed. Your notes, and what you add to the Property Report, are kept with the project either way. Choose a board only if the replies should also be written to one. On a board, each reply that is not completed updates its property&rsquo;s row: your note (or, with no note, the broker&rsquo;s message) goes to Notes, the whole email is posted on the item&rsquo;s updates, and attachments go to its File column. When a row already holds something a reply would change, you are asked first whether to add to it or replace it. A reply&rsquo;s attachments are also kept with its property, so they show in the Property Report and the Team View.</p>
     <p class="review-summary" id="mondayPending"></p>
       <div class="monday-choice">
         <label><input type="radio" name="respTarget" value="none"> Do not update Monday.com</label>
@@ -1535,18 +1559,17 @@
       <div class="status" id="respGoStatus"></div>
   </div>
 
+  <!-- What the chosen projects have been shared as so far: each row is the table of properties the team was sent. -->
   <div class="card" id="shareCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">Share with Broker <span id="shareProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint">Email what was collected for this project to a TSG broker. They open it here, in the Broker View, instead of on the Monday.com board: they set Affirmatives, Broker Choice and Elimination Reason, add comments, and mark their selections finished. You are told when they have.</p>
-    <!-- The Broker Views this project already has, first: each is the table of properties a broker was sent. -->
-    <h3 class="share-h" id="shareListH" style="display:none; margin-top:14px;">Broker Views shared so far</h3>
+    <h2 style="margin-bottom:4px;">Shared with Team</h2>
+    <p class="hint">What has been shared so far for each project chosen above, with a button that opens it: the table of the project&rsquo;s properties, as the team sees it in the Team View.</p>
     <div id="shareList"></div>
-    <div id="shareMailRow" style="display:none; margin-top:10px;">
-      <button type="button" class="link-btn" id="shareMailBtn" title="Reads this project&rsquo;s replies in your mailbox again and replaces the copies the Broker View opens. No email is sent to the broker.">Update the reply emails</button>
-      <span class="note-save" id="shareMailStatus" style="margin-left:8px;"></span>
-    </div>
-    <p class="fields-note" id="shareNone" style="display:none; margin:10px 0 0;">This project has no Broker View yet. One is made when you press <b>Share with Broker</b> below, and it is then listed here with a button that opens it: the table of this project&rsquo;s properties, as the broker sees it. To look at it yourself first, share it to your own address.</p>
-    <h3 class="share-h" id="shareNewH">Share it with a broker</h3>
+  </div>
+
+  <!-- The email that shares them: sent from the signed-in person's own mailbox. -->
+  <div class="card" id="shareSendCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Share it with the Team <span id="shareProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">Email what was collected to the team. They open it here, in the Team View, instead of on the Monday.com board: they set Affirmatives, Team Choice and Elimination Reason, add comments, and mark their selections finished. You are told when they have. With more than one project chosen, one email goes out with a button for each. To look at a Team View yourself first, share it to your own address.</p>
     <div class="share-grid">
       <div>
         <div class="field-item">
@@ -1564,7 +1587,7 @@
         <div class="field-item" id="shareBoardField" style="display:none;">
           <label for="shareBoard">Monday.com board (optional)</label>
           <select id="shareBoard"><option value="">Do not write to a board</option></select>
-          <p class="fields-note" style="margin:6px 0 0;">The broker's three choices are also written to this board, on the item named for each address. The choices offered are the board's own labels.</p>
+          <p class="fields-note" style="margin:6px 0 0;">The team's three choices are also written to this board, on the item named for each address (Team Choice goes to the board's Broker Choice column). The choices offered are the board's own labels.</p>
         </div>
       </div>
       <div>
@@ -1580,9 +1603,9 @@
         <p class="fields-note" id="shareColsNote" style="margin:8px 0 0;"></p>
       </div>
     </div>
-    <p class="fields-note" style="margin:14px 0 0;">Sharing also keeps a copy of the latest reply email for each property, read from your mailbox, so the broker can open it from the Broker View with <b>Reply email</b>. Attachments are not copied; the files you kept are listed in the table.</p>
+    <p class="fields-note" style="margin:14px 0 0;">Sharing also keeps a copy of the latest reply email for each property, read from your mailbox, so the team can open it from the Team View with <b>Reply email</b>. Attachments are not copied; the files you kept are listed in the table.</p>
     <div class="btn-row">
-      <button type="button" class="primary" id="shareSendBtn" style="width:auto;">Share with Broker</button>
+      <button type="button" class="primary" id="shareSendBtn" style="width:auto;">Share with Team</button>
       <button type="button" class="link-btn" id="shareCloseBtn">Close</button>
     </div>
     <div class="status" id="shareStatus"></div>
@@ -1603,7 +1626,7 @@
   <div class="card" id="bvIntro">
     <div class="bv-from">
       <div>
-        <p class="bv-project" id="bvProject">Broker View</p>
+        <p class="bv-project" id="bvProject">Team View</p>
         <p class="bv-meta" id="bvMeta"></p>
         <p class="bv-message" id="bvMessage" style="display:none;"></p>
         <p class="bv-meta" id="bvBoard" style="margin-top:10px;"></p>
@@ -1617,7 +1640,7 @@
 
   <div class="card" id="bvCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Properties</h2>
-    <p class="hint">Set Affirmatives, Broker Choice and Elimination Reason for each property and add your comments where they help. Each change saves as you make it, so the review does not have to be done in one sitting: press <b>Save Draft</b>, come back to this page from the same link, and press <b>Finished Making Selections</b> when you are done.</p>
+    <p class="hint">Set Affirmatives, Team Choice and Elimination Reason for each property and add your comments where they help. Each change saves as you make it, so the review does not have to be done in one sitting: press <b>Save Draft</b>, come back to this page from the same link, and press <b>Finished Making Selections</b> when you are done.</p>
     <div class="bv-toolbar">
       <span class="search-wrap"><input type="search" id="bvSearch" placeholder="Search the properties&hellip;" autocomplete="off"></span>
       <select id="bvFilter" aria-label="Show"></select>
@@ -1648,7 +1671,7 @@
   <div class="mm-head"><span class="mm-title">Menu</span><button class="mm-close" type="button" id="mmClose" aria-label="Close menu">&times;</button></div>
   <a class="mm-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
   <a class="mm-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Generate Emails</a>
-  <a class="mm-item" data-nav="followup" href="#/followup"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Project Follow-Up</a>
+  <a class="mm-item" data-nav="followup" href="#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
   <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
   <a class="mm-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>Errors</a>
@@ -1679,7 +1702,8 @@ function reportApiFailure(message, detail){
 }
 function currentPageName(){
   var parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
-  if (parts[0] === 'share') return parts.filter(Boolean).length < 2 ? 'sharing' : 'share';   // the Share page, or a broker's link
+  if (parts[0] === 'share') return parts.filter(Boolean).length < 2 ? 'sharing' : 'share';   // the Share page, or the link of a Team View
+  if (parts[0] === 'review') return 'followup';     // Review Emails; #/followup is its earlier address
   return /^(generate|followup|reports|errors)$/.test(parts[0]) ? parts[0] : 'home';
 }
 function reportError(kind, message, extra){
@@ -3204,7 +3228,7 @@ function setupDragDrop(boxId, inputId, handler){
 document.getElementById('generateBtn').addEventListener('click', function(){
   setStatus('genStatus','','');
   if (!document.getElementById('projectName').value.trim()){
-    setStatus('genStatus', 'Enter a project name — it saves this send so you can find it later in Project Follow-Up.', 'error');
+    setStatus('genStatus', 'Enter a project name — it saves this send so you can find it later in Review Emails.', 'error');
     document.getElementById('projectName').focus();
     return;
   }
@@ -3306,7 +3330,7 @@ async function saveProject(){
   // Saving needs the sign-in; the drafts above are ready either way.
   if (!(await ensureSignedIn())){
     setStatus('genStatus', appConfig
-      ? 'Drafts are ready, but the project isn’t saved yet — sign in (top of the page), then click Generate again to save it for Project Follow-Up.'
+      ? 'Drafts are ready, but the project isn’t saved yet — sign in (top of the page), then click Generate again to save it for Review Emails.'
       : 'Drafts are ready, but the project didn’t save — the projects API isn’t reachable yet.', 'warn');
     return;
   }
@@ -3458,14 +3482,14 @@ function renderProjects(){
         : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
         (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' on file' : '') +
         (pr.share ? ' <span class="share-pill ' + (pr.share.state === 'finished' ? 'done' : 'wait') + '">' +
-          (pr.share.state === 'finished' ? 'Broker finished making selections' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')
-            : pr.share.draftAt ? 'Broker saved a draft' + (shortDate(pr.share.draftAt) ? ' ' + escapeHtml(shortDate(pr.share.draftAt)) : '')
-            : 'Shared with a broker' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')) + '</span>' : '') + '</div>' +
+          (pr.share.state === 'finished' ? 'Team finished making selections' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')
+            : pr.share.draftAt ? 'Team saved a draft' + (shortDate(pr.share.draftAt) ? ' ' + escapeHtml(shortDate(pr.share.draftAt)) : '')
+            : 'Shared with the team' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')) + '</span>' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
-        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Project Follow-Up and looks in your mailbox for its replies">Check replies</button>' +
+        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails and looks in your mailbox for its replies">Check replies</button>' +
         '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' +
-        (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with a broker">Share</button>' : '') +
+        (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with the team">Share</button>' : '') +
         '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '" title="Deletes this project with its Property Report and files. Asks once more first.">Delete</button></div>';
     list.appendChild(row);
   });
@@ -3517,7 +3541,7 @@ function renderProjects(){
             currentProjectName = '';
           }
           if (propsProject && propsProject.id === id) closeProps();
-          if (shareProject && shareProject.id === id) closeShare();
+          dropSharePicked(id);
           if (respProjectDetail && respProjectDetail.id === id) clearReplies();
           loadProjects();
         } catch (err) {
@@ -3552,7 +3576,7 @@ async function loadProjects(){
     }
     projectsLoaded = true;
     allProjects = data.projects;
-    // The project pickers (Project Follow-Up, Property Reports, Share) always offer every project, search or not.
+    // The project pickers (Review Emails, Property Reports, Share) always offer every project, search or not.
     const keep = document.getElementById('respProject').value;
     document.querySelectorAll('select.proj-pick').forEach(sel => {
       sel.innerHTML = '<option value="">Choose a project\u2026</option>' +
@@ -3915,7 +3939,7 @@ async function checkErrorsAccess(){
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Project Follow-Up', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Broker View' };
+const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Team View' };
 async function loadErrors(){
   const list = document.getElementById('errorsList');
   const mailNote = document.getElementById('errorsMail');
@@ -4008,7 +4032,7 @@ document.getElementById('projectsOpenBtn').addEventListener('click', function(){
   if (!projectsLoaded) loadProjects();
 });
 
-// ---- the project being worked: one choice, followed by Project Follow-Up, Property Reports and Share ----
+// ---- the project being worked: one choice, followed by Review Emails, Property Reports and Share ----
 function projectName(id){
   const pr = allProjects.find(p => p.id === id);
   if (pr) return pr.name;
@@ -4026,10 +4050,14 @@ function ensureProjectOption(id, name){
     sel.appendChild(o);
   });
 }
+// The Share page can hold more than one project. The one carried between the pages is among them:
+// a different project chosen elsewhere becomes the Share page's only choice.
+let sharePicked = [];
 function setWorkProject(id){
   document.querySelectorAll('select.proj-pick').forEach(sel => {
     if (!id || Array.from(sel.options).some(o => o.value === id)) sel.value = id || '';
   });
+  if (!id) sharePicked = []; else if (sharePicked.indexOf(id) === -1) sharePicked = [id];
   // The replies on screen belong to one project: choosing another clears them.
   if (respProjectDetail && respProjectDetail.id !== id) clearReplies();
   updateRespReady();
@@ -4052,9 +4080,15 @@ document.getElementById('reportsProject').addEventListener('change', function(){
   setWorkProject(this.value);
   if (this.value) openProps(this.value, projectName(this.value)); else closeProps();
 });
+// On the Share page the list adds a project to the ones chosen; the cross on a chip takes it off again.
 document.getElementById('sharingProject').addEventListener('change', function(){
-  setWorkProject(this.value);
-  showSharing();
+  if (this.value) setSharePicked(sharePicked.concat(this.value));
+});
+document.getElementById('sharingPicked').addEventListener('click', function(e){
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = b.closest('.pick-chip').dataset.id;
+  setSharePicked(sharePicked.filter(x => x !== id));
 });
 
 function updateRespReady(){
@@ -4074,7 +4108,7 @@ document.getElementById('respNextPropsBtn').addEventListener('click', function()
 });
 document.getElementById('respNextShareBtn').addEventListener('click', function(){
   const pr = respPicked();
-  if (pr) openShare(pr.id, pr.name);
+  if (pr) openShare(pr.id);
 });
 document.getElementById('respNextMondayBtn').addEventListener('click', function(){
   const pr = respPicked();
@@ -4086,7 +4120,7 @@ async function checkRepliesFor(id){
   if (!Array.from(sel.options).some(o => o.value === id)) return;
   closePops();
   setWorkProject(id);
-  goTo('#/followup');
+  goTo('#/review');
   if (!msalAccount && !(await ensureSignedIn())){
     setStatus('respStatus', 'Sign in (top of the page) to search your mailbox.', 'warn');
     return;
@@ -5085,7 +5119,7 @@ function renderReplyAi(idx){
       cb.addEventListener('change', function(){ k.tick = this.checked; });
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode('Keep ' + k.name + ' with this property'));
-      // What the file is listed as, in Property data, the Broker View and the market survey.
+      // What the file is listed as, in Property data, the Team View and the market survey.
       const as = document.createElement('label');
       as.className = 'rr-keep-as';
       as.appendChild(document.createTextNode('listed as'));
@@ -5626,7 +5660,7 @@ function localRespResults(replies){
 
 // ---- a reply's attachments, kept with its property ----
 // When replies are processed (to a board or not), their attachments are kept with the properties
-// they are about, so they show in Property data and in the Broker View. A reply saved with Read
+// they are about, so they show in Property data and in the Team View. A reply saved with Read
 // with AI is left as it was ticked there. A file that names one of the reply's addresses goes to
 // that property only; a file that names none goes to each property of the reply, up to four.
 const KEEP_SPREAD = 4;
@@ -5722,8 +5756,8 @@ document.getElementById('respGoBtn').addEventListener('click', async function(){
 // not been looked for in this visit, the first press finds them and says how many there are;
 // nothing is written anywhere until the button is pressed again.
 async function repliesForSharing(){
-  const id = document.getElementById('sharingProject').value || document.getElementById('respProject').value;
-  if (!id){ setStatus('respGoStatus', 'Choose a project first.', 'warn'); return false; }
+  const id = sharePicked.length === 1 ? sharePicked[0] : sharePicked.length ? '' : document.getElementById('respProject').value;
+  if (!id){ setStatus('respGoStatus', sharePicked.length > 1 ? 'Monday.com is updated one project at a time. Keep one project chosen.' : 'Choose a project first.', 'warn'); return false; }
   if (respProjectDetail && respProjectDetail.id === id && respFetched === id) return true;
   if (!msalAccount && !(await ensureSignedIn())){ setStatus('respGoStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return false; }
   setStatus('respGoStatus', 'Looking in your mailbox for this project\u2019s replies\u2026', '');
@@ -5733,12 +5767,12 @@ async function repliesForSharing(){
   if (!read){ setStatus('respGoStatus', document.getElementById('respStatus').textContent || 'The replies could not be looked for.', 'error'); return false; }
   const pending = respReplies.filter(r => !r.completed).length;
   setStatus('respGoStatus', !respReplies.length ? (document.getElementById('respStatus').textContent || 'No replies were found for this project.')
-    : pending ? pending + ' repl' + (pending === 1 ? 'y is' : 'ies are') + ' not completed. Review them on Project Follow-Up, or press the button again to process them as they are.'
+    : pending ? pending + ' repl' + (pending === 1 ? 'y is' : 'ies are') + ' not completed. Review them on Review Emails, or press the button again to process them as they are.'
     : 'Every reply of this project is already completed.', 'warn');
   return false;
 }
 function renderMondayPanel(){
-  const id = document.getElementById('sharingProject').value;
+  const id = sharePicked.length === 1 ? sharePicked[0] : '';
   document.getElementById('mondayProjectName').textContent = id ? '\u2014 ' + projectName(id) : '';
   const loaded = !!(id && respProjectDetail && respProjectDetail.id === id && respFetched === id);
   const pending = respReplies.filter(r => !r.completed).length;
@@ -5858,7 +5892,7 @@ async function runRespond(existing){
       // so a "new board" run creates exactly one board.
       if (data.boardId) curTarget = { type: 'existing', boardId: data.boardId };
 
-      // The same attachments, kept with their properties (Property data, the Broker View).
+      // The same attachments, kept with their properties (Property data, the Team View).
       const more = await keepReplyFiles(batch);
       files.kept += more.kept;
       files.problems = files.problems.concat(more.problems);
@@ -5957,7 +5991,7 @@ function fillPropSummary(rec, summary){
     '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
     ((rec.files || []).length ? ' — ' + rec.files.length + ' file' + (rec.files.length === 1 ? '' : 's') : '') +
     (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') +
-    (rec.broker && rec.broker.brokerChoice ? '<span class="pd-broker">Broker Choice: ' + escapeHtml(rec.broker.brokerChoice) + '</span>' : '') + '</span>';
+    (rec.broker && rec.broker.brokerChoice ? '<span class="pd-broker">Team Choice: ' + escapeHtml(rec.broker.brokerChoice) + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
   const src = rec.source || {};
@@ -6075,14 +6109,14 @@ function buildPropBody(rec, item){
   sw.appendChild(ss);
   gs.appendChild(sw);
 
-  // What a broker chose in the Broker View. Changed there, shown here.
+  // What the team chose in the Team View. Changed there, shown here.
   const bk = rec.broker || {};
-  const bkRows = [['Affirmatives', bk.affirmatives], ['Broker Choice', bk.brokerChoice], ['Elimination Reason', bk.eliminationReason], ['Broker Comments', bk.comment]].filter(x => x[1]);
+  const bkRows = [['Affirmatives', bk.affirmatives], ['Team Choice', bk.brokerChoice], ['Elimination Reason', bk.eliminationReason], ['Team Comments', bk.comment]].filter(x => x[1]);
   if (bkRows.length){
-    const gb = group('Broker\u2019s selections' + (bk.by ? ' \u2014 ' + bk.by + (shortDate(bk.at) ? ', ' + shortDate(bk.at) : '') : ''));
+    const gb = group('Team\u2019s selections' + (bk.by ? ' \u2014 ' + bk.by + (shortDate(bk.at) ? ', ' + shortDate(bk.at) : '') : ''));
     bkRows.forEach(x => {
       const w = document.createElement('div');
-      w.className = 'pd-field' + (x[0] === 'Broker Comments' ? ' wide' : '');
+      w.className = 'pd-field' + (x[0] === 'Team Comments' ? ' wide' : '');
       const l = document.createElement('label');
       l.textContent = x[0];
       const val = document.createElement('div');
@@ -6261,7 +6295,7 @@ function buildPropFiles(rec, item, box){
     meta.textContent = fileSize(f.size) + ' — ' + (f.src === 'reply'
       ? 'from the reply of ' + (f.from || 'a broker') + (f.date ? ' received ' + shortDate(f.date) : '')
       : 'attached' + (f.by ? ' by ' + f.by : '') + (f.at ? ' on ' + shortDate(f.at) : ''));
-    // What the file is listed as (in the Broker View and the market survey); its own name when blank.
+    // What the file is listed as (in the Team View and the market survey); its own name when blank.
     const label = document.createElement('input');
     label.type = 'text';
     label.className = 'pd-file-label';
@@ -6389,8 +6423,27 @@ function renderProps(){
   });
 }
 
+// Where the project has been shared: listed over its Property Report once it has been, each time
+// with who it went to, where they are with it, and the link to its Team View.
+async function loadPropsShared(){
+  const card = document.getElementById('propsSharedCard'), list = document.getElementById('propsSharedList');
+  const pr = propsProject;
+  card.style.display = 'none';
+  list.innerHTML = '';
+  if (!pr) return;
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(pr.id) + '/shares'));
+    if (propsProject !== pr || !data.ok || !(data.shares || []).length) return;
+    document.getElementById('propsSharedName').textContent = '\u2014 ' + pr.name;
+    data.shares.forEach(sh => list.appendChild(shareRow(pr.id, sh)));
+    card.style.display = 'block';
+  } catch (err) { /* the report itself is not held up by this */ }
+}
+document.getElementById('propsSharedList').addEventListener('click', shareLinkClick);
+
 async function loadProps(){
   if (!propsProject) return;
+  loadPropsShared();
   document.getElementById('propsList').innerHTML = '';
   document.getElementById('propsCount').style.display = 'none';
   setStatus('propsStatus', 'Loading…', '');
@@ -6402,7 +6455,7 @@ async function loadProps(){
     propsRecords = data.properties || [];
     renderProps();
     setStatus('propsStatus', propsRecords.length ? '' :
-      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Add to Property Report on Project Follow-Up.', '');
+      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Add to Property Report on Review Emails.', '');
   } catch (err) {
     propsRecords = [];
     setStatus('propsStatus', err.message, 'error');
@@ -6423,11 +6476,12 @@ function closeProps(){
   propsProject = null;
   propsRecords = [];
   document.getElementById('propsCard').style.display = 'none';
+  document.getElementById('propsSharedCard').style.display = 'none';
   document.getElementById('propsList').innerHTML = '';
 }
 document.getElementById('propsSearch').addEventListener('input', renderProps);
 document.getElementById('propsReloadBtn').addEventListener('click', loadProps);
-document.getElementById('propsShareBtn').addEventListener('click', function(){ if (propsProject) openShare(propsProject.id, propsProject.name); });
+document.getElementById('propsShareBtn').addEventListener('click', function(){ if (propsProject) openShare(propsProject.id); });
 document.getElementById('propsCloseBtn').addEventListener('click', function(){
   document.getElementById('reportsProject').value = '';
   closeProps();
@@ -6494,15 +6548,19 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   persistSession();   // the list restore's clearDrafts wiped the blob — re-save it
 })();
 
-// ================= Share with Broker =================
-// What was collected for a project is emailed to a TSG broker, who reviews it in the Broker View
+// ================= Share with Team =================
+// What was collected for a project is emailed to the team, who review it in the Team View
 // (#/share/<project>/<share>) instead of on the Monday.com board. The email is sent from the
 // signed-in person's own mailbox, with their own sign-in; the API never holds a mail credential.
-let shareProject = null;    // { id, name }: the project whose share form is open
-let shareData = null;       // { shares, columns, properties } of that project
+// More than one project can be shared at once: each gets a Team View of its own, and one email
+// carries a button for each. The projects chosen are in sharePicked (declared with setWorkProject).
+const shareSets = new Map();   // by project id: { shares, columns, properties }, as last read
+let shareFormKey = null;       // the choice of projects the form was last drawn for
+let shareDefaults = { subject: '', message: '' };   // what the form wrote itself: what a person typed instead is left alone
+let sigFilledFor = '';         // whose title and phone the signature fields were filled with
 let myPerson = null;        // the signed-in person's signature details: { email, name, title, phone }
-let brokerView = null;      // what the Broker View shows
-let brokerAt = null;        // { pid, sid } of the Broker View that is open
+let brokerView = null;      // what the Team View shows
+let brokerAt = null;        // { pid, sid } of the Team View that is open
 
 const shareUrl = (pid, sid) => location.origin + '/#/share/' + pid + '/' + sid;
 // The first name in a person's name as Microsoft shows it: "Jason Brecheen, CCIM" and "Brecheen, Jason" both give "Jason".
@@ -6568,21 +6626,26 @@ function signatureHtml(p){
     '</table></td></tr></table>';
 }
 /**
- * The button of an email. Outlook on Windows ignores the padding of a link, which left the label
- * boxed in tightly with no room around it; there the cell carries the padding (mso-padding-alt)
- * and its own colour, and everywhere else the link does, so the whole button can be pressed.
- * Navy with white lettering, as the tool's own buttons.
+ * The button of an email: a small navy box with white lettering, as the tool's own buttons. All of
+ * its room is the padding of the table cell and none is on the link, because that is the one
+ * arrangement every mail program draws alike. Outlook on Windows ignores the padding of a link and
+ * drew the label boxed in tightly; with padding on both the cell and the link it drew the button
+ * twice the size.
  */
-function mailButton(href, label){
-  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 22px 0;border-collapse:separate"><tr>' +
-    '<td align="center" valign="middle" bgcolor="#074A75" style="background:#074A75;border-radius:6px;mso-padding-alt:14px 30px">' +
-      '<a href="' + escapeHtml(href) + '" target="_blank" style="display:inline-block;padding:14px 30px;' + MAIL_FONT + 'font-size:16px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:6px">' +
+function mailButton(href, label, margin){
+  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:' + (margin || '20px 0 18px 0') + ';border-collapse:separate"><tr>' +
+    '<td align="center" valign="middle" bgcolor="#074A75" style="background:#074A75;border-radius:4px;padding:9px 18px;mso-line-height-rule:exactly;line-height:18px">' +
+      '<a href="' + escapeHtml(href) + '" target="_blank" style="' + MAIL_FONT + 'font-size:14px;line-height:18px;font-weight:700;color:#ffffff;text-decoration:none">' +
         '<span style="color:#ffffff;text-decoration:none">' + escapeHtml(label) + '</span></a>' +
     '</td></tr></table>';
 }
+/** `o.links`: [{ href, label, name }], a button each; or `o.href` and `o.button` for the one. */
 function mailHtml(o){
   const para = text => String(text || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean)
     .map(t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>').join('');
+  const links = o.links && o.links.length ? o.links : [{ href: o.href, label: o.button }];
+  const one = links.length === 1;
+  const plain = l => '<a href="' + escapeHtml(l.href) + '" style="color:#074A75;word-break:break-all">' + escapeHtml(l.href) + '</a>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
     '<body style="margin:0;padding:0;background:#f4f2f0">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f2f0"><tr><td align="center" style="padding:24px 12px">' +
@@ -6590,9 +6653,12 @@ function mailHtml(o){
     '<tr><td style="background:#074A75;border-bottom:3px solid #F47D48;height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>' +
     '<tr><td style="padding:32px 28px 28px 28px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
       '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' + para(o.text) + (o.listHtml || '') +
-      mailButton(o.href, o.button) +
+      (one ? mailButton(links[0].href, links[0].label)
+           : links.map((l, i) => mailButton(l.href, l.label, (i ? '0' : '20px') + ' 0 ' + (i === links.length - 1 ? '18px' : '10px') + ' 0')).join('')) +
       '<p style="margin:0 0 10px 0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
-      '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If the button does not open, use this link: <a href="' + escapeHtml(o.href) + '" style="color:#074A75;word-break:break-all">' + escapeHtml(o.href) + '</a></p>' +
+      (one ? '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If the button does not open, use this link: ' + plain(links[0]) + '</p>'
+           : '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If a button does not open, use its link:' +
+             links.map(l => '<br>' + escapeHtml(l.name || l.label) + ': ' + plain(l)).join('') + '</p>') +
       signatureHtml(o.from) +
     '</td></tr>' +
     '<tr><td style="padding:18px 28px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
@@ -6633,50 +6699,85 @@ function renderSignature(){
   const p = Object.assign({}, myPerson, { title: document.getElementById('sigTitle').value.trim(), phone: document.getElementById('sigPhone').value.trim() });
   document.getElementById('shareSig').innerHTML = signatureHtml(p);
 }
+const pickKey = () => sharePicked.join(',');
+const namesList = names => names.length < 2 ? (names[0] || '') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+function sharePickedProjects(){ return sharePicked.map(id => ({ id, name: projectName(id) })); }
+/** The projects chosen that can be shared: the ones with properties on file. */
+function shareable(){ return sharePickedProjects().filter(p => { const d = shareSets.get(p.id); return !!(d && d.properties); }); }
+/** The columns that hold something in any of the projects chosen, each once. */
+function shareColumns(){
+  const seen = new Set(), cols = [];
+  sharePicked.forEach(id => ((shareSets.get(id) || {}).columns || []).forEach(c => { if (!seen.has(c.key)){ seen.add(c.key); cols.push(c); } }));
+  return cols;
+}
 function renderShareCols(){
   const box = document.getElementById('shareCols');
-  const cols = (shareData && shareData.columns) || [];
+  // A column unticked before the list is drawn again (a project was added) stays unticked.
+  const off = new Set(Array.from(box.querySelectorAll('input:not(:checked)')).map(i => i.dataset.col));
   const groups = [];
-  cols.forEach(c => { let g = groups.find(x => x.name === c.group); if (!g) groups.push(g = { name: c.group, cols: [] }); g.cols.push(c); });
+  shareColumns().forEach(c => { let g = groups.find(x => x.name === c.group); if (!g) groups.push(g = { name: c.group, cols: [] }); g.cols.push(c); });
   box.innerHTML = groups.map(g => '<div class="col-group">' + escapeHtml(g.name) + '</div><div class="col-chips">' +
-    g.cols.map(c => '<label class="col-chip"><input type="checkbox" data-col="' + escapeHtml(c.key) + '" checked> ' + escapeHtml(c.label) + '</label>').join('') + '</div>').join('');
+    g.cols.map(c => '<label class="col-chip"><input type="checkbox" data-col="' + escapeHtml(c.key) + '"' + (off.has(c.key) ? '' : ' checked') + '> ' + escapeHtml(c.label) + '</label>').join('') + '</div>').join('');
   updateShareColsNote();
 }
 function updateShareColsNote(){
   const all = document.getElementById('shareAll').checked;
-  const total = ((shareData && shareData.columns) || []).length;
+  const total = shareColumns().length;
   const ticked = document.querySelectorAll('#shareCols input:checked').length;
   document.getElementById('shareCols').style.display = all ? 'none' : '';
   document.getElementById('shareColsNote').textContent = all
-    ? 'The broker sees the address and every column that holds something for this project (' + total + ' today), including what is collected later.'
-    : 'The broker sees the address and the ' + ticked + ' of ' + total + ' columns ticked. Their own three choices and comment are always there.';
+    ? 'The team sees the address and every column that holds something for ' + (sharePicked.length > 1 ? 'each project' : 'this project') + ' (' + total + ' today), including what is collected later.'
+    : 'The team sees the address and the ' + ticked + ' of ' + total + ' columns ticked. Their own three choices and comment are always there.';
 }
 function shareStateText(s){
   if (s.state === 'finished') return 'Finished making selections' + (s.finishedAt ? ' ' + shortDate(s.finishedAt) : '') + (s.finishedByName || s.finishedBy ? ' — ' + (s.finishedByName || s.finishedBy) : '');
   if (s.draftAt) return 'In progress: draft saved ' + shortDate(s.draftAt) + (s.draftByName || s.draftBy ? ' — ' + (s.draftByName || s.draftBy) : '');
-  return 'Waiting on the broker';
+  return 'Waiting on the team';
 }
+/** One share as a row: who it went to, where they are with it, and the link to its Team View. */
+function shareRow(projectId, s){
+  const row = document.createElement('div');
+  row.className = 'result-row';
+  const url = shareUrl(projectId, s.id);
+  row.innerHTML = '<div class="result-meta">' +
+    '<div class="name">' + escapeHtml(s.to.join(', ')) + '</div>' +
+    '<div class="email">Shared ' + escapeHtml(shortDate(s.createdAt)) + ' by ' + escapeHtml(s.createdByName || s.createdBy) +
+      (s.email === 'sent' ? ' — emailed' : s.email === 'draft' ? ' — sent as a draft from Outlook' : ' — not emailed yet') +
+      (s.boardName ? ' — board: ' + escapeHtml(s.boardName) : '') + '</div>' +
+    '<div class="subj"><span class="share-pill ' + (s.state === 'finished' ? 'done' : 'wait') + '">' + escapeHtml(shareStateText(s)) + '</span>' +
+      (s.finishNote ? ' <span>“' + escapeHtml(s.finishNote) + '”</span>' : '') + '</div></div>' +
+    '<div class="result-actions"><a class="copy-btn" href="' + escapeHtml(url) + '" style="text-decoration:none;text-align:center;">Open Team View</a>' +
+    '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(url) + '">Copy link</button></div>';
+  return row;
+}
+/** The Shared with Team card: each project chosen, and under it what it has been shared as so far. */
 function renderShareList(){
   const list = document.getElementById('shareList');
-  const shares = (shareData && shareData.shares) || [];
-  document.getElementById('shareListH').style.display = shares.length ? '' : 'none';
-  document.getElementById('shareNone').style.display = shareData && !shares.length ? '' : 'none';
-  document.getElementById('shareMailRow').style.display = shares.length ? '' : 'none';
   list.innerHTML = '';
-  shares.forEach(s => {
-    const row = document.createElement('div');
-    row.className = 'result-row';
-    const url = shareUrl(shareProject.id, s.id);
-    row.innerHTML = '<div class="result-meta">' +
-      '<div class="name">' + escapeHtml(s.to.join(', ')) + '</div>' +
-      '<div class="email">Shared ' + escapeHtml(shortDate(s.createdAt)) + ' by ' + escapeHtml(s.createdByName || s.createdBy) +
-        (s.email === 'sent' ? ' — emailed' : s.email === 'draft' ? ' — sent as a draft from Outlook' : ' — not emailed yet') +
-        (s.boardName ? ' — board: ' + escapeHtml(s.boardName) : '') + '</div>' +
-      '<div class="subj"><span class="share-pill ' + (s.state === 'finished' ? 'done' : 'wait') + '">' + escapeHtml(shareStateText(s)) + '</span>' +
-        (s.finishNote ? ' <span>“' + escapeHtml(s.finishNote) + '”</span>' : '') + '</div></div>' +
-      '<div class="result-actions"><a class="copy-btn" href="' + escapeHtml(url) + '" style="text-decoration:none;text-align:center;">Open Broker View</a>' +
-      '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(url) + '">Copy link</button></div>';
-    list.appendChild(row);
+  sharePickedProjects().forEach(p => {
+    const d = shareSets.get(p.id);
+    const group = document.createElement('div');
+    group.className = 'share-group';
+    group.dataset.id = p.id;
+    const h = document.createElement('h3');
+    h.className = 'share-h';
+    h.textContent = p.name;
+    group.appendChild(h);
+    if (!d || !d.shares.length){
+      const none = document.createElement('p');
+      none.className = 'fields-note share-none';
+      none.style.margin = '0';
+      none.textContent = !d ? 'Loading…' : 'Not shared yet. Once it is, it is listed here with a button that opens its Team View.';
+      group.appendChild(none);
+    } else {
+      d.shares.forEach(s => group.appendChild(shareRow(p.id, s)));
+      const mail = document.createElement('div');
+      mail.className = 'share-mail';
+      mail.innerHTML = '<button type="button" class="link-btn share-mail-btn" data-id="' + escapeHtml(p.id) + '" title="Reads this project’s replies in your mailbox again and replaces the copies the Team View opens. No email is sent to the team.">Update the reply emails</button>' +
+        '<span class="note-save share-mail-status" style="margin-left:8px;"></span>';
+      group.appendChild(mail);
+    }
+    list.appendChild(group);
   });
 }
 async function copyText(text, btn){
@@ -6685,27 +6786,35 @@ async function copyText(text, btn){
   catch (err) { window.prompt('Copy this link:', text); }
   setTimeout(() => { btn.textContent = was; }, 1800);
 }
-document.getElementById('shareList').addEventListener('click', function(e){
+function shareLinkClick(e){
   const b = e.target.closest('.share-copy');
   if (b) copyText(b.dataset.url, b);
-});
+}
+document.getElementById('shareList').addEventListener('click', shareLinkClick);
+document.getElementById('shareResult').addEventListener('click', shareLinkClick);
 
+/** Reads what each project chosen has been shared as and what it holds, and readies the form. */
 async function loadShareForm(){
-  if (!shareProject) return;
+  const key = pickKey();
+  if (!key) return;
   const btn = document.getElementById('shareSendBtn');
   btn.disabled = true;
   setStatus('shareStatus', 'Loading…', '');
   try {
     if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to share a project.');
     await loadConfig();
-    const [me, data] = await Promise.all([
-      loadMe(),
-      apiFetch('/api/projects/' + encodeURIComponent(shareProject.id) + '/shares').then(readApiJson)
-    ]);
-    if (!data.ok) throw new Error(data.error || 'This project could not be opened for sharing.');
-    shareData = data;
-    document.getElementById('sigTitle').value = me.title || '';
-    document.getElementById('sigPhone').value = me.phone || '';
+    const ids = sharePicked.slice();
+    const [me] = await Promise.all([loadMe()].concat(ids.map(async id => {
+      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id) + '/shares'));
+      if (!data.ok) throw new Error(data.error || (ids.length > 1 ? projectName(id) : 'This project') + ' could not be opened for sharing.');
+      shareSets.set(id, data);
+    })));
+    if (pickKey() !== key) return;      // the choice changed meanwhile: it is being read again
+    if (sigFilledFor !== me.email){
+      sigFilledFor = me.email;
+      document.getElementById('sigTitle').value = me.title || '';
+      document.getElementById('sigPhone').value = me.phone || '';
+    }
     renderSignature();
     renderShareCols();
     renderShareList();
@@ -6715,49 +6824,96 @@ async function loadShareForm(){
     if (appConfig && appConfig.features && appConfig.features.monday){
       try {
         if (!mondayLoaded) await loadMondayLists();
-        document.getElementById('shareBoard').innerHTML = '<option value="">Do not write to a board</option>' +
+        const boardSel = document.getElementById('shareBoard'), had = boardSel.value;
+        boardSel.innerHTML = '<option value="">Do not write to a board</option>' +
           boardsCache.map(b => '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.name) + '</option>').join('');
+        if (had && boardsCache.some(b => String(b.id) === had)) boardSel.value = had;
         field.style.display = '';
       } catch (err) { /* sharing works without a board */ }
     }
-    if (!data.properties){
-      setStatus('shareStatus', 'No properties are on file for this project yet, so there is nothing to share. They are saved when drafts are generated.', 'warn');
+    if (pickKey() !== key) return;
+    const left = sharePickedProjects().filter(p => !shareSets.get(p.id).properties);
+    if (left.length === ids.length){
+      setStatus('shareStatus', 'No properties are on file for ' + (ids.length > 1 ? 'these projects' : 'this project') + ' yet, so there is nothing to share. They are saved when drafts are generated.', 'warn');
       return;
     }
     btn.disabled = false;
-    setStatus('shareStatus', '', '');
+    setStatus('shareStatus', left.length ? namesList(left.map(p => p.name)) + (left.length === 1 ? ' has' : ' have') + ' no properties on file yet and will be left out.' : '', left.length ? 'warn' : '');
   } catch (err) {
-    setStatus('shareStatus', err.message, 'error');
+    if (pickKey() === key) setStatus('shareStatus', err.message, 'error');
   }
 }
-// The Share page: a project, and two things to do with what was collected for it.
-let sharingOpt = '';          // 'monday' | 'broker' | ''
-function startShare(id, name){
-  shareProject = { id, name };
-  shareData = null;
-  document.getElementById('shareProjectName').textContent = '— ' + name;
-  document.getElementById('shareTo').value = '';
-  document.getElementById('shareSubject').value = capWords(name + ': properties for your review');
-  document.getElementById('shareMessage').value = 'Here is what we have collected for ' + name + '.\n\nPlease review the properties, set your choices and add any comments. When you are done, press Finished Making Selections and I will take it from there.';
-  document.getElementById('shareAll').checked = true;
+// The Share page: the projects chosen, and two things to do with what was collected for them.
+let sharingOpt = '';          // 'monday' | 'broker' (Share with Team) | ''
+function setSharePicked(ids){
+  sharePicked = Array.from(new Set(ids.filter(Boolean)));
+  // One project is carried to the other pages: the first chosen here, unless the one carried is among them.
+  if (sharePicked.indexOf(document.getElementById('respProject').value) === -1) setWorkProject(sharePicked[0] || '');
+  showSharing();
+}
+/** A project that was deleted is no longer chosen. */
+function dropSharePicked(id){
+  sharePicked = sharePicked.filter(x => x !== id);
+  shareSets.delete(id);
+}
+/** The chips of the projects chosen, and the list that adds another. */
+function renderSharePicked(){
+  const box = document.getElementById('sharingPicked'), sel = document.getElementById('sharingProject');
+  box.innerHTML = '';
+  sharePickedProjects().forEach(p => {
+    const chip = document.createElement('span');
+    chip.className = 'pick-chip';
+    chip.dataset.id = p.id;
+    chip.innerHTML = '<span>' + escapeHtml(p.name) + '</span><button type="button" title="Remove" aria-label="' + escapeHtml('Remove ' + p.name) + '">&times;</button>';
+    box.appendChild(chip);
+  });
+  const offered = Array.from(document.getElementById('respProject').options).filter(o => o.value);
+  sel.innerHTML = '<option value="">' + (!offered.length ? (projectsLoaded ? 'No saved projects yet' : 'Load projects first…') : sharePicked.length ? 'Add another project…' : 'Choose a project…') + '</option>' +
+    offered.filter(o => sharePicked.indexOf(o.value) === -1).map(o => '<option value="' + escapeHtml(o.value) + '">' + escapeHtml(o.textContent) + '</option>').join('');
+  sel.value = '';
+}
+/** The form for the projects chosen. Adding or removing one keeps what was typed; a different choice altogether starts it afresh. */
+function startShare(){
+  const before = shareFormKey ? shareFormKey.split(',') : [];
+  const fresh = !before.some(id => sharePicked.indexOf(id) !== -1);
+  shareFormKey = pickKey();
+  const names = sharePickedProjects().map(p => p.name);
+  document.getElementById('shareProjectName').textContent = names.length === 1 ? '— ' + names[0] : '— ' + names.length + ' projects';
+  const subj = document.getElementById('shareSubject'), msg = document.getElementById('shareMessage');
+  const was = shareDefaults;
+  shareDefaults = {
+    subject: capWords((names.length > 2 ? names.length + ' projects' : names.join(', ')) + ': properties for your review'),
+    message: 'Here is what we have collected for ' + namesList(names) + '.\n\nPlease review the properties, set your choices and add any comments. When you are done, press Finished Making Selections and I will take it from there.'
+  };
+  if (fresh || !subj.value.trim() || subj.value === was.subject) subj.value = shareDefaults.subject;
+  if (fresh || !msg.value.trim() || msg.value === was.message) msg.value = shareDefaults.message;
+  if (fresh){
+    document.getElementById('shareTo').value = '';
+    document.getElementById('shareAll').checked = true;
+    document.getElementById('shareCols').innerHTML = '';
+  }
   document.getElementById('shareResult').className = 'share-result';
-  document.getElementById('shareList').innerHTML = '';
-  document.getElementById('shareListH').style.display = 'none';
-  document.getElementById('shareNone').style.display = 'none';
-  document.getElementById('shareMailRow').style.display = 'none';
-  document.getElementById('shareMailStatus').textContent = '';
-  document.getElementById('shareCard').style.display = 'block';
+  renderShareList();
   loadShareForm();
 }
-// Draws the Share page for the project chosen on it.
+// Draws the Share page for the projects chosen on it.
 function showSharing(){
-  const id = document.getElementById('sharingProject').value;
+  if (projectsLoaded){
+    const known = new Set(Array.from(document.getElementById('respProject').options).map(o => o.value));
+    sharePicked = sharePicked.filter(id => known.has(id));
+    if (sharePicked.length && !document.getElementById('respProject').value) setWorkProject(sharePicked[0]);
+  }
+  renderSharePicked();
+  const n = sharePicked.length;
   const monday = document.getElementById('shareOptMonday'), broker = document.getElementById('shareOptBroker');
-  monday.disabled = broker.disabled = !id;
-  if (!id) sharingOpt = '';
+  broker.disabled = !n;
+  monday.disabled = n !== 1;      // a board is updated with one project's replies at a time
+  if (!n || (n > 1 && sharingOpt === 'monday')) sharingOpt = '';
   monday.setAttribute('aria-pressed', sharingOpt === 'monday' ? 'true' : 'false');
   broker.setAttribute('aria-pressed', sharingOpt === 'broker' ? 'true' : 'false');
-  setStatus('sharingStatus', id ? (sharingOpt ? '' : 'Choose what to do with this project.') : 'Choose a project first.', '');
+  setStatus('sharingStatus', !n ? 'Choose a project first.'
+    : n > 1 ? (sharingOpt ? '' : 'Choose Share with Team to share these projects. ') + 'Monday.com is updated one project at a time: keep one project chosen to use it.'
+    : sharingOpt ? '' : 'Choose what to do with this project.', '');
   document.getElementById('mondayCard').style.display = sharingOpt === 'monday' ? 'block' : 'none';
   if (sharingOpt === 'monday'){
     renderMondayPanel();
@@ -6768,25 +6924,25 @@ function showSharing(){
       });
     }
   }
-  if (sharingOpt === 'broker'){
-    if (!shareProject || shareProject.id !== id) startShare(id, projectName(id));
-    else document.getElementById('shareCard').style.display = 'block';
-  } else {
-    document.getElementById('shareCard').style.display = 'none';
-  }
+  const team = sharingOpt === 'broker';
+  document.getElementById('shareCard').style.display = team ? 'block' : 'none';
+  document.getElementById('shareSendCard').style.display = team ? 'block' : 'none';
+  if (team && shareFormKey !== pickKey()) startShare();
 }
 document.getElementById('shareOptMonday').addEventListener('click', function(){ sharingOpt = 'monday'; showSharing(); });
 document.getElementById('shareOptBroker').addEventListener('click', function(){ sharingOpt = 'broker'; showSharing(); });
-function openShare(id, name){
+// "Share with Team" beside a project: the Share page on that project alone, with the form open.
+function openShare(id){
+  sharePicked = [id];
   setWorkProject(id);
   sharingOpt = 'broker';
-  startShare(id, name || projectName(id));
   closePops();
   goTo('#/share');
   showSharing();
 }
 // "Share" on a saved project: the Share page on that project, with both ways offered and neither chosen.
 function openSharing(id){
+  sharePicked = [id];
   setWorkProject(id);
   sharingOpt = '';
   closePops();
@@ -6794,6 +6950,7 @@ function openSharing(id){
   showSharing();
 }
 function openMondayStep(id){
+  sharePicked = [id];
   setWorkProject(id);
   sharingOpt = 'monday';
   closePops();
@@ -6801,12 +6958,13 @@ function openMondayStep(id){
   showSharing();
 }
 function closeShare(){
-  shareProject = null;
-  shareData = null;
+  shareFormKey = null;      // opened again, the form starts afresh
   document.getElementById('shareCard').style.display = 'none';
+  document.getElementById('shareSendCard').style.display = 'none';
   if (sharingOpt === 'broker'){
     sharingOpt = '';
     document.getElementById('shareOptBroker').setAttribute('aria-pressed', 'false');
+    if (document.getElementById('viewSharing').classList.contains('active')) showSharing();
   }
 }
 // The pages that work a project show the one that is chosen, once the list of projects is read.
@@ -6825,16 +6983,18 @@ document.getElementById('shareCols').addEventListener('change', updateShareColsN
 ['sigTitle', 'sigPhone'].forEach(id => document.getElementById(id).addEventListener('input', renderSignature));
 
 document.getElementById('shareSendBtn').addEventListener('click', async function(){
-  if (!shareProject) return;
+  const projects = shareable();
+  if (!projects.length) return;
+  const many = projects.length > 1;
   const btn = this;
   const result = document.getElementById('shareResult');
   result.className = 'share-result';
   const to = document.getElementById('shareTo').value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
-  if (!to.length){ setStatus('shareStatus', 'Add the broker’s TSG email address.', 'error'); document.getElementById('shareTo').focus(); return; }
+  if (!to.length){ setStatus('shareStatus', 'Add a TSG email address to share with.', 'error'); document.getElementById('shareTo').focus(); return; }
   const all = document.getElementById('shareAll').checked;
   const columns = all ? 'all' : Array.from(document.querySelectorAll('#shareCols input:checked')).map(i => i.dataset.col);
   if (!all && !columns.length){ setStatus('shareStatus', 'Tick at least one column, or include all.', 'error'); return; }
-  const subject = capWords(document.getElementById('shareSubject').value.trim() || shareProject.name + ': properties for your review');
+  const subject = capWords(document.getElementById('shareSubject').value.trim() || shareDefaults.subject);
   const message = document.getElementById('shareMessage').value.trim();
   const boardSel = document.getElementById('shareBoard');
   const boardId = document.getElementById('shareBoardField').style.display === 'none' ? '' : boardSel.value;
@@ -6842,7 +7002,9 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
 
   btn.disabled = true;
   setStatus('shareStatus', 'Saving the share…', '');
-  const project = shareProject;
+  const carried = document.getElementById('respProject').value;
+  const patch = (m, body) => apiFetch('/api/projects/' + encodeURIComponent(m.project.id) + '/shares/' + m.share.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const made = [];
   try {
     if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to share a project.');
     const mail = await mailToken().then(token => ({ token }), err => ({ why: err.message }));
@@ -6853,63 +7015,70 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
       const saved = await readApiJson(await apiFetch('/api/me', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, phone }) }));
       if (saved.ok){ myPerson = Object.assign({}, me, saved.me, { name: saved.me.name || me.name }); me = myPerson; }
     }
-    const made = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to, subject, message, columns, boardId, boardName })
-    }));
-    if (!made.ok) throw new Error(made.error || 'The share could not be saved.');
-    const share = made.share;
-    const url = shareUrl(project.id, share.id);
-    // The reply emails are kept before the broker is told, so they are there when the link is opened.
-    setStatus('shareStatus', 'Keeping the reply emails for the Broker View\u2026', '');
-    const mailKept = await keepReplyEmails(project.id);
-    const first = share.to.length === 1 ? await firstNameFor(share.to[0], me) : '';
+    // Each project is shared on its own: it has a Team View, and a link, of its own.
+    for (const project of projects){
+      const res = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to, subject, message, columns, boardId, boardName })
+      }));
+      if (!res.ok) throw new Error((many ? project.name + ': ' : '') + (res.error || 'The share could not be saved.'));
+      made.push({ project, share: res.share, url: shareUrl(project.id, res.share.id) });
+    }
+    // The reply emails are kept before the team is told, so they are there when the link is opened.
+    setStatus('shareStatus', 'Keeping the reply emails for the Team View…', '');
+    for (const m of made) m.mailKept = await keepReplyEmails(m.project.id);
+    if (many && carried && document.getElementById('respProject').value !== carried) setWorkProject(carried);
+    const sentTo = made[0].share.to;
+    const first = sentTo.length === 1 ? await firstNameFor(sentTo[0], me) : '';
     const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
     const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
+    const links = made.map(m => ({ href: m.url, name: m.project.name, label: many ? 'Open ' + m.project.name : 'Open the Team View' }));
 
     setStatus('shareStatus', 'Sending the email from your mailbox…', '');
     let emailed = 'sent', why = '';
     try {
-      await sendMail(share.to, subject, mailHtml({ greeting, text: message, href: url, button: 'Open the Broker View', after, from: me }), mail);
+      await sendMail(sentTo, subject, mailHtml({ greeting, text: message, links, after, from: me }), mail);
     } catch (err) {
       emailed = 'failed'; why = err.message;
     }
-    apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares/' + share.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: emailed }) })
-      .then(() => { if (shareProject && shareProject.id === project.id) refreshShares(); }).catch(() => {});
+    Promise.all(made.map(m => patch(m, { email: emailed }).catch(() => {}))).then(() => refreshShares());
 
-    const who = share.to.join(', ');
+    const who = sentTo.join(', ');
+    const linkList = many
+      ? made.map((m, i) => '<div style="margin-top:6px;"><b>' + escapeHtml(m.project.name) + '</b>: <code>' + escapeHtml(m.url) + '</code> <button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(m.url) + '">Copy link</button></div>').join('')
+      : '<code>' + escapeHtml(made[0].url) + '</code> ';
+    const copyOne = many ? '' : '<button type="button" class="copy-btn share-copy" id="shareCopyNew" data-url="' + escapeHtml(made[0].url) + '">Copy link</button>';
     if (emailed === 'sent'){
       setStatus('shareStatus', '', '');
       result.className = 'share-result visible';
-      result.innerHTML = '<b>Shared with ' + escapeHtml(who) + '.</b> The email went from your mailbox and is in your Sent Items. The link, should you need it: <code>' + escapeHtml(url) + '</code> ' +
-        '<button type="button" class="copy-btn" id="shareCopyNew">Copy link</button>';
+      result.innerHTML = '<b>Shared with ' + escapeHtml(who) + '.</b> ' +
+        (many ? 'One email went from your mailbox, with a button for each project, and is in your Sent Items. The links, should you need them:' + linkList
+              : 'The email went from your mailbox and is in your Sent Items. The link, should you need it: ' + linkList + copyOne);
     } else {
-      // The share itself is saved. Offer the same email as a draft in the person's mail app, and the link.
-      const body = greeting + '\n\n' + message + '\n\nOpen the Broker View:\n' + url + '\n\n' + after + '\n\n' + signatureText(me);
-      const href = 'mailto:' + encodeURIComponent(share.to.join(',')) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      // The shares themselves are saved. Offer the same email as a draft in the person's mail app, and the links.
+      const body = greeting + '\n\n' + message + '\n\n' +
+        (many ? made.map(m => m.project.name + ':\n' + m.url).join('\n\n') : 'Open the Team View:\n' + made[0].url) + '\n\n' + after + '\n\n' + signatureText(me);
+      const href = 'mailto:' + encodeURIComponent(sentTo.join(',')) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       setStatus('shareStatus', '', '');
       result.className = 'share-result visible warn';
       result.innerHTML = '<b>The share is saved, but the email could not be sent from your mailbox</b> (' + escapeHtml(why) + '). ' +
-        'Send it as a draft instead, or pass on the link: <code>' + escapeHtml(url) + '</code> ' +
-        '<a class="copy-btn" id="shareDraftLink" href="' + escapeHtml(href) + '" style="text-decoration:none;">Open an email draft</a> ' +
-        '<button type="button" class="copy-btn" id="shareCopyNew">Copy link</button>';
+        'Send it as a draft instead, or pass on the link' + (many ? 's:' : ': ') + (many ? '' : linkList) +
+        '<a class="copy-btn" id="shareDraftLink" href="' + escapeHtml(href) + '" style="text-decoration:none;">Open an email draft</a> ' + copyOne + (many ? linkList : '');
       document.getElementById('shareDraftLink').addEventListener('click', function(){
-        apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares/' + share.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'draft' }) })
-          .then(() => refreshShares()).catch(() => {});
+        Promise.all(made.map(m => patch(m, { email: 'draft' }).catch(() => {}))).then(() => refreshShares());
       });
     }
-    result.insertAdjacentHTML('beforeend', '<div class="share-mail-said" style="margin-top:8px;">' + escapeHtml(mailKeptText(mailKept)) + '</div>');
-    document.getElementById('shareCopyNew').addEventListener('click', function(){ copyText(url, this); });
+    made.forEach(m => result.insertAdjacentHTML('beforeend', '<div class="share-mail-said" style="margin-top:8px;">' + escapeHtml((many ? m.project.name + ': ' : '') + mailKeptText(m.mailKept)) + '</div>'));
     document.getElementById('shareTo').value = '';
-    refreshShares();
     if (projectsLoaded) loadProjects();
   } catch (err) {
     setStatus('shareStatus', err.message, 'error');
+    if (made.length) refreshShares();     // a project shared before the one that failed is listed
   } finally {
     btn.disabled = false;
   }
 });
-// The reply emails the Broker View opens. A broker cannot read the mailbox the replies came to, so
+// The reply emails the Team View opens. The team cannot read the mailbox the replies came to, so
 // the latest email of each thread is kept with every property it is about: when the project is
 // shared, and again with "Update the reply emails". Each time, the copies are replaced with what
 // the mailbox holds then. Sharing is never held up by this: what went wrong is said beside it.
@@ -6948,37 +7117,47 @@ async function keepReplyEmails(projectId){
   }
 }
 function mailKeptText(k){
-  if (k.why) return 'The reply emails could not be kept for the Broker View (' + k.why.replace(/\.$/, '') + '). The share itself is not affected: press \u201cUpdate the reply emails\u201d above to try again.';
-  if (!k.replies) return 'No replies were found in your mailbox for this project, so the Broker View has no reply emails to open.';
-  if (!k.kept) return 'None of this project\u2019s replies matched a property on file, so the Broker View has no reply emails to open.';
-  return 'The reply email' + (k.kept === 1 ? ' for 1 property was' : 's for ' + k.kept + ' properties were') + ' kept for the Broker View.';
+  if (k.why) return 'The reply emails could not be kept for the Team View (' + k.why.replace(/\.$/, '') + '). The share itself is not affected: press \u201cUpdate the reply emails\u201d under the project to try again.';
+  if (!k.replies) return 'No replies were found in your mailbox for this project, so the Team View has no reply emails to open.';
+  if (!k.kept) return 'None of this project\u2019s replies matched a property on file, so the Team View has no reply emails to open.';
+  return 'The reply email' + (k.kept === 1 ? ' for 1 property was' : 's for ' + k.kept + ' properties were') + ' kept for the Team View.';
 }
-document.getElementById('shareMailBtn').addEventListener('click', async function(){
-  if (!shareProject) return;
-  const btn = this, said = document.getElementById('shareMailStatus');
+// "Update the reply emails", under a project in the Shared with Team card.
+document.getElementById('shareList').addEventListener('click', async function(e){
+  const btn = e.target.closest('.share-mail-btn');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  const say = (cls, text) => {      // the list may be drawn again while the mailbox is read
+    const el = document.querySelector('#shareList .share-group[data-id="' + id + '"] .share-mail-status');
+    if (el){ el.className = 'note-save share-mail-status' + (cls ? ' ' + cls : ''); el.textContent = text; }
+  };
   btn.disabled = true;
-  said.className = 'note-save'; said.textContent = 'Reading the replies in your mailbox\u2026';
+  say('', 'Reading the replies in your mailbox…');
+  const carried = document.getElementById('respProject').value;
   try {
     if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to read your mailbox.');
-    if (shareProject) respFetched = '';     // read the mailbox again: that is what the button is for
-    const k = await keepReplyEmails(shareProject.id);
-    said.className = 'note-save ' + (k.why ? 'error' : 'ok');
-    said.textContent = mailKeptText(k);
+    respFetched = '';     // read the mailbox again: that is what the button is for
+    const k = await keepReplyEmails(id);
+    if (carried && sharePicked.length > 1 && document.getElementById('respProject').value !== carried) setWorkProject(carried);
+    say(k.why ? 'error' : 'ok', mailKeptText(k));
   } catch (err) {
-    said.className = 'note-save error'; said.textContent = err.message;
+    say('error', err.message);
   } finally {
     btn.disabled = false;
   }
 });
+/** Reads again what each project chosen has been shared as. */
 async function refreshShares(){
-  if (!shareProject) return;
-  try {
-    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(shareProject.id) + '/shares'));
-    if (data.ok && shareData){ shareData.shares = data.shares; renderShareList(); }
-  } catch (err) { /* the list is refreshed the next time the form is opened */ }
+  await Promise.all(sharePicked.slice().map(async id => {
+    try {
+      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id) + '/shares'));
+      if (data.ok && shareSets.get(id)) shareSets.get(id).shares = data.shares;
+    } catch (err) { /* the list is read again the next time the form is opened */ }
+  }));
+  renderShareList();
 }
 
-/* ---- the Broker View ---- */
+/* ---- the Team View ---- */
 // Dark text on a light label colour, white on the rest.
 function inkOn(hex){
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
@@ -7010,12 +7189,12 @@ function renderBrokerCount(shown){
   const c = brokerCounts();
   document.getElementById('bvCount').textContent =
     (shown === c.total ? c.total + ' propert' + (c.total === 1 ? 'y' : 'ies') : 'Showing ' + shown + ' of ' + c.total) +
-    (c.parts.length ? ' — Broker Choice: ' + c.parts.join(', ') : '') +
-    (c.todo ? ' — ' + c.todo + ' still to choose' : ' — every property has a Broker Choice');
+    (c.parts.length ? ' — Team Choice: ' + c.parts.join(', ') : '') +
+    (c.todo ? ' — ' + c.todo + ' still to choose' : ' — every property has a Team Choice');
 }
 // How the table is laid out. A property's name sits under its address; the leasing contact, the
 // landlord and the property manager each share one column; and city, state and zip share the
-// last one. So the table fits the screen without the broker scrolling sideways for what
+// last one. So the table fits the screen without anyone scrolling sideways for what
 // matters: the three choices and the two comment columns.
 // Who to call about a property: each party in one column, its name first and its details under it.
 const BV_PARTIES = [
@@ -7068,7 +7247,7 @@ function renderBrokerTable(){
     pickWidth[c.key] = ' style="width:' + px + 'px;min-width:' + px + 'px"';
   });
   const head = '<thead><tr><th>Property</th>' + v.choices.map(c => '<th class="bv-sel"' + pickWidth[c.key] + '>' + escapeHtml(c.title) + '</th>').join('') +
-    '<th class="bv-note">Broker Comments</th>' + cols.map(c => '<th' + (c.long ? ' class="bv-long"' : '') + '>' + escapeHtml(c.label) + '</th>').join('') + '</tr></thead>';
+    '<th class="bv-note">Team Comments</th>' + cols.map(c => '<th' + (c.long ? ' class="bv-long"' : '') + '>' + escapeHtml(c.label) + '</th>').join('') + '</tr></thead>';
   const folded = html => '<div class="bv-clip">' + html + '</div><button type="button" class="bv-more" aria-expanded="false">Show more</button>';
   const cell = (p, c) => {
     if (c.kind === 'files'){
@@ -7109,14 +7288,14 @@ function renderBrokerTable(){
         '<option value="">—</option>' + labels.map(l => '<option value="' + escapeHtml(l.label) + '"' + (l.label === cur ? ' selected' : '') + '>' + escapeHtml(l.label) + '</option>').join('') +
         '</select>' + brokerSuggestTag(p, c.key) + '</td>';
     }).join('') +
-    '<td class="bv-note"><textarea class="bv-comment" data-key="comment" rows="2" maxlength="2000" aria-label="' + escapeHtml('Broker Comments for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' + escapeHtml(p.broker.comment || '') + '</textarea></td>' +
+    '<td class="bv-note"><textarea class="bv-comment" data-key="comment" rows="2" maxlength="2000" aria-label="' + escapeHtml('Team Comments for ' + p.address) + '"' + (locked ? ' disabled' : '') + '>' + escapeHtml(p.broker.comment || '') + '</textarea></td>' +
     cols.map(c => '<td class="' + (c.long ? 'bv-long' : c.kind === 'contact' ? 'bv-contact' + (c.keys.indexOf('email') !== -1 ? ' mail' : '') : c.kind === 'place' ? 'bv-city' : '') + '">' + cell(p, c) + '</td>').join('') + '</tr>').join('');
   table.innerHTML = head + '<tbody>' + (body || '<tr><td colspan="' + (5 + cols.length) + '">No property matches.</td></tr>') + '</tbody>';
   table.querySelectorAll('select.bv-pick').forEach(paintPick);
   table.querySelectorAll('textarea.bv-comment').forEach(fitComment);
   renderBrokerCount(rows.length);
 }
-// Affirmatives that came from the property's reply, not from a broker, say so.
+// Affirmatives that came from the property's reply, not from the team, say so.
 function brokerSuggestTag(p, key){
   return (p.broker.suggested || []).indexOf(key) !== -1 ? '<span class="bv-suggest">From the reply</span>' : '';
 }
@@ -7132,7 +7311,7 @@ function renderBrokerView(){
   const v = brokerView, s = v.share;
   const by = v.sharedBy || {};
   document.getElementById('pageSub').textContent = v.project.name;
-  document.title = v.project.name + ' — Broker View — TSG Outreach';
+  document.title = v.project.name + ' — Team View — TSG Outreach';
   document.getElementById('bvProject').textContent = v.project.name;
   document.getElementById('bvMeta').textContent = 'Shared by ' + (by.name || s.createdBy) + (by.title ? ', ' + by.title : '') + ' on ' + longDate(s.createdAt) +
     (by.phone ? ' — ' + by.phone : '') + (by.email ? ' — ' + by.email : '');
@@ -7151,8 +7330,8 @@ function renderBrokerView(){
     : '';
   const bc = v.choices.find(c => c.key === 'brokerChoice') || { labels: [] };
   const filter = document.getElementById('bvFilter'), keep = filter.value;
-  filter.innerHTML = '<option value="">All properties</option><option value="~todo">No Broker Choice yet</option>' +
-    bc.labels.map(l => '<option value="' + escapeHtml(l.label) + '">Broker Choice: ' + escapeHtml(l.label) + '</option>').join('');
+  filter.innerHTML = '<option value="">All properties</option><option value="~todo">No Team Choice yet</option>' +
+    bc.labels.map(l => '<option value="' + escapeHtml(l.label) + '">Team Choice: ' + escapeHtml(l.label) + '</option>').join('');
   filter.value = keep; if (filter.selectedIndex < 0) filter.value = '';
   document.getElementById('bvFinishBtn').style.display = locked ? 'none' : '';
   document.getElementById('bvDraftBtn').style.display = locked ? 'none' : '';
@@ -7167,7 +7346,7 @@ async function loadBrokerView(pid, sid){
   document.getElementById('bvCard').style.display = 'none';
   document.getElementById('bvSignInBtn').style.display = 'none';
   document.getElementById('bvBanner').className = 'bv-banner';
-  document.getElementById('bvProject').textContent = 'Broker View';
+  document.getElementById('bvProject').textContent = 'Team View';
   ['bvMeta', 'bvBoard', 'bvDraft'].forEach(id => { document.getElementById(id).textContent = ''; });
   document.getElementById('bvMessage').style.display = 'none';
   setStatus('bvStatus', 'Loading…', '');
@@ -7300,7 +7479,7 @@ document.getElementById('bvTable').addEventListener('click', async function(e){
 });
 
 // The reply email a property was shared with, opened in a box over the table. It is the copy kept
-// when the project was shared: the broker cannot open the mailbox it came from.
+// when the project was shared: the team cannot open the mailbox it came from.
 async function openBrokerMail(pid){
   const p = brokerView.properties.find(x => x.pid === pid);
   if (!p) return;
@@ -7343,7 +7522,7 @@ document.getElementById('bvExcelBtn').addEventListener('click', async function()
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
     a.href = url;
-    a.download = named ? named[1] : 'Broker selections.xlsx';
+    a.download = named ? named[1] : 'Team selections.xlsx';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -7357,7 +7536,7 @@ document.getElementById('bvExcelBtn').addEventListener('click', async function()
 });
 
 // Save Draft: for a review that is not done in one sitting. Each change has already saved itself;
-// this makes sure of it, records on the share that a draft was left, and says so to the broker.
+// this makes sure of it, records on the share that a draft was left, and says so on the page.
 document.getElementById('bvDraftBtn').addEventListener('click', async function(){
   if (!brokerView || brokerLocked()) return;
   const btn = this;
@@ -7373,7 +7552,7 @@ document.getElementById('bvDraftBtn').addEventListener('click', async function()
     document.getElementById('bvDraft').textContent = shareDraftText(data.share);
     const c = brokerCounts();
     const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    if (clean) setStatus('bvSaveStatus', 'Draft saved at ' + at + '. ' + (c.total - c.todo) + ' of ' + c.total + ' properties have a Broker Choice. Open this page again from the same link to carry on, and press Finished Making Selections when you are done.', 'ok');
+    if (clean) setStatus('bvSaveStatus', 'Draft saved at ' + at + '. ' + (c.total - c.todo) + ' of ' + c.total + ' properties have a Team Choice. Open this page again from the same link to carry on, and press Finished Making Selections when you are done.', 'ok');
     else setStatus('bvSaveStatus', 'Draft saved at ' + at + ', but a change on one of the rows did not save: see the note under its address and make that change again.', 'warn');
   } catch (err) {
     setStatus('bvSaveStatus', err.message, 'error');
@@ -7388,7 +7567,7 @@ document.getElementById('bvFinishBtn').addEventListener('click', function(){
   const by = brokerView.sharedBy || {};
   const c = brokerCounts();
   document.getElementById('bvFinishLabel').textContent =
-    (c.todo ? c.todo + ' propert' + (c.todo === 1 ? 'y has' : 'ies have') + ' no Broker Choice yet. ' : '') +
+    (c.todo ? c.todo + ' propert' + (c.todo === 1 ? 'y has' : 'ies have') + ' no Team Choice yet. ' : '') +
     'A note for ' + (firstNameOf(by.name) || brokerView.share.createdBy) + ' to go with it (optional)';
   document.getElementById('bvFinishGo').textContent = 'Confirm and notify ' + (firstNameOf(by.name) || brokerView.share.createdBy);
   const panel = document.getElementById('bvFinishPanel');
@@ -7426,17 +7605,17 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
       setStatus('bvSaveStatus', 'Marked finished.', 'ok');
       return;
     }
-    // The notice goes from the broker's own mailbox, signed by them.
+    // The notice goes from the mailbox of whoever finished, signed by them.
     let me = { email: currentUser(), name: nameFromEmail(currentUser()) };
     try { me = await loadMe(); } catch (err) { /* signed with the name and email alone */ }
     const sum = data.summary || { properties: v.properties.length, brokerChoice: {}, comments: 0 };
     const counts = Object.keys(sum.brokerChoice).map(k => sum.brokerChoice[k] + ' ' + k).join(', ');
     const items = [sum.properties + ' propert' + (sum.properties === 1 ? 'y' : 'ies') + ' reviewed']
-      .concat(counts ? ['Broker Choice: ' + counts] : [])
+      .concat(counts ? ['Team Choice: ' + counts] : [])
       .concat(sum.comments ? [sum.comments + ' with a comment'] : []);
     const listHtml = '<ul style="margin:0 0 14px 0;padding:0 0 0 20px">' + items.map(t => '<li style="margin:0 0 4px 0">' + escapeHtml(t) + '</li>').join('') + '</ul>';
     try {
-      await sendMail([s.createdBy], capWords((ownFirstName(me) || 'Your broker') + ' finished making selections: ' + v.project.name), mailHtml({
+      await sendMail([s.createdBy], capWords((ownFirstName(me) || 'Your team') + ' finished making selections: ' + v.project.name), mailHtml({
         greeting: toFirst ? 'Hi ' + toFirst + ',' : 'Hello,',
         text: 'I have finished making selections for ' + v.project.name + '.' + (note ? '\n\n' + note : ''),
         listHtml, href: shareUrl(brokerAt.pid, brokerAt.sid), button: 'Open the selections',
@@ -7444,7 +7623,7 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
       }), mail);
       setStatus('bvSaveStatus', 'Marked finished. ' + toName + ' has been emailed from your mailbox.', 'ok');
     } catch (err) {
-      setStatus('bvSaveStatus', 'Marked finished. The email to ' + toName + ' could not be sent from your mailbox (' + err.message + '); they will see it under Project Follow-Up.', 'warn');
+      setStatus('bvSaveStatus', 'Marked finished. The email to ' + toName + ' could not be sent from your mailbox (' + err.message + '); they will see it under Review Emails.', 'warn');
     }
   } catch (err) {
     setStatus('bvSaveStatus', err.message, 'error');
@@ -7466,10 +7645,10 @@ document.getElementById('bvReopenBtn').addEventListener('click', async function(
   }
 });
 
-// ================= Pages (home / generate / follow-up / broker view) =================
+// ================= Pages (home / generate / review emails / team view) =================
 // Everything lives in this one file, so the pages are separate hash routes over the same
-// document: #/generate, #/followup, #/reports and #/share, with the card menu at #/ and at the
-// top of each of the four. A broker's link is #/share/<project>/<share>.
+// document: #/generate, #/review, #/reports and #/share, with the menu at #/ and at the
+// top of each of the four. The link of a Team View is #/share/<project>/<share>.
 const PAGES = {
   home: {
     view: 'viewHome',
@@ -7485,9 +7664,9 @@ const PAGES = {
   },
   followup: {
     view: 'viewFollowup',
-    title: 'Project Follow-Up',
+    title: 'Review Emails',
     sub: 'Open a saved project, pull the replies from your mailbox, and keep what they say with each property.',
-    doc: 'Project Follow-Up — TSG Outreach'
+    doc: 'Review Emails — TSG Outreach'
   },
   reports: {
     view: 'viewReports',
@@ -7498,7 +7677,7 @@ const PAGES = {
   sharing: {
     view: 'viewSharing',
     title: 'Share',
-    sub: 'Update a Monday.com board with a project’s replies, or send its Property Report to a broker to review.',
+    sub: 'Update a Monday.com board with a project’s replies, or share Property Reports with the team to review.',
     doc: 'Share — TSG Outreach'
   },
   errors: {
@@ -7509,17 +7688,18 @@ const PAGES = {
   },
   share: {
     view: 'viewShare',
-    title: 'Broker View',
+    title: 'Team View',
     sub: 'Review the properties a colleague shared with you, make your selections, and mark them finished.',
-    doc: 'Broker View — TSG Outreach'
+    doc: 'Team View — TSG Outreach'
   }
 };
 
 function showPage(){
   const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
-  // #/share is the Share page; #/share/<project>/<share> is the Broker View a share email links to
-  // (a link cut short still opens the Broker View, which says it is incomplete).
-  const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0];
+  // #/share is the Share page; #/share/<project>/<share> is the Team View a share email links to
+  // (a link cut short still opens the Team View, which says it is incomplete).
+  // #/review is Review Emails; #/followup, its earlier address, still opens it.
+  const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0] === 'review' ? 'followup' : parts[0];
   const name = PAGES[key] ? key : 'home';
   const page = PAGES[name];
   Object.keys(PAGES).forEach(k => {
@@ -7537,7 +7717,7 @@ function showPage(){
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
   if (name !== 'followup') closePops();
-  document.body.classList.toggle('wide', name === 'share');      // the Broker View is a wide table
+  document.body.classList.toggle('wide', name === 'share');      // the Team View is a wide table
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
   // Saved projects load themselves the first time a page that works a project is opened.
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
@@ -7596,6 +7776,16 @@ document.getElementById('mmTheme').addEventListener('click', function(){ toggleT
 document.getElementById('btnFocus').addEventListener('click', function(){
   const on = document.body.classList.toggle('focus');
   this.setAttribute('aria-pressed', on ? 'true' : 'false');
+});
+// The bookmarks of Generate Emails: a press moves the page to that step, clear of the menu and of
+// the bookmarks themselves, which both stay at the top of the screen.
+document.getElementById('genJump').addEventListener('click', function(e){
+  const b = e.target.closest('[data-jump]');
+  const card = b && document.getElementById(b.dataset.jump);
+  if (!card) return;
+  const clear = (document.getElementById('menuBar').offsetHeight || 8) + this.offsetHeight + 12;
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.pageYOffset - clear), behavior: calm ? 'auto' : 'smooth' });
 });
 // The menu stays at the top of the screen. Once the page has scrolled under it, it gets a backing so
 // what passes beneath does not show between its cards; what sticks below it is told how tall it is.

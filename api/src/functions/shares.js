@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Share with Broker: a project's collected information, reviewed by TSG brokers in the Broker View.
+ * Share with Team: a project's collected information, reviewed by the team in the Team View.
  * Every route needs a signed-in TSG user (shared/auth.js).
  *
  *   GET   /api/me                                → { ok, me: { email, name, title, phone } }   the signature details
@@ -10,7 +10,7 @@
  *                                                  the shares of a project, and the columns that hold something
  *   POST  /api/projects/{id}/shares              body: { to: [email], subject, message, columns: [key] | 'all', boardId?, boardName? }
  *                                                → { ok, share }     recipients must be TSG addresses
- *   GET   /api/projects/{id}/shares/{sid}        → what the Broker View shows: { ok, project, share, sharedBy,
+ *   GET   /api/projects/{id}/shares/{sid}        → what the Team View shows: { ok, project, share, sharedBy,
  *                                                  columns, choices, board, properties }
  *                                                  a property with a reply email kept has `email` (who, when);
  *                                                  its text is GET /api/projects/{id}/emails/{pid}
@@ -26,7 +26,7 @@
  * The email itself is sent by the page, from the signed-in person's own mailbox (Microsoft Graph,
  * with their own sign-in), so nothing here holds a mail credential.
  *
- * The Broker View lays the columns out for reading: the property's comments beside the broker's
+ * The Team View lays the columns out for reading: the property's comments beside the broker's
  * own, then what was collected, and at the end the contact and the city, state and zip. Where a
  * broker has not set Affirmatives, the status the property was given from its reply is shown.
  *
@@ -233,7 +233,7 @@ app.http('shareProperty', {
     if (board.state === 'ok' && labels.length) {
       const item = board.items.get(itemKey(rec.row.address));
       const values = {}, missing = [];
-      for (const k of labels) { if (board.columns[k]) values[board.columns[k].id] = change[k]; else missing.push(choices.find(c => c.key === k).title); }
+      for (const k of labels) { if (board.columns[k]) values[board.columns[k].id] = change[k]; else missing.push(mondayClient.columnTitle(k)); }
       if (!item) monday = { state: 'no-item', detail: 'The board has no item named for this address.' };
       else if (!Object.keys(values).length) monday = { state: 'no-column', detail: `The board has no ${missing.join(' or ')} column.` };
       else {
@@ -269,7 +269,7 @@ function reportOf(project, share, view) {
   const props = view.properties;
   const columns = [{ header: 'Property Address', width: widthOf('Property Address', props.map(p => p.address), 26, 44) }]
     .concat(view.choices.map(c => ({ header: c.title, width: 22 })))
-    .concat([{ header: 'Broker Comments', width: 44 }])
+    .concat([{ header: 'Team Comments', width: 44 }])
     .concat(view.columns.map(c => ({ header: c.label, width: c.kind === 'url' ? 34 : widthOf(c.label, props.map(p => c.kind === 'files' ? (p.files || []).map(fileLine).join('\n') : p.cells[c.key]), 12, 46) })));
   const rows = props.map(p => [p.address]
     .concat(view.choices.map(c => (p.broker[c.key] ? { text: p.broker[c.key], color: colorOf(c.key, p.broker[c.key]) } : '')))
@@ -282,12 +282,12 @@ function reportOf(project, share, view) {
   const s = summaryOf(props);
   const counts = Object.keys(s.brokerChoice).map(k => `${s.brokerChoice[k]} ${k}`).join(', ');
   const lines = [
-    `Broker selections  ·  ${s.properties} propert${s.properties === 1 ? 'y' : 'ies'}${counts ? `  ·  Broker Choice: ${counts}` : ''}`,
+    `Team selections  ·  ${s.properties} propert${s.properties === 1 ? 'y' : 'ies'}${counts ? `  ·  Team Choice: ${counts}` : ''}`,
     `Shared by ${share.createdByName || share.createdBy} on ${day(share.createdAt)}`,
     share.state === 'finished' ? `Finished making selections: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}`
       : share.draftAt ? `Selections in progress: draft saved by ${share.draftByName || share.draftBy}, ${day(share.draftAt)}` : 'Selections in progress',
   ];
-  return xlsxwrite.build({ sheetName: 'Broker selections', title: project.name, lines, columns, rows, logo: logo(), footer: `${project.name}  ·  Built for the Tenant.` });
+  return xlsxwrite.build({ sheetName: 'Team selections', title: project.name, lines, columns, rows, logo: logo(), footer: `${project.name}  ·  Built for the Tenant.` });
 }
 
 app.http('shareReport', {
@@ -304,7 +304,7 @@ app.http('shareReport', {
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="${name} - Broker selections.xlsx"`,
+        'Content-Disposition': `attachment; filename="${name} - Team selections.xlsx"`,
         'Cache-Control': 'no-store',
       },
       body: bytes,

@@ -19,7 +19,7 @@
  *           a value collected from a reply also says whose reply and when: { …, from, date }
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
- *   broker  what a TSG broker chose in the Broker View of a share (shares.js): { affirmatives,
+ *   broker  what a TSG broker chose in the Team View of a share (shares.js): { affirmatives,
  *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
  *           of the Monday.com columns of the same names.
  *   files   what is kept with the property (a broker's flyer, a file attached by hand):
@@ -518,7 +518,7 @@ async function changeFiles(projectId, pid, user, change) {
 
 /* ── a broker's choices ───────────────────────────────────────────────────── */
 /**
- * Store what a broker chose for one property in the Broker View. `change` holds any of
+ * Store what a broker chose for one property in the Team View. `change` holds any of
  * affirmatives, brokerChoice, eliminationReason (a label, or '' to clear it) and comment.
  * Only the keys sent are changed. Two saves at the same moment do not undo each other.
  * → { broker, changed: [key] }

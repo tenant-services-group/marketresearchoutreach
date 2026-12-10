@@ -12,7 +12,7 @@
  *   DELETE …/files/{fid}      → { ok, files }
  *
  * A file's `label` is the name it goes by where the property is shown: in Property data, in the
- * Broker View and, in the Market Survey tool, as the link's name. A file with none goes by its
+ * Team View and, in the Market Survey tool, as the link's name. A file with none goes by its
  * own file name.
  *
  * Which kinds of file are kept, the size limit and where the bytes live: shared/files.js.

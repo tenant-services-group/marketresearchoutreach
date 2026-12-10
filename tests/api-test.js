@@ -961,7 +961,7 @@ async function readDocument(file, name, token) {
     await fetch(BASE + '/mock/reset');
   }
 
-  console.log('Share with Broker: a share, the Broker View, the board and the report');
+  console.log('Share with Team: a share, the Team View, the board and the report');
   {
     await fetch(BASE + '/mock/reset');
     const mondayNow = async (q = '') => (await fetch(`${BASE}/mock/monday${q}`)).json();
@@ -998,7 +998,7 @@ async function readDocument(file, name, token) {
     eq(forForm.columns.map(c => c.key), ['propertyName', 'city', 'state', 'zip', 'leasingCompany', 'firstName', 'lastName', 'email', 'f.sf', 'f.rate', 'f.flyer'], 'the columns offered are the ones that hold something');
 
     // Who a share may go to: TSG addresses only.
-    for (const [to, why] of [[['broker@gmail.com'], /TSG addresses only/], [['not an address'], /not an email address/], [[], /at least one broker/]]) {
+    for (const [to, why] of [[['broker@gmail.com'], /TSG addresses only/], [['not an address'], /not an email address/], [[], /at least one person/]]) {
       const r = await api('POST', base + '/shares', { to, message: 'hi', columns: 'all' });
       ok(r.status === 400 && why.test(r.data.error), `a share to ${JSON.stringify(to)} is refused`, r);
     }
@@ -1012,24 +1012,24 @@ async function readDocument(file, name, token) {
     eq((await api('GET', '/api/projects')).data.projects[0].share.state, 'open', 'the project list says it is shared');
     eq((await api('PATCH', `${base}/shares/${sid}`, { email: 'sent' })).data.share.email, 'sent', 'how the email went is recorded');
 
-    // The Broker View, as the broker.
+    // The Team View, as the broker.
     const B = { token: TEAMMATE };
     let view = (await api('GET', `${base}/shares/${sid}`, null, B)).data;
-    eq(view.columns.map(c => c.label), ['Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'the Broker View has the chosen columns');
+    eq(view.columns.map(c => c.label), ['Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'the Team View has the chosen columns');
     eq(view.properties.map(p => [p.address, p.place, p.cells]), [
       ['4100 Meridian Pkwy', 'Plano, TX 75024', { propertyName: 'Meridian Park Three', 'f.sf': '8,450 SF', 'f.rate': '$34.50/SF NNN' }],
       ['220 Lakeshore Blvd', 'Plano, TX 75024', { 'f.sf': '12,000 SF' }],
       ['915 Alder St', 'Plano', {}]], 'each property shows only those columns');
-    ok(!JSON.stringify(view.properties).includes('jane@cw.example'), 'a column that was not chosen is not sent to the Broker View');
+    ok(!JSON.stringify(view.properties).includes('jane@cw.example'), 'a column that was not chosen is not sent to the Team View');
     eq([view.sharedBy.name, view.sharedBy.title, view.sharedBy.phone, view.share.message], ['Dev User', 'Market Research Analyst', '(214) 555-0100', 'Please pick your top three.'], 'it says who shared it, with their signature details and message');
-    eq(view.choices.map(c => [c.title, c.labels.length, c.onBoard]), [['Affirmatives', 10, false], ['Broker Choice', 4, false], ['Elimination Reason', 9, false]], 'without a board the choices are the template board\'s labels');
+    eq(view.choices.map(c => [c.title, c.labels.length, c.onBoard]), [['Affirmatives', 10, false], ['Team Choice', 4, false], ['Elimination Reason', 9, false]], 'without a board the choices are the template board\'s labels');
     eq(view.board.state, 'none', 'no board is linked');
 
     // Choosing: saved on the record, with who and when.
     let sel = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'Yes', affirmatives: '*Affirmative', comment: 'Best fit. Tour first.' }, B);
     eq([sel.status, sel.data.broker.brokerChoice, sel.data.broker.affirmatives, sel.data.broker.comment, sel.data.broker.by, sel.data.monday.state], [200, 'Yes', '*Affirmative', 'Best fit. Tour first.', 'second.user@tsgnational.com', 'none'], 'a broker\'s choices are saved');
     const bad = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'Definitely' }, B);
-    ok(bad.status === 400 && /not one of the choices for Broker Choice/.test(bad.data.error), 'a label that is not one of the choices is refused', bad);
+    ok(bad.status === 400 && /not one of the choices for Team Choice/.test(bad.data.error), 'a label that is not one of the choices is refused', bad);
     ok((await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, {}, B)).status === 400, 'an empty change is refused');
     ok((await api('PATCH', `${base}/shares/${sid}/properties/zzzzzzzz`, { brokerChoice: 'No' }, B)).status === 404, 'a property that is not there is a 404');
     await api('PATCH', `${base}/shares/${sid}/properties/${lake}`, { brokerChoice: 'No', eliminationReason: 'Market Mismatch' }, B);
@@ -1061,12 +1061,12 @@ async function readDocument(file, name, token) {
     // The Excel report.
     const res = await fetch(`${BASE}${base}/shares/${sid}/report`, { headers: { 'X-TSG-Auth': TEAMMATE } });
     const bytes = Buffer.from(await res.arrayBuffer());
-    ok(res.status === 200 && /spreadsheetml/.test(res.headers.get('content-type')) && /Plano Office - Broker selections\.xlsx/.test(res.headers.get('content-disposition')), 'the report downloads as an .xlsx named for the project', res.headers.get('content-disposition'));
+    ok(res.status === 200 && /spreadsheetml/.test(res.headers.get('content-type')) && /Plano Office - Team selections\.xlsx/.test(res.headers.get('content-disposition')), 'the report downloads as an .xlsx named for the project', res.headers.get('content-disposition'));
     const wb = XLSX.read(bytes, { type: 'buffer' });
-    const grid = XLSX.utils.sheet_to_json(wb.Sheets['Broker selections'], { header: 1, defval: '' });
+    const grid = XLSX.utils.sheet_to_json(wb.Sheets['Team selections'], { header: 1, defval: '' });
     eq(grid[0][0], 'Plano Office', 'the report is headed with the project');
     ok(/3 properties/.test(grid[1][0]) && /1 Yes, 1 No/.test(grid[1][0]) && /Shared by Dev User/.test(grid[2][0]) && /Finished making selections: Second User/.test(grid[3][0]), 'under it: the counts, who shared it, who finished', grid.slice(1, 4));
-    eq(grid[5], ['Property Address', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'its columns: the address, the choices and the Broker Comments, then the shared columns');
+    eq(grid[5], ['Property Address', 'Affirmatives', 'Team Choice', 'Elimination Reason', 'Team Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'its columns: the address, the choices and the Team Comments, then the shared columns');
     eq(grid[6], ['4100 Meridian Pkwy', '*Affirmative', 'Yes', '', 'Best fit. Tour first.', 'Meridian Park Three', '8,450 SF', '$34.50/SF NNN'], 'a row of the report');
     eq(grid.length, 9, 'one row per property');
     const xml = name => require('zlib').inflateRawSync(bytes.subarray(bytes.indexOf(name) + name.length, bytes.length)).toString('utf8');
@@ -1084,8 +1084,8 @@ async function readDocument(file, name, token) {
     eq([view.board.state, view.board.url], ['ok', 'https://tsg.monday.example/boards/77'], 'the board is linked');
     eq(view.choices.map(c => [c.title, c.onBoard, c.labels.map(l => l.label)]), [
       ['Affirmatives', true, ['*Affirmative', 'Possible Affirmative', '* Non-Affirmative']],
-      ['Broker Choice', true, ['Yes', 'Maybe', 'No', 'Pending']],
-      ['Elimination Reason', true, ['Landlord Constraints', 'Pending', 'Too Small']]], 'the choices are the board\'s own labels, in its order');
+      ['Team Choice', true, ['Yes', 'Maybe', 'No', 'Pending']],
+      ['Elimination Reason', true, ['Landlord Constraints', 'Pending', 'Too Small']]], 'the choices are the board\'s own labels, in its order: Team Choice is the board\'s Broker Choice column');
     eq(view.choices[1].labels[0].color, '#00c875', 'with the board\'s colours');
     eq(view.properties.map(p => p.broker.eliminationReason), [undefined, 'Pending', undefined], 'where no broker has chosen yet, the board\'s value is shown');
 
@@ -1110,10 +1110,10 @@ async function readDocument(file, name, token) {
     sel = await api('PATCH', `${base}/shares/${sid2}/properties/${mer}`, { brokerChoice: 'Yes', affirmatives: 'Possible Affirmative' }, B);
     eq([sel.data.monday.state, /Broker Choice/.test(sel.data.monday.detail), (await mondayNow()).items[0].values], ['partly', true, { aff: 'Possible Affirmative' }], 'a column the board does not have is skipped, and said so');
 
-    // Monday not set up, or the board gone: the Broker View still works.
+    // Monday not set up, or the board gone: the Team View still works.
     await fetch(BASE + '/mock/reset');
   }
-  // How the Broker View reads: the property's comments beside the broker's, the contact and the
+  // How the Team View reads: the property's comments beside the broker's, the contact and the
   // place at the end; Affirmatives as the reply left them; and a draft for a review done in parts.
   {
     const B = { token: TEAMMATE };
@@ -1134,7 +1134,7 @@ async function readDocument(file, name, token) {
     const sid = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all' })).data.share.id;
     let view = (await api('GET', `${base}/shares/${sid}`, null, B)).data;
     eq(view.columns.map(c => c.key), ['f.notes', 'propertyName', 'f.sf', 'f.rate', 'f.expenses', 'leasingCompany', 'firstName', 'lastName', 'email', 'city', 'state', 'zip'],
-      'the Broker View reads: the property\'s comments, what was collected, then the contact, and the city, state and zip at the end');
+      'the Team View reads: the property\'s comments, what was collected, then the contact, and the city, state and zip at the end');
     eq([view.columns[0].label, view.properties[0].cells['f.notes']], ['Property Comments', 'Space is delivered as a gray shell.'], 'the property\'s own comments are titled Property Comments');
     eq(view.properties.map(p => [p.broker.affirmatives, p.broker.suggested]), [['*Affirmative', ['affirmatives']], ['Possible Affirmative', ['affirmatives']], ['* Non-Affirmative', ['affirmatives']], [undefined, undefined]],
       'Affirmatives shows what the reply said about each property, marked as coming from the reply; a property with no reply is blank');
@@ -1151,10 +1151,10 @@ async function readDocument(file, name, token) {
     let listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === pr).share;
     eq([listed.state, listed.draftBy, !!listed.draftAt], ['open', 'Second User', true], 'the project list says a draft was saved, and by whom');
     const res = await fetch(`${BASE}${base}/shares/${sid}/report`, { headers: { 'X-TSG-Auth': TEAMMATE } });
-    const grid = XLSX.utils.sheet_to_json(XLSX.read(Buffer.from(await res.arrayBuffer()), { type: 'buffer' }).Sheets['Broker selections'], { header: 1, defval: '' });
+    const grid = XLSX.utils.sheet_to_json(XLSX.read(Buffer.from(await res.arrayBuffer()), { type: 'buffer' }).Sheets['Team selections'], { header: 1, defval: '' });
     ok(/Selections in progress: draft saved by Second User, /.test(grid[3][0]), 'the report says the selections are a draft', grid[3]);
-    eq(grid[5], ['Property Address', 'Affirmatives', 'Broker Choice', 'Elimination Reason', 'Broker Comments', 'Property Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)', 'NNN Est. ($/SF/Yr)', 'Leasing Company', 'First Name', 'Last Name', 'Contact Email', 'City', 'State', 'Zip'],
-      'the report\'s columns follow the Broker View: both comment columns, what was collected, the contact, then city, state and zip');
+    eq(grid[5], ['Property Address', 'Affirmatives', 'Team Choice', 'Elimination Reason', 'Team Comments', 'Property Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)', 'NNN Est. ($/SF/Yr)', 'Leasing Company', 'First Name', 'Last Name', 'Contact Email', 'City', 'State', 'Zip'],
+      'the report\'s columns follow the Team View: both comment columns, what was collected, the contact, then city, state and zip');
     eq([grid[6].slice(0, 6), grid[8][1]], [['1871 Aloma Ave', '*Affirmative', 'Yes', '', '', 'Space is delivered as a gray shell.'], '* Non-Affirmative'], 'and its Affirmatives column carries what the replies said');
     await api('PATCH', `${base}/shares/${sid}`, { state: 'finished' }, B);
     const late = await api('PATCH', `${base}/shares/${sid}`, { draft: true }, B);
@@ -1169,13 +1169,13 @@ async function readDocument(file, name, token) {
     const pid = (await api('GET', base + '/properties')).data.properties[0].pid;
     const sid = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all', boardId: '77' })).data.share.id;
     let view = (await api('GET', `${base}/shares/${sid}`)).data;
-    eq([view.board.state, view.choices[1].labels.length], ['not-set-up', 4], 'where Monday is not set up the Broker View uses the template labels');
+    eq([view.board.state, view.choices[1].labels.length], ['not-set-up', 4], 'where Monday is not set up the Team View uses the template labels');
     const sel = await api('PATCH', `${base}/shares/${sid}/properties/${pid}`, { brokerChoice: 'Yes' });
     eq([sel.data.broker.brokerChoice, sel.data.monday.state], ['Yes', 'not-set-up'], 'and a choice is saved here');
     await fetch(`${BASE}/mock/monday?on=1`);
     const sid3 = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all', boardId: '123' })).data.share.id;
     view = (await api('GET', `${base}/shares/${sid3}`)).data;
-    ok(view.board.state === 'unreachable' && view.properties.length === 1, 'a board that cannot be read does not stop the Broker View', view.board);
+    ok(view.board.state === 'unreachable' && view.properties.length === 1, 'a board that cannot be read does not stop the Team View', view.board);
     eq((await api('GET', base + '/shares')).data.shares.map(x => x.id), [sid3, sid], 'a project lists its shares, newest first');
     ok((await api('GET', `/api/projects/9999999999999-abcdef/shares/${sid}`)).status === 404 && (await api('GET', `${base}/shares/9999999999999-abcdef`)).status === 404, 'a share is found only under its own project');
     await api('DELETE', base);
@@ -1186,7 +1186,7 @@ async function readDocument(file, name, token) {
 
   // The Market Survey tool reads these records straight from storage (README, "Hand-off to the Market Survey tool").
   // These checks hold the stored layout still: a name changed here breaks the pull there.
-  console.log('reply emails kept for the Broker View');
+  console.log('reply emails kept for the Team View');
   {
     await fetch(BASE + '/mock/reset');
     const pr = (await api('POST', '/api/projects', { name: 'Emails', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
@@ -1231,12 +1231,12 @@ async function readDocument(file, name, token) {
     eq([r.data.kept, later.text.length, later.cut, later.subject, later.fromEmail, later.receivedAt, later.keptByName], [1, 16000, true, 'RE: later', '', '', 'Second User'],
       'a later email takes the place of the first; one longer than 16,000 characters is cut and marked; an address or date that is not one is left empty');
 
-    // The Broker View says which properties have one; the text is asked for when it is opened.
+    // The Team View says which properties have one; the text is asked for when it is opened.
     const sid = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], message: 'hi', columns: 'all' })).data.share.id;
     const view = (await api('GET', `${base}/shares/${sid}`, null, { token: TEAMMATE })).data;
     eq(view.properties.map(p => [p.address, p.email ? [p.email.fromName, p.email.subject, 'text' in p.email] : null]),
       [['5700 Granite Pkwy', ['Lee Landlord', 'RE: later', false]], ['1 Main St', ['Lee Landlord', 'RE: 5700 Granite Pkwy, 1 Main St', false]], ['900 Oak Ave', null]],
-      'the Broker View marks the properties that have a reply email, and carries no email text');
+      'the Team View marks the properties that have a reply email, and carries no email text');
 
     // Storage: one row per property in OutreachReplyEmails, gone with the project.
     let stored = (await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyEmails;

@@ -221,11 +221,14 @@ async function addFileToItem(itemId, columnId, filename, buffer) {
   return data.data;
 }
 
-/* ── the three columns a broker sets in the Broker View ───────────────────── */
+/* ── the three columns the team sets in the Team View ─────────────────────── */
+// `title` is what the Team View and its report call a choice. `column` is the board column it is
+// read from and written to, where that goes by another name: Team Choice is kept in the boards'
+// "Broker Choice" column, and a board whose column is titled "Team Choice" is understood as well.
 const CHOICES = [
   { key: 'affirmatives',      title: 'Affirmatives',
     labels: ['*Affirmative', 'Possible Affirmative', '* Non-Affirmative', 'No Response', '*NEW', '*Tour Schedule', '*Not Touring', 'Need Information', '? Confirm', 'Circle Back'] },
-  { key: 'brokerChoice',      title: 'Broker Choice',      labels: ['Yes', 'Maybe', 'No', 'Pending'] },
+  { key: 'brokerChoice',      title: 'Team Choice',        column: 'Broker Choice', labels: ['Yes', 'Maybe', 'No', 'Pending'] },
   { key: 'eliminationReason', title: 'Elimination Reason',
     labels: ['Landlord Constraints', 'Physical Constraints', 'Market Mismatch', 'Availability Issues', 'Use Restrictions', 'Parking Issues', 'Pending', 'Broker Removed', 'N/A'] },
 ];
@@ -237,6 +240,8 @@ const LABEL_COLORS = {
   'Landlord Constraints': '#fdab3d', 'Physical Constraints': '#bb3354', 'Market Mismatch': '#df2f4a', 'Availability Issues': '#007eb5',
   'Use Restrictions': '#9d50dd', 'Parking Issues': '#037f4c', 'Broker Removed': '#225091', 'N/A': '#c4c4c4',
 };
+/** The title of the board column a choice is kept in. */
+const columnTitle = key => { const c = CHOICES.find(x => x.key === key); return c ? c.column || c.title : ''; };
 const defaultChoices = () => CHOICES.map(c => ({ key: c.key, title: c.title, labels: c.labels.map(label => ({ label, color: LABEL_COLORS[label] || '#c4c4c4' })) }));
 
 /** The labels of a status column, in the board's own order, from its settings. */
@@ -270,7 +275,8 @@ async function boardChoices(boardId) {
   }
   const columns = {};
   for (const c of CHOICES) {
-    const col = (board.columns || []).find(x => String(x.title || '').trim().toLowerCase() === c.title.toLowerCase() && x.type === 'status');
+    const titles = [c.column, c.title].filter(Boolean).map(t => t.toLowerCase());
+    const col = titles.map(t => (board.columns || []).find(x => String(x.title || '').trim().toLowerCase() === t && x.type === 'status')).find(Boolean);
     if (col) columns[c.key] = { id: col.id, labels: labelsOf(col.settings_str) };
   }
   const items = ((board.items_page && board.items_page.items) || []).map(it => {
@@ -296,4 +302,4 @@ async function setLabels(boardId, itemId, values) {
 
 const isConfigured = () => !!process.env.MONDAY_API_TOKEN;
 
-module.exports = { monday, COLUMNS, CHOICES, defaultChoices, boardChoices, setLabels, isConfigured, createBoard, ensureColumns, listItems, itemUpdates, addUpdate, createItem, updateItem, addFileToItem };
+module.exports = { monday, COLUMNS, CHOICES, defaultChoices, columnTitle, boardChoices, setLabels, isConfigured, createBoard, ensureColumns, listItems, itemUpdates, addUpdate, createItem, updateItem, addFileToItem };
