@@ -1390,7 +1390,7 @@
       <summary>What each button does</summary>
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>latest email of each thread</b> is read, and what is quoted under it from earlier emails is not taken as the answer. Nothing is saved yet. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. Nothing is saved yet. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed.</dd>
@@ -2732,6 +2732,23 @@ function forBoard(r){
 function skippedText(r){
   const why = r.skippedWhy || {};
   return (r.skippedAttachments || []).map(n => n + (why[n] ? ' (' + why[n] + ')' : '')).join('; ');
+}
+
+// An email as text carries what the mail system put around its links and pictures: a
+// link-protection address of several hundred characters in place of each link, and a marker for
+// each picture. They push the messages of a thread out of what is read, and say nothing. The
+// link is put back as it was written and the markers are dropped; the words are untouched.
+const MAIL_TEXT_MAX = 24000;                     // a thread of several messages
+function tidyMailText(text){
+  return String(text || '')
+    .replace(/https?:\/\/[a-z0-9.-]*safelinks\.protection\.outlook\.com\/?\?[^\s<>"]*/gi, function(link){
+      const m = /[?&]url=([^&\s<>"]+)/i.exec(link);
+      if (!m) return link;
+      try { return decodeURIComponent(m[1]); } catch (err) { return link; }
+    })
+    .replace(/\[cid:[^\]\s]*\]/gi, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{4,}/g, '\n\n\n');
 }
 
 // The API's error pages aren't JSON, so res.json() turned a 413/timeout into an
@@ -4553,7 +4570,7 @@ async function fetchReplies(projectId){
     // The text of each reply, a few at a time.
     await inTurns(respReplies, 4, async r => {
       const m = await graphJson('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(r.id) + '?$select=body', token);
-      r.bodyText = ((m.body && m.body.content) || '').slice(0, 16000);
+      r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
     });
 
     // The project's properties on file: what "Add a property" offers, and for a collected
@@ -6916,7 +6933,7 @@ async function keepReplyEmails(projectId){
       ((ai && ai.entries) || []).forEach(e => { if (e.pid) pids.add(e.pid); });
       pids.forEach(pid => { const had = latest.get(pid); if (!had || (r.receivedAt || '') > (had.receivedAt || '')) latest.set(pid, r); });
     });
-    const emails = Array.from(latest, ([pid, r]) => ({ pid, fromName: r.fromName, fromEmail: r.fromEmail, subject: r.subject, receivedAt: r.receivedAt, text: r.bodyText, cut: r.bodyText.length >= 16000 }));
+    const emails = Array.from(latest, ([pid, r]) => ({ pid, fromName: r.fromName, fromEmail: r.fromEmail, subject: r.subject, receivedAt: r.receivedAt, text: r.bodyText, cut: r.bodyText.length >= MAIL_TEXT_MAX }));
     let kept = 0;
     for (let i = 0; i < emails.length; i += 20){
       const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/emails', {

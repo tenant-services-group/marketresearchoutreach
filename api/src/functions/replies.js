@@ -35,7 +35,7 @@ app.http('replyRead', {
   methods: ['POST'],
   authLevel: 'anonymous',
   handler: handle(async request => {
-    await requireUser(request);
+    const user = await requireUser(request);
     const project = await projectOf(request.params.id);
     if (!openai.isConfigured()) throw new HttpError(503, 'The reply reader is not set up yet.', 'AZURE_OPENAI_* settings are missing.');
     const body = await readJson(request, 512 * 1024);
@@ -56,14 +56,19 @@ app.http('replyRead', {
     const all = await records.list(project.id);
     const known = replymap.knownFor(all, reply);
     const text = replymap.sourceText(reply, attachments);
-    const prompt = replymap.replyPrompt({ reply, known, text });
+    // The whole thread is read. Who wrote each message is worked out here, so that what the
+    // asking side wrote (the inquiry) is not taken for an answer.
+    const thread = replymap.threadOf(reply, replymap.askingSide(user));
+    const sides = replymap.sidesOf(thread);
+    if (sides.asked) sides.answered = replymap.sourceText(Object.assign({}, reply, { bodyText: sides.answered }), attachments);
+    const prompt = replymap.replyPrompt({ reply, known, text, thread });
     const raw = await openai.completeJson({
       system: prompt.system,
       user: prompt.user,
       schemaName: 'reply_properties',
       schema: replymap.replySchema(),
     });
-    const { entries, unassigned } = replymap.cleanReply(raw, { records: all, known, text });
+    const { entries, unassigned } = replymap.cleanReply(raw, { records: all, known, text, sides });
     // `listed`: the project has a list of its own (anything that did not come from a reply).
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
     return json(200, { ok: true, entries, unassigned, listed });

@@ -1279,6 +1279,85 @@ async function readDocument(file, name, token) {
       'a 15 MB file is more than a reply sends the board: it is not uploaded, and the item still says a file came with the reply and names it', r.data);
   }
 
+  console.log('reading a thread: a forwarded answer, two people answering, and the inquiry left out');
+  {
+    await fetch(BASE + '/mock/reset');
+    const { threadOf, sidesOf, threadLines, answerOf, cleanReply, replyPrompt } = require('../api/src/shared/replymap');
+    const pr = (await api('POST', '/api/projects', { name: 'Threads', subjects: ['467 West Ave'], drafts: [{ email: 'penny@saugatuck.example', name: 'Penny', subject: '467 West Ave' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '467 West Ave', firstName: 'Penny', lastName: 'Wick', email: 'penny@saugatuck.example', city: 'Norwalk', state: 'CT', zip: '06850' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+    const pid = (await api('GET', base + '/properties')).data.properties[0].pid;
+    const read = reply => api('POST', base + '/replies/read', { reply: Object.assign({ receivedAt: '2026-12-09T16:39:00Z', subject: 'RE: 467 West Ave', addresses: ['467 West Ave'] }, reply) });
+    const val = (e, k) => ((e.values.find(v => v.key === k) || {}).value);
+    const inquiry = ['From: Sophie Berg <sophieb@tsgnational.com>', 'Sent: Monday, October 5, 2026 5:19 PM', 'To: Penny Wick <penny@saugatuck.example>', 'Subject: 467 West Ave', '',
+      'Hi Penny,', 'Our client needs 8,000 SF at $20.00/SF NNN for a 10-12 year term.', 'We are interested in the following:', '-467 West Ave'];
+    const answer = ['From: Penny Wick <penny@saugatuck.example>', 'Sent: Friday, October 23, 2026 10:16 AM', 'To: Sophie Berg <sophieb@tsgnational.com>', 'Subject: RE: 467 West Ave', '',
+      'Hi Sophie,', 'We have 6,200 SF available at $38.00/SF NNN. The landlord prefers a salon user.', 'Thank you,', 'Penny'];
+
+    // 1. A colleague forwards the landlord's answer and types nothing above it.
+    const forward = { fromEmail: 'sophieb@tsgnational.com', fromName: 'Sophie Berg', subject: 'LL Responses- 467 West Ave',
+      bodyText: ['Thank you,', '', 'Sophie Berg', 'Associate', '', '________________________________'].concat(answer, [''], inquiry).join('\n') };
+    let r = await read(forward);
+    let e = r.data.entries[0];
+    eq([r.status, r.data.entries.length, e.pid, e.status, val(e, 'sf'), val(e, 'rate'), /prefers a salon user/.test(val(e, 'notes') || '')], [200, 1, pid, 'affirmative', '6,200 SF', '$38.00 + NNN', true],
+      'a forwarded answer is read from the message that gives it, under the colleague\'s forward', r.data);
+    ok(!JSON.stringify(e.values).includes('8,000') && !JSON.stringify(e.values).includes('$20.00') && val(e, 'term') === undefined, 'what the inquiry asked for (a size, a rate, a term) is not taken as the property\'s', e.values);
+    ok(e.values.filter(v => v.key !== 'notes').every(v => v.verified), 'each value is found in the words it was taken from', e.values);
+
+    // 2. Two people answer: the landlord on top gives the rate now, the broker under it gave the size and the allowance.
+    const two = { fromEmail: 'lee@owner.example', fromName: 'Lee Owner',
+      bodyText: ['Sophie, the rate is now $41.00/SF NNN.', 'Lee', '', 'From: Penny Wick <penny@saugatuck.example>', 'Sent: Friday, October 23, 2026 10:16 AM', 'To: Lee Owner <lee@owner.example>', 'Cc: Sophie Berg <sophieb@tsgnational.com>', 'Subject: FW: 467 West Ave', '',
+        'Lee, see below. We have 6,200 SF available at $38.00/SF NNN with TI of $40.00-$50.00/SF.', ''].concat(inquiry).join('\n') };
+    r = await read(two);
+    e = r.data.entries[0];
+    eq([e.status, val(e, 'rate'), val(e, 'sf'), val(e, 'ti')], ['affirmative', '$41.00 + NNN', '6,200 SF', '$40.00-$50.00'],
+      'one gives part and the other the rest: both are read, and where they disagree the newer message stands', e.values);
+
+    // 3. The asking side's own note on top of a forward counts: it passes on what was answered.
+    r = await read({ fromEmail: 'sophieb@tsgnational.com', fromName: 'Sophie Berg', bodyText: ['Penny called: 467 West Ave: 4,200 SF available 2027-03-01.', ''].concat(inquiry).join('\n') });
+    eq([val(r.data.entries[0], 'sf'), val(r.data.entries[0], 'availdate')], ['4,200 SF', '2027-03-01'], 'what a colleague typed above a forward is read; the inquiry under it is not', r.data.entries);
+
+    // 4. Who wrote what, however the mail program marks it.
+    const asking = { domains: ['tsgnational.com'], names: ['Dev User'] };
+    const sides = reply => threadOf(reply, asking).map(m => [m.from.name, m.from.email, m.side]);
+    eq(sides(forward), [['Sophie Berg', 'sophieb@tsgnational.com', 'asking'], ['Penny Wick', 'penny@saugatuck.example', 'answering'], ['Sophie Berg', 'sophieb@tsgnational.com', 'asking']],
+      'a message is placed by the address in its "From:" line: the domain people sign in from is the asking side');
+    eq(sides({ fromEmail: 'penny@saugatuck.example', fromName: 'Penny Wick', bodyText: 'Yes, 2,000 SF.\n\nOn Mon, Nov 30, 2026 at 9:00 AM Dev User <dev.user@tsgnational.com> wrote:\n> Is anything available?\n> \n> On Sun, Nov 29, 2026 at 8:00 AM "Wick, Penny" <penny@saugatuck.example> wrote:\n> > Who is the tenant?' }),
+      [['Penny Wick', 'penny@saugatuck.example', 'answering'], ['Dev User', 'dev.user@tsgnational.com', 'asking'], ['Wick, Penny', 'penny@saugatuck.example', 'answering']], 'so is one quoted with "On … wrote:" and ">" marks');
+    eq(sides({ fromEmail: 'penny@saugatuck.example', fromName: 'Penny Wick', bodyText: 'Available.\n\n-----Original Message-----\nFrom: Dev User\nSent: Monday\nTo: Wick, Penny\nSubject: x\n\nAny space?\n\nFrom: Wick, Penny\nSent: Sunday\n\nWho is asking?\n\nFrom: Somebody Else\nSent: Saturday\n\nfirst' }).map(x => [x[0], x[2]]),
+      [['Penny Wick', 'answering'], ['Dev User', 'asking'], ['Wick, Penny', 'answering'], ['Somebody Else', 'asking']],
+      'a writer named without an address is placed by a name the thread has already placed ("Wick, Penny" is Penny Wick); the oldest message, when its writer cannot be told, is taken as the inquiry');
+    eq(sides({ fromEmail: 'penny@saugatuck.example', fromName: 'Penny Wick', bodyText: 'Nothing quoted here.\nFrom: me to you.' }), [['Penny Wick', 'penny@saugatuck.example', 'answering']], 'an email with nothing quoted is one message');
+    const lines = threadLines(threadOf(forward, asking));
+    const prompt = replyPrompt({ reply: forward, known: [], text: forward.bodyText, thread: threadOf(forward, asking) });
+    ok(/^1\. Sophie Berg <sophieb@tsgnational\.com>: ASKING side/.test(lines[0]) && /^2\. Penny Wick <penny@saugatuck\.example>: answering side$/.test(lines[1]) && prompt.user.includes(lines.join('\n')) && /Read ALL of it/.test(prompt.system) && !/not the original inquiry quoted beneath it/.test(prompt.system),
+      'the model is told who wrote each message, and to read the whole thread', lines);
+
+    // 5. The check on the answer: words that are only in the asking side's quoted messages carry nothing.
+    const recs = (await api('GET', base + '/properties')).data.properties;
+    const mistaken = { properties: [{ known: 1, street: null, city: null, state: null, zip: null, name: null, status: 'affirmative', status_quote: 'We are interested in the following',
+      data: [{ key: 'sf', value: '8,000 SF', quote: 'Our client needs 8,000 SF' }, { key: 'term', value: '10-12 year term', quote: 'for a 10-12 year term' }, { key: 'rate', value: '$38.00/SF NNN', quote: 'available at $38.00/SF NNN' }],
+      notes: [{ text: 'The client needs a long term.', quote: 'for a 10-12 year term' }, { text: 'The landlord prefers a salon user.', quote: 'The landlord prefers a salon user.' }] }], unassigned: [] };
+    const thread = threadOf(forward, asking);
+    let out = cleanReply(mistaken, { records: recs, known: recs, text: forward.bodyText, sides: sidesOf(thread) }).entries[0];
+    eq([out.values.map(v => v.key), out.status, out.values.find(v => v.key === 'notes').value], [['rate', 'notes'], '', 'The landlord prefers a salon user.'],
+      'a size, a term, a status and a note that rest only on the inquiry are dropped; what the answering side said stays');
+    out = cleanReply({ properties: [Object.assign({}, mistaken.properties[0], { status: 'unknown', notes: [], data: [{ key: 'sf', value: '8,000 SF', quote: 'a table cell the page does not hold' }] })], unassigned: [] }, { records: recs, known: recs, text: forward.bodyText, sides: sidesOf(thread) });
+    ok(!out.entries.length || !out.entries[0].values.some(v => v.key === 'sf' && v.verified), 'a size is not confirmed by a figure that only the inquiry states', out.entries);
+    out = cleanReply(mistaken, { records: recs, known: recs, text: forward.bodyText }).entries[0];
+    eq(out.values.map(v => v.key).sort(), ['notes', 'rate', 'sf', 'term'], 'without the sides (an email with nothing quoted) the answer is checked as before');
+
+    // 6. The board gets the broker's words: under a colleague's forward, the answer; otherwise the newest message.
+    eq([answerOf(forward, asking).split('\n')[1], answerOf(two, asking), answerOf({ fromEmail: 'sophieb@tsgnational.com', bodyText: 'Just me.' }, asking)],
+      ['We have 6,200 SF available at $38.00/SF NNN. The landlord prefers a salon user.', 'Sophie, the rate is now $41.00/SF NNN.\nLee', 'Just me.'], 'the words taken for the board are the answering side\'s');
+    const mondayNow = async (q = '') => (await fetch(`${BASE}/mock/monday${q}`)).json();
+    await mondayNow('?on=1&items=' + encodeURIComponent('467 West Ave'));
+    r = await api('POST', '/api/respond', { target: { type: 'existing', boardId: '77' }, replies: [Object.assign({ receivedAt: '2026-12-09T16:39:00Z', note: '', addresses: ['467 West Ave'], fields: { '467 west ave': { squareFootage: '6,200 SF', flyerLink: '' } } }, forward)] });
+    const row = (await mondayNow()).items.find(x => x.name === '467 West Ave');
+    ok(r.status === 200 && /^Hi Sophie,\nWe have 6,200 SF available at \$38\.00\/SF NNN\./.test(row.values.notes) && !/Associate/.test(row.values.notes) && /We have 6,200 SF available/.test(row.updates[0]) && !/Our client needs/.test(row.updates[0]),
+      'on the board, the Notes and the update of a forwarded reply carry the landlord\'s message, not the colleague\'s signature or the inquiry', [row.values.notes, row.updates]);
+  }
+
   console.log('the layout the Market Survey tool reads');
   {
     await fetch(BASE + '/mock/reset');

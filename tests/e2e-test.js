@@ -2601,11 +2601,61 @@ async function largeAttachments() {
   await reset(4380);
 }
 
+async function forwardedThread() {
+  console.log('Project Follow-up: a forwarded thread is read whole, and the email is shown without link-protection addresses');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // The thread was collected from a colleague's forwards: the "reply" comes from the asking side's own domain.
+  const pr = (await call('POST', '/api/projects', { name: 'LL Responses', subjects: ['467 West Ave'], drafts: [{ email: 'sophie@tsgtest.com', name: 'Sophie', subject: '467 West Ave' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '467 West Ave', firstName: 'Penny', email: 'penny@saugatuck.example', city: 'Norwalk', state: 'CT', zip: '06850' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  const safe = url => 'https://nam11.safelinks.protection.outlook.com/?url=' + encodeURIComponent(url) + '&data=05%7C02%7Cben%40tsgtest.com%7Ce8471cee3e8b4719502008df561303cb%7C0%7C0%7C639324311858359393%7CUnknown%7C' + 'TWFpbGZsb3d8eyJFbXB0eU1hcGkiOnRydWUsIlYiOiIwLjAuMDAwMCIsIlAiOiJXaW4zMiIsIkFOIjoiTWFpbCIsIldUIjoyfQ'.repeat(3) + '%3D%3D%7C0%7C%7C%7C&sdata=Wada8NvK%2BRr2i34bTpTMKLg03Ogy7RQEP9HMS2%2FhjF0%3D&reserved=0';
+  const sig = ['Thank you,', '', '[cid:ac1c2278-5e9b-4d6f-bce1-7fa1890df404]', 'Sophie Berg', 'Associate',
+    `[cid:55b33a03-49dd]<${safe('http://www.linkedin.com/in/sophie')}>  <${safe('https://tsg.example/card.vcf')}> [cid:4de31ca1] <${safe('https://hqr.example/5cc')}>   [cid:8fc9eba0] <${safe('http://www.tsg.example/')}>`, ''];
+  const content = sig.concat(['________________________________',
+    'From: Penny Wick <penny@saugatuck.example>', 'Sent: Friday, October 23, 2026 10:16 AM', 'To: Sophie Berg <sophie@tsgtest.com>', 'Subject: RE: 467 West Ave', '',
+    'Hi Sophie,', 'We have 6,200 SF available at $38.00/SF NNN. The landlord prefers a salon user.', `Flyer: ${safe('https://flyers.example/piper.pdf')}`, 'Penny', `www.saugatuck.example<${safe('http://www.saugatuck.example/')}>`, '',
+    'From: Sophie Berg <sophie@tsgtest.com>', 'Sent: Monday, October 5, 2026 5:19 PM', 'To: Penny Wick <penny@saugatuck.example>', 'Subject: 467 West Ave', '',
+    'Hi Penny,', 'Our client needs 8,000 SF at $20.00/SF NNN for a 10-12 year term.', 'We are interested in the following:', '-467 West Ave'], sig).join('\r\n');
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'sophie@tsgtest.com', name: 'Sophie Berg' } }, subject: 'LL Responses- 467 West Ave', receivedDateTime: '2026-12-09T16:39:00Z', hasAttachments: false, webLink: '', body: { content } }];
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const { page } = s;
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled);
+  const row = page.locator('#respList .result-row').first();
+
+  const shown = await row.locator('.reply-mail pre').evaluate(e => e.textContent);
+  ok(!/safelinks/.test(shown) && !/\[cid:/.test(shown), 'the email is shown without link-protection addresses or picture markers', shown.slice(0, 400));
+  ok(shown.includes('www.saugatuck.example<http://www.saugatuck.example/>') && shown.includes('Flyer: https://flyers.example/piper.pdf') && shown.includes('<http://www.linkedin.com/in/sophie>'), 'each link is put back as it was written', shown.slice(0, 600));
+  ok(shown.includes('We have 6,200 SF available at $38.00/SF NNN.') && shown.includes('Our client needs 8,000 SF') && shown.length < content.length / 2, 'the words of every message are all there, in far less room', [shown.length, content.length]);
+
+  await row.locator('.resp-read').click();
+  await row.locator('.rr-prop').first().waitFor({ timeout: 20000 });
+  const card = row.locator('.rr-prop').first();
+  const field = async label => { const v = card.locator('.rr-val', { hasText: label }); return (await v.count()) ? v.locator('textarea, input[type=text]').first().inputValue() : null; };
+  eq([await row.locator('.rr-prop').count(), /467 West Ave/.test(await card.locator('.rr-addr').innerText()), await field('SF Available'), await field('Notes')], [1, true, '6,200 SF', 'The landlord prefers a salon user.'],
+    'Read with AI finds the answer in the forwarded message, under the colleague\'s signature');
+  const all = await card.evaluate(e => Array.from(e.querySelectorAll('textarea, input')).map(x => x.value).join(' | '));
+  ok(/\$38\.00 \+ NNN/.test(all) && !/8,000|\$20\.00|10-12 year/.test(all) && !/safelinks/.test(all),
+    'the rate comes from the landlord\'s message; what the inquiry asked for is not on the card', all);
+  ok(/affirmative/i.test(await row.locator('.rr-prop').first().innerText()), 'and the suggested status is the landlord\'s answer');
+  eq(s.errors, [], 'no page errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
