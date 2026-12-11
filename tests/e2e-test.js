@@ -1694,7 +1694,7 @@ async function tutorial() {
   await page.click('#sendSubj [data-subj="addresses"] .option-title');
   await page.click('#sendList .compose-btn');
   const draft = await page.locator('.olk').innerText();
-  ok(/jalvarez@northfield\.example/.test(draft) && /Hello Jane,/.test(draft) && /-4100 Meridian Pkwy\n-220 Lakeshore Blvd/.test(draft) && !/NAME|ADDRESS/.test(draft), 'the draft has the name and both addresses filled in', draft);
+  ok(/jalvarez@northfield\.example/.test(draft) && /Hello Jane,/.test(draft) && /\u2022 4100 Meridian Pkwy\n\u2022 220 Lakeshore Blvd/.test(draft) && !/NAME|ADDRESS/.test(draft), 'the draft has the name and both addresses filled in', draft);
   await page.click('#olkSend');
   await allDone('chapter 3 can be completed');
 

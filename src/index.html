@@ -3408,7 +3408,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
 
   generatedResults = grouped.map(g => {
     const addrList = g.addresses.map(a=>a.address).filter(Boolean);
-    const bodyAddrBlock = addrList.map(a => '-' + a).join('\n');
+    const bodyAddrBlock = addrList.map(a => '\u2022 ' + a).join('\n');
     let body = templateText
       .split('ADDRESS(ES)').join(bodyAddrBlock)
       .replace(/\bADDRESS\b/g, bodyAddrBlock)
