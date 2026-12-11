@@ -723,7 +723,7 @@ function subjectFor(c){
   if (S.send.subj === 'city') return (S.send.label.trim() ? S.send.label.trim() + ' - ' : '') + c.addresses.join(' | ');
   return c.addresses.join(', ');
 }
-const bodyFor = c => TEMPLATE.replace(/\bADDRESS\b/g, c.addresses.map(a => '-' + a).join('\n')).replace(/\bNAME\b/g, c.firstName || '');
+const bodyFor = c => TEMPLATE.replace(/\bADDRESS\b/g, c.addresses.map(a => '\u2022 ' + a).join('\n')).replace(/\bNAME\b/g, c.firstName || '');
 function marked(text, cls){
   return esc(text).replace(/\[\[(\w+)\|([^\]]+)\]\]/g, (m, id, words) => '<span class="q' + (cls ? ' ' + cls : '') + '" data-q="' + id + '">' + words + '</span>');
 }

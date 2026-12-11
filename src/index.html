@@ -230,26 +230,6 @@
     color:var(--text);
   }
   textarea.tpl:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
-  .chips{
-    display:flex;
-    flex-wrap:wrap;
-    gap:8px;
-    margin-bottom:12px;
-  }
-  .chip{
-    border:1px solid var(--line-strong);
-    background:var(--glass-3);
-    color:var(--text);
-    border-radius:var(--r-pill);
-    padding:7px 15px;
-    font-size:13px;
-    font-weight:600;
-    cursor:pointer;
-    font-family:inherit;
-    transition:all .12s ease;
-  }
-  .chip:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); box-shadow:var(--glow); }
-  .chip.active{ background:var(--orange); border-color:var(--orange); color:#fff; }
   .fields-grid{
     display:grid;
     grid-template-columns:1fr;
@@ -875,7 +855,6 @@
   :root[data-theme="dark"] .step-num{color:#2A1206;}
   :root[data-theme="dark"] button.primary{background:#123A53;border-color:rgba(156,201,234,.25);}
   :root[data-theme="dark"] button.primary:hover{background:#16405A;}
-  :root[data-theme="dark"] .chip.active{color:#2A1206;}
   :root[data-theme="dark"] .compose-btn{color:#2A1206;}
   :root[data-theme="dark"] .corner-btn[aria-pressed="true"]{background:#123A53;border-color:var(--line-strong);}
   :root[data-theme="dark"] .skip{background:var(--glass-3);color:var(--text);}
@@ -1198,12 +1177,21 @@
     <label class="option" data-tmode="generic">
       <input type="radio" name="tplMode" value="generic" checked>
       <div class="option-body">
-        <div class="option-title">Use a generic template</div>
-        <div class="option-desc">Pick an industry, fill in the blanks, and adjust the wording as needed.</div>
+        <div class="option-title">Use a saved template</div>
+        <div class="option-desc">Pick an industry or a client, fill in the blanks, and adjust the wording as needed.</div>
         <div class="option-extra">
-          <div class="chips" id="industryChips"></div>
+          <div class="fields-grid" id="tplPickers">
+            <div class="field-item">
+              <label for="industrySelect">Industry</label>
+              <select id="industrySelect"><option value="">Choose an industry&hellip;</option></select>
+            </div>
+            <div class="field-item">
+              <label for="clientSelect">Client</label>
+              <select id="clientSelect"><option value="">Choose a client&hellip;</option></select>
+            </div>
+          </div>
           <div id="genericEditor" style="display:none;">
-            <p class="fields-note">Fill in the blanks below &mdash; the template updates as you type. Anything left empty stays as a visible blank.</p>
+            <p class="fields-note" id="fieldsNote">Fill in the blanks below &mdash; the template updates as you type. Anything left empty stays as a visible blank.</p>
             <div class="fields-grid" id="fieldsGrid"></div>
             <div class="tpl-toolbar">
               <span class="label">Template preview &mdash; editable</span>
@@ -2960,7 +2948,107 @@ const GENERIC_TEMPLATES = {
 };
 const INDUSTRY_ORDER = ["Office","Office-Medical","Retail","Retail-Medical","Retail-Restaurant","Industrial"];
 
-let selectedIndustry = null;
+// ================= Client templates (TSG Client Email Templates) =================
+// Same layout rules as the industry templates above: one blank line between paragraphs, the
+// address list straight under its lead-in line, a blank line before a bullet list, \u2022 bullets.
+const CLIENT_TEMPLATES = {
+  "4Ever Young": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nI have a Med Spa & Wellness client looking for {sf} SF of space.\n\nWould the following work:\nADDRESS\n\nCould you confirm the availability and send the following if the space(s) will work:\n\n\u2022 Asking rate\n\u2022 Expenses (NNN or other)\n\u2022 Flyer or marketing package\n\u2022 Parking Information\n\u2022 Former use of space/delivery condition of space\n\u2022 Exterior signage/signage available\n\u2022 Co-tenants or national tenants in the immediate area\n\nIf you have any other opportunities in mind, please feel free to send them our way.\n\nThank you in advance for your assistance!"
+  },
+  "Alzheimer\u2019s Association": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe have a national, non-profit client looking for around {sf} SF of general office space.\n\nWould the following work:\nADDRESS\n\nIf it will work can you send the following:\n\n\u2022 Suite number/floor/location in the building\n\u2022 Rental Rate and estimate of any additional expenses\n\u2022 Floor plan\n\u2022 Flyer (if available)\n\u2022 Is it ADA compliant\n\u2022 Parking Ratio: (? /1,000 SF)\n\u2022 Surface or Covered parking?\n\u2022 Details of building amenities including whether there is a shared conference room, deli, reserved parking, storage, fitness center, security etc.\n\u2022 Building/Pylon/Monument signage?\n\nIf you have any other buildings listed in the immediate area that you think are a good fit, please feel free to send those options as well."
+  },
+  "Citi Trends": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"},
+      {key:"city", label:"City", blank:"________"}
+    ],
+    body: "Hi NAME,\n\nWe have a clothing discount retailer client looking for a {sf} SF space in the {city} area. We are interested in the following:\nADDRESS\n\nIf this could be an option, can you confirm rate & expenses and send flyer & floorplan.\n\nIf you have any other options, feel free to send our way! Thank you."
+  },
+  "CSL Plasma": {
+    fields: [],
+    body: "Hi NAME,\n\nWe have a national plasma donation center client looking for 9,000 - 12,000 SF contiguous for a 10+ year lease. If you can't today, do you have any tenants vacating, MTM, or that can be relocated to get us there? The client is open to buying as well.\n\nWe have interest in the following:\nADDRESS\n\nWe need access to the back of the space for a 53' tractor trailer for shipping but do NOT need a dock. Please confirm zoning and whether plasma donation would be a permitted use.\n\nIf you think your property can work can you send the following:\n\n\u2022 Rate and expenses\n\u2022 Parking ratio\n\u2022 Co-tenancy concerns\n\u2022 Location of proposed suite\n\u2022 Flyer/floorplan\n\nIf you have anything else in the area that could work, please send those as well.\n\nThanks in advance for your help!"
+  },
+  "Intelvio": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe have a national healthcare training group looking for around {sf} SF. Ideally, in need of an open floorplan - but we're flexible if it's adaptable. We are looking for a 3-5 year lease.\n\nWe have interest in:\nADDRESS\n\nWhen you send options, please include:\n\n\u2022 Rate and expenses\n\u2022 Parking details (type and ratio)\n\u2022 After-hours HVAC (availability and cost)\n\u2022 After-hours access info\n\u2022 Zoning\n\u2022 Flyer/floor plans\n\nAppreciate any options you can send over."
+  },
+  "Jason\u2019s Deli": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe represent a corporate QSR deli operator with over 250 locations looking for {sf} SF of space. They\u2019re open to freestanding, endcap, and inline space.\n\nWould the following work or have anything coming available:\nADDRESS\n\nIf you have any potential opportunities that could be a good fit, please provide the following:\n\n\u2022 Rent\n\u2022 Expenses (NNN or other)\n\u2022 Electrical capacity (number of amps)\n\u2022 Parking Ratio\n\u2022 Flyer or marketing package\n\u2022 Signage\n\u2022 Any major, national co-tenants\n\nIf you have any other opportunities in mind, please feel free to send them our way.\n\nThank you in advance for your assistance!"
+  },
+  "Kelly Services": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe have a national staffing and workforce solutions company looking for {sf} SF of office space.\n\nWould the following work:\nADDRESS\n\nIf it will work could you send the following information:\n\n\u2022 Rate and expenses\n\u2022 Signage - building/monument/pylon?\n\u2022 Is there a shared conference room?\n\u2022 Parking Ratio\n\u2022 Flyer and floorplan\n\nIf you have any other options in the area, please send those as well!\n\nThanks in advance for the help!"
+  },
+  "LJA": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe have a national engineering firm looking for {sf} SF of office space. We ideally would like a spec suite or close to spec suite. If you have anything larger that can be demised, please include those as options.\n\nWe're interested in the following:\nADDRESS\n\nIf it will work can you send the following:\n\n\u2022 SF available and where it is in the building\n\u2022 Rental rate + NNN estimate (if applicable)\n\u2022 Electric estimate (if applicable)\n\u2022 Current as-built floor plan and any photos\n\u2022 Common Area Factor\n\u2022 Amenities in the building (Conference room, Deli, Fitness, Security, etc.)\n\u2022 Parking Ratio\n\u2022 Surface/Covered Parking?\n\u2022 Building/Monument/Pylon Signage availability?\n\u2022 Flyer\n\nThanks in advance for your help!"
+  },
+  "Objective Health": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"},
+      {key:"people", label:"Waiting room seats", blank:"___"},
+      {key:"rooms", label:"Exam rooms", blank:"___"}
+    ],
+    body: "Hi NAME,\n\nDo you have approximately {sf} SF available at the following:\nADDRESS\n\nWe have a national medical company looking in this part of the market, and their space requirements are:\n\n\u2022 Small waiting room (to fit {people} people)\n\u2022 Reception\n\u2022 Approximately {rooms} exam rooms (plumbing is a plus)\n\u2022 Lab (plumbing is a plus)\n\u2022 Nurse station\n\u2022 Storage\n\u2022 Breakroom\n\nIf you have space that could work, could you please send over the rental rate, NNN estimate, current as-built floor plan of the space(s), marketing flyer, and any other relevant information?\n\nIf you have any other properties within the immediate area that you think can work, please send them over as well.\n\nThanks in advance for your help!"
+  },
+  "Orange Theory": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nI have a national group fitness client looking for {sf} SF retail space. Would the following work:\nADDRESS\n\nIf so, could you send the following:\n\n\u2022 Rate and expenses\n\u2022 SF available\n\u2022 Current condition/build out\n\u2022 Signage\n\u2022 Parking\n\u2022 Any other important details"
+  },
+  "Sola Salons": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe have a national salon suites group client that is looking for {sf} SF for a 10-year lease. We are primarily looking at retail sites with a lot of windows, but first-floor office/flex sites can work as well if they have good visibility in high traffic areas.\n\nWe are interested in the following:\nADDRESS\n\nIf you think your site can work, please send the following:\n\n\u2022 Proposed size of space and location within the center\n\u2022 LOD/as-built of the space\n\u2022 Most recent use of space\n\u2022 Rental rate and NNN estimates\n\u2022 How much parking is available and what off-site parking is available nearby\n\u2022 Major tenants in the center and any restrictions on the space\n\u2022 Is the Landlord proposing any TIA? Our building is plumbing intensive and although we cover the vast majority of the costs, we look for LL to contribute as well\n\u2022 Flyer/Floorplans\n\nIf you have any other listings in the area, please send them as well.\n\nThanks in advance for your help!"
+  },
+  "Texas Original Industrial": {
+    fields: [
+      {key:"city", label:"City", blank:"________"}
+    ],
+    body: "Hi NAME,\n\nI have a medical cannabis company looking for a space for a cultivation center in {city}. Would this space work for them? They are open to lease or purchase.\n\nADDRESS\n\nIf so can you send the following information:\n\n\u2022 Price and/or rate and expenses\n\u2022 AC - outside space we could expand on\n\u2022 SF\n\u2022 Climate controlled? Insulation could work\n\u2022 Power - amount of power on site\n\u2022 Water - city, sewer, well, septic?\n\nIf you have anything else in the area that would work, please send those as well!\n\nThank you in advance!"
+  },
+  "Texas Original Retail": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"},
+      {key:"city", label:"City", blank:"________"}
+    ],
+    body: "Hi NAME,\n\nWe are looking for ideally around {sf} SF of retail space for Texas\u2019 largest state licensed medical cannabis prescription filler. No paraphernalia, not a vape store, and pre-registered prescriptions only.\n\nWould the Landlord lease for this use? If so could you send over the rate, expenses, flyer, and floorplan?\nADDRESS\n\nIf you have another retail center in the {city} area that we should consider, feel free to send over information on it."
+  },
+  "Therapy Partners": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"}
+    ],
+    body: "Hi NAME,\n\nWe have a national outpatient therapy group client currently looking for around {sf} SF.\n\nWould the following work:\nADDRESS\n\nIf this could work for our client, please share rates, flyers, floor plans, and any additional details, along with any use restrictions or delivery notes.\n\nThank you in advance."
+  },
+  "Woodhouse Spa": {
+    fields: [
+      {key:"sf", label:"Approx. SF", blank:"____"},
+      {key:"purchase", label:"Lease or purchase", blank:" [or purchase \u2013 confirm if purchasing is an option]", options:[{label:"Lease only", value:""},{label:"Lease or purchase", value:" or purchase"}]}
+    ],
+    body: "Hi NAME,\n\nWe have a national luxury day spa group client that is looking for {sf} SF for a 10-year lease{purchase}. We are primarily looking for high-end retail sites and newer developments but will also consider office properties if in the right retail setting.\n\nWe are interested in the following:\nADDRESS\n\nIf you think your site can work, please send the following:\n\n\u2022 Proposed size of space and location within the center\n\u2022 LOD/as-built of the space\n\u2022 Most recent use of space\n\u2022 Rental rate and NNN estimates\n\u2022 Major tenants in the center and any restrictions on the space\n\u2022 Is the Landlord proposing any TIA? Our building is plumbing intensive and although we cover the vast majority of the costs, we look for LL to contribute as well\n\u2022 Flyer/Floorplans\n\u2022 Parking (if not on-site, what other parking is available?)\n\nIf you have any other listings in the area, please send them and we\u2019ll include them in our survey.\n\nThanks in advance for your help!"
+  }
+};
+const CLIENT_ORDER = Object.keys(CLIENT_TEMPLATES).sort((a, b) => a.localeCompare(b, 'en', {sensitivity: 'base'}));
+
+let selectedTpl = null; // {kind: 'industry' or 'client', name}: the saved template in the editor
 let fieldValues = {};
 let manualMode = false; // true once the user hand-edits the generic preview
 
@@ -2997,7 +3085,7 @@ function initOptionGroup(cardId, onChange){
   card.querySelectorAll('.option').forEach(opt => {
     opt.addEventListener('click', function(e){
       // Don't toggle the radio when interacting with inputs inside an already-active option
-      if (this.classList.contains('active') && (e.target.closest('input[type=text], textarea, button, .file-drop, .chip'))) return;
+      if (this.classList.contains('active') && (e.target.closest('input[type=text], textarea, select, button, .file-drop'))) return;
       card.querySelectorAll('.option').forEach(o => o.classList.remove('active'));
       this.classList.add('active');
       this.querySelector('input[type=radio]').checked = true;
@@ -3012,50 +3100,96 @@ document.querySelector('#contactCard .option[data-smode="pdf"]').classList.add('
 document.querySelector('#subjectCard .option[data-mode="addresses"]').classList.add('active');
 document.querySelector('#templateCard .option[data-tmode="generic"]').classList.add('active');
 
-// ================= Generic templates UI =================
-const chipsWrap = document.getElementById('industryChips');
-INDUSTRY_ORDER.forEach(name => {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'chip';
-  btn.textContent = name;
-  btn.addEventListener('click', function(e){
-    e.stopPropagation();
-    selectIndustry(name);
+// ================= Saved templates UI: an industry or a client =================
+const industrySelect = document.getElementById('industrySelect');
+const clientSelect = document.getElementById('clientSelect');
+function fillTplSelect(sel, names){
+  names.forEach(name => {
+    const o = document.createElement('option');
+    o.value = name;
+    o.textContent = name;
+    sel.appendChild(o);
   });
-  chipsWrap.appendChild(btn);
+}
+fillTplSelect(industrySelect, INDUSTRY_ORDER);
+fillTplSelect(clientSelect, CLIENT_ORDER);
+// One saved template at a time: choosing an industry clears the client, and the other way round.
+industrySelect.addEventListener('change', function(){
+  clientSelect.value = '';
+  selectTemplate('industry', this.value);
+});
+clientSelect.addEventListener('change', function(){
+  industrySelect.value = '';
+  selectTemplate('client', this.value);
 });
 
-function selectIndustry(name){
-  selectedIndustry = name;
+function activeTpl(){
+  if (!selectedTpl) return null;
+  return (selectedTpl.kind === 'client' ? CLIENT_TEMPLATES : GENERIC_TEMPLATES)[selectedTpl.name] || null;
+}
+
+function selectTemplate(kind, name){
   fieldValues = {};
   manualMode = false;
-  chipsWrap.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.textContent === name));
+  selectedTpl = name ? {kind, name} : null;
+  const tpl = activeTpl();
+  if (!tpl){
+    selectedTpl = null;
+    document.getElementById('genericEditor').style.display = 'none';
+    document.getElementById('genericText').value = '';
+    setStatus('genericStatus', '', '');
+    checkReady();
+    return;
+  }
   document.getElementById('genericEditor').style.display = 'block';
   renderFields();
   renderGenericPreview();
-  setStatus('genericStatus', name + ' template loaded. Fill in the blanks or edit the text directly.', 'ok');
+  setStatus('genericStatus', name + ' template loaded. ' +
+    (tpl.fields.length ? 'Fill in the blanks or edit the text directly.' : 'Edit the text directly if anything needs to change.'), 'ok');
   checkReady();
 }
 
 function renderFields(){
   const grid = document.getElementById('fieldsGrid');
   grid.innerHTML = '';
-  const tpl = GENERIC_TEMPLATES[selectedIndustry];
+  const tpl = activeTpl();
+  // A template with nothing to fill in (CSL Plasma) shows only its text.
+  grid.style.display = tpl.fields.length ? '' : 'none';
+  document.getElementById('fieldsNote').style.display = tpl.fields.length ? '' : 'none';
   tpl.fields.forEach(f => {
     const wrap = document.createElement('div');
     wrap.className = 'field-item';
     const label = document.createElement('label');
     label.textContent = f.label;
     label.setAttribute('for', 'fld_' + f.key);
-    const input = document.createElement('input');
-    input.type = 'text';
+    let input;
+    if (f.options){
+      // A choice rather than a blank: until one is picked, the template shows its reminder.
+      input = document.createElement('select');
+      const none = document.createElement('option');
+      none.value = '';
+      none.textContent = 'Not confirmed yet';
+      input.appendChild(none);
+      f.options.forEach((o, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = o.label;
+        input.appendChild(opt);
+      });
+      input.addEventListener('change', function(){
+        fieldValues[f.key] = this.value;
+        if (!manualMode) renderGenericPreview();
+      });
+    } else {
+      input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = f.blank;
+      input.addEventListener('input', function(){
+        fieldValues[f.key] = this.value;
+        if (!manualMode) renderGenericPreview();
+      });
+    }
     input.id = 'fld_' + f.key;
-    input.placeholder = f.blank;
-    input.addEventListener('input', function(){
-      fieldValues[f.key] = this.value;
-      if (!manualMode) renderGenericPreview();
-    });
     input.addEventListener('click', e => e.stopPropagation());
     wrap.appendChild(label);
     wrap.appendChild(input);
@@ -3063,12 +3197,18 @@ function renderFields(){
   });
 }
 
+/** What goes in a field's place: what was typed or chosen, or its blank while there is none. */
+function fieldText(f){
+  const v = fieldValues[f.key];
+  if (f.options) return v ? f.options[+v].value : f.blank;
+  return (v || '').trim() || f.blank;
+}
+
 function buildGenericBody(){
-  const tpl = GENERIC_TEMPLATES[selectedIndustry];
+  const tpl = activeTpl();
   let body = tpl.body;
   tpl.fields.forEach(f => {
-    const val = (fieldValues[f.key] || '').trim();
-    body = body.split('{' + f.key + '}').join(val || f.blank);
+    body = body.split('{' + f.key + '}').join(fieldText(f));
   });
   return body;
 }
@@ -3079,12 +3219,12 @@ function renderGenericPreview(){
 }
 
 function setFieldsDisabled(disabled){
-  document.querySelectorAll('#fieldsGrid input').forEach(i => i.disabled = disabled);
+  document.querySelectorAll('#fieldsGrid input, #fieldsGrid select').forEach(i => i.disabled = disabled);
 }
 
 // Hand-editing the preview protects the user's changes from being overwritten by field inputs
 document.getElementById('genericText').addEventListener('input', function(){
-  if (selectedIndustry && !manualMode){
+  if (selectedTpl && !manualMode){
     manualMode = true;
     setFieldsDisabled(true);
     setStatus('genericStatus', 'Editing directly \u2014 fill-in fields are paused so your changes aren\u2019t overwritten. "Reset to template" re-enables them.', 'warn');
@@ -3094,11 +3234,11 @@ document.getElementById('genericText').addEventListener('input', function(){
 
 document.getElementById('resetTplBtn').addEventListener('click', function(e){
   e.stopPropagation();
-  if (!selectedIndustry) return;
+  if (!selectedTpl) return;
   manualMode = false;
   setFieldsDisabled(false);
   renderGenericPreview();
-  setStatus('genericStatus', 'Reset to the ' + selectedIndustry + ' template with your field values applied.', 'ok');
+  setStatus('genericStatus', 'Reset to the ' + selectedTpl.name + ' template with your field values applied.', 'ok');
 });
 
 // Paste option
@@ -3268,7 +3408,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
 
   generatedResults = grouped.map(g => {
     const addrList = g.addresses.map(a=>a.address).filter(Boolean);
-    const bodyAddrBlock = addrList.map(a => '-' + a).join('\n');
+    const bodyAddrBlock = addrList.map(a => '\u2022 ' + a).join('\n');
     let body = templateText
       .split('ADDRESS(ES)').join(bodyAddrBlock)
       .replace(/\bADDRESS\b/g, bodyAddrBlock)
