@@ -1473,6 +1473,13 @@ async function collectFromMailbox() {
       if (/\/mailFolders\?/.test(u)) return route.fulfill({ json: { value: [{ id: 'inbox-id', displayName: 'Inbox', childFolderCount: 1 }, { id: 'sent-id', displayName: 'Sent Items', childFolderCount: 0 }] } });
       if (/\/me\/messages\/[^/?]+\?/.test(u)) return route.fulfill({ json: mailAnswer(u, mailbox) });
       const folder = (/\/mailFolders\/([^/]+)\/messages/.exec(u) || [])[1];
+      // a search, as Microsoft answers one: the emails holding any of the quoted phrases, whenever received
+      const find = (/[?&]\$search="(.*)"(?:&|$)/.exec(u) || [])[1];
+      if (find !== undefined) {
+        const phrases = find.replace(/\\"/g, '"').split(/"\s+OR\s+"/).map(x => x.replace(/^"|"$/g, '').toLowerCase());
+        const has = m => { const t = [m.subject, (m.body || {}).content, ((m.from || {}).emailAddress || {}).name, ((m.from || {}).emailAddress || {}).address].join('\n').toLowerCase(); return phrases.some(x => t.includes(x)); };
+        return route.fulfill({ json: mailAnswer(u, mailbox.filter(m => (!folder || m.folder === folder) && has(m))) });
+      }
       const ge = (/receivedDateTime ge (\S+?)(?:&| |$)/.exec(u) || [])[1], le = (/receivedDateTime le (\S+?)(?:&| |$)/.exec(u) || [])[1];
       return route.fulfill({ json: mailAnswer(u, mailbox.filter(m => (!folder || m.folder === folder) && (!ge || m.receivedDateTime >= ge) && (!le || m.receivedDateTime <= le))) });
     });
@@ -1492,21 +1499,71 @@ async function collectFromMailbox() {
   await page.click('#collectOpenBtn');
   await page.waitForFunction(() => document.querySelectorAll('#collectFolder option').length === 4);
   eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders', 'Inbox', 'Inbox / Plano search', 'Sent Items'], 'the person\'s Outlook folders are offered');
-  ok(/^\d{4}-\d{2}-\d{2}$/.test(await page.inputValue('#collectFrom')) && (await page.inputValue('#collectTo')) > (await page.inputValue('#collectFrom')), 'the dates start at the last 30 days');
+  eq([await page.inputValue('#collectFrom'), await page.inputValue('#collectTo')], ['', ''], 'no dates are asked for: the search is by the property list, whenever an email was received');
+  ok(await page.evaluate(() => { const box = document.getElementById('collectProps').getBoundingClientRect(), from = document.getElementById('collectFrom').getBoundingClientRect(); return box.top < from.top; }), 'the property list comes before the dates, the folder and the words');
 
-  // A search by words and by a typed list of addresses.
-  await page.fill('#collectFrom', '');
+  // Nothing given: there is nothing to look for.
   await search();
-  eq((await statusOf(page, 'collectStatus')).cls, 'status error', 'a date to look from is required');
+  eq([(await statusOf(page, 'collectStatus')).cls, /Paste or upload the property list first/.test((await statusOf(page, 'collectStatus')).text)], ['status error', true], 'with no list, no words and no date the search asks for the property list');
+  eq(asked.filter(u => /\/messages\?/.test(u)).length, 0, 'and the mailbox is not asked for anything');
+
+  // The list, pasted from a spreadsheet: cells arrive with a tab between columns, headings and all.
+  const paste = (sel, text) => page.evaluate(([sel, text]) => { const dt = new DataTransfer(); dt.setData('text/plain', text); const el = document.querySelector(sel); el.focus(); return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, [sel, text]);
+  eq(await paste('#collectProps', 'Property Name\tProperty Address\tCity\tState\tZip\nGranite Park Three\t5700 Granite Pkwy\tPlano\tTX\t75024-1234\n\t42 Lake Rd\tFrisco\tTX\t75034\nGranite again\t5700 granite pkwy\tPlano\tTX\t75024\n'), false, 'cells pasted from a spreadsheet are taken by the list, not dropped in as they are');
+  eq(await page.inputValue('#collectProps'), '5700 Granite Pkwy, Plano, TX 75024\n42 Lake Rd, Frisco, TX 75034\n5700 granite pkwy, Plano, TX 75024', 'each row becomes a line: the street, the city, the state and the zip, found by the headings');
+  ok(/^2 addresses added from the spreadsheet \(1 already on the list\)\. 2 on the list\.$/.test(await text(page, '#collectListNote')), 'the list says how many addresses it took', await text(page, '#collectListNote'));
+  await page.fill('#collectProps', '');
+  eq(await paste('#collectProps', '1 Main St\tDallas\tTX\t75201\n200 Elm Ave\tFort Worth\tTX 76102\n'), false, 'a pasted range with no headings is read too');
+  eq(await page.inputValue('#collectProps'), '1 Main St, Dallas, TX 75201\n200 Elm Ave, Fort Worth, TX 76102', 'by what each cell looks like');
+  await page.fill('#collectProps', '');
+  eq(await paste('#collectProps', '9 Plain Rd, Allen, TX\n10 Plain Rd, Allen, TX'), true, 'plain lines are pasted as they are');
+
+  // The list, from a file.
+  const listFile = path.join(TMP, 'plano-list.xlsx');
+  const lwb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(lwb, XLSX.utils.aoa_to_sheet([['CoStar export'], [], ['Property Address', 'Property Name', 'City', 'State', 'Zip', 'Leasing Company'], ['5700 Granite Pkwy', 'Granite Park Three', 'Plano', 'TX', '75024', 'CW'], ['42 Lake Rd', '', 'Frisco', 'TX', 75034, 'Stream'], ['', '', '', '', '', '']]), 'Properties');
+  XLSX.writeFile(lwb, listFile);
+  await page.fill('#collectProps', '');
+  await page.setInputFiles('#collectFile', listFile);
+  await page.waitForFunction(() => /on the list\.$/.test(document.getElementById('collectListNote').textContent));
+  eq(await page.inputValue('#collectProps'), '5700 Granite Pkwy, Plano, TX 75024\n42 Lake Rd, Frisco, TX 75034', 'an Excel file of addresses is read into the list, under whatever row its headings are on');
+  ok(/^2 addresses added from plano-list\.xlsx\. 2 on the list\.$/.test(await text(page, '#collectListNote')), 'and the list names the file', await text(page, '#collectListNote'));
+  const csvFile = path.join(TMP, 'more.csv');
+  fs.writeFileSync(csvFile, 'Address\n"1 Main St, Dallas, TX 75201"\n42 Lake Rd\n');
+  await page.setInputFiles('#collectFile', csvFile);
+  await page.waitForFunction(() => /more\.csv/.test(document.getElementById('collectListNote').textContent));
+  eq(await page.inputValue('#collectProps'), '5700 Granite Pkwy, Plano, TX 75024\n42 Lake Rd, Frisco, TX 75034\n1 Main St, Dallas, TX 75201\n42 Lake Rd', 'a second file is added under the first');
+  ok(/^1 address added from more\.csv \(1 already on the list\)\. 3 on the list\.$/.test(await text(page, '#collectListNote')), 'and an address already on the list is counted once', await text(page, '#collectListNote'));
+  fs.writeFileSync(path.join(TMP, 'empty.csv'), ',,\n,,\n');
+  await page.setInputFiles('#collectFile', path.join(TMP, 'empty.csv'));
+  await page.waitForFunction(() => /No addresses were found in empty\.csv/.test(document.getElementById('collectListNote').textContent));
+  ok(true, 'a file with no addresses says so');
+
+  // A search by the list alone: no dates, no words.
+  await page.fill('#collectProps', '5700 Granite Pkwy, Plano, TX 75024\n42 Lake Rd, Frisco, TX 75034\n100 N Central Expy, Dallas, TX');
+  asked.length = 0;
+  await search();
+  await page.waitForFunction(() => document.getElementById('collectFound').style.display === 'block');
+  const finds = asked.filter(u => /\/me\/messages\?/.test(u)).map(u => (/\$search="(.*)"$/.exec(u) || /\$search="(.*?)"&/.exec(u) || [])[1]).sort();
+  eq(finds, ['\\"100 N Central\\" OR \\"100 north Central\\"', '\\"42 Lake\\"', '\\"5700 Granite\\"'], 'the mailbox is asked for each address by its number and street name, a direction both ways', finds);
+  ok(asked.every(u => !/receivedDateTime (ge|le)/.test(u)), 'and for no dates');
+  eq(await rowsOf('#collectList').count(), 2, 'the emails that mention a listed address are found, whenever they were received; own mail is left out');
+  ok(/Mentions 42 Lake Rd/.test(await rowsOf('#collectList').nth(0).innerText()) && /Mentions 5700 Granite Pkwy/.test(await rowsOf('#collectList').nth(1).innerText()), 'each says which address it mentions');
+
+  // A search by words and by a typed list of addresses, inside dates.
+  await page.fill('#collectFrom', '2026-12-10');
+  await page.fill('#collectTo', '2026-12-01');
+  await search();
+  eq((await statusOf(page, 'collectStatus')).text, 'The “Received to” date is before the “Received from” date.', 'dates the wrong way round are refused');
   await page.fill('#collectFrom', '2026-11-15');
   await page.fill('#collectTo', '2026-12-05');
   await page.fill('#collectWords', 'Plano, legacy');
   await page.fill('#collectProps', '5700 Granite Pkwy, Plano, TX 75024\n5700 granite pkwy\n');
+  asked.length = 0;
   await search();
   await page.waitForFunction(() => document.getElementById('collectFound').style.display === 'block');
-  const filter = asked.filter(u => /\/me\/messages\?/.test(u)).pop();
-  ok(/receivedDateTime ge 2026-11-1\dT\d\d:00:00Z and receivedDateTime le 2026-12-0\dT\d\d:59:59Z/.test(filter), 'the mailbox is asked for the date range only', filter);
-  eq(await rowsOf('#collectList').count(), 3, 'emails that have a word or mention a listed address are found; own mail, drafts and the rest are not');
+  eq(asked.filter(u => /\/me\/messages\?/.test(u)).length, 3, 'the mailbox is asked once for the address and once for each word');
+  eq(await rowsOf('#collectList').count(), 3, 'emails that have a word or mention a listed address are found; own mail, drafts and those outside the dates are not');
   ok(/^3 email threads from 3 senders, out of 7 emails looked through\. Untick/.test(await text(page, '#collectSummary')), 'the summary says what was looked through', await text(page, '#collectSummary'));
   const crow = i => rowsOf('#collectList').nth(i);
   ok(/Omar Reyes/.test(await crow(0).innerText()) && /Options near Legacy/.test(await crow(0).innerText()), 'newest first');
@@ -1535,7 +1592,8 @@ async function collectFromMailbox() {
   ok(!/available|Thanks/.test(JSON.stringify(pe)), 'the emails themselves are not stored');
   eq(parse(pe, 'collectJson').words, 'Plano, legacy', 'with where and when it was looked for');
   eq([t.OutreachProperties.length, parse(t.OutreachProperties[0], 'rowJson'), parse(t.OutreachProperties[0], 'sourceJson').kind],
-    [1, { address: '5700 Granite Pkwy', propertyName: '', leasingCompany: '', firstName: '', lastName: '', email: '', city: 'Plano', state: 'TX', zip: '75024' }, 'manual'], 'the typed list becomes property records, an address given twice once');
+    [1, { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: '', firstName: '', lastName: '', email: '', city: 'Plano', state: 'TX', zip: '75024' }, 'manual'], 'the list becomes property records, an address given twice once, with the name the spreadsheet gave it');
+  ok(parse(pe, 'collectJson').since.slice(0, 10) <= '2026-11-15' && parse(pe, 'collectJson').since.slice(0, 7) === '2026-11', 'the date given is where a later check starts', parse(pe, 'collectJson').since);
   ok(/2 email threads collected from the mailbox — 1 property on file/.test(await text(page, '#projectsList')), 'Saved projects shows it as collected', await text(page, '#projectsList'));
   eq(await page.inputValue('#respProject'), pe.rowKey, 'the response report opens on the new project');
 
@@ -1582,6 +1640,25 @@ async function collectFromMailbox() {
     [1, 3, '2026-09', 3, '$38.00 + NNN'], 'the project grows; what was on file is untouched');
   ok(/Ann Lee/.test(await text(page, '#respList')) && !/Plano last quarter/.test(await text(page, '#respList')), 'the report lists the project\'s threads only, not everything from its senders');
   await s.close();
+
+  // A list and no dates: the project starts on the day of the earliest email kept.
+  const s3 = await openFollowup();
+  const p3 = s3.page;
+  await p3.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await p3.click('#collectOpenBtn');
+  await p3.fill('#collectProps', '5700 Granite Pkwy\n42 Lake Rd');
+  await p3.fill('#collectName', 'Any time');
+  await p3.click('#collectSearchBtn');
+  await p3.waitForFunction(() => document.querySelectorAll('#collectList .result-row').length === 2);
+  await p3.click('#collectSaveBtn');
+  await p3.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && document.getElementById('respFound').style.display === 'block', null, { timeout: 15000 });
+  t = await tables(4380);
+  const anyTime = t.OutreachProjects.find(e => e.name === 'Any time');
+  ok(/^2026-11-2[78]T/.test(parse(anyTime, 'collectJson').since) && !parse(anyTime, 'collectJson').until, 'with no dates given, a later check starts on the day of the earliest email kept (28 November)', parse(anyTime, 'collectJson'));
+  ok(asked.filter(u => /\/me\/messages\?/.test(u) && /receivedDateTime ge 2026-11-2[78]T/.test(u)).length >= 1, 'and the response report looks from there');
+  eq(s3.errors, [], 'no script errors (a list and no dates)');
+  await fetch(base(4380) + '/api/projects/' + anyTime.rowKey, { method: 'DELETE', headers: { 'X-TSG-Auth': await p3.evaluate(() => idToken()) } });
+  await s3.close();
 
   // A folder, no words, no list: everything in it is a candidate, and so is every property found.
   const s2 = await openFollowup();

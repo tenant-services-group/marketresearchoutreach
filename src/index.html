@@ -760,6 +760,8 @@
     font-size:14px; font-family:inherit; line-height:1.45; resize:vertical; background:var(--glass-3); color:var(--text);
   }
   textarea.collect-props:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .collect-list-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:6px; }
+  .collect-more{ font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); margin:2px 0 8px; }
   .collect-row{ justify-content:flex-start; cursor:pointer; }
   .collect-row > input[type=checkbox]{ accent-color:var(--orange); margin-top:3px; flex:none; }
   .collect-row.off{ opacity:.6; }
@@ -1336,7 +1338,7 @@
   <dialog class="pop" id="collectDialog" aria-labelledby="collectH">
   <div class="card" id="collectCard" style="display:none;">
     <div class="pop-head"><h2 id="collectH">New project from my mailbox</h2><button type="button" class="pop-x" data-close="collectDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">For outreach that was not sent from this tool. Say where and when to look, tick the emails that belong to the project, and save. This step only finds the emails: it matches the words and addresses you give, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="collectTarget">Save to</label>
@@ -1346,13 +1348,25 @@
         <label for="collectName">Project name</label>
         <input type="text" id="collectName" placeholder="e.g. Plano Office &mdash; Dec 2026" maxlength="120">
       </div>
+    </div>
+    <div class="field-item" style="margin-bottom:12px;">
+      <label for="collectProps">Property list &mdash; paste the addresses from a spreadsheet, type one per line, or upload a file</label>
+      <textarea class="collect-props" id="collectProps" placeholder="5700 Granite Pkwy, Plano, TX 75024&#10;42 Lake Rd, Frisco, TX"></textarea>
+      <div class="collect-list-row">
+        <button type="button" class="link-btn" id="collectFileBtn">Upload a list (Excel or CSV)</button>
+        <input type="file" id="collectFile" accept=".xlsx,.xlsm,.xls,.csv,.txt" hidden>
+        <span class="note-save" id="collectListNote" role="status"></span>
+      </div>
+    </div>
+    <div class="collect-more">Narrow the search (optional)</div>
+    <div class="fields-grid">
       <div class="field-item">
         <label for="collectFolder">Outlook folder</label>
         <select id="collectFolder"><option value="">All folders</option></select>
       </div>
       <div class="field-item">
-        <label for="collectWords">Words to look for (optional)</label>
-        <input type="text" id="collectWords" placeholder="e.g. Plano, Granite Park, availability" maxlength="300">
+        <label for="collectWords">Words to look for</label>
+        <input type="text" id="collectWords" placeholder="e.g. Granite Park, availability" maxlength="300">
       </div>
       <div class="field-item">
         <label for="collectFrom">Received from</label>
@@ -1363,11 +1377,7 @@
         <input type="date" id="collectTo">
       </div>
     </div>
-    <div class="field-item" style="margin-bottom:12px;">
-      <label for="collectProps">Property list (optional) &mdash; one address per line</label>
-      <textarea class="collect-props" id="collectProps" placeholder="5700 Granite Pkwy, Plano, TX 75024&#10;42 Lake Rd, Frisco, TX"></textarea>
-    </div>
-    <p class="fields-note">An email is listed when it contains any of the words, or mentions an address on the list. With neither, every email received in the date range is listed.</p>
+    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed.</p>
     <div class="btn-row">
       <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailbox</button>
       <button type="button" class="link-btn" id="collectCloseBtn">Close</button>
@@ -4294,14 +4304,18 @@ function addressesFromSubject(subject){
 
 // ================= New project from my mailbox =================
 // For outreach that was not sent from this tool. The mailbox is searched from this browser
-// (folder, dates, words, addresses) and the person ticks the emails that belong to the project.
-// What is saved is one "thread" per sender and subject, never the emails themselves. From there
-// the project goes down the same path as one sent from here: "Check for replies" finds those
-// threads again, and whatever arrives in them later, in the mailbox of whoever is signed in.
-const COLLECT_PAGES = 20;     // × 50 emails looked through per search
+// for the addresses on the property list (and any words given), whenever the emails were
+// received, and the person ticks the emails that belong to the project. A folder and dates
+// only narrow the search. What is saved is one "thread" per sender and subject, never the
+// emails themselves. From there the project goes down the same path as one sent from here:
+// "Check for replies" finds those threads again, and whatever arrives in them later, in the
+// mailbox of whoever is signed in.
+const COLLECT_PAGES = 20;     // × 50 emails looked through when only dates are given
+const COLLECT_TERM_PAGES = 4; // × 50 emails read for one address or word
+const COLLECT_AT_ONCE = 3;    // searches running together (a mailbox takes four requests at a time)
 const COLLECT_MAX = 100;      // threads in one project (the API holds the same line)
 const COLLECT_SHOWN = 300;
-const collectState = { rows: [], looked: 0, cutShort: false, since: '', until: '', folderName: '', words: '', foldersLoaded: false };
+const collectState = { rows: [], looked: 0, cutShort: false, cutTerms: [], since: '', until: '', folderName: '', words: '', foldersLoaded: false, names: {} };
 
 // "Suite 400", "#200", "3rd Floor" and what follows (the same rule as the reply reader's).
 const SUITE_RE = /[,;]?\s*(?:(?:\b(?:suite|ste|unit|bldg|building|floor|fl)\b\.?\s*#?|#)\s*(?=[\w-]*\d|[a-z]\b)[\w-]+|\b\d+(?:st|nd|rd|th)\s+(?:floor|fl)\b).*$/i;
@@ -4323,11 +4337,13 @@ function addressesInText(streets, text){
 }
 // The typed list: "5700 Granite Pkwy, Plano, TX 75024", one property per line. The street is
 // what comes first; a city, a state and a zip are taken from the end when they are there.
+// A name that came with the address in a pasted or uploaded list is kept with the property.
 function collectPropRows(text){
   const rows = [], seen = new Set();
   String(text || '').split(/\r?\n/).forEach(line => {
     const parts = line.split(',').map(x => x.trim()).filter(Boolean);
     if (!parts.length) return;
+    if (parts.length === 1 && /^(property |street |building )?address(es)?$/i.test(parts[0])) return;   // a column's heading, pasted with it
     const row = {};
     if (parts.length > 1){
       const m = /^([A-Za-z]{2})\.?(?:\s+(\d{5})(?:-\d{4})?)?$/.exec(parts[parts.length - 1]);
@@ -4341,13 +4357,138 @@ function collectPropRows(text){
     const k = looseAddr(row.address.replace(SUITE_RE, ''));
     if (!k || seen.has(k)) return;
     seen.add(k);
+    if (collectState.names[k]) row.propertyName = collectState.names[k];
     rows.push(row);
   });
   return rows.slice(0, PROPS_MAX);
 }
-function localDay(d){
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+// ---- the property list from a spreadsheet: pasted cells, or an Excel / CSV file ----
+// Rows of cells become lines the list understands ("street, city, ST zip"). The columns are
+// found by their headings when there are any (Property Address, City, State, Zip, Property
+// Name); without headings, by what the cells look like.
+const LIST_STREET = /^\d[\w-]*\s+\S/;
+function listHeadings(cells){
+  const h = cells.map(c => String(c == null ? '' : c).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+  const find = re => h.findIndex(x => re.test(x));
+  const address = find(/^(property |street |building |site )?address( 1| line 1)?$|^location$|^street$/);
+  if (address === -1) return null;
+  return { address, city: find(/^city$/), state: find(/^(state|st)$/), zip: find(/^(zip|zip code|zipcode|postal code)$/),
+    name: find(/^((property|building|center|park|project) )?name$|^property$|^building$/) };
 }
+function listFromCells(rows){
+  const out = [];
+  const text = c => String(c == null ? '' : c).replace(/\s+/g, ' ').trim();
+  const zipOf = v => (/^\d{5}/.exec(text(v)) || [''])[0];
+  let cols = null, from = 0;
+  for (let i = 0; i < Math.min(rows.length, 15) && !cols; i++){
+    cols = listHeadings(rows[i] || []);
+    if (cols) from = i + 1;
+  }
+  rows.slice(from).forEach(cells => {
+    const c = (cells || []).map(text);
+    if (!c.some(Boolean)) return;
+    let address = '', city = '', state = '', zip = '', name = '';
+    if (cols){
+      address = c[cols.address] || '';
+      city = cols.city !== -1 ? c[cols.city] || '' : '';
+      state = cols.state !== -1 ? c[cols.state] || '' : '';
+      zip = cols.zip !== -1 ? zipOf(c[cols.zip]) : '';
+      name = cols.name !== -1 ? c[cols.name] || '' : '';
+    } else {
+      const filled = c.filter(Boolean);
+      if (filled.length === 1){ address = filled[0]; }
+      else {
+        const at = c.findIndex(x => LIST_STREET.test(x));
+        if (at === -1){ address = filled.join(', '); }
+        else {
+          address = c[at];
+          if (at > 0 && c[at - 1] && !/^\d/.test(c[at - 1])) name = c[at - 1];
+          c.slice(at + 1).forEach(x => {
+            const sz = /^([A-Za-z]{2})\.?\s+(\d{5})(?:-\d{4})?$/.exec(x);
+            if (sz){ state = state || sz[1]; zip = zip || sz[2]; }
+            else if (/^[A-Za-z]{2}\.?$/.test(x) && city) state = state || x.replace('.', '');
+            else if (/^\d{5}(-\d{4})?$/.test(x)) zip = zip || x.slice(0, 5);
+            else if (x && !city && !/\d/.test(x) && x.length <= 60) city = x;
+          });
+        }
+      }
+    }
+    if (!address) return;
+    // a cell that already holds "street, city, ST zip" is kept as it is written
+    const whole = /,\s*[A-Za-z]{2}\.?(\s+\d{5}(-\d{4})?)?\s*$/.test(address);
+    const tail = whole ? '' : [city, [state.toUpperCase().slice(0, 2), zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    out.push({ line: [address, tail].filter(Boolean).join(', '), street: whole ? address.split(',')[0] : address, name });
+  });
+  return out;
+}
+// The lines go under what is already on the list; a name is remembered for its address.
+function collectAddList(found, from){
+  const box = document.getElementById('collectProps');
+  found.forEach(f => {
+    const k = looseAddr(String(f.street).replace(SUITE_RE, ''));
+    if (k && f.name && f.name !== f.street) collectState.names[k] = f.name.slice(0, 200);
+  });
+  const had = collectPropRows(box.value).length;
+  const lines = found.map(f => f.line).filter(Boolean);
+  box.value = (box.value.trim() ? box.value.replace(/\s+$/, '') + '\n' : '') + lines.join('\n');
+  const now = collectPropRows(box.value).length, added = now - had;
+  collectListNote(added + ' address' + (added === 1 ? '' : 'es') + ' added from ' + from +
+    (lines.length > added ? ' (' + (lines.length - added) + ' already on the list)' : '') + '. ' + now + ' on the list.');
+}
+function collectListNote(msg){
+  const n = collectPropRows(document.getElementById('collectProps').value).length;
+  document.getElementById('collectListNote').textContent = msg || (n ? n + ' propert' + (n === 1 ? 'y' : 'ies') + ' on the list' : '');
+}
+document.getElementById('collectProps').addEventListener('input', function(){ collectListNote(''); });
+// Cells copied from a spreadsheet arrive with a tab between columns: they are laid out as
+// address lines instead of being pasted as they are. Plain lines are pasted untouched.
+document.getElementById('collectProps').addEventListener('paste', function(e){
+  const text = (e.clipboardData || window.clipboardData || { getData: () => '' }).getData('text');
+  if (!text || text.indexOf('\t') === -1) return;
+  const found = listFromCells(text.split(/\r?\n/).map(l => l.split('\t')));
+  if (!found.length) return;
+  e.preventDefault();
+  collectAddList(found, 'the spreadsheet');
+});
+document.getElementById('collectFileBtn').addEventListener('click', function(){ document.getElementById('collectFile').click(); });
+document.getElementById('collectFile').addEventListener('change', async function(){
+  const file = this.files && this.files[0];
+  this.value = '';
+  if (!file) return;
+  collectListNote('Reading ' + file.name + '…');
+  try {
+    let rows;
+    if (/\.txt$/i.test(file.name)) rows = (await file.text()).split(/\r?\n/).map(l => l.split('\t'));
+    else {
+      if (typeof XLSX === 'undefined') throw new Error('The spreadsheet reader could not load. Reload the page, or paste the addresses instead.');
+      const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
+      // the first sheet that has an address column; failing that, the first sheet with anything on it
+      const sheets = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false }));
+      rows = sheets.find(r => r.slice(0, 15).some(c => listHeadings(c || []))) || sheets.find(r => r.length) || [];
+    }
+    const found = listFromCells(rows);
+    if (!found.length) throw new Error('No addresses were found in ' + file.name + '.');
+    collectAddList(found, file.name);
+  } catch (err) {
+    collectListNote(err.message || 'That file could not be read.');
+  }
+});
+
+// What the mailbox is asked for, for one address: the street number and the first word of
+// the street's name, as a phrase ("5700 Granite"), so "Pkwy" and "Parkway" are both found.
+// A direction is asked for both ways ("100 N Central" or "100 North Central").
+const DIRS = { n: 'north', s: 'south', e: 'east', w: 'west', ne: 'northeast', nw: 'northwest', se: 'southeast', sw: 'southwest' };
+function searchPhrases(street){
+  const t = String(street || '').replace(SUITE_RE, '').replace(/["\\()]/g, ' ').split(/[\s,]+/).filter(Boolean);
+  if (!t.length) return [];
+  if (!/^\d/.test(t[0])) return [t.slice(0, 4).join(' ')];                 // a name: its first words
+  const d = (t[1] || '').toLowerCase().replace(/\.$/, '');
+  const short = Object.keys(DIRS).find(k => k === d || DIRS[k] === d);
+  if (short && t[2]) return [[t[0], short.toUpperCase(), t[2]].join(' '), [t[0], DIRS[short], t[2]].join(' ')];
+  return [t.slice(0, 2).join(' ')];
+}
+const searchQuery = phrases => phrases.map(p => '"' + p + '"').join(' OR ');
 
 function fillCollectTargets(){
   const sel = document.getElementById('collectTarget');
@@ -4400,9 +4541,7 @@ async function loadCollectFolders(){
 function openCollect(){
   const card = document.getElementById('collectCard');
   card.style.display = '';
-  const from = document.getElementById('collectFrom'), to = document.getElementById('collectTo');
-  if (!from.value){ const d = new Date(); d.setDate(d.getDate() - 30); from.value = localDay(d); }
-  if (!to.value) to.value = localDay(new Date());
+  collectListNote('');
   fillCollectTargets();
   loadCollectFolders();
   openPop('collectDialog');
@@ -4426,6 +4565,7 @@ function renderCollect(){
     '<b>' + rows.length + '</b> email thread' + (rows.length === 1 ? '' : 's') + ' from <b>' + senders + '</b> sender' + (senders === 1 ? '' : 's') +
     ', out of ' + collectState.looked.toLocaleString() + ' email' + (collectState.looked === 1 ? '' : 's') + ' looked through.' +
     (collectState.cutShort ? ' Only the most recent ' + collectState.looked.toLocaleString() + ' in that range were looked through — narrow the dates to reach the older ones.' : '') +
+    (collectState.cutTerms.length ? ' Only the latest ' + (COLLECT_TERM_PAGES * 50) + ' emails were read for ' + escapeHtml(collectState.cutTerms.slice(0, 4).join('; ')) + (collectState.cutTerms.length > 4 ? ' and ' + (collectState.cutTerms.length - 4) + ' more' : '') + ' — give dates or a folder to reach the older ones.' : '') +
     (rows.length > COLLECT_MAX ? ' A project holds up to ' + COLLECT_MAX + ' threads — tick the ones to keep.' : ' Untick any that do not belong to this project.');
   const list = document.getElementById('collectList');
   list.innerHTML = '';
@@ -4463,40 +4603,94 @@ function tickAllCollect(on){
 document.getElementById('collectAllBtn').addEventListener('click', function(){ tickAllCollect(true); });
 document.getElementById('collectNoneBtn').addEventListener('click', function(){ tickAllCollect(false); });
 
+// One page of the mailbox. A mailbox that is asked too fast says so and is asked again once.
+async function collectPage(url, token){
+  const ask = () => fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } });
+  let res = await ask();
+  if (res.status === 429 || res.status === 503){
+    const wait = Math.min(parseInt(res.headers.get('Retry-After'), 10) || 3, 15);
+    await new Promise(done => setTimeout(done, wait * 1000));
+    res = await ask();
+  }
+  const gdata = await res.json();
+  if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
+  return gdata;
+}
+
 document.getElementById('collectSearchBtn').addEventListener('click', async function(){
   const from = document.getElementById('collectFrom').value, to = document.getElementById('collectTo').value;
   setStatus('collectSaveStatus', '', '');
-  if (!from){ setStatus('collectStatus', 'Choose the date to look from.', 'error'); return; }
-  if (to && to < from){ setStatus('collectStatus', 'The “Received to” date is before the “Received from” date.', 'error'); return; }
+  const wordsText = document.getElementById('collectWords').value.trim();
+  const words = wordsText.split(',').map(w => w.trim().toLowerCase()).filter(w => w.length > 1);
+  const streets = collectPropRows(document.getElementById('collectProps').value).map(r => r.address);
+  if (!streets.length && !words.length && !from){
+    setStatus('collectStatus', 'Paste or upload the property list first. Without a list, give words to look for or a date to look from.', 'error');
+    return;
+  }
+  if (to && from && to < from){ setStatus('collectStatus', 'The “Received to” date is before the “Received from” date.', 'error'); return; }
   if (!(await ensureSignedIn())){ setStatus('collectStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return; }
   const btn = this;
   btn.disabled = true;
   document.getElementById('collectFound').style.display = 'none';
   setStatus('collectStatus', 'Searching your mailbox…', '');
   try {
-    const since = new Date(from + 'T00:00:00'), until = to ? new Date(to + 'T23:59:59') : new Date();
+    const since = from ? new Date(from + 'T00:00:00') : null, until = to ? new Date(to + 'T23:59:59') : null;
     const stamp = d => d.toISOString().slice(0, 19) + 'Z';
     const folderSel = document.getElementById('collectFolder');
     const folder = folderSel.value;
-    const wordsText = document.getElementById('collectWords').value.trim();
-    const words = wordsText.split(',').map(w => w.trim().toLowerCase()).filter(w => w.length > 1);
-    const streets = collectPropRows(document.getElementById('collectProps').value).map(r => r.address);
-
     const token = await graphToken();
-    let url = 'https://graph.microsoft.com/v1.0/me/' + (folder ? 'mailFolders/' + encodeURIComponent(folder) + '/' : '') +
-      'messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,isDraft&$orderby=receivedDateTime desc&$top=50&$filter=' +
-      encodeURIComponent('receivedDateTime ge ' + stamp(since) + ' and receivedDateTime le ' + stamp(until));
-    const messages = [];
-    for (let page = 0; page < COLLECT_PAGES && url; page++){
-      const gdata = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } })).json();
-      if (gdata.error) throw new Error('Microsoft Graph: ' + gdata.error.message);
-      (gdata.value || []).forEach(m => messages.push(m));
-      url = gdata['@odata.nextLink'] || null;
-      setStatus('collectStatus', 'Searching your mailbox… ' + messages.length.toLocaleString() + ' emails so far', '');
-    }
+    const base = 'https://graph.microsoft.com/v1.0/me/' + (folder ? 'mailFolders/' + encodeURIComponent(folder) + '/' : '') +
+      'messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,isDraft&$top=50';
 
-    // One row per sender and subject. The list arrives newest first, so the first email seen
-    // of a thread is its latest. The person's own sent mail and drafts are left out.
+    const byId = new Map();          // every email found, once
+    const hits = new Map();          // email id → the listed addresses whose search found it
+    let cutShort = false;
+    const cutTerms = [];
+    if (streets.length || words.length){
+      // The mailbox is asked for each address and each word, whenever the email was received.
+      const terms = streets.map(s => ({ street: s, phrases: searchPhrases(s) }))
+        .concat(words.map(w => ({ word: w, phrases: [w.replace(/["\\]/g, ' ')] })))
+        .filter(t => t.phrases.length && t.phrases[0].trim());
+      let next = 0, done = 0;
+      const worker = async () => {
+        for (;;){
+          const t = terms[next++];
+          if (!t) return;
+          let url = base + '&$search=' + encodeURIComponent('"' + searchQuery(t.phrases).replace(/"/g, '\\"') + '"');
+          for (let page = 0; page < COLLECT_TERM_PAGES && url; page++){
+            const gdata = await collectPage(url, token);
+            (gdata.value || []).forEach(m => {
+              if (!m || !m.id) return;
+              if (!byId.has(m.id)) byId.set(m.id, m);
+              if (t.street){ if (!hits.has(m.id)) hits.set(m.id, []); hits.get(m.id).push(t.street); }
+            });
+            url = gdata['@odata.nextLink'] || null;
+          }
+          if (url) cutTerms.push(t.street || t.word);
+          done++;
+          setStatus('collectStatus', 'Searching your mailbox… ' + done + ' of ' + terms.length + ' looked up, ' + byId.size.toLocaleString() + ' emails so far', '');
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(COLLECT_AT_ONCE, terms.length) }, worker));
+    } else {
+      // No list and no words: every email received in the date range.
+      let url = base + '&$orderby=receivedDateTime desc&$filter=' +
+        encodeURIComponent('receivedDateTime ge ' + stamp(since) + ' and receivedDateTime le ' + stamp(until || new Date()));
+      for (let page = 0; page < COLLECT_PAGES && url; page++){
+        const gdata = await collectPage(url, token);
+        (gdata.value || []).forEach(m => { if (m && m.id) byId.set(m.id, m); });
+        url = gdata['@odata.nextLink'] || null;
+        setStatus('collectStatus', 'Searching your mailbox… ' + byId.size.toLocaleString() + ' emails so far', '');
+      }
+      cutShort = !!url;
+    }
+    // Newest first, and inside the dates when dates were given.
+    const messages = Array.from(byId.values())
+      .filter(m => { const at = new Date(m.receivedDateTime || 0); return (!since || at >= since) && (!until || at <= until); })
+      .sort((a, b) => String(b.receivedDateTime || '').localeCompare(String(a.receivedDateTime || '')));
+
+    // One row per sender and subject: the first email seen of a thread is its latest. The
+    // person's own sent mail and drafts are left out.
     const me = currentUser();
     const byKey = new Map();
     messages.forEach(m => {
@@ -4504,32 +4698,32 @@ document.getElementById('collectSearchBtn').addEventListener('click', async func
       const sender = (fromAddr.address || '').toLowerCase();
       if (m.isDraft || !sender || sender === me) return;
       const body = ((m.body && m.body.content) || '').slice(0, 16000);
-      const text = (m.subject || '') + '\n' + body;
-      const mentions = addressesInText(streets, text);
-      const low = (text + '\n' + (fromAddr.name || '') + '\n' + sender).toLowerCase();
-      if ((words.length || streets.length) && !mentions.length && !words.some(w => low.indexOf(w) !== -1)) return;
+      const mentions = addressesInText(streets, (m.subject || '') + '\n' + body);
+      (hits.get(m.id) || []).forEach(a => { if (mentions.indexOf(a) === -1) mentions.push(a); });
       const key = sender + '|' + normalizeSubject(m.subject);
       const have = byKey.get(key);
       if (have){
         have.count++;
         mentions.forEach(a => { if (have.mentions.indexOf(a) === -1) have.mentions.push(a); });
         if (m.hasAttachments) have.hasAttachments = true;
+        if (m.receivedDateTime && (!have.first || m.receivedDateTime < have.first)) have.first = m.receivedDateTime;
         return;
       }
       byKey.set(key, {
-        email: sender, name: fromAddr.name || '', subject: stripReplyPrefix(m.subject), receivedAt: m.receivedDateTime || '',
+        email: sender, name: fromAddr.name || '', subject: stripReplyPrefix(m.subject), receivedAt: m.receivedDateTime || '', first: m.receivedDateTime || '',
         preview: body.slice(0, 800), mentions, count: 1, hasAttachments: !!m.hasAttachments, tick: true
       });
     });
     const rows = Array.from(byKey.values()).slice(0, COLLECT_SHOWN);
     if (rows.length > COLLECT_MAX) rows.forEach(x => { x.tick = false; });
     Object.assign(collectState, {
-      rows, looked: messages.length, cutShort: !!url, since: since.toISOString(), until: until.toISOString(),
+      rows, looked: byId.size, cutShort, cutTerms, since: since ? since.toISOString() : '', until: until ? until.toISOString() : '',
       folderName: folder ? folderSel.options[folderSel.selectedIndex].text : '', words: wordsText
     });
     if (!rows.length){
-      setStatus('collectStatus', messages.length
-        ? 'None of the ' + messages.length.toLocaleString() + ' emails received in that range matched. Try other words, a wider range, or another folder.'
+      setStatus('collectStatus', streets.length || words.length
+        ? 'No email ' + (folder ? 'in that folder ' : '') + 'mentions ' + (streets.length ? 'an address on the list' : 'those words') + (streets.length && words.length ? ' or has those words' : '') +
+          (since || until ? ' in that date range' : '') + '. Check how the addresses are written' + (since || until || folder ? ', or widen the dates or the folder' : '') + '.'
         : 'No emails were received in that range' + (folder ? ' in that folder' : '') + '.', 'warn');
       return;
     }
@@ -4562,16 +4756,20 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
   };
   try {
     const threads = picked.map(x => ({ email: x.email, name: x.name, subject: x.subject }));
+    // Where "Check for replies" starts looking: the date given, or the day of the earliest ticked email.
+    const firsts = picked.map(x => x.first).filter(Boolean).sort();
+    const startDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.toISOString(); };
+    const since = collectState.since || startDay(firsts[0] || Date.now());
     let id = target, said;
     if (target){
-      const data = await send('/api/projects/' + encodeURIComponent(target), 'PATCH', { addThreads: threads, since: collectState.since });
+      const data = await send('/api/projects/' + encodeURIComponent(target), 'PATCH', { addThreads: threads, since });
       const had = threads.length - data.added;
       said = data.added + ' email thread' + (data.added === 1 ? '' : 's') + ' added to the project' +
         (had ? ' (' + had + ' ' + (had === 1 ? 'was' : 'were') + ' already in it)' : '');
     } else {
       const data = await send('/api/projects', 'POST', {
         name, subjects: [], drafts: threads,
-        collect: { since: collectState.since, until: collectState.until, folder: collectState.folderName, words: collectState.words }
+        collect: { since, until: collectState.until, folder: collectState.folderName, words: collectState.words }
       });
       id = data.id;
       said = 'Project “' + name + '” saved with ' + threads.length + ' email thread' + (threads.length === 1 ? '' : 's');

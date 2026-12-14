@@ -1031,9 +1031,9 @@ function renderReplies(stage){
     '<p class="hint">On Review Emails, <b>Saved projects</b> opens a box with every project, whether its emails were sent from this tool or from Outlook. Each one has <b>Check replies</b>, <b>Property Report</b> and <b>Share</b>. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>, which opens a box of its own.</p>' +
     '<div class="result-row"><div class="result-meta"><div class="name">' + esc(PROJECT) + '</div><div class="email">Saved ' + SAVED_ON + ' · ' + plural(cs.length, 'draft', 'drafts') + ', ' + opened + ' opened · ' + plural(S.rows.length, 'property', 'properties') + '</div></div>' +
     '<div class="result-actions"><button type="button" class="copy-btn" id="repCollect" aria-expanded="' + st.collect + '">New project from my mailbox</button></div></div>' +
-    '<div class="explain" id="repCollectBox" hidden><b>New project from my mailbox</b> is for outreach written in Outlook, not sent from this tool. Nothing is read with AI here: the emails are matched by their words and addresses, in your browser.' +
-    '<ol><li>Say where and when to look: an Outlook folder, a date range, optional words, and an optional property list.</li>' +
-    '<li><b>Search my mailbox</b> lists the emails that contain one of the words or mention an address on the list, grouped into threads by sender and subject.</li>' +
+    '<div class="explain" id="repCollectBox" hidden><b>New project from my mailbox</b> is for outreach written in Outlook, not sent from this tool. Nothing is read with AI here: the emails are found by the addresses on your property list, in your browser.' +
+    '<ol><li>Give the property list: paste the addresses straight from a spreadsheet, type one per line, or upload an Excel or CSV file. No dates are needed. A folder, dates and words are there to narrow the search.</li>' +
+    '<li><b>Search my mailbox</b> lists the emails that mention an address on the list, whenever they were received, grouped into threads by sender and subject.</li>' +
     '<li>Tick the emails that belong and save them as a project. Only the sender and the subject of each ticked email are kept; the emails themselves are not stored.</li></ol>' +
     'From then on the project works like any other: replies, notes, Read with AI, the Property Report, Share with Team and, if the project has a board, Monday.</div></div>' +
     '<div class="card" id="repCard"><h2 style="margin-bottom:4px;">Response report</h2>' +
