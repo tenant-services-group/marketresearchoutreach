@@ -19,6 +19,7 @@
  *           a value collected from a reply also says whose reply and when: { …, from, date }
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
+ *   elimination  why a Non-affirmative property is out (one of ELIMINATIONS, or empty); cleared when the status moves on
  *   broker  what a TSG broker chose in the Team View of a share (shares.js): { affirmatives,
  *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
  *           of the Monday.com columns of the same names.
@@ -143,6 +144,12 @@ function cleanBroker(raw) {
 }
 const hasBroker = b => !!b && (BROKER_KEYS.some(k => b[k]) || !!b.comment);
 
+// Why a property is out, for one that is Non-affirmative: the reason the person working the
+// replies gives (the reader only suggests one). The Team View shows it under Elimination Reason
+// until the team sets its own. The labels are the ones the boards use.
+const ELIMINATIONS = ['Landlord Constraints', 'Physical Constraints', 'Market Mismatch', 'Availability Issues', 'Use Restrictions', 'Parking Issues', 'Broker Removed', 'N/A'];
+const eliminationOf = v => { const t = String(v == null ? '' : v).trim().toLowerCase(); return ELIMINATIONS.find(l => l.toLowerCase() === t) || ''; };
+
 const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
 
 function toRecord(e) {
@@ -157,6 +164,7 @@ function toRecord(e) {
     meta: parse(e.metaJson, {}),
     source: parse(e.sourceJson, {}),
     status: e.status || '',
+    elimination: e.status === 'non-affirmative' ? eliminationOf(e.elimination) : '',
     broker: cleanBroker(parse(e.brokerJson, {})),
     files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
@@ -180,6 +188,7 @@ function toEntity(projectId, rec) {
     filesJson: JSON.stringify(rec.files || []),
     brokerJson: JSON.stringify(rec.broker || {}),
     status: rec.status || '',
+    elimination: rec.status === 'non-affirmative' ? rec.elimination || '' : '',
     createdAt: rec.createdAt,
     createdBy: rec.createdBy,
     updatedAt: rec.updatedAt,
@@ -255,7 +264,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, elimination: old.elimination, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -312,7 +321,7 @@ async function addSet(projectId, incoming, user) {
 
 /* ── correcting one record ────────────────────────────────────────────────── */
 /**
- * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status? }.
+ * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination? }.
  * An empty text clears the value. Every key changed is marked as edited by hand, with who and when.
  */
 async function patch(projectId, pid, change, user) {
@@ -351,6 +360,12 @@ async function patch(projectId, pid, change, user) {
   }
   if (change && typeof change.status === 'string' && STATUSES.includes(change.status) && change.status !== rec.status) {
     rec.status = change.status; rec.meta.status = mark; changed++;
+  }
+  // The reason a property is out belongs to Non-affirmative: it goes when the status moves on.
+  if (rec.status !== 'non-affirmative') {
+    if (rec.elimination) { rec.elimination = ''; delete rec.meta.elimination; changed++; }
+  } else if (change && typeof change.elimination === 'string' && (change.elimination === '' || eliminationOf(change.elimination)) && eliminationOf(change.elimination) !== (rec.elimination || '')) {
+    rec.elimination = eliminationOf(change.elimination); rec.meta.elimination = mark; changed++;
   }
   if (!changed) return rec;
   if (!rec.row.address && !rec.row.propertyName) throw new HttpError(400, 'A property needs an address or a name.');
@@ -448,6 +463,12 @@ async function applyReply(projectId, items, source, user) {
       if (typeof item.status === 'string' && STATUSES.includes(item.status) && item.status && item.status !== rec.status) {
         if (rec.meta.status && rec.meta.status.src === 'edit' && !force.has('status')) kept.push('status');
         else { rec.status = item.status; rec.meta.status = mark; applied.push('status'); }
+      }
+      if (rec.status !== 'non-affirmative') {
+        if (rec.elimination) { rec.elimination = ''; delete rec.meta.elimination; if (!applied.includes('status')) applied.push('status'); }
+      } else if (typeof item.elimination === 'string' && eliminationOf(item.elimination) && eliminationOf(item.elimination) !== (rec.elimination || '')) {
+        if (rec.meta.elimination && rec.meta.elimination.src === 'edit' && !force.has('elimination')) kept.push('elimination');
+        else { rec.elimination = eliminationOf(item.elimination); rec.meta.elimination = mark; applied.push('elimination'); }
       }
       if (!created && !applied.length) { rec.values = valuesOf(rec.row, rec.data); out.push({ pid: rec.pid, created: false, applied, kept, property: rec }); continue; }
       fit(rec.data);
@@ -568,4 +589,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

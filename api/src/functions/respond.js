@@ -6,7 +6,7 @@
  *
  *   GET  /api/config → { ok, entra: { clientId, tenantId },
  *                        features: { reader, sheetAi, storage, files, pipedrive, monday },
- *                        fields: [{ key, label, type, cat }], categories: [[key, label]] }
+ *                        fields: [{ key, label, type, cat }], categories: [[key, label]], eliminations: [label] }
  *
  * /api/respond needs a signed-in TSG user (shared/auth.js); /api/config is open, since the
  * page needs it in order to sign in.
@@ -45,7 +45,8 @@
  * longer puts one building's square footage on all three rows.
  * Board updates per matched address:
  *   Email Status → "*Email Received", Elimination Reason → "Pending" (only while the row has
- *   none: a reason chosen since is not put back), Email Received Date → reply date,
+ *   none: a reason chosen since is not put back), or the reason chosen on the reply for a
+ *   property that is Non-affirmative (`fields[address].eliminationReason`), Email Received Date → reply date,
  *   Notes → user note or the message, Square footage / Flyer Link → extracted,
  *   attachments → the File column (a file of the same name already there is not added again).
  * Data Status and Affirmatives are intentionally left for manual review.
@@ -67,6 +68,7 @@ const store = require('../shared/store');
 const pipedrive = require('../shared/pipedrive');
 const surveylink = require('../shared/surveylink');
 const config = require('../shared/config');
+const records = require('../shared/records');
 const { FIELDS, CATEGORIES } = require('../shared/fields');
 
 const MAX_REPLIES = 50;
@@ -114,6 +116,8 @@ app.http('config', {
       : null,
     fields: FIELDS,
     categories: CATEGORIES,
+    // Why a Non-affirmative property is out: the reasons that can be chosen on a reply and in the Property Report.
+    eliminations: records.ELIMINATIONS,
   }),
 });
 
@@ -192,7 +196,8 @@ function perAddressFields(raw) {
     const key = clean(address, 255).toLowerCase();
     if (!key) continue;
     const link = clean(v && v.flyerLink, 500);
-    out[key] = { squareFootage: clean(v && v.squareFootage, 500), flyerLink: /^https?:\/\/\S+$/i.test(link) ? link : '' };
+    // eliminationReason: why the property is out, as chosen on the reply (one of the board's own labels).
+    out[key] = { squareFootage: clean(v && v.squareFootage, 500), flyerLink: /^https?:\/\/\S+$/i.test(link) ? link : '', eliminationReason: records.eliminationOf(v && v.eliminationReason) };
   }
   return out;
 }
@@ -404,7 +409,9 @@ async function processReplies(request, context, user) {
         setCv('emailStatus',       { label: '*Email Received' });
         setCv('emailReceivedDate', { date: receivedDate });
         // "Pending" is where a row starts; a reason a broker has since chosen is not put back to it.
-        if (!held.eliminationReason) setCv('eliminationReason', { label: 'Pending' });
+        // A reason chosen on the reply (for a property that is Non-affirmative) goes in its place.
+        const reason = (own && own.eliminationReason) || '';
+        if (!held.eliminationReason || (reason && held.eliminationReason === 'Pending')) setCv('eliminationReason', { label: reason || 'Pending' });
         // Flyer Link is a link column on boards we create and plain text on the
         // template-cloned boards — write whichever shape the column really is.
         const incoming = { notes, squareFootage: sf, flyerLink: url };
@@ -425,7 +432,7 @@ async function processReplies(request, context, user) {
         }
         // What the row holds now, for a later reply about the same address in this run.
         for (const [key] of DATA_COLUMNS) if (write[key] !== undefined) item.held[key] = write[key];
-        if (!item.held.eliminationReason) item.held.eliminationReason = 'Pending';
+        if (!item.held.eliminationReason || (reason && item.held.eliminationReason === 'Pending')) item.held.eliminationReason = reason || 'Pending';
 
         // The email itself, on the item's updates. A reply posted before is not posted again.
         try {
