@@ -250,7 +250,7 @@ async function collectPlan() {
   ok(/Choose the email template first/.test(await text(page, '#checklistRows')), 'before a template is chosen the list says where it comes from');
   await layoutExtract(page, 'layout.pdf', 3);
   await page.click('#finalizeBtn');
-  await page.selectOption('#industrySelect', 'Office');
+  await page.selectOption('#tplSelect', 'industry:Office');
   await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
   let list = await rows(page);
   eq(list.map(r => r.text), ['Suite number/floor/location in the building', 'Rental Rate and estimate of any additional expenses', 'Floor plan', 'Flyer (if available)', 'Parking Ratio: (? /1,000 SF)', 'Surface or Covered parking?', 'Building Amenities: Include whether there is a shared conference room, deli, reserved parking, storage, fitness center, security, etc.', 'Building/Pylon/Monument signage', 'Square footage of the space'], 'the list is read from the bullets under "please reply with the following information", sub-bullet joined to its item');
@@ -2180,7 +2180,7 @@ async function pipedrive() {
 
   // steps 3 to 5 for people
   eq([await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#templateCard .option[data-tmode="docx"]'), await page.locator('input[name="tplMode"]:checked').inputValue()], [false, true, 'paste'], 'the property templates are hidden and the pasted template selected');
-  ok(/COMPANY/.test(await text(page, '#tplHint')) && !/ADDRESS/.test(await text(page, '#tplHint')), 'the template step explains NAME and COMPANY');
+  eq(await page.locator('#pasteHint .ph-chip').allInnerTexts(), ['NAME', 'COMPANY'], 'the template step offers NAME and COMPANY as its placeholders');
   eq([await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#subjectCard .option[data-mode="city"]'), await page.locator('input[name="subjMode"]:checked').inputValue()], [false, false, 'custom'], 'the address subject lines are hidden; one subject for every draft');
   eq(await text(page, '#genHint'), 'This builds one draft per unique email address.', 'the Generate step no longer speaks of addresses');
   await shot(page, 'pipedrive-loaded');
@@ -2200,9 +2200,7 @@ async function pipedrive() {
   ok(/Finalized 5 contacts across 4 unique email addresses\. 1 row without an email was left out\./.test(st.text), 'finalize counts contacts and leaves out the row without an email', st);
   await page.fill('#pasteText', 'Hello NAME,\n\nA note about COMPANY and its space.\n\nThanks');
   await page.fill('#projectName', 'Pipedrive Q1');
-  await page.click('#generateBtn');
-  st = await statusOf(page, 'genStatus');
-  ok(/Enter the subject line/.test(st.text) && /error/.test(st.cls) && (await drafts(page)).length === 0, 'a subject line is required', st);
+  eq([await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts(), (await drafts(page)).length], [true, ['Enter a subject line'], 0], 'a subject line is required: Generate is off, and says that is what is missing');
   await page.fill('#customSubjectInput', 'Your 2027 lease expirations');
   await generate(page, 'Pipedrive Q1');
   st = await statusOf(page, 'genStatus');
@@ -2230,7 +2228,7 @@ async function pipedrive() {
 
   // back to a property list
   await page.click('#startOverBtn');
-  eq([await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#reviewCard'), /ADDRESS/.test(await text(page, '#tplHint'))],
+  eq([await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#reviewCard'), /ADDRESS/.test(await page.locator('#pasteHint').textContent())],
     [false, true, true, false, true], 'Start over puts steps 3 to 5 back as they are for properties');
   eq([await shown(page, '#planBox'), await shown(page, '#surveyBox')], [true, true], 'Start over shows what to collect and the survey again');
   await page.click('#contactCard .option[data-smode="pdf"] .option-title');
@@ -2763,19 +2761,10 @@ async function reviewFlow() {
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
   eq(corner, { logo: true, tagline: true, text: 'Built for the Tenant.' }, 'the logo is at the top left, with the tagline opposite it');
-  // Generate Emails: a row of bookmarks under the menu, one for each card.
+  // Generate Emails: no row of bookmarks under the menu, and all five steps in view.
   await page.click('#pageMenu .tool-item[data-nav="generate"]');
   await active('viewGenerate');
-  eq([await page.locator('#genJump .jump').allInnerTexts(), await page.locator('#genJump .jump').evaluateAll(bs => bs.map(b => !!document.getElementById(b.dataset.jump) && document.getElementById(b.dataset.jump).classList.contains('card')))],
-    [['Get your contact list', 'Choose email template', 'Choose subject line', 'Generate'], [true, true, true, true]], 'Generate Emails has a bookmark for each of its cards');
-  for (const [n, id] of [[3, 'generateCard'], [1, 'templateCard']]) {
-    await page.click(`#genJump .jump >> nth=${n}`);
-    await page.waitForFunction(card => { const r = document.getElementById(card).getBoundingClientRect(), bar = document.getElementById('genJump').getBoundingClientRect();
-      const end = Math.abs(document.documentElement.scrollHeight - innerHeight - scrollY) < 2;
-      return r.top < innerHeight && r.top >= bar.bottom - 1 && (r.top < bar.bottom + 40 || end); }, id);
-    ok(true, `the bookmark moves the page to ${id}, clear of the menu and the bookmarks`);
-  }
-  ok(await page.evaluate(() => scrollY > 0 && document.getElementById('genJump').getBoundingClientRect().top >= document.getElementById('menuBar').getBoundingClientRect().bottom - 1 && document.getElementById('genJump').getBoundingClientRect().top < 140), 'and the bookmarks stay under the menu while the page scrolls');
+  eq([await page.locator('#genJump, .jump-bar, .jump').count(), await page.locator('#viewGenerate .step-num:visible').allInnerTexts()], [0, ['1', '2', '3', '4', '5']], 'Generate Emails has no bookmarks bar, and shows all five step numbers');
   await page.evaluate(() => scrollTo(0, 0));
   await page.click('#pageMenu .tool-item[data-nav="reports"]');
   await active('viewReports');
@@ -3653,9 +3642,12 @@ async function suitesAndTeamView() {
   ]));
   await s.page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
   await ensureTemplate(s.page);
-  await page.locator('#projectTarget').focus();
+  eq([(await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible()], [['New project', 'Add to existing project'], true, false],
+    'step 5 offers a new project (its name is asked for) or one that is already saved');
+  await page.check('input[name="saveMode"][value="existing"]');
   await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
-  eq(await page.locator('#projectTarget option').allInnerTexts(), ['A new project', 'Add to: Suites (1 draft)'], 'step 5 offers a new project or one that is already saved');
+  eq([await page.locator('#projectTarget option').allInnerTexts(), await page.locator('#projectTargetField').isVisible(), await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts()],
+    [['Choose a project\u2026', 'Suites (1 draft)'], true, true, ['Choose a project']], 'Add to existing project shows the saved projects to pick from, and Generate waits for one');
   await page.selectOption('#projectTarget', pr);
   eq([await page.locator('#projectNameField').isVisible(), /added to this project\. Nothing already in it is changed/.test(await page.locator('#projectTargetNote').innerText())], [false, true], 'with a saved project chosen no name is asked for, and it says nothing in it is changed');
   await page.click('#generateBtn');
@@ -3870,11 +3862,224 @@ async function teamHandoff() {
   await reset(4380);
 }
 
+async function generateClarity() {
+  console.log('Generate Emails: the clearer form');
+  await reset(4380);
+  const ANA = 'ana@tsgtest.com';
+  const xl = sheetFile('clarity.xlsx', [
+    ['Email', 'First Name', 'Property Address', 'City'],
+    ['amy@broker.example', 'Amy', '10 Elm St', 'Dallas'],
+    ['amy@broker.example', 'Amy', '12 Elm St', 'Dallas'],
+    ['raj@lease.example', 'Raj', '99 Pine Rd', 'Plano'],
+  ]);
+  const missing = page => page.locator('#genMissing li').allInnerTexts();
+  const subjects = async page => (await drafts(page)).map(d => decodeURIComponent((/[?&]subject=([^&]*)/.exec(d.href) || [])[1] || ''));
+
+  // ---- The heading: a slim row, with the sign-in and the two buttons in the top bar. ----
+  let s = await open(4380, { login: ANA });
+  let page = s.page;
+  await page.waitForSelector('#signInBtn', { state: 'visible' });
+  const head = await page.evaluate(() => {
+    const bar = document.querySelector('.topbar'), hero = document.querySelector('.hero').getBoundingClientRect(), w = document.documentElement.clientWidth;
+    const sub = document.getElementById('pageSub'), tag = document.querySelector('.topbar .tagline').getBoundingClientRect(), corner = document.querySelector('.corner-tools');
+    return { slim: hero.height < 60, title: document.getElementById('pageH1').textContent, oneLine: sub.textContent.length > 20 && sub.getBoundingClientRect().height < 30,
+      signIn: bar.contains(document.getElementById('signInBtn')), tools: bar.contains(document.getElementById('btnFocus')) && bar.contains(document.getElementById('btnTheme')),
+      floating: corner.children.length, tagline: tag.right > w - 80, reset: document.getElementById('resetPageBtn').textContent,
+      quiet: (c => c.borderTopWidth === '0px' && c.backgroundColor === 'rgba(0, 0, 0, 0)')(getComputedStyle(document.getElementById('resetPageBtn'))) };
+  });
+  eq(head, { slim: true, title: 'Generate Emails', oneLine: true, signIn: true, tools: true, floating: 0, tagline: true, reset: 'Start over', quiet: true },
+    'the heading is a slim row (title and one line); Sign in and the focus and dark mode buttons are in the top bar, the tagline still top right; Start over is a quiet text button', head);
+  eq(await page.locator('#viewGenerate .step-num:visible').allInnerTexts(), ['1', '2', '3', '4', '5'], 'all five step numbers show before a list is loaded');
+  eq([await page.locator('#reviewPending').isVisible(), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim(), await page.locator('#reviewCard').isVisible(), await page.locator('#reviewPending').evaluate(e => e.getBoundingClientRect().height < 70)],
+    [true, '2 Review contacts — appears after you load a list.', false, true], 'step 2 is a folded, greyed card until a list is loaded');
+  eq(await page.locator('#genJump, .jump-bar').count(), 0, 'there is no Jump to bar');
+
+  // ---- One short line an option; a lock where the sign-in is needed, and one Sign in to use link. ----
+  const all = (await page.locator('#viewGenerate').textContent());
+  ok(!/Requires sign-in|Runs fully in your browser|is not kept|\(required\)/i.test(all), 'no "Requires sign-in", no technical notes and no "(required)" on the page');
+  ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all) && await page.locator('#viewGenerate .file-drop .drop-icon svg').count() === 4, 'the file boxes carry line icons, not emoji');
+  ok(await page.locator('#viewGenerate .option-desc').evaluateAll(ds => ds.length === 10 && ds.every(d => d.getBoundingClientRect().height < 26 && d.textContent.length < 75)), 'every option is described in one short line');
+  eq(await page.locator('#contactCard .option').evaluateAll(os => os.map(o => [o.dataset.smode, !!(o.querySelector('.lock') && o.querySelector('.lock').getClientRects().length)])),
+    [['pdf', false], ['ai', true], ['xlsx', false], ['pipedrive', true]], 'the two options that need the sign-in carry a lock');
+  eq([await page.locator('#lockNote').innerText(), await page.locator('#contactCard .text-btn').count()], ['Sign in to use', 1], 'with a single Sign in to use link under them');
+  await page.click('#lockSignInBtn');
+  await page.waitForFunction(() => document.getElementById('signedAs').textContent === 'Signed in as ana@tsgtest.com');
+  eq([await page.locator('#viewGenerate .lock:visible').count(), await page.locator('#lockNote').isVisible(), await page.evaluate(() => document.querySelector('.topbar').contains(document.getElementById('signedAs')))],
+    [0, false, true], 'the link signs in; the locks go, and the top bar says who is signed in');
+
+  // ---- Every other page is as it was: the navy block with the sign-in, and the two buttons in the corner. ----
+  await page.click('#pageMenu .tool-item[data-nav="followup"]');
+  await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
+  eq(await page.evaluate(() => { const hero = document.querySelector('.hero'), corner = document.querySelector('.corner-tools');
+    return [hero.getBoundingClientRect().height > 120, hero.contains(document.getElementById('signOutBtn')), getComputedStyle(corner).position, Array.from(corner.children).map(b => b.id), document.querySelector('.topbar').contains(document.getElementById('btnTheme'))]; }),
+    [true, true, 'fixed', ['btnFocus', 'btnTheme'], false], 'on Review Emails the heading block, the sign-in in it and the corner buttons are where they were');
+  await page.click('#pageMenu .tool-item[data-nav="generate"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
+
+  // ---- Step 1: the count is optional, and a count that does not match still warns. ----
+  eq((await page.locator('label[for="pdfCount"]').innerText()).replace(/\s+/g, ' '), 'How many properties are in the report? (optional — we’ll warn if the count doesn’t match)', 'the count is asked as a question, and says it is optional');
+  await page.setInputFiles('#pdfInput', path.join(FX, 'layout.pdf'));
+  await page.click('#extractBtn');
+  await page.waitForFunction(() => document.getElementById('pdfResult').classList.contains('visible') || document.getElementById('pdfStatus').classList.contains('error'));
+  eq([await text(page, '#pdfResultTitle'), await text(page, '#pdfStatus'), (await reviewRows(page)).length, await page.locator('#pdfResult').evaluate(e => e.classList.contains('warn'))],
+    ['Done — 3 properties extracted.', '', 3, false], 'without a count the report is still extracted');
+  await layoutExtract(page, 'layout.pdf', 5);
+  eq([await text(page, '#pdfResultTitle'), await page.locator('#pdfResult').evaluate(e => e.classList.contains('warn'))], ['Extracted 3 properties (expected 5).', true], 'a count that does not match warns, as before');
+  eq([await page.locator('#viewGenerate .step-num:visible').allInnerTexts(), await page.locator('#reviewPending').isVisible(), await page.locator('#reviewCard').isVisible()], [['1', '2', '3', '4', '5'], false, true],
+    'with a list loaded the review table takes the place of the folded card: still five steps');
+
+  // ---- Start over asks first. ----
+  await page.click('#finalizeBtn');
+  await page.fill('#projectName', 'Keep me');
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+  await page.click('#resetPageBtn');
+  eq([/^Start over\?/.test(asked) && /clears the contact list, the drafts and everything typed/.test(asked), await page.inputValue('#projectName'), (await reviewRows(page)).length, await page.evaluate(() => !!localStorage.getItem('tsg_outreach_finalized'))],
+    [true, 'Keep me', 3, true], 'Start over asks first, and Cancel clears nothing');
+  page.once('dialog', d => d.accept());
+  await Promise.all([page.waitForEvent('load'), page.click('#resetPageBtn')]);
+  await page.waitForFunction(() => document.querySelector('.view.active'));
+  eq([await page.inputValue('#projectName'), await page.locator('#reviewCard').isVisible(), await page.evaluate(() => localStorage.getItem('tsg_outreach_finalized'))], ['', false, null], 'confirmed, it clears the list and what was typed');
+
+  // ---- Step 5: what is missing is listed above Generate, which is off until nothing is. ----
+  eq([await page.isDisabled('#generateBtn'), await missing(page)], [true, ['Load contacts', 'Choose a template', 'Enter a project name']], 'Generate is off, and lists what is missing right above it');
+  ok(await page.evaluate(() => { const m = document.getElementById('genMissing').getBoundingClientRect(), b = document.getElementById('generateBtn').getBoundingClientRect(); return m.height > 0 && m.bottom <= b.top && b.top - m.bottom < 30; }), 'the list sits right above the button');
+  await page.click('#contactCard .option[data-smode="xlsx"] .option-title');
+  await page.setInputFiles('#excelInput', xl);
+  await page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
+  eq([await missing(page), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim()], [['Choose a template', 'Enter a project name'], '2 Review contacts — not needed: your Excel list is used as uploaded.'],
+    'a loaded list comes off it; for an Excel list step 2 says there is nothing to review');
+
+  // ---- Step 3: one list of saved templates in two groups, and a preview that grows. ----
+  eq([await page.locator('#tplSelect optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length > 3])), await page.locator('#industrySelect, #clientSelect').count(), await text(page, 'label[for="tplSelect"]')],
+    [[['By industry', true], ['By client', true]], 0, 'Template'], 'industry and client are one dropdown, grouped By industry and By client');
+  await page.selectOption('#tplSelect', 'client:Kelly Services');
+  ok(/national staffing and workforce solutions/.test(await page.inputValue('#genericText')), 'a client picks its template');
+  await page.selectOption('#tplSelect', 'industry:Office');
+  ok(/general office space/.test(await page.inputValue('#genericText')) && !/staffing/.test(await page.inputValue('#genericText')), 'an industry picks its template, in place of the client’s');
+  const fits = () => page.locator('#genericText').evaluate(t => ({ fits: t.scrollHeight <= t.clientHeight + 1, h: t.clientHeight, flow: getComputedStyle(t).overflowY }));
+  const short = await fits();
+  await page.locator('#genericText').fill((await page.inputValue('#genericText')) + '\n' + Array.from({ length: 30 }, (_, i) => 'Line ' + i).join('\n'));
+  const long = await fits();
+  ok(short.fits && long.fits && long.h > short.h + 400 && long.flow === 'hidden', 'the template preview grows to fit its text: nothing scrolls inside it', { short, long });
+  await page.click('#resetTplBtn');
+  eq((await fits()).h, short.h, 'and shrinks back with it');
+  eq(await missing(page), ['Enter a project name'], 'a chosen template comes off the list');
+  // The placeholders: only under Upload and Paste, as chips.
+  eq([await page.locator('#tplHint').count(), await page.locator('#templateCard .option[data-tmode="generic"] .ph-hint').count(), await page.locator('#templateCard .ph-hint').evaluateAll(hs => hs.map(h => h.closest('.option').dataset.tmode))],
+    [0, 0, ['docx', 'paste']], 'the placeholder hint is under Upload and Paste only');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  eq(await page.locator('#pasteHint .ph-chip').allInnerTexts(), ['NAME', 'ADDRESS'], 'for a list of properties the chips are NAME and ADDRESS');
+  await page.fill('#pasteText', 'Hi ,\n\nIs space available at:\n\n\nThanks');
+  await page.locator('#pasteText').evaluate(t => t.setSelectionRange(3, 3));
+  await page.click('#pasteHint .ph-chip[data-name="NAME"]');
+  await page.locator('#pasteText').evaluate(t => { const at = t.value.indexOf('at:\n') + 4; t.setSelectionRange(at, at); });
+  await page.click('#pasteHint .ph-chip[data-name="ADDRESS"]');
+  eq(await page.inputValue('#pasteText'), 'Hi NAME,\n\nIs space available at:\nADDRESS\n\nThanks', 'a chip puts its placeholder in the text where the cursor is');
+  await s.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('#templateCard .option[data-tmode="docx"] .option-title');
+  await page.click('#docxHint .ph-chip[data-name="ADDRESS"]');
+  await page.waitForFunction(() => document.querySelector('#docxHint .ph-said').textContent === 'ADDRESS copied');
+  eq(await page.evaluate(() => navigator.clipboard.readText()), 'ADDRESS', 'under Upload a chip copies its placeholder, to paste into the Word file');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+
+  // ---- Step 4: a label in front of the addresses (no matching, no filtering), and a live preview. ----
+  eq(await page.locator('#subjectCard .option').evaluateAll(os => os.map(o => [o.dataset.mode, o.querySelector('.option-title').textContent, o.querySelector('.option-desc').textContent])),
+    [['addresses', 'Use the property address(es) for that email', 'Example: "123 Elm St., 456 Lake Rd."'], ['city', 'Add a label before the addresses', 'Example: "Dallas - 123 Elm St. | 456 Lake Rd."'], ['custom', 'Use the same subject for every email', 'Type one subject line for all drafts.']],
+    'the label choice is named for what it does, with its example');
+  const preview = () => page.locator('#subjectCard .option.active .subj-preview').innerText();
+  eq([await preview(), await page.locator('#subjectCard .subj-preview:visible').count()], ['Subject for your first contact (Amy): 10 Elm St, 12 Elm St', 1], 'the selected choice shows the subject the first contact will get');
+  await page.click('#subjectCard .option[data-mode="city"] .option-title');
+  eq([await preview(), await missing(page), await page.isDisabled('#generateBtn')], ['Type a label above to see the subject.', ['Enter the label for the subject line', 'Enter a project name'], true], 'the label choice waits for its label');
+  await page.fill('#cityInput', 'Frisco');
+  eq(await preview(), 'Subject for your first contact (Amy): Frisco - 10 Elm St | 12 Elm St', 'the preview follows the label as it is typed');
+  await page.fill('#projectName', 'Clarity');
+  eq([await missing(page), await page.locator('#genMissing').isVisible(), await page.isDisabled('#generateBtn')], [[], false, false], 'with nothing missing the list goes and Generate is on');
+  const first = (await preview()).replace(/^.*?\): /, '');
+  await generate(page, 'Clarity');
+  eq(await subjects(page), ['Frisco - 10 Elm St | 12 Elm St', 'Frisco - 99 Pine Rd'], 'the label goes in front of every contact’s addresses, whatever city they are in: nothing is matched or filtered');
+  eq((await subjects(page))[0], first, 'and the preview was the first draft’s subject exactly');
+  await page.click('#subjectCard .option[data-mode="custom"] .option-title');
+  await page.fill('#customSubjectInput', 'North Austin Availability');
+  eq(await preview(), 'Subject for every draft: North Austin Availability', 'one subject for every draft previews as that');
+  await page.click('#subjectCard .option[data-mode="addresses"] .option-title');
+
+  // ---- Step 5: New project, or Add to existing project. ----
+  eq([await page.locator('#saveTo input[type=radio]').count(), (await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectTarget option').allInnerTexts().then(o => o.includes('A new project')), (await text(page, 'label[for="projectName"]')).replace(/\s+/g, ' ')],
+    [2, ['New project', 'Add to existing project'], false, 'Project name *'], 'Save to is two radio buttons, and a required field is marked with an asterisk');
+  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible()], [true, false], 'New project shows the name field');
+  await page.check('input[name="saveMode"][value="existing"]');
+  await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
+  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible(), await page.locator('#projectTarget option').allInnerTexts(), await missing(page)],
+    [false, true, ['Choose a project…', 'Clarity (2 drafts)'], ['Choose a project']], 'Add to existing project shows the project picker');
+  await page.check('input[name="saveMode"][value="new"]');
+  eq([await page.locator('#projectNameField').isVisible(), await missing(page)], [true, []], 'and back to New project shows the name again');
+  ok(await page.locator('#viewGenerate .field-item label:visible, #viewGenerate .tpl-toolbar .label:visible').evaluateAll(ls => ls.length > 8 && ls.every(l => getComputedStyle(l).textTransform === 'none')), 'field labels are in sentence case, not capitals');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- The projects API down: Add to existing has nothing to list, and New project still generates. ----
+  s = await open(4380, { noApi: true });
+  page = s.page;
+  await page.click('#contactCard .option[data-smode="xlsx"] .option-title');
+  await page.setInputFiles('#excelInput', xl);
+  await page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
+  await ensureTemplate(page);
+  await page.check('input[name="saveMode"][value="existing"]');
+  eq([await missing(page), await page.isDisabled('#generateBtn')], [['Choose a project'], true], 'API unreachable: there is no saved project to choose');
+  await page.check('input[name="saveMode"][value="new"]');
+  await generate(page, 'No API');
+  const gen = await statusOf(page, 'genStatus');
+  ok((await drafts(page)).length === 2 && /isn.t reachable yet/.test(gen.text) && /warn/.test(gen.cls), 'API unreachable: a new project still generates its drafts, with a soft warning', gen);
+  eq(s.errors, [], 'API unreachable: no script errors');
+  await s.close();
+
+  // ---- What was not to change: the review summary line and table, the draft list, and the other pages. ----
+  const look = (page, sels) => page.evaluate(sels => sels.map(sel => Array.from(document.querySelectorAll(sel + ', ' + sel + ' *')).filter(e => e.getClientRects().length).map(e => {
+    const c = getComputedStyle(e), r = e.getBoundingClientRect();
+    return [e.tagName, e.id, e.className, e.children.length ? '' : e.textContent, Math.round(r.width), Math.round(r.height), c.color, c.backgroundColor, c.fontFamily, c.fontSize, c.fontWeight, c.textTransform, c.letterSpacing,
+      c.borderTopColor, c.borderTopWidth, c.borderTopStyle, c.borderRadius, c.padding, c.margin, c.boxShadow, c.display, c.position].join('|');
+  })), sels);
+  const places = async (page, sels) => (await page.evaluate(sels => sels.map(sel => Array.from(document.querySelectorAll(sel + ', ' + sel + ' *')).filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, e.id, Math.round(r.left), Math.round(r.top)].join('|'); })), sels));
+  const GEN = ['#reviewSummary', '#reviewCard .review-wrap', '#reviewCard .btn-row', '#results'];
+  const seen = async isHead => {
+    const s = await open(4380, { head: isHead, noApi: true });
+    const { page } = s, out = {};
+    await layoutExtract(page, 'layout.pdf', 3);
+    await page.click('#finalizeBtn');
+    await generate(page, 'Unchanged');
+    await page.locator('#resultList details').first().evaluate(d => { d.open = true; });
+    out.generate = await look(page, GEN);
+    for (const [hash, view] of [['#/review', '#viewFollowup'], ['#/reports', '#viewReports']]) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await page.waitForFunction(v => document.querySelector(v).classList.contains('active'), view);
+      await page.waitForSelector('#signInBtn', { state: 'visible' });
+      await page.waitForFunction(() => /load projects/.test(document.getElementById('projectsStatus').textContent));
+      // measured at the top of the page, once any scrolling has ended and the menu has dropped the backing it has while scrolled
+      await page.waitForTimeout(400);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForFunction(() => scrollY === 0 && !document.getElementById('menuBar').classList.contains('stuck'));
+      const sels = ['.topbar', '.hero', '#menuBar', view, '.corner-tools'];
+      out[hash] = [await look(page, sels), await places(page, sels)];
+    }
+    out.errors = s.errors;
+    await s.close();
+    return out;
+  };
+  const was = await seen(true), now = await seen(false);
+  ok(was.generate.every(g => g.length > 2) && was.generate[3].length > 15, 'the main-branch page shows the summary line, the table and the drafts (baseline is valid)', was.generate.map(g => g.length));
+  ['the review table’s summary line', 'the review table', 'the buttons under the review table', 'the draft list'].forEach((what, i) => eq(now.generate[i], was.generate[i], what + ': layout, labels and styling identical to the main branch'));
+  eq(now['#/review'], was['#/review'], 'Review Emails, with its heading block, menu and corner buttons: identical to the main branch');
+  eq(now['#/reports'], was['#/reports'], 'Property Reports, with its heading block, menu and corner buttons: identical to the main branch');
+  eq(now.errors, [], 'no script errors');
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

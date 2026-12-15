@@ -81,6 +81,20 @@
   .topbar .brand{display:block;line-height:0;border-radius:var(--r);}
   .topbar .brand img{height:52px;width:auto;display:block;}
   .topbar-right{display:flex;align-items:center;gap:14px;margin-left:auto;}
+  /* Generate Emails only: who is signed in, and focus mode and dark mode, are in the top bar.
+     showPage moves them there, and back to the heading block and the corner on every other page. */
+  .top-chrome{display:none;align-items:center;gap:14px;min-width:0;margin-left:auto;}
+  body.slim-head .top-chrome{display:flex;}
+  body.slim-head .topbar-right{margin-left:0;}
+  .top-chrome .account{display:flex;align-items:center;gap:10px;min-width:0;}
+  .top-chrome .link-btn{flex:none;white-space:nowrap;}
+  .top-chrome .link-btn.sign-in{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+  .top-chrome .link-btn.sign-in:hover{background:var(--orange-dark);border-color:var(--orange-dark);box-shadow:var(--glow);}
+  .top-chrome .signed-as{color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+  .top-chrome .signed-as b{color:var(--text);}
+  .top-tools{display:flex;align-items:center;gap:4px;margin-left:auto;}
+  .top-tools .corner-btn{min-width:36px;height:36px;padding:0 8px;border-color:transparent;background:transparent;box-shadow:none;font-size:.8125rem;}
+  .top-tools .corner-btn:hover{background:var(--inset-bg);border-color:var(--line-strong);box-shadow:none;}
   .topbar .tagline{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);white-space:nowrap;}
   .burger{display:none;width:46px;height:46px;border:1px solid var(--glass-line);border-radius:var(--r);background:var(--glass-2);flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none;cursor:pointer;}
   .burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--primary);transition:transform var(--dur) ease-out,opacity var(--dur) ease-out;}
@@ -108,6 +122,20 @@
   .hero .link-btn.sign-in:hover{background:#fff;border-color:#fff;color:var(--navy);}
   .signed-as{font-size:12.5px;color:rgba(255,255,255,.9);overflow-wrap:anywhere;}
   .signed-as b{color:#fff;font-weight:700;}
+  .hero .account{display:contents;}
+  /* Generate Emails: the block is a slim row, the title with one line beside it */
+  body.slim-head .hero{background:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);border-radius:0;overflow:visible;margin:0 0 var(--sp-2);}
+  body.slim-head .hero::after{display:none;}
+  body.slim-head .hero-in{flex-wrap:nowrap;align-items:baseline;gap:var(--sp-2);padding:0 0 10px;}
+  body.slim-head .hero-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;flex:1 1 auto;}
+  body.slim-head .hero-eyebrow{display:none;}
+  body.slim-head .hero h1{font-size:1.35rem;color:var(--primary);letter-spacing:-.01em;line-height:1.25;}
+  body.slim-head .hero-sub{margin:0;max-width:none;color:var(--text-soft);font-size:.9rem;}
+  body.slim-head .hero-actions{flex:none;}
+  body.slim-head .signin-note{margin-top:0;}
+  /* a quiet button: words only */
+  .text-btn{background:none;border:0;padding:4px 2px;border-radius:4px;font:inherit;font-size:13px;font-weight:600;color:var(--text-soft);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color var(--dur) ease-out,text-decoration-color var(--dur) ease-out;}
+  .text-btn:hover{color:var(--accent-text);text-decoration-color:currentColor;}
   .signin-note.warn{background:var(--accent-50);color:var(--text);}
   /* what went wrong with the sign-in, shown under the heading on whichever page the person is on */
   .signin-note{display:none;margin:calc(-1 * var(--sp-2)) 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
@@ -182,7 +210,8 @@
   .file-drop:hover{ border-color:var(--accent); background:var(--accent-50); }
   .file-drop.dragover{ border-color:var(--accent); background:var(--accent-50); }
   .file-drop input{ display:none; }
-  .file-drop .drop-icon{ font-size:16px; flex-shrink:0; }
+  .file-drop .drop-icon{ display:inline-flex; flex-shrink:0; color:var(--primary); }
+  .file-drop .drop-icon svg{ width:18px; height:18px; }
   .file-drop .drop-text{
     font-size:14px;
     color:var(--text-soft);
@@ -211,6 +240,39 @@
   .option-extra{ margin-top:10px; display:none; }
   .option.active .option-extra{ display:block; }
   .option.active{ border-color:rgba(244,125,72,.65); box-shadow:var(--glow); }
+  /* an option that needs the sign-in: a small lock by its name, until the person is signed in */
+  .lock{ display:inline-flex; vertical-align:-2px; margin-left:4px; color:var(--text-soft); }
+  .lock svg{ width:14px; height:14px; }
+  .lock-note{ display:flex; align-items:center; gap:4px; margin:12px 0 0; font-size:13px; color:var(--text-soft); }
+  .lock-note .lock{ margin-left:0; }
+  body.signed-in .lock, body.signed-in .lock-note{ display:none; }
+  /* step 2 before there is a list: a folded, greyed card, so all five steps are always in view */
+  .step-pending{ padding:14px 24px; background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; border-style:dashed; border-color:var(--gray); box-shadow:none; }
+  .card.step-pending h2{ margin:0; flex-wrap:wrap; color:var(--text-soft); }
+  .step-pending .step-num{ background:var(--gray); }
+  .pending-note{ font-family:var(--body); font-size:13px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--text-soft); }
+  /* the placeholders of a template you bring yourself: a press puts one in (or copies it) */
+  .ph-hint{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:10px 0; font-size:12.5px; color:var(--text-soft); }
+  .ph-chip{ border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font-family:Consolas,Menlo,monospace; font-size:12px; font-weight:700; letter-spacing:.03em; line-height:1.2; padding:5px 11px; cursor:pointer; }
+  .ph-chip:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
+  .ph-said{ color:var(--ok-t); font-weight:600; }
+  /* the subject as the first contact will get it, under the choice that is selected */
+  .subj-preview{ display:none; margin-top:10px; padding:8px 12px; border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .option.active .subj-preview{ display:block; }
+  .subj-preview b{ color:var(--text); }
+  /* step 5: where the send is saved, and what is still needed before Generate */
+  .save-to{ display:flex; flex-wrap:wrap; gap:8px 22px; margin:0 0 12px; }
+  .save-pick{ display:inline-flex; align-items:center; gap:7px; font-size:14px; font-weight:600; color:var(--text); cursor:pointer; }
+  .save-pick input{ margin:0; accent-color:var(--orange); }
+  .req{ color:var(--orange); font-weight:700; }
+  .gen-missing{ margin:0 0 12px; padding:10px 14px; border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--accent-50); font-size:13px; color:var(--text); }
+  .gen-missing .gm-l{ font-weight:700; }
+  .gen-missing ul{ margin:4px 0 0; padding-left:18px; }
+  .gen-missing .text-btn{ color:var(--accent-text); padding:1px 0; text-decoration-color:currentColor; }
+  #viewGenerate .card{ scroll-margin-top:calc(var(--menu-h, 56px) + 12px); }
+  /* Generate Emails: the names of fields in sentence case */
+  #viewGenerate .field-item label:not(.broker-pick), #viewGenerate .tpl-toolbar .label{ font-size:13px; font-weight:600; letter-spacing:0; text-transform:none; }
+  #viewGenerate .plan-opt{ font-size:12px; font-weight:600; letter-spacing:0; text-transform:none; }
   input[type=text]{
     width:100%;
     padding:9px 11px;
@@ -224,14 +286,15 @@
   input[type=text]:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
   textarea.tpl{
     width:100%;
-    min-height:260px;
+    min-height:140px;
     padding:12px;
     border:1px solid var(--line-strong);
     border-radius:var(--r);
     font-size:13.5px;
     font-family:inherit;
     line-height:1.5;
-    resize:vertical;
+    resize:none;
+    overflow:hidden;
     background:var(--glass-3);
     color:var(--text);
   }
@@ -414,6 +477,7 @@
     flex-wrap:wrap;
   }
   .count-label{ font-size:13px; }
+  .count-label .soft{ color:var(--text-soft); }
   input[type=number]{
     width:110px;
     padding:9px 11px;
@@ -589,13 +653,6 @@
     .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
     .page-menu .tool-item{ flex:1 1 0; }
   }
-  /* ---- bookmarks: the sections of a long page, one press away. They follow the page down, under the menu ---- */
-  .jump-bar{ position:sticky; top:var(--menu-h, 56px); z-index:25; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:fit-content; max-width:100%; margin:0 0 14px; padding:6px 10px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--sh-1); }
-  .jump-bar .jump-l{ font-family:var(--display); font-size:.7rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-soft); padding:0 6px 0 4px; }
-  .jump{ border:1px solid var(--line-strong); border-radius:var(--r-pill); background:transparent; color:var(--primary); font:inherit; font-size:12.5px; font-weight:600; line-height:1.2; padding:6px 12px; cursor:pointer; white-space:nowrap; }
-  .jump:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
-  body.focus .jump-bar{ top:8px; }
-  @media (max-width:760px){ .jump-bar .jump-l{ display:none; } .jump{ padding:5px 10px; font-size:12px; } }
   /* ---- a box over the page (Saved projects, New project from my mailbox) ---- */
   dialog.pop{ width:min(960px, calc(100vw - 24px)); max-height:calc(100vh - 32px); padding:0; border:0; border-radius:var(--r-lg); background:transparent; color:inherit; overflow:auto; }
   dialog.pop::backdrop{ background:rgba(4,25,40,.55); }
@@ -957,6 +1014,10 @@
   .corner-btn[aria-pressed="true"] .corner-l{display:inline;padding-right:4px;}
   body.focus .topbar,body.focus .menu-bar,body.focus #mesh,body.focus #meshVeil{display:none !important;}
   body.focus .shell{padding-top:var(--sp-3);}
+  /* Generate Emails in focus mode: the top bar stays, holding only the way out */
+  body.focus.slim-head .topbar{display:flex !important;min-height:0;padding:0;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
+  body.focus.slim-head .topbar .brand,body.focus.slim-head .topbar .account,body.focus.slim-head .topbar-right{display:none !important;}
+  body.focus.slim-head .shell{padding-top:var(--sp-1);}
 
   /* ── tablet and phone: tighter edges, and a slide-in menu beside the row of pages ── */
   @media (max-width:900px){
@@ -966,6 +1027,12 @@
     .topbar .brand img{height:46px;}
     .burger{display:flex;}
     .topbar .tagline{font-size:.68rem;letter-spacing:.1em;}
+    /* Generate Emails: the account and the two buttons take a line of their own under the logo and tagline */
+    body.slim-head .topbar{flex-wrap:wrap;row-gap:4px;}
+    body.slim-head .topbar-right{margin-left:auto;}
+    body.slim-head .top-chrome{order:3;flex:1 0 100%;margin-left:0;}
+    .top-chrome .link-btn{padding:5px 12px;}
+    body.focus.slim-head .topbar{padding:8px var(--sp-2) 0;}
     main{padding:var(--sp-2) var(--sp-2) var(--sp-6);}
     .hero{border-radius:0;margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) var(--sp-3);}
   }
@@ -977,6 +1044,8 @@
   :root[data-theme="dark"] .hero{background:linear-gradient(180deg,#123A53 0%,#0E2E42 100%);border:1px solid var(--glass-line);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);}
   :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
   :root[data-theme="dark"] .hero h1{color:var(--accent);}
+  :root[data-theme="dark"] body.slim-head .hero{background:none;border:0;border-bottom:1px solid var(--line);box-shadow:none;}
+  :root[data-theme="dark"] body.slim-head .hero h1{color:var(--primary);}
   :root[data-theme="dark"] .review-table th{background:#123A53;}
   :root[data-theme="dark"] .step-num{color:#2A1206;}
   :root[data-theme="dark"] button.primary{background:#123A53;border-color:rgba(156,201,234,.25);}
@@ -1095,6 +1164,8 @@
 
 <header class="topbar">
   <a class="brand" href="#/" aria-label="Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
+  <!-- Generate Emails only: showPage puts who is signed in, and the focus and dark mode buttons, in here. -->
+  <div class="top-chrome" id="topChrome"><div class="top-tools" id="toolsTop"></div></div>
   <div class="topbar-right">
     <span class="tagline">Built for the Tenant.</span>
     <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
@@ -1103,7 +1174,7 @@
 
 <main id="main" tabindex="-1">
 
-<!-- The navy block that heads every page -->
+<!-- The navy block that heads every page. On Generate Emails it is a slim row: the title and one line. -->
 <div class="hero">
   <div class="hero-in">
     <div class="hero-copy">
@@ -1112,10 +1183,12 @@
       <p class="hero-sub" id="pageSub">Two tools: build and send the outreach, then follow up on the replies.</p>
     </div>
     <div class="hero-actions">
-      <span class="signed-as" id="signedAs" hidden></span>
-      <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
-      <button type="button" class="link-btn" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
-      <button type="button" class="link-btn" id="resetPageBtn" title="Clear everything and start fresh" style="display:none;">Reset all</button>
+      <div class="account" id="accountBox">
+        <span class="signed-as" id="signedAs" hidden></span>
+        <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
+        <button type="button" class="link-btn" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
+      </div>
+      <button type="button" class="text-btn" id="resetPageBtn" title="Clear the contact list, the drafts and what was typed on this page" style="display:none;">Start over</button>
     </div>
   </div>
 </div>
@@ -1151,14 +1224,6 @@
 
 <div class="view" id="viewGenerate">
 
-  <nav class="jump-bar" id="genJump" aria-label="Sections of this page">
-    <span class="jump-l">Jump to</span>
-    <button type="button" class="jump" data-jump="contactCard">Get your contact list</button>
-    <button type="button" class="jump" data-jump="templateCard">Choose email template</button>
-    <button type="button" class="jump" data-jump="subjectCard">Choose subject line</button>
-    <button type="button" class="jump" data-jump="generateCard">Generate</button>
-  </nav>
-
   <div class="card" id="contactCard">
     <h2><span class="step-num">1</span> Get your contact list</h2>
     <p class="hint">Extract contacts straight from a property PDF report, have AI read a report in any other layout, upload an Excel file you already have, or load your contacts from Pipedrive.</p>
@@ -1167,15 +1232,15 @@
       <input type="radio" name="srcMode" value="pdf" checked>
       <div class="option-body">
         <div class="option-title">Extract from a PDF report</div>
-        <div class="option-desc">Upload a CoStar-style property PDF &mdash; contacts are pulled out for review in step 2, then loaded here automatically. Runs fully in your browser.</div>
+        <div class="option-desc">For a CoStar-style property PDF. Contacts appear in step 2 for review.</div>
         <div class="option-extra">
           <label class="file-drop" id="dropPdf">
             <input type="file" id="pdfInput" accept="application/pdf">
-            <span class="drop-icon">&#128209;</span>
+            <span class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
             <span class="drop-text" id="pdfText">Click to choose a PDF, or drag one here</span>
           </label>
           <div class="pxe-row">
-            <label class="count-label" for="pdfCount">Expected number of properties</label>
+            <label class="count-label" for="pdfCount">How many properties are in the report? <span class="soft">(optional &mdash; we&rsquo;ll warn if the count doesn&rsquo;t match)</span></label>
             <input type="number" id="pdfCount" min="1" placeholder="e.g. 121">
           </div>
           <button type="button" class="primary" id="extractBtn" style="margin-top:14px;">Extract contacts</button>
@@ -1195,12 +1260,12 @@
     <label class="option" data-smode="ai">
       <input type="radio" name="srcMode" value="ai">
       <div class="option-body">
-        <div class="option-title">Read any report with AI</div>
-        <div class="option-desc">For a report in any other layout &mdash; a PDF, a scan or photo, or a spreadsheet. AI reads the properties and leasing contacts for review in step 2, and keeps the other details it finds (size, rate, building facts) with each property for later use. The file is sent to TSG's reader to be read and is not kept. Requires sign-in.</div>
+        <div class="option-title">Read any report with AI <span class="lock" role="img" aria-label="Sign-in required" title="Sign-in required"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></div>
+        <div class="option-desc">For any other layout: a PDF, a scan or photo, or a spreadsheet.</div>
         <div class="option-extra">
           <label class="file-drop" id="dropAi">
             <input type="file" id="aiInput" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.heif,.xlsx,.xlsm,.csv">
-            <span class="drop-icon">&#128209;</span>
+            <span class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
             <span class="drop-text" id="aiText">Click to choose a PDF, image, Excel, or CSV file, or drag one here</span>
           </label>
           <p class="setup-note" id="aiSetupNote">The document reader isn't set up on this site yet, so PDFs and images can't be read here. Spreadsheets can.</p>
@@ -1218,11 +1283,11 @@
       <input type="radio" name="srcMode" value="xlsx">
       <div class="option-body">
         <div class="option-title">Upload an Excel file (.xlsx)</div>
-        <div class="option-desc">Needs columns for email, first name, and property address. Column names don't need to match exactly.</div>
+        <div class="option-desc">Needs columns for email, first name and property address.</div>
         <div class="option-extra">
           <label class="file-drop" id="dropExcel">
             <input type="file" id="excelInput" accept=".xlsx,.xls,.csv">
-            <span class="drop-icon">&#128202;</span>
+            <span class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></span>
             <span class="drop-text" id="excelText">Click to choose an Excel file, or drag one here</span>
           </label>
           <div class="status" id="excelStatus"></div>
@@ -1233,8 +1298,8 @@
     <label class="option" data-smode="pipedrive">
       <input type="radio" name="srcMode" value="pipedrive">
       <div class="option-body">
-        <div class="option-title">Connect to Pipedrive</div>
-        <div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 2. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>
+        <div class="option-title">Connect to Pipedrive <span class="lock" role="img" aria-label="Sign-in required" title="Sign-in required"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></div>
+        <div class="option-desc">Load the people you own in Pipedrive: name, company and email.</div>
         <div class="option-extra">
           <p class="setup-note" id="pdSetupNote">Pipedrive isn't set up on this site yet.</p>
           <div id="pdConnectBox" style="display:none;">
@@ -1255,6 +1320,12 @@
         </div>
       </div>
     </label>
+    <p class="lock-note" id="lockNote"><span class="lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><button type="button" class="text-btn" id="lockSignInBtn">Sign in to use</button></p>
+  </div>
+
+  <!-- Step 2 before there is a list: folded and greyed, so the five steps are always in view. -->
+  <div class="card step-pending" id="reviewPending">
+    <h2><span class="step-num">2</span> Review contacts <span class="pending-note" id="reviewPendingNote">&mdash; appears after you load a list.</span></h2>
   </div>
 
   <div class="card" id="reviewCard" style="display:none;">
@@ -1314,23 +1385,21 @@
 
   <div class="card" id="templateCard">
     <h2><span class="step-num">3</span> Choose your email template</h2>
-    <p class="hint" id="tplHint">Use <b>NAME</b> where the contact's first name goes and <b>ADDRESS</b> where the address list goes &mdash; both are replaced automatically for each contact. Everything else is kept exactly as written.</p>
+    <p class="hint">Start from a saved template, or bring your own.</p>
 
     <label class="option" data-tmode="generic">
       <input type="radio" name="tplMode" value="generic" checked>
       <div class="option-body">
         <div class="option-title">Use a saved template</div>
-        <div class="option-desc">Pick an industry or a client, fill in the blanks, and adjust the wording as needed.</div>
+        <div class="option-desc">Pick an industry or a client, then fill in the blanks.</div>
         <div class="option-extra">
-          <div class="fields-grid" id="tplPickers">
-            <div class="field-item">
-              <label for="industrySelect">Industry</label>
-              <select id="industrySelect"><option value="">Choose an industry&hellip;</option></select>
-            </div>
-            <div class="field-item">
-              <label for="clientSelect">Client</label>
-              <select id="clientSelect"><option value="">Choose a client&hellip;</option></select>
-            </div>
+          <div class="field-item" id="tplPickers" style="margin-bottom:12px;">
+            <label for="tplSelect">Template</label>
+            <select id="tplSelect">
+              <option value="">Choose a template&hellip;</option>
+              <optgroup label="By industry" id="tplByIndustry"></optgroup>
+              <optgroup label="By client" id="tplByClient"></optgroup>
+            </select>
           </div>
           <div id="genericEditor" style="display:none;">
             <p class="fields-note" id="fieldsNote">Fill in the blanks below &mdash; the template updates as you type. Anything left empty stays as a visible blank.</p>
@@ -1354,9 +1423,10 @@
         <div class="option-extra">
           <label class="file-drop" id="dropDocx">
             <input type="file" id="docxInput" accept=".docx">
-            <span class="drop-icon">&#128196;</span>
+            <span class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
             <span class="drop-text" id="docxText">Click to choose a Word file, or drag one here</span>
           </label>
+          <div class="ph-hint" id="docxHint" data-ph="copy"></div>
           <div class="status" id="docxStatus"></div>
         </div>
       </div>
@@ -1366,8 +1436,9 @@
       <input type="radio" name="tplMode" value="paste">
       <div class="option-body">
         <div class="option-title">Paste template text</div>
-        <div class="option-desc">No template document? Paste or type the email body here.</div>
+        <div class="option-desc">Paste or type the email body.</div>
         <div class="option-extra">
+          <div class="ph-hint" id="pasteHint" data-ph="insert"></div>
           <textarea class="tpl" id="pasteText" spellcheck="true" placeholder="Hello NAME,&#10;&#10;We are interested in:&#10;ADDRESS&#10;&#10;..."></textarea>
           <div class="status" id="pasteStatus"></div>
         </div>
@@ -1381,27 +1452,30 @@
       <input type="radio" name="subjMode" value="addresses" checked>
       <div class="option-body">
         <div class="option-title">Use the property address(es) for that email</div>
-        <div class="option-desc">Subject will read, e.g. "Address 1, Address 2, Address 3"</div>
+        <div class="option-desc">Example: "123 Elm St., 456 Lake Rd."</div>
+        <div class="subj-preview" aria-live="polite"></div>
       </div>
     </label>
     <label class="option" data-mode="city">
       <input type="radio" name="subjMode" value="city">
       <div class="option-body">
-        <div class="option-title">Use property address(es) in a specific city</div>
-        <div class="option-desc">Enter text (usually a city) to place in front of that contact's property addresses, e.g. "Dallas - 123 Elm St. | 456 Lake Rd. | 789 Grass Rd."</div>
+        <div class="option-title">Add a label before the addresses</div>
+        <div class="option-desc">Example: "Dallas - 123 Elm St. | 456 Lake Rd."</div>
         <div class="option-extra">
-          <input type="text" id="cityInput" placeholder="e.g. North Austin">
+          <input type="text" id="cityInput" placeholder="Label, e.g. Dallas" aria-label="Label to put before the addresses">
         </div>
+        <div class="subj-preview" aria-live="polite"></div>
       </div>
     </label>
     <label class="option" data-mode="custom">
       <input type="radio" name="subjMode" value="custom">
       <div class="option-body">
         <div class="option-title">Use the same subject for every email</div>
-        <div class="option-desc">Type the exact subject line to use on all drafts.</div>
+        <div class="option-desc">Type one subject line for all drafts.</div>
         <div class="option-extra">
-          <input type="text" id="customSubjectInput" placeholder="e.g. North Austin Availability">
+          <input type="text" id="customSubjectInput" placeholder="e.g. North Austin Availability" aria-label="Subject line for every draft">
         </div>
+        <div class="subj-preview" aria-live="polite"></div>
       </div>
     </label>
   </div>
@@ -1409,14 +1483,19 @@
   <div class="card" id="generateCard">
     <h2><span class="step-num">5</span> Generate</h2>
     <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
-    <div class="field-item" style="margin-bottom:12px;">
-      <label for="projectTarget">Save to</label>
-      <select id="projectTarget"><option value="">A new project</option></select>
-      <p class="fields-note" id="projectTargetNote" style="margin:6px 0 0;">To add these emails to a project that is already saved, choose it here.</p>
+    <div class="save-to" id="saveTo" role="radiogroup" aria-label="Where to save this send">
+      <label class="save-pick"><input type="radio" name="saveMode" value="new" checked> New project</label>
+      <label class="save-pick"><input type="radio" name="saveMode" value="existing"> Add to existing project <span class="lock" role="img" aria-label="Sign-in required" title="Sign-in required"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></label>
     </div>
     <div class="field-item" id="projectNameField" style="margin-bottom:12px;">
-      <label for="projectName">Project name &mdash; saves this send to Review Emails (required)</label>
-      <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
+      <label for="projectName">Project name <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120" aria-required="true" aria-describedby="projectNameNote">
+      <p class="fields-note" id="projectNameNote" style="margin:6px 0 0;">Saves this send so you can find it in Review Emails.</p>
+    </div>
+    <div class="field-item" id="projectTargetField" style="margin-bottom:12px;display:none;">
+      <label for="projectTarget">Project <span class="req" aria-hidden="true">*</span></label>
+      <select id="projectTarget" aria-required="true" aria-describedby="projectTargetNote"><option value="">Choose a project&hellip;</option></select>
+      <p class="fields-note" id="projectTargetNote" style="margin:6px 0 0;"></p>
     </div>
     <div class="plan-box anon-box" id="anonBox">
       <label class="anon-pick"><input type="checkbox" id="anonOn"> <span><b>Anonymous outreach</b> &mdash; the client is not named in any email</span></label>
@@ -1463,6 +1542,7 @@
       </div>
       <div class="status" id="surveyStatus"></div>
     </div>
+    <div class="gen-missing" id="genMissing" role="status" aria-live="polite" hidden></div>
     <button class="primary" id="generateBtn" disabled>Generate drafts</button>
     <div class="status" id="genStatus"></div>
   </div>
@@ -2239,8 +2319,10 @@ async function runExtraction(){
   document.getElementById('pdfResult').className = 'extract-result';
   document.getElementById('pdfAiOffer').classList.remove('visible');
   if (!pdfState.file){ setStatus('pdfStatus', 'Upload a PDF first.', 'error'); return; }
-  const expectedCount = parseInt(document.getElementById('pdfCount').value, 10);
-  if (!expectedCount || expectedCount < 1){ setStatus('pdfStatus', 'Enter how many properties this report should contain.', 'error'); return; }
+  // The count is optional: with one, what was found is checked against it.
+  const typedCount = document.getElementById('pdfCount').value.trim();
+  const expectedCount = typedCount ? parseInt(typedCount, 10) : 0;
+  if (typedCount && !(expectedCount >= 1)){ setStatus('pdfStatus', 'The number of properties has to be 1 or more, or leave it empty.', 'error'); return; }
   const btn = document.getElementById('extractBtn');
   btn.disabled = true;
   try {
@@ -2260,7 +2342,11 @@ async function runExtraction(){
     const resultEl = document.getElementById('pdfResult');
     const title = document.getElementById('pdfResultTitle');
     const detail = document.getElementById('pdfResultDetail');
-    if (records.length === expectedCount){
+    if (!expectedCount){
+      title.textContent = 'Done \u2014 ' + records.length + ' properties extracted.';
+      detail.textContent = 'Review the table below, fill in anything missing, and finalize.';
+      resultEl.className = 'extract-result visible';
+    } else if (records.length === expectedCount){
       title.textContent = 'Done \u2014 ' + records.length + ' properties extracted.';
       detail.textContent = 'That matches the expected count of ' + expectedCount + '. Review the table below, fill in anything missing, and finalize.';
       resultEl.className = 'extract-result visible';
@@ -2782,9 +2868,7 @@ function setListKind(kind){
   listKind = kind === 'people' ? 'people' : 'property';
   const people = listKind === 'people';
   document.getElementById('viewGenerate').classList.toggle('people-list', people);
-  document.getElementById('tplHint').innerHTML = people
-    ? 'Use <b>NAME</b> where the contact\u2019s first name goes and <b>COMPANY</b> where their company goes \u2014 both are replaced automatically for each contact. Everything else is kept exactly as written.'
-    : 'Use <b>NAME</b> where the contact\u2019s first name goes and <b>ADDRESS</b> where the address list goes \u2014 both are replaced automatically for each contact. Everything else is kept exactly as written.';
+  renderPlaceholderHints();
   document.getElementById('genHint').textContent = people
     ? 'This builds one draft per unique email address.'
     : 'This builds one draft per unique email address, combining every property address tied to that contact.';
@@ -2802,6 +2886,7 @@ function setListKind(kind){
     pick('subjectCard', '.option[data-mode="custom"]');
     document.getElementById('mondayPanel').classList.remove('open');
   }
+  growTemplates();
   checkReady();
 }
 
@@ -2833,6 +2918,17 @@ function renderReviewTable(){
   });
   updateReviewSummary();
   document.getElementById('reviewCard').style.display = 'block';
+  syncReviewPending();
+}
+
+// Step 2 before there is a list: a folded, greyed card stands in for the table, so the five steps
+// are always in view. An Excel list is used as uploaded, so there is nothing to review for it.
+function syncReviewPending(){
+  const shown = document.getElementById('reviewCard').style.display !== 'none';
+  document.getElementById('reviewPending').style.display = shown ? 'none' : '';
+  document.getElementById('reviewPendingNote').textContent = contactsFrom === 'excel' && contacts.length
+    ? '\u2014 not needed: your Excel list is used as uploaded.'
+    : '\u2014 appears after you load a list.';
 }
 
 function updateReviewSummary(){
@@ -3482,8 +3578,9 @@ function hasPlaceholders(text){
 }
 
 function checkReady(){
-  const tpl = currentTemplateText().trim();
-  document.getElementById('generateBtn').disabled = !(contacts.length && tpl.length);
+  updateGenerateReady();
+  syncReviewPending();
+  renderSubjectPreview();
   syncChecklist();
   if (contacts.length && listKind === 'property' && msalAccount && !surveyOptions) loadSurveyOptions(false);
 }
@@ -3502,35 +3599,97 @@ function initOptionGroup(cardId, onChange){
     });
   });
 }
-initOptionGroup('subjectCard', null);
-initOptionGroup('templateCard', () => checkReady());
+initOptionGroup('subjectCard', () => { renderSubjectPreview(); updateGenerateReady(); });
+initOptionGroup('templateCard', () => { growTemplates(); checkReady(); });
 initOptionGroup('contactCard', opt => { checkReady(); if (opt.dataset.smode === 'pipedrive') pdRefreshStatus(); });
 document.querySelector('#contactCard .option[data-smode="pdf"]').classList.add('active');
 document.querySelector('#subjectCard .option[data-mode="addresses"]').classList.add('active');
 document.querySelector('#templateCard .option[data-tmode="generic"]').classList.add('active');
 
 // ================= Saved templates UI: an industry or a client =================
-const industrySelect = document.getElementById('industrySelect');
-const clientSelect = document.getElementById('clientSelect');
-function fillTplSelect(sel, names){
+// One list, in two groups. A value is its group and its name ("industry:Office", "client:LJA"),
+// so a name that is in both groups still picks the right template.
+const tplSelect = document.getElementById('tplSelect');
+function fillTplGroup(groupId, kind, names){
+  const group = document.getElementById(groupId);
   names.forEach(name => {
     const o = document.createElement('option');
-    o.value = name;
+    o.value = kind + ':' + name;
     o.textContent = name;
-    sel.appendChild(o);
+    group.appendChild(o);
   });
 }
-fillTplSelect(industrySelect, INDUSTRY_ORDER);
-fillTplSelect(clientSelect, CLIENT_ORDER);
-// One saved template at a time: choosing an industry clears the client, and the other way round.
-industrySelect.addEventListener('change', function(){
-  clientSelect.value = '';
-  selectTemplate('industry', this.value);
+fillTplGroup('tplByIndustry', 'industry', INDUSTRY_ORDER);
+fillTplGroup('tplByClient', 'client', CLIENT_ORDER);
+tplSelect.addEventListener('change', function(){
+  const cut = this.value.indexOf(':');
+  if (cut === -1) selectTemplate('', '');
+  else selectTemplate(this.value.slice(0, cut), this.value.slice(cut + 1));
 });
-clientSelect.addEventListener('change', function(){
-  industrySelect.value = '';
-  selectTemplate('client', this.value);
+
+// The template text grows with what is in it, so it is read on the page rather than scrolled in a box.
+function autoGrow(ta){
+  if (!ta || !ta.offsetParent) return;   // not on screen: sized when it is shown
+  const y = window.pageYOffset;
+  ta.style.height = 'auto';
+  ta.style.height = (ta.scrollHeight + 2) + 'px';
+  if (window.pageYOffset !== y) window.scrollTo(0, y);
+}
+function growTemplates(){
+  document.querySelectorAll('#templateCard textarea.tpl').forEach(autoGrow);
+}
+window.addEventListener('resize', growTemplates);
+
+// The placeholders of a template the person brings (a Word file, or pasted text), as chips: under
+// Paste a press puts the placeholder in the text where the cursor is; under Upload it copies it, to
+// paste into the Word file. A list of people has COMPANY where a list of properties has ADDRESS.
+const PH_MEANS = { NAME: 'the contact’s first name', ADDRESS: 'the contact’s property addresses', COMPANY: 'the contact’s company' };
+function renderPlaceholderHints(){
+  const names = listKind === 'people' ? ['NAME', 'COMPANY'] : ['NAME', 'ADDRESS'];
+  document.querySelectorAll('#templateCard .ph-hint').forEach(box => {
+    box.innerHTML = '<span>' + (box.dataset.ph === 'copy' ? 'Placeholders — click to copy, then paste into your Word file:' : 'Placeholders — click to insert:') + '</span>' +
+      names.map(n => '<button type="button" class="ph-chip" data-name="' + n + '" title="Replaced with ' + PH_MEANS[n] + ' for each contact">' + n + '</button>').join('') +
+      '<span class="ph-said" role="status"></span>';
+  });
+}
+function insertAtCaret(ta, text){
+  const start = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+  const end = ta.selectionEnd == null ? start : ta.selectionEnd;
+  ta.focus();
+  ta.setSelectionRange(start, end);
+  // As typing would, so Undo takes it back; set directly where the browser will not.
+  let done = false;
+  try { done = document.execCommand('insertText', false, text); } catch (err) {}
+  if (!done){
+    ta.setRangeText(text, start, end, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+function copyPlain(text){
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) {}
+    t.remove();
+    if (ok) resolve(); else reject(new Error('copy'));
+  });
+}
+document.getElementById('templateCard').addEventListener('click', function(e){
+  const chip = e.target.closest('.ph-chip');
+  if (!chip) return;
+  e.preventDefault();
+  const name = chip.dataset.name, box = chip.closest('.ph-hint'), said = box.querySelector('.ph-said');
+  if (box.dataset.ph === 'insert'){ insertAtCaret(document.getElementById('pasteText'), name); return; }
+  const say = msg => { said.textContent = msg; setTimeout(() => { if (said.textContent === msg) said.textContent = ''; }, 2500); };
+  copyPlain(name).then(() => say(name + ' copied'), () => say('Couldn’t copy — type ' + name + ' in your Word file.'));
 });
+renderPlaceholderHints();
 
 function activeTpl(){
   if (!selectedTpl) return null;
@@ -3624,6 +3783,7 @@ function buildGenericBody(){
 
 function renderGenericPreview(){
   document.getElementById('genericText').value = buildGenericBody();
+  autoGrow(document.getElementById('genericText'));
   checkReady();
 }
 
@@ -3638,6 +3798,7 @@ document.getElementById('genericText').addEventListener('input', function(){
     setFieldsDisabled(true);
     setStatus('genericStatus', 'Editing directly \u2014 fill-in fields are paused so your changes aren\u2019t overwritten. "Reset to template" re-enables them.', 'warn');
   }
+  autoGrow(this);
   checkReady();
 });
 
@@ -3651,7 +3812,7 @@ document.getElementById('resetTplBtn').addEventListener('click', function(e){
 });
 
 // Paste option
-document.getElementById('pasteText').addEventListener('input', checkReady);
+document.getElementById('pasteText').addEventListener('input', function(){ autoGrow(this); checkReady(); });
 
 // ================= Excel upload =================
 function findColumn(headers, candidates){
@@ -3773,10 +3934,94 @@ function setupDragDrop(boxId, inputId, handler){
   });
 }
 
+// ================= Subject line =================
+// The three formats, exactly. The label is plain text put in front of ALL of the contact's
+// addresses: it is not matched against a city and filters nothing.
+function buildSubject(mode, addrList, label, custom){
+  if (mode === 'custom') return custom;
+  if (mode === 'addresses') return addrList.join(', ');
+  return addrList.length ? label + ' - ' + addrList.join(' | ') : label;
+}
+/** The first contact as Generate will group them: every address listed under their email. */
+function firstContactGroup(){
+  if (!contacts.length) return null;
+  const key = contacts[0].email.toLowerCase();
+  return {
+    who: contacts[0].name || contacts[0].email,
+    addrList: contacts.filter(c => c.email.toLowerCase() === key).map(c => c.address).filter(Boolean)
+  };
+}
+// Under the selected choice: the subject the first contact's draft will have, as it is typed.
+function renderSubjectPreview(){
+  const first = firstContactGroup();
+  const label = document.getElementById('cityInput').value.trim();
+  const custom = document.getElementById('customSubjectInput').value.trim();
+  document.querySelectorAll('#subjectCard .option').forEach(opt => {
+    const mode = opt.dataset.mode, box = opt.querySelector('.subj-preview');
+    if (!box) return;
+    let html;
+    if (mode === 'city' && !label) html = 'Type a label above to see the subject.';
+    else if (mode === 'custom' && !custom) html = 'Type the subject above to see it here.';
+    else if (mode === 'custom') html = 'Subject for every draft: <b>' + escapeHtml(custom) + '</b>';
+    else if (!first) html = 'Load contacts in step 1 to see the subject for your first contact.';
+    else {
+      const subject = buildSubject(mode, first.addrList, label, custom);
+      html = 'Subject for your first contact (' + escapeHtml(first.who) + '): ' + (subject ? '<b>' + escapeHtml(subject) + '</b>' : 'empty — this contact has no property address.');
+    }
+    if (box.innerHTML !== html) box.innerHTML = html;
+  });
+}
+['cityInput', 'customSubjectInput'].forEach(id => document.getElementById(id).addEventListener('input', function(){ renderSubjectPreview(); updateGenerateReady(); }));
+
+// ================= Ready to generate =================
+/** What is still needed before Generate can run, each with the step or field it is in. */
+function generateMissing(){
+  const need = [];
+  if (!contacts.length) need.push({ text: 'Load contacts', go: 'contactCard' });
+  if (!currentTemplateText().trim()) need.push({ text: 'Choose a template', go: 'templateCard' });
+  const mode = listKind === 'people' ? 'custom' : document.querySelector('input[name="subjMode"]:checked').value;
+  if (mode === 'city' && !document.getElementById('cityInput').value.trim()) need.push({ text: 'Enter the label for the subject line', go: 'cityInput' });
+  if (mode === 'custom' && !document.getElementById('customSubjectInput').value.trim()) need.push({ text: 'Enter a subject line', go: 'customSubjectInput' });
+  if (saveMode() === 'existing'){
+    if (!document.getElementById('projectTarget').value) need.push({ text: 'Choose a project', go: 'projectTarget' });
+  } else if (!document.getElementById('projectName').value.trim()) need.push({ text: 'Enter a project name', go: 'projectName' });
+  return need;
+}
+// Generate is off until nothing is missing, and what is missing is listed right above it.
+function updateGenerateReady(){
+  const need = generateMissing();
+  document.getElementById('generateBtn').disabled = !!need.length;
+  const box = document.getElementById('genMissing');
+  const html = need.length
+    ? '<span class="gm-l">Before you can generate:</span><ul>' + need.map(n => '<li><button type="button" class="text-btn" data-go="' + n.go + '">' + n.text + '</button></li>').join('') + '</ul>'
+    : '';
+  if (box.innerHTML !== html) box.innerHTML = html;
+  box.hidden = !need.length;
+}
+// A missing item is a link to where it is filled in.
+document.getElementById('genMissing').addEventListener('click', function(e){
+  const b = e.target.closest('[data-go]');
+  const el = b && document.getElementById(b.dataset.go);
+  if (!el) return;
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const field = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+  el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: field ? 'center' : 'start' });
+  if (field) el.focus({ preventScroll: true });
+});
+document.getElementById('projectName').addEventListener('input', updateGenerateReady);
+updateGenerateReady();
+syncReviewPending();
+renderSubjectPreview();
+
 // ================= Generate =================
 document.getElementById('generateBtn').addEventListener('click', function(){
   setStatus('genStatus','','');
-  if (!document.getElementById('projectTarget').value && !document.getElementById('projectName').value.trim()){
+  if (saveMode() === 'existing' && !projectTargetId()){
+    setStatus('genStatus', 'Choose the project to add these emails to.', 'error');
+    document.getElementById('projectTarget').focus();
+    return;
+  }
+  if (!projectTargetId() && !document.getElementById('projectName').value.trim()){
     setStatus('genStatus', 'Enter a project name — it saves this send so you can find it later in Review Emails.', 'error');
     document.getElementById('projectName').focus();
     return;
@@ -3789,7 +4034,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   const customSubject = document.getElementById('customSubjectInput').value.trim();
 
   if (mode === 'city' && !cityFilter){
-    setStatus('genStatus', 'Enter a city to filter the subject line by.', 'error');
+    setStatus('genStatus', 'Enter the label to put before the addresses.', 'error');
     return;
   }
   if (mode === 'custom' && !customSubject){
@@ -3840,16 +4085,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
       .replace(/\bNAME\b/g, g.name || '');
     if (people) body = body.replace(/\bCOMPANY\b/g, g.company || '');
 
-    let subject;
-    if (mode === 'custom'){
-      subject = customSubject;
-    } else if (mode === 'addresses'){
-      subject = addrList.join(', ');
-    } else { // city label
-      subject = addrList.length
-        ? cityFilter + ' - ' + addrList.join(' | ')
-        : cityFilter;
-    }
+    const subject = buildSubject(mode, addrList, cityFilter, customSubject);
 
     const mailto = 'mailto:' + encodeURIComponent(g.email) +
       '?subject=' + encodeURIComponent(subject) +
@@ -4267,35 +4503,47 @@ let currentProjectId = null;
 let currentProjectName = '';   // name the current project was saved under
 let addedTo = null;            // { id, keys }: the saved project these drafts were added to, and which of its drafts they are
 
-// "Save to" in step 5: a new project, or one that is already saved. Adding to a saved project
-// puts the new drafts and properties with it, so its replies, Property Report and Team View are
-// one. Nothing already in the project is replaced: a contact and subject it has is left as it is,
-// and so is a property at an address it has.
+// Step 5 saves to a new project (its name is asked for) or adds to one that is already saved (it
+// is picked from the list). Adding to a saved project puts the new drafts and properties with it,
+// so its replies, Property Report and Team View are one. Nothing already in the project is
+// replaced: a contact and subject it has is left as it is, and so is a property at an address it has.
+function saveMode(){
+  const r = document.querySelector('input[name="saveMode"]:checked');
+  return r ? r.value : 'new';
+}
+/** The saved project the drafts go to, or '' for a new one. */
+function projectTargetId(){
+  return saveMode() === 'existing' ? document.getElementById('projectTarget').value : '';
+}
 function fillProjectTargets(){
   const sel = document.getElementById('projectTarget');
   const keep = sel.value || (addedTo && addedTo.id) || '';
-  sel.innerHTML = '<option value="">A new project</option>' +
-    allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">Add to: ' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' thread' : ' draft') + (pr.draftCount === 1 ? '' : 's') + ')</option>').join('');
+  sel.innerHTML = '<option value="">Choose a project…</option>' +
+    allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' thread' : ' draft') + (pr.draftCount === 1 ? '' : 's') + ')</option>').join('');
   if (keep && allProjects.some(pr => pr.id === keep)) sel.value = keep;
   projectTargetChanged();
 }
 function projectTargetChanged(){
-  const id = document.getElementById('projectTarget').value;
+  const existing = saveMode() === 'existing';
+  const id = projectTargetId();
   const pr = allProjects.find(p => p.id === id);
-  document.getElementById('projectNameField').style.display = id ? 'none' : '';
+  document.getElementById('projectNameField').style.display = existing ? 'none' : '';
+  document.getElementById('projectTargetField').style.display = existing ? '' : 'none';
   document.getElementById('projectTargetNote').textContent = id
     ? 'The new drafts and properties are added to this project. Nothing already in it is changed, and it keeps its own checklist and survey.' +
       (pr && pr.anonymous ? ' This project is anonymous: its names to keep out are checked below.' : '')
-    : projectsLoaded ? 'To add these emails to a project that is already saved, choose it here.'
-    : 'To add these emails to a project that is already saved, sign in and choose it here.';
+    : projectsLoaded ? (allProjects.length ? '' : 'No saved projects yet. Choose New project to start one.')
+    : signedIn() ? 'Your saved projects are listed here once they load. If they don’t, choose New project: the drafts are made either way.'
+    : 'Sign in (top of the page) to list your saved projects.';
   if (pr && pr.anonymous) adoptAnonymous(id);
+  updateGenerateReady();
 }
 /** An anonymous project's names are put in the box, so what is added to it is checked the same way. */
 async function adoptAnonymous(id){
   try {
     const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id)));
     const anon = data.ok && data.project.anonymous;
-    if (!anon || document.getElementById('projectTarget').value !== id) return;
+    if (!anon || projectTargetId() !== id) return;
     const on = document.getElementById('anonOn'), names = document.getElementById('anonNames'), describe = document.getElementById('anonDescribe');
     const typed = names.value.split(',').map(n => n.trim()).filter(Boolean);
     (anon.names || []).forEach(n => { if (!typed.some(t => t.toLowerCase() === n.toLowerCase())) typed.push(n); });
@@ -4307,6 +4555,17 @@ async function adoptAnonymous(id){
   } catch (err) { /* the box is left as it is */ }
 }
 document.getElementById('projectTarget').addEventListener('change', projectTargetChanged);
+document.querySelectorAll('input[name="saveMode"]').forEach(r => r.addEventListener('change', function(){
+  projectTargetChanged();
+  if (saveMode() === 'existing' && !projectsLoaded && typeof loadProjects === 'function') loadProjects();
+}));
+// A reload can bring back what was typed and chosen: the page is set for it once it is shown.
+window.addEventListener('pageshow', function(){
+  projectTargetChanged();
+  renderSubjectPreview();
+  growTemplates();
+  if (saveMode() === 'existing' && !projectsLoaded && typeof loadProjects === 'function') loadProjects();
+});
 // Opening the list without the projects read yet reads them (after a sign-in, if one is needed).
 document.getElementById('projectTarget').addEventListener('mousedown', function(){ if (!projectsLoaded && typeof loadProjects === 'function') loadProjects(); });
 document.getElementById('projectTarget').addEventListener('focus', function(){ if (!projectsLoaded && typeof loadProjects === 'function') loadProjects(); });
@@ -4369,7 +4628,7 @@ async function addToProject(id){
 // reload, since the project id is kept with the restorable drafts. Changing the
 // name starts a new project, and anything left over can be removed with Delete.
 async function saveProject(){
-  const target = document.getElementById('projectTarget').value;
+  const target = projectTargetId();
   if (target && generatedResults.length) return addToProject(target);
   const name = document.getElementById('projectName').value.trim();
   if (!name || !generatedResults.length){
@@ -4721,8 +4980,10 @@ function clearDrafts(){
   setStatus('genStatus', '', '');
 }
 
-// Full page reset: wipe the saved list and reload for a clean slate.
+// Start over (the heading row): wipe the saved list and reload for a clean slate. It asks first,
+// and nothing is cleared unless the person says yes.
 document.getElementById('resetPageBtn').addEventListener('click', function(){
+  if (!window.confirm('Start over?\n\nThis clears the contact list, the drafts and everything typed on this page. Saved projects are not affected.')) return;
   try { localStorage.removeItem('tsg_outreach_finalized'); } catch (err) {}
   try { localStorage.removeItem(SESSION_KEY); } catch (err) {}
   location.reload();
@@ -4904,6 +5165,7 @@ function renderSignIn(){
   btn.hidden = ok;
   btn.textContent = msalAccount ? 'Sign in again' : 'Sign in';
   document.getElementById('signOutBtn').hidden = !msalAccount;
+  document.body.classList.toggle('signed-in', ok);   // the locks on what needs the sign-in go
   if (ok) renderMailboxNotes();
   else document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
 }
@@ -4935,7 +5197,7 @@ function setAccount(account, quiet){
   if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
-  if (projectsLoaded || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) loadProjects();
+  if (projectsLoaded || saveMode() === 'existing' || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) loadProjects();
   // A share link opened before signing in.
   if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid, brokerAt.sid);
 }
@@ -4993,6 +5255,8 @@ document.getElementById('signInBtn').addEventListener('click', async function(){
     renderSignIn();
   }
 });
+// "Sign in to use", under the options that carry a lock: the same sign-in as the button at the top.
+document.getElementById('lockSignInBtn').addEventListener('click', function(){ document.getElementById('signInBtn').click(); });
 // Sign out of Outreach on this computer: the remembered account is forgotten and the page starts
 // again, so nothing of the person's stays on screen. Their Microsoft session in the browser
 // (Outlook, Teams) is left alone.
@@ -9133,6 +9397,8 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   currentProjectName = sess.projectName || '';
   addedTo = sess.addedTo && sess.addedTo.id && Array.isArray(sess.addedTo.keys) ? { id: String(sess.addedTo.id), keys: sess.addedTo.keys.map(String) } : null;
   document.getElementById('projectName').value = addedTo ? '' : currentProjectName;
+  if (addedTo) document.querySelector('input[name="saveMode"][value="existing"]').checked = true;
+  projectTargetChanged();
   renderResults(false);
   persistSession();   // the list restore's clearDrafts wiped the blob — re-save it
 })();
@@ -10315,7 +10581,7 @@ const PAGES = {
   generate: {
     view: 'viewGenerate',
     title: 'Generate Emails',
-    sub: 'Extract contacts from a property PDF, review and finalize the list, then generate one draft email per contact.',
+    sub: 'Turn a property report into one draft email per contact.',
     doc: 'Generate Emails — TSG Outreach'
   },
   followup: {
@@ -10350,6 +10616,21 @@ const PAGES = {
   }
 };
 
+// Generate Emails has a slim heading row: the sign-in, and the focus and dark mode buttons, are in
+// the top bar there. On every other page they are where they were: in the heading block and in the
+// bottom right corner.
+function placeChrome(top){
+  const account = document.getElementById('accountBox'), tools = document.getElementById('toolsTop');
+  const corner = document.querySelector('.corner-tools'), hero = document.querySelector('.hero-actions');
+  if (top){
+    if (account.parentNode !== tools.parentNode) tools.parentNode.insertBefore(account, tools);
+    while (corner.firstChild) tools.appendChild(corner.firstChild);
+  } else {
+    if (account.parentNode !== hero) hero.insertBefore(account, hero.firstChild);
+    while (tools.firstChild) corner.appendChild(tools.firstChild);
+  }
+}
+
 function showPage(){
   const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
   // #/share is the Share page; #/share/<project>/<share> is the Team View a share email links to
@@ -10371,6 +10652,9 @@ function showPage(){
   });
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
+  document.body.classList.toggle('slim-head', name === 'generate');
+  placeChrome(name === 'generate');
+  if (name === 'generate') growTemplates();
   if (name !== 'followup') closePops();
   document.body.classList.toggle('wide', name === 'share');      // the Team View is a wide table
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
@@ -10433,15 +10717,10 @@ document.getElementById('btnFocus').addEventListener('click', function(){
   const on = document.body.classList.toggle('focus');
   this.setAttribute('aria-pressed', on ? 'true' : 'false');
 });
-// The bookmarks of Generate Emails: a press moves the page to that step, clear of the menu and of
-// the bookmarks themselves, which both stay at the top of the screen.
-document.getElementById('genJump').addEventListener('click', function(e){
-  const b = e.target.closest('[data-jump]');
-  const card = b && document.getElementById(b.dataset.jump);
-  if (!card) return;
-  const clear = (document.getElementById('menuBar').offsetHeight || 8) + this.offsetHeight + 12;
-  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.pageYOffset - clear), behavior: calm ? 'auto' : 'smooth' });
+// On Generate Emails the way out of focus mode is at the top of the page, so Esc leaves it too.
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape' || !document.body.classList.contains('focus') || !document.body.classList.contains('slim-head') || document.querySelector('dialog[open]')) return;
+  document.getElementById('btnFocus').click();
 });
 // The menu stays at the top of the screen. Once the page has scrolled under it, it gets a backing so
 // what passes beneath does not show between its cards; what sticks below it is told how tall it is.
