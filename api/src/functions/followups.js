@@ -11,19 +11,29 @@
  *       replyText  their latest message (only for a draft; never stored)
  *       n          which follow-up this would be: 1 or 2
  *       draft      true to have the email written (at most DRAFTS_PER_CALL threads a call)
+ *       confidential  with draft: write the answer to a landlord who asked who the client is, when it
+ *                  cannot be said (fixed wording, with the description of the client the project
+ *                  keeps: anonymous.describe), instead of a follow-up
  *       props      the properties of the thread: pid of the record on file ('' for none), the
  *                  address, the fields the latest reply gave, whether the landlord has answered
  *                  at all, and 'non-affirmative' when the reply reader found the space is not
  *                  available (used only while the record on file has no status)
  *     → { ok, ai, threads: [{ key, complete, unavailable,
  *                             props: [{ pid, address, status, missing: [{ text, high, parts }], ask }],
- *                             text?, by?, why? }] }
+ *                             text?, by?, why?, kind?, v? }] }
  *       complete     every property has everything the checklist asks for (or is not available)
  *       unavailable  every property is marked Non-affirmative
  *       text, by     the draft and who wrote it: 'ai', or 'rules' (the standard wording); why says
  *                    why the standard wording was used when the AI was asked
+ *       kind, v      the kind of email (noreply-1, noreply-2, replied, confidential) and the wording
+ *                    it was written with: sent back with { sent } when it goes, for the reply rates
  *
  * Reads; stores nothing. What was sent is kept with PATCH /api/projects/{id} { followups }.
+ *
+ *   GET /api/followups/rates[?project={id}]
+ *     → { ok, settleDays, all: [row], project?: [row] }   row: { kind, src, v, sent, replied, waiting, edited, rate }
+ *     How often landlords replied to each kind and wording of email sent from Follow-ups, across every
+ *     project, and for one project when asked (shared/followup.js replyRates).
  */
 const { app } = require('@azure/functions');
 const records = require('../shared/records');
@@ -56,6 +66,7 @@ function cleanThread(raw) {
     replyText: String(t.replyText == null ? '' : t.replyText).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, followup.LIMITS.reply),
     n: Math.max(1, Math.min(2, parseInt(t.n, 10) || 1)),
     draft: t.draft === true,
+    confidential: t.confidential === true,
     props,
   };
 }
@@ -102,9 +113,33 @@ app.http('projectFollowups', {
         unavailable: props.length > 0 && props.every(p => p.status === 'non-affirmative'),
         props: asked,
       };
-      if (t.draft) Object.assign(result, await followup.draft({ firstName: t.firstName, replied: t.replied, n: t.n, props: asked, replyText: t.replyText }, avoid));
+      if (t.draft && t.confidential) Object.assign(result, followup.confidential({ firstName: t.firstName, describe: anonymous && anonymous.describe, props: asked }, avoid));
+      else if (t.draft) Object.assign(result, await followup.draft({ firstName: t.firstName, replied: t.replied, n: t.n, props: asked, replyText: t.replyText }, avoid));
       out.push(result);
     }
     return json(200, { ok: true, ai: openai.isConfigured(), threads: out });
+  }),
+});
+
+app.http('followupRates', {
+  route: 'followups/rates',
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    await requireUser(request);
+    const one = String(request.query.get('project') || '');
+    const logs = [];
+    let mine = null;
+    const iter = getClient().listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'` } });
+    for await (const e of iter) {
+      if (!e.followupsJson) continue;
+      const log = parseJson(e.followupsJson, {});
+      logs.push(log);
+      if (one && e.rowKey === one) mine = log;
+    }
+    const now = new Date().toISOString();
+    const out = { ok: true, settleDays: followup.SETTLE_DAYS, all: followup.replyRates(logs, now) };
+    if (one) out.project = followup.replyRates(mine ? [mine] : [], now);
+    return json(200, out);
   }),
 });

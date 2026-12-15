@@ -868,6 +868,13 @@
   .fu-actions{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:8px; }
   .fu-call{ margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
   .fu-call textarea{ flex:1; min-width:220px; min-height:54px; padding:6px 9px; font:inherit; font-size:13px; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); }
+  .fu-rates{ margin:10px 0 14px; padding:12px 14px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--glass-3); font-size:13px; }
+  .fu-rates h3{ margin:0 0 6px; font-size:13.5px; color:var(--primary); }
+  .fu-rates table{ width:100%; border-collapse:collapse; margin:0 0 12px; }
+  .fu-rates th, .fu-rates td{ text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .fu-rates th{ font-size:12px; font-weight:600; color:var(--text-soft); }
+  .fu-rates td.num, .fu-rates th.num{ text-align:right; white-space:nowrap; }
+  .fu-rates .src{ display:block; font-size:12px; color:var(--text-soft); }
   .pd-files-add{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-soft); }
   .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
   .pd-extra b{ color:var(--text); font-weight:600; }
@@ -1340,6 +1347,7 @@
       <div id="anonMore" hidden>
         <p class="plan-note">Before the drafts are made, the email and the subject are checked for these names, and Generate stops if one is there. Every follow-up is checked too, before it is drafted and before it is sent. The project shows as Anonymous on Review Emails.</p>
         <div class="field-item"><label for="anonNames">Names to keep out</label><input type="text" id="anonNames" maxlength="400" placeholder="The client&rsquo;s business name, brands, abbreviations &mdash; separated by commas"></div>
+        <div class="field-item"><label for="anonDescribe">When a landlord asks who the client is, describe them as (optional)</label><input type="text" id="anonDescribe" maxlength="160" placeholder="e.g. a national discount clothing retailer"></div>
       </div>
     </div>
     <div class="plan-box" id="planBox">
@@ -1577,6 +1585,8 @@
         <dt>What it asks</dt><dd>Follow-up 1 asks for everything still missing from the list. Follow-up 2 asks only for the rate, square footage and expenses, if any of them is still missing.</dd>
         <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
         <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, nothing is drafted. Their words are shown for you to answer yourself. Follow-ups start again once you have replied in the thread.</dd>
+        <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage and expenses if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
+        <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
         <dt>Stops</dt><dd>When everything asked for is in, every property is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you mark the landlord <b>Done</b>.</dd>
         <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
       </dl>
@@ -1584,8 +1594,10 @@
     <div class="btn-row">
       <button type="button" class="primary" id="fuRunBtn" style="width:auto; margin:0;">Run today&rsquo;s check</button>
       <button type="button" class="link-btn" id="fuSendAllBtn" disabled>Send all drafted</button>
+      <button type="button" class="link-btn" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
       <label class="fu-quiet-pick" style="font-size:13px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="fuHideQuiet"> Hide landlords with nothing to do</label>
     </div>
+    <div class="fu-rates" id="fuRates" hidden></div>
     <div class="status" id="fuStatus"></div>
     <div class="review-summary" id="fuSummary"></div>
     <div id="fuList"></div>
@@ -3617,7 +3629,8 @@ document.getElementById('generateBtn').addEventListener('click', function(){
       return;
     }
     const subjectTyped = mode === 'custom' ? customSubject : mode === 'city' ? cityFilter : '';
-    const hit = anonFound(templateText, names)[0] || anonFound(subjectTyped, names).map(h => Object.assign(h, { where: 'subject' }))[0];
+    const hit = anonFound(templateText, names)[0] || anonFound(subjectTyped, names).map(h => Object.assign(h, { where: 'subject' }))[0] ||
+      anonFound(document.getElementById('anonDescribe').value, names).map(h => Object.assign(h, { where: 'description of the client' }))[0];
     if (hit){
       setStatus('genStatus', 'Anonymous outreach: “' + hit.name + '” is in the ' + (hit.where || 'email') + ' (“' + hit.line + '”). Take it out, then generate again. Nothing was generated.', 'error');
       return;
@@ -4097,7 +4110,7 @@ async function saveProject(){
   // Anonymous: sent when ticked, and when it was unticked in this visit (so a project that was
   // anonymous stops being so); left out otherwise, so a regenerate keeps what was saved.
   const anonBox = document.getElementById('anonOn');
-  if (anonBox.checked) payload.anonymous = { names: anonNames() };
+  if (anonBox.checked) payload.anonymous = { names: anonNames(), describe: document.getElementById('anonDescribe').value.trim() };
   else if (anonBox.dataset.touched) payload.anonymous = null;
   const reusing = !!currentProjectId && currentProjectName === name;
 
@@ -4859,7 +4872,9 @@ function showRespAnon(){
   box.hidden = !(p && p.anonymous);
   if (box.hidden) return;
   const names = projectAnonNames(p);
-  box.innerHTML = '<b>Anonymous outreach.</b> Don’t name the client when you write to a landlord' + (names.length ? ' (' + names.map(escapeHtml).join(', ') + ')' : '') + '. Follow-ups are checked for ' + (names.length === 1 ? 'it' : 'these names') + ' before they are sent.';
+  const describe = String(p.anonymous.describe || '').trim();
+  box.innerHTML = '<b>Anonymous outreach.</b> Don’t name the client when you write to a landlord' + (names.length ? ' (' + names.map(escapeHtml).join(', ') + ')' : '') + '. Follow-ups are checked for ' + (names.length === 1 ? 'it' : 'these names') + ' before they are sent.' +
+    (describe ? ' When a landlord asks, describe them as ' + escapeHtml(describe) + '.' : '');
 }
 // The page is drawn at once, without waiting for the browser to report the new address.
 function goTo(hash){
@@ -6960,6 +6975,13 @@ document.getElementById('respExcelBtn').addEventListener('click', function(){
 // (POST /api/projects/{id}/followups), by fixed rules; the email is drafted there too.
 // Nothing is sent without the person pressing Send. It goes as a reply in the same thread.
 const FU_MAX = 2;                 // follow-up emails before the landlord is someone to call
+const FU_PLACEHOLDER = '[type of business]';   // in the confidential-client answer until the person describes the client
+const FU_KIND_LABEL = {
+  'noreply-1': 'Follow-up 1, no reply yet',
+  'noreply-2': 'Follow-up 2, no reply yet',
+  replied: 'After a reply, asking for what is missing',
+  confidential: 'Client is confidential (answer to their question)',
+};
 const FU_SENT_PAGES = 8;          // Sent Items: up to 2,000 emails since the project's date
 let fuThreads = [];
 let fuFor = '';                   // the project the list is for
@@ -7128,7 +7150,30 @@ async function fuCheck(){
   }));
   if (!data.ok) throw new Error(data.error || 'What is missing could not be worked out.');
   data.threads.forEach(c => { const t = fuThreads.find(x => x.key === c.key); if (t) t.check = c; });
-  fuThreads.forEach(t => { t.state = fuStateOf(t); if (!t.state.due) t.draft = null; });
+  fuThreads.forEach(t => { t.state = fuStateOf(t); if (!t.state.due && !(t.draft && t.draft.kind === 'confidential')) t.draft = null; });
+  await fuMarkReplies();
+}
+
+/**
+ * For the reply rates: a landlord's latest reply (read, and not an automatic one) answers the last
+ * email sent to them from here before it. The log is told once; a reply already marked is left alone.
+ */
+async function fuMarkReplies(){
+  const marks = {};
+  fuThreads.forEach(t => {
+    const s = t.state;
+    if (!s || !s.read || s.read.ooo || !s.theirAt) return;
+    const before = (fuLog(t).sent || []).filter(e => Date.parse(e.at) < s.theirAt);
+    const last = before[before.length - 1];
+    if (last && !last.reply) marks[t.key] = { replied: { at: new Date(s.theirAt).toISOString() } };
+  });
+  if (!Object.keys(marks).length) return;
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ followups: marks })
+    }));
+    if (data.ok) respProjectDetail.followups = data.followups || {};
+  } catch (err) { /* counted on the next visit */ }
 }
 
 /** After Check for replies: the landlords of the project, read from Sent Items and the log. */
@@ -7137,7 +7182,11 @@ async function fuAfterFetch(){
   const p = respProjectDetail;
   if (!p || !(p.drafts || []).length){ card.style.display = 'none'; return; }
   card.style.display = '';
-  if (fuFor !== p.id){ fuThreads = []; fuFor = p.id; }
+  if (fuFor !== p.id){
+    fuThreads = []; fuFor = p.id;
+    document.getElementById('fuRates').hidden = true;
+    document.getElementById('fuRatesBtn').setAttribute('aria-expanded', 'false');
+  }
   setStatus('fuStatus', 'Looking at the emails you sent for this project…', '');
   try {
     try { await loadMe(); } catch (err) { /* the signature is filled in when a follow-up is sent */ }
@@ -7194,16 +7243,21 @@ async function fuRun(){
     fuRender();
   }
 }
-async function fuDraft(t){
+/** A follow-up for a landlord who is due; or, with `confidential`, the answer to one who asked who the client is. */
+async function fuDraft(t, confidential){
   t.draftError = '';
+  const body = fuThreadBody(t, true);
+  if (confidential) body.confidential = true;
   const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/followups', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ threads: [fuThreadBody(t, true)] })
+    body: JSON.stringify({ threads: [body] })
   }));
   if (!data.ok) throw new Error(data.error || 'The follow-up could not be drafted.');
   const c = data.threads[0];
   t.check = Object.assign({}, c);
-  t.draft = { text: c.text || '', by: c.by || 'rules', why: c.why || '', n: Math.min(FU_MAX, t.state.n + 1) };
+  // What it was written with (kind, who wrote it, wording, and the text as drafted) goes in the log when it is sent, for the reply rates.
+  t.draft = { text: c.text || '', orig: c.text || '', by: c.by || 'rules', why: c.why || '', kind: c.kind || '', v: c.v || 0,
+    n: confidential ? 0 : Math.min(FU_MAX, t.state.n + 1) };
 }
 
 /** The email a follow-up is sent as: the text, "Thank you," and the person's signature, as the tool's other emails are signed. */
@@ -7224,6 +7278,7 @@ function fuWho(t){
 async function fuSend(t, token){
   const text = (t.draft && t.draft.text || '').trim();
   if (!text) throw new Error('The follow-up is empty.');
+  if (text.indexOf(FU_PLACEHOLDER) !== -1) throw new Error('Not sent: replace ' + FU_PLACEHOLDER + ' with a short description of the client, then send.');
   const named = anonFound(text, projectAnonNames(respProjectDetail))[0];
   if (named) throw new Error('Not sent: “' + named.name + '” is in the email, and this outreach is anonymous. Take it out, then send.');
   let me = null;
@@ -7250,10 +7305,13 @@ async function fuSend(t, token){
     throw new Error('Not sent: ' + why);
   }
   // Kept in the log (with the server's time); Sent Items shows the same email on the next visit, and it is counted once.
-  const n = t.draft.n;
+  // With it, which kind and wording it was, and whether it was changed before it went, for the reply rates.
+  const d = t.draft;
   t.draft = null;
-  t.sentNow = n;
-  await fuSaveLog(t, { sent: { n } });
+  t.sentNow = d.kind === 'confidential' ? 'answer' : d.n;
+  const sent = { n: d.n };
+  if (d.kind) Object.assign(sent, { kind: d.kind, src: d.by === 'ai' ? 'ai' : 'rules', edited: text !== String(d.orig || '').trim(), v: d.v });
+  await fuSaveLog(t, { sent });
   t.state = fuStateOf(t);
 }
 async function fuSaveLog(t, change){
@@ -7307,7 +7365,7 @@ function fuRender(){
       s.first ? 'First email ' + fuDay(s.first) : '',
       s.theirAt ? 'Replied ' + fuDay(s.theirAt) : t.reply ? 'Automatic reply ' + fuDay(Date.parse(t.reply.receivedAt)) : 'No reply yet',
       'Follow-ups ' + (s.theirAt ? 'since their reply' : 'sent') + ': ' + s.n + ' of ' + FU_MAX,
-      t.sentNow ? 'Follow-up ' + t.sentNow + ' sent just now' : '',
+      t.sentNow === 'answer' ? 'Answer sent just now' : t.sentNow ? 'Follow-up ' + t.sentNow + ' sent just now' : '',
     ].filter(Boolean).join(' · ');
     const quote = s.quote ? '<blockquote class="fu-quote">“' + escapeHtml(s.quote) + '”</blockquote>' +
       (respProjectDetail && respProjectDetail.anonymous && ['question', 'callreq'].includes(s.code) ? '<div class="fu-meta fu-anon">Anonymous outreach: answer without naming the client.</div>' : '') : '';
@@ -7318,12 +7376,20 @@ function fuRender(){
     const draft = t.draft ? '<div class="fu-draft">' +
         '<textarea class="fu-text" data-key="' + escapeHtml(t.key) + '" aria-label="Follow-up to ' + escapeHtml(who) + '">' + escapeHtml(t.draft.text) + '</textarea>' +
         '<p class="fu-sig">Thank you,\n' + escapeHtml([myPerson && myPerson.name, myPerson && myPerson.title].filter(Boolean).join(', ') || 'Your name') + ' (your signature, as on the tool\u2019s other emails)</p>' +
-        '<div class="fu-by">' + (t.draft.by === 'ai' ? 'Drafted by AI for follow-up ' + t.draft.n + '.' : 'Standard wording for follow-up ' + t.draft.n + '.') + (t.draft.why ? ' ' + escapeHtml(t.draft.why) : '') + '</div>' +
+        '<div class="fu-by">' + (t.draft.kind === 'confidential'
+          ? 'The team\u2019s answer when the client can\u2019t be named. It doesn\u2019t count as a follow-up.' + (t.draft.text.indexOf(FU_PLACEHOLDER) !== -1 ? ' Replace ' + FU_PLACEHOLDER + ' with a short description of the client (it can be saved with the project at Generate).' : '')
+          : t.draft.by === 'ai' ? 'Drafted by AI for follow-up ' + t.draft.n + '.' : 'Standard wording for follow-up ' + t.draft.n + '.') + (t.draft.why ? ' ' + escapeHtml(t.draft.why) : '') + '</div>' +
       '</div>' : (t.draftError ? '<div class="status error" style="display:block">' + escapeHtml(t.draftError) + '</div>' : '');
     const btn = (cls, label, title) => '<button type="button" class="' + cls + '" data-key="' + escapeHtml(t.key) + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + label + '</button>';
     const acts = [];
     if (t.draft) acts.push(btn('copy-btn fu-send', 'Send', 'Sends this as a reply in the same thread, from your mailbox.'), btn('link-btn fu-redraft', 'Draft again'), btn('link-btn fu-skip', 'Skip today', 'Removes the draft. Nothing is sent.'));
     else if (s.due) acts.push(btn('copy-btn fu-make', 'Draft follow-up'));
+    // A landlord who asked a question: the team's answer when the client can't be named. The main
+    // button when the outreach is anonymous or the question is about who the client is.
+    if (!t.draft && s.code === 'question'){
+      const about = (respProjectDetail && respProjectDetail.anonymous) || /\b(who|tenant|client|company|concept|user|business|name)\b/i.test(s.quote || '');
+      acts.push(btn((about ? 'copy-btn' : 'link-btn') + ' fu-conf', 'Reply: client is confidential', 'Drafts the team\u2019s answer when the client can\u2019t be named. You read it, change what you like, and send it.'));
+    }
     if (t.reply && t.reply.webLink && ['question', 'callreq', 'referral'].includes(s.code)) acts.push('<a class="link-btn fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
     if (!['done', 'called'].includes(s.code)) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails go to them.'));
     if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
@@ -7339,6 +7405,35 @@ function fuRender(){
   document.getElementById('fuSendAllBtn').disabled = !fuThreads.some(t => t.draft);
 }
 const fuThreadOf = el => fuThreads.find(t => t.key === el.closest('.fu-row').dataset.key);
+
+// ---- Reply rates: how often landlords replied to each kind and wording of email sent from here ----
+function fuRatesTable(rows){
+  if (!rows.length) return '<p class="hint">Nothing has been sent from Follow-ups yet.</p>';
+  return '<table><thead><tr><th>Email</th><th class="num">Sent</th><th class="num">Replied</th><th class="num">Reply rate</th><th class="num">Waiting</th></tr></thead><tbody>' +
+    rows.map(r => '<tr><td>' + escapeHtml(FU_KIND_LABEL[r.kind] || r.kind) +
+      '<span class="src">' + (r.src === 'ai' ? 'AI draft' : 'Standard wording') + ' \u00b7 wording v' + escapeHtml(String(r.v)) + (r.edited ? ' \u00b7 ' + r.edited + ' edited before sending' : '') + '</span></td>' +
+      '<td class="num">' + r.sent + '</td><td class="num">' + r.replied + '</td><td class="num">' + (r.rate == null ? '\u2014' : r.rate + '%') + '</td><td class="num">' + r.waiting + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+async function fuLoadRates(){
+  const box = document.getElementById('fuRates');
+  box.innerHTML = '<p class="hint" style="margin:0">Loading the reply rates…</p>';
+  try {
+    const one = respProjectDetail ? '?project=' + encodeURIComponent(respProjectDetail.id) : '';
+    const data = await readApiJson(await apiFetch('/api/followups/rates' + one));
+    if (!data.ok) throw new Error(data.error || 'The reply rates could not be loaded.');
+    box.innerHTML = (one ? '<h3>This project</h3>' + fuRatesTable(data.project || []) : '') + '<h3>All projects</h3>' + fuRatesTable(data.all || []) +
+      '<p class="hint" style="margin:0">The reply rate leaves out emails still <b>waiting</b>: no reply yet, nothing sent since, and sent less than ' + escapeHtml(String(data.settleDays)) + ' days ago. A reply counts for the last email sent before it. Only emails sent from Follow-ups are counted; those sent from Outlook are not.</p>';
+  } catch (err) {
+    box.innerHTML = '<div class="status error" style="display:block">' + escapeHtml(err.message) + '</div>';
+  }
+}
+document.getElementById('fuRatesBtn').addEventListener('click', function(){
+  const box = document.getElementById('fuRates');
+  box.hidden = !box.hidden;
+  this.setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) fuLoadRates();
+});
 document.getElementById('fuRunBtn').addEventListener('click', fuRun);
 document.getElementById('fuHideQuiet').addEventListener('change', fuRender);
 document.getElementById('fuList').addEventListener('input', function(e){
@@ -7363,9 +7458,9 @@ document.getElementById('fuList').addEventListener('click', async function(e){
       fuRender();
       return;
     }
-    if (b.classList.contains('fu-make') || b.classList.contains('fu-redraft')){
+    if (b.classList.contains('fu-make') || b.classList.contains('fu-redraft') || b.classList.contains('fu-conf')){
       say('Drafting…');
-      await fuDraft(t);
+      await fuDraft(t, b.classList.contains('fu-conf') || (b.classList.contains('fu-redraft') && t.draft && t.draft.kind === 'confidential'));
       fuRender();
       return;
     }

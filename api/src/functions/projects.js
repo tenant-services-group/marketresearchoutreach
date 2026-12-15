@@ -7,7 +7,7 @@
  *   POST   /api/projects        → save a project at generate time
  *                                 body: { name, subjects:[..], drafts:[{email,name,subject}],
  *                                         checklist?:[{text,keys,high}], survey?:{template,title,market,client,size,brokers},
- *                                         anonymous?:{names:[..]} | null }
+ *                                         anonymous?:{names:[..], describe?} | null }
  *                                 checklist is what the email asked each landlord for, survey the survey the
  *                                 outreach is for, anonymous the names the emails must not contain when the
  *                                 client is not to be named (shared/plan.js). All optional.
@@ -34,8 +34,9 @@
  *                                     for a project collected from a mailbox (only those)
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
- *                                 { anonymous:{names:[..]} | null }   mark the outreach anonymous, or not
- *                                 { followups: { key: { sent:{n} } | { call:{note}|null } | { done:bool } | { read:{..}|null } } }
+ *                                 { anonymous:{names:[..], describe?} | null }   mark the outreach anonymous, or not
+ *                                 { followups: { key: { sent:{n,kind,src,edited,v} } | { replied:{at} } | { call:{note}|null }
+ *                                                      | { done:bool } | { read:{..}|null } } }
  *                                     the follow-up log by thread key (shared/followup.js applyLog);
  *                                     the answer carries the whole log as it now stands
  *   DELETE /api/projects/{id}   → delete a project

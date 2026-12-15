@@ -308,10 +308,17 @@ async function collectPlan() {
   ok(/“Kelly” is in the email \(“Our client Kelly is growing in Dallas\.”\)\. Take it out, then generate again\. Nothing was generated\./.test(stopped.text) && /error/.test(stopped.cls), 'Generate stops when a name to keep out is in the email, and says where', stopped);
   eq(((await tables(4380)).OutreachProjects[0].anonymousJson || ''), '', 'and nothing is saved');
   await page.locator('#genericText').fill(email);
+  ok(await page.locator('#anonDescribe').isVisible() && /describe them as/i.test(await page.locator('label[for="anonDescribe"]').innerText()), 'Anonymous asks how to describe the client when a landlord asks who it is');
+  await page.fill('#anonDescribe', 'Kelly, a national staffing company');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /description of the client/.test(document.getElementById('genStatus').textContent));
+  ok(/“Kelly” is in the description of the client/.test((await statusOf(page, 'genStatus')).text), 'a description that names the client stops Generate too', await statusOf(page, 'genStatus'));
+  await page.fill('#anonDescribe', 'a national staffing company');
   await page.click('#generateBtn');
   await page.waitForFunction(() => /updated with/.test(document.getElementById('genStatus').textContent));
   await page.waitForTimeout(400);
-  eq(parse((await tables(4380)).OutreachProjects[0], 'anonymousJson'), { names: ['Kelly Services Inc.', 'Kelly', 'Kelly Services'] }, 'with the name taken out, the project is saved as anonymous, with the names typed and the survey\'s clients');
+  eq(parse((await tables(4380)).OutreachProjects[0], 'anonymousJson'), { names: ['Kelly Services Inc.', 'Kelly', 'Kelly Services'], describe: 'a national staffing company' },
+    'with the name taken out, the project is saved as anonymous, with the names typed, the survey\'s clients and the description');
   await page.uncheck('#anonOn');
   await page.click('#generateBtn');
   await page.waitForFunction(() => /updated with/.test(document.getElementById('genStatus').textContent));
@@ -3010,7 +3017,7 @@ async function followups() {
     { text: 'Flyer', keys: ['flyer'], high: false },
   ];
   const pr = (await call('POST', '/api/projects', { name: 'Follow-up test', subjects: people.map(x => x[2]), checklist,
-    survey: { template: null, title: 'Dallas Office Survey', market: 'Dallas', client: 'Acme Robotics', size: '5,000 SF', brokers: [] }, anonymous: { names: ['Acme'] },
+    survey: { template: null, title: 'Dallas Office Survey', market: 'Dallas', client: 'Acme Robotics', size: '5,000 SF', brokers: [] }, anonymous: { names: ['Acme'], describe: 'a regional manufacturer' },
     drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
   await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], lastName: x[1].split(' ')[1], email: x[0], city: 'Dallas', state: 'TX', zip: '75201' },
     data: x[0].startsWith('cy@') ? { brokerphone: '(214) 555-0142' } : {}, source: { kind: 'layout', file: 'r.pdf' } })) });
@@ -3062,6 +3069,7 @@ async function followups() {
     'after Check for replies, each landlord shows where they stand: the replies are not read yet, one who never replied is due, and one sent two follow-ups is someone to call');
   ok(/Anonymous/.test(await text(s.page, '#projectsList .result-row')), 'the project is marked Anonymous in Saved projects');
   ok(await page.locator('#respAnon').isVisible() && /Anonymous outreach\. Don’t name the client when you write to a landlord \(Acme, Acme Robotics\)/.test(await page.locator('#respAnon').innerText()), 'Review Emails says the outreach is anonymous, with the names to keep out', await page.locator('#respAnon').innerText());
+  ok(/describe them as a regional manufacturer\./.test(await page.locator('#respAnon').innerText()), 'and how to describe the client when asked');
   ok(/Call Cy:\s*\(214\) 555-0142/.test(await rowOf('cy@').innerText()), 'the landlord to call shows with the phone number on file', await rowOf('cy@').innerText());
   ok(/Follow-ups sent: 2 of 2/.test(await rowOf('cy@').innerText()) && /First email Dec 6/.test(await rowOf('cy@').innerText()), 'with the date of the first email and the follow-ups sent, from Sent Items', await rowOf('cy@').innerText());
   eq(await aiCalls('followup_draft'), 0, 'nothing is drafted until the check is run');
@@ -3106,6 +3114,22 @@ async function followups() {
   eq([sent[1].id, sent[1].how, sent[1].body.message.toRecipients.map(x => x.emailAddress.address), sent[1].body.message.ccRecipients.map(x => x.emailAddress.address)],
     ['s-bo', 'reply', ['bo@jll.example'], ['kim@jll.example']], 'a landlord who never replied is followed up on the email sent to them, to and copied as before');
 
+  // A landlord who asked who the client is: the team's answer when it can't be said.
+  const conf = rowOf('dee@').locator('.fu-conf');
+  ok(await conf.isVisible() && /copy-btn/.test(await conf.getAttribute('class')), 'a question on an anonymous outreach offers Reply: client is confidential as the main button');
+  await conf.click();
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /dee@/.test(x.textContent)); return r && r.querySelector('.fu-text'); });
+  const deeDraft = await rowOf('dee@').locator('.fu-text').inputValue();
+  eq(deeDraft, 'Dee,\n\nThank you! I can\'t disclose the client right now, but they\'re a regional manufacturer. Do you have the rate, square footage and expenses here?',
+    'it drafts the team\'s answer with the description saved at Generate, then asks for the rate, size and expenses still missing');
+  ok(/doesn’t count as a follow-up/.test(await rowOf('dee@').locator('.fu-by').innerText()), 'and says it is not a follow-up');
+  if (SHOTS) await rowOf('dee@').screenshot({ path: path.join(SHOTS, 'followups-confidential.png') });
+  const draftsBefore = await aiCalls('followup_draft');
+  await rowOf('dee@').locator('.fu-send').click();
+  await page.waitForFunction(() => /Answer sent just now/.test(Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /dee@/.test(x.textContent)).textContent));
+  eq([sent[2].id, sent[2].how, await aiCalls('followup_draft') - draftsBefore], ['r-dee', 'replyAll', 0], 'sent as a reply to the landlord\'s question; the AI wrote none of it');
+  ok(/Follow-ups since their reply: 0 of 2/.test(await rowOf('dee@').innerText()) && /^Next follow-up /.test(await badge('dee@')), 'the answer is not counted as a follow-up, and the follow-ups go on from the next business day', await rowOf('dee@').innerText());
+
   // A call, and Done.
   await rowOf('cy@').locator('.fu-phone').click();
   await rowOf('cy@').locator('.fu-call-note').fill('Space leased last week.');
@@ -3117,6 +3141,9 @@ async function followups() {
   const key = i => people[i][0] + '|' + people[i][2].toLowerCase();
   eq([log[key(0)] && log[key(0)].sent.map(x => [x.n, x.by]), log[key(1)] && log[key(1)].sent.map(x => x.n), log[key(2)] && log[key(2)].call.note, !!(log[key(3)] && log[key(3)].done), log[key(3)] && log[key(3)].read.question, log[key(4)] && log[key(4)].read.ooo],
     [[[1, ME]], [1], 'Space leased last week.', true, 'Is the client a medical user?', true], 'what was sent, the call, Done and what each reply was found to do are kept with the project', Object.keys(log));
+  const how = e => e && [e.n, e.kind, e.src, e.edited, e.v];
+  eq([how(log[key(0)].sent[0]), how(log[key(1)].sent[0]), how(log[key(3)].sent[0])], [[1, 'replied', 'ai', true, 1], [1, 'noreply-1', 'ai', false, 1], [0, 'confidential', 'rules', false, 1]],
+    'each email is logged with its kind, who wrote it, whether it was changed before it went, and its wording, for the reply rates');
   const readsBefore = await aiCalls('reply_properties');
   await s.close();
 
@@ -3139,6 +3166,17 @@ async function followups() {
   eq([b2.cy, b2.dee, b2.eve, b2.fay, /^Next follow-up/.test(b2.ann), /^Next follow-up/.test(b2.bo)], ['Spoke by phone', 'Done', 'Follow-up 1 on Dec 16', 'Everything is in', true, true],
     'on another visit each landlord stands where they were left, from the log and Sent Items', b2);
   eq(await aiCalls('reply_properties'), readsBefore, 'the replies read before are not read again');
+  // Reply rates: what was sent from here, by kind and wording. Nothing has been answered yet, so each one is waiting.
+  await page2.click('#fuRatesBtn');
+  await page2.waitForFunction(() => /All projects/.test(document.getElementById('fuRates').textContent));
+  const rateRows = await page2.locator('#fuRates table').first().locator('tbody tr').evaluateAll(trs => trs.map(tr => Array.from(tr.cells).map(c => c.innerText.replace(/\s+/g, ' ').trim())));
+  eq(rateRows, [
+    ['Follow-up 1, no reply yet AI draft · wording v1', '1', '0', '—', '1'],
+    ['After a reply, asking for what is missing AI draft · wording v1 · 1 edited before sending', '1', '0', '—', '1'],
+    ['Client is confidential (answer to their question) Standard wording · wording v1', '1', '0', '—', '1']],
+    'Reply rates lists each kind of email sent from this project, who wrote it and its wording, with what was sent, replied to and still waiting', rateRows);
+  ok(/sent from Outlook are not/.test(await page2.locator('#fuRates').innerText()), 'and says that emails sent from Outlook are not counted');
+  if (SHOTS) await page2.locator('#fuRates').screenshot({ path: path.join(SHOTS, 'followups-rates.png') });
   await page2.check('#fuHideQuiet');
   eq(await page2.locator('#fuList .fu-row').count(), 0, 'with nothing to do today, hiding the quiet landlords leaves an empty list');
   eq([s.errors, s2.errors], [[], []], 'no page errors');
@@ -3156,6 +3194,7 @@ async function followups() {
   const page3 = s3.page.raw || s3.page;
   await page3.clock.setFixedTime(NOW);
   const sent3 = [];
+  const inbox3 = [inbox[0]];
   await s3.context.route('https://graph.microsoft.com/**', route => {
     const r = route.request();
     const u = decodeURIComponent(r.url());
@@ -3163,7 +3202,7 @@ async function followups() {
     if (post && r.method() === 'POST') { sent3.push([post[1], post[2]]); return route.fulfill({ status: 202, body: '' }); }
     if (/\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [sentItems[0]] } });
     if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
-    return route.fulfill({ json: mailAnswer(r.url(), [inbox[0]]) });
+    return route.fulfill({ json: mailAnswer(r.url(), inbox3) });
   });
   await s3.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   await s3.page.selectOption('#respProject', pr3);
@@ -3178,6 +3217,22 @@ async function followups() {
   await row3.locator('.fu-send').click();
   await page3.waitForFunction(() => /sent just now/.test(document.getElementById('fuList').textContent));
   eq(sent3, [['r-ann', 'replyAll']], 'and it is sent as a reply to all on their email');
+  // Ann replies to the follow-up: on the next Check for replies the log counts it as answered.
+  inbox3.unshift(Object.assign({}, inbox[0], { id: 'r-ann2', receivedDateTime: new Date(Date.now() + 2 * 60000).toISOString(), body: { content: 'Here is the flyer.' } }));
+  await s3.page.click('#respFetchBtn');
+  let log3 = {};
+  for (let i = 0; i < 40; i++) {
+    log3 = parse((await tables(4381)).OutreachProjects.find(e => e.rowKey === pr3), 'followupsJson') || {};
+    const e = (log3['ann@cbre.example|1 main st'] || { sent: [] }).sent[0];
+    if (e && e.reply) break;
+    await page3.waitForTimeout(250);
+  }
+  const annSent = log3['ann@cbre.example|1 main st'].sent;
+  eq([annSent.length, annSent[0].kind, annSent[0].src, /^\d{4}-/.test(annSent[0].reply || '')], [1, 'replied', 'rules', true], 'a reply after a follow-up sent from here is counted for it');
+  await page3.click('#fuRatesBtn');
+  await page3.waitForFunction(() => /All projects/.test(document.getElementById('fuRates').textContent));
+  eq(await page3.locator('#fuRates table').first().locator('tbody tr td').evaluateAll(tds => tds.map(td => td.innerText.replace(/\s+/g, ' ').trim())),
+    ['After a reply, asking for what is missing Standard wording · wording v1', '1', '1', '100%', '0'], 'and Reply rates shows it answered');
   eq(s3.errors, [], 'no page errors');
   await s3.close();
   await reset(4381);

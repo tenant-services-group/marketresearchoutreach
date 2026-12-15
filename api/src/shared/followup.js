@@ -26,6 +26,12 @@
  * a budget, runs long or is empty is replaced by one written from fixed wording (rulesDraft). The
  * same fixed wording is used when the reader is not set up. A draft is never sent from here: the
  * page shows it, the person edits it and sends it from their own mailbox.
+ *
+ * THE CONFIDENTIAL-CLIENT ANSWER (confidentialDraft) is for a landlord who asked who the client is
+ * when it cannot be said. Fixed wording, from how the team answers it, never the model's.
+ *
+ * REPLY RATES (replyRates) count, from the log, how often landlords replied to each kind and
+ * wording of email sent from Follow-ups.
  */
 const openai = require('./openai');
 
@@ -56,6 +62,15 @@ const DEFAULT_CHECKLIST = [
 const MG_PART = 'what the MG rate includes (utilities, janitorial)';
 const FIRST = ['rate', 'price', 'square footage', 'expenses', MG_PART];
 const LIMITS = { draft: 700, reply: 4000, examples: 4000 };
+// Which wording a follow-up was written with, kept with each one sent so reply rates are counted
+// apart by wording. Raise it whenever the standard wording or the AI's instructions change.
+const WORDING_VERSION = 1;
+// What the confidential-client answer says when the project gives no description of the client:
+// the person has to replace it before the email can be sent.
+const DESCRIBE_PLACEHOLDER = '[type of business]';
+// The kinds of email the log counts replies for.
+const KINDS = ['noreply-1', 'noreply-2', 'replied', 'confidential'];
+const kindOf = (replied, n) => replied ? 'replied' : n >= 2 ? 'noreply-2' : 'noreply-1';
 
 const filled = v => v != null && String(v).trim() !== '';
 
@@ -124,11 +139,10 @@ function askFor(props, n) {
 const lowerFirst = s => { const t = String(s || '').trim(); return /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
 const joinAnd = list => list.length < 2 ? (list[0] || '') : list.length === 2 ? list[0] + ' and ' + list[1] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
 
-/** A follow-up from fixed wording, the team's own: used when the reader is not set up, or when what it wrote did not pass the check. */
-function rulesDraft({ firstName, replied, n, props }) {
-  const asks = props.filter(p => p.ask && p.ask.length);
+/** The questions for what is still missing: "Do you have the rate and expenses here?", one per property when the thread has several. */
+function questionsFor(props, replied) {
   const multi = props.length > 1;
-  const questions = asks.map(p => {
+  return props.filter(p => p.ask && p.ask.length).map(p => {
     const mg = p.ask.includes(MG_PART);
     const rest = p.ask.filter(a => a !== MG_PART);
     const at = multi ? ' for ' + p.address : '';
@@ -137,6 +151,13 @@ function rulesDraft({ firstName, replied, n, props }) {
     if (mg) out.push('Does the MG rate' + at + ' include utilities and janitorial?');
     return out.join(' ');
   });
+}
+
+/** A follow-up from fixed wording, the team's own: used when the reader is not set up, or when what it wrote did not pass the check. */
+function rulesDraft({ firstName, replied, n, props }) {
+  const asks = props.filter(p => p.ask && p.ask.length);
+  const multi = props.length > 1;
+  const questions = questionsFor(props, replied);
   if (!replied) {
     // No answer yet: say why the details are wanted (the client survey), then ask. With one property
     // and more than the rate, size and expenses to ask, the email below is pointed to for the rest.
@@ -158,6 +179,21 @@ function rulesDraft({ firstName, replied, n, props }) {
   }
   const head = firstName ? firstName + ',\n\n' : '';
   return head + 'Thank you! ' + (questions.length ? questions.join(' ') : 'I will let you know if I have any further questions.');
+}
+
+/**
+ * The answer when a landlord asks who the client is and it cannot be said, in the team's own words:
+ * "I can't disclose the client right now, but they're a national discount clothing retailer." Then
+ * the rate, the size and the expenses when any of them is still missing (everything else when not).
+ * Always fixed wording, never the AI's. `describe` is how the project says to describe the client;
+ * without one, DESCRIBE_PLACEHOLDER stands in its place and the person fills it in.
+ */
+function confidentialDraft({ firstName, describe, props }) {
+  const what = String(describe || '').replace(/\s+/g, ' ').trim().replace(/[.!\s]+$/, '');
+  const they = what || DESCRIBE_PLACEHOLDER;
+  const head = firstName ? firstName + ',\n\n' : '';
+  const questions = questionsFor(askFor(props || [], 2), true);
+  return head + 'Thank you! I can\'t disclose the client right now, but they\'re ' + they + '.' + (questions.length ? ' ' + questions.join(' ') : '');
 }
 
 /** The examples of the team's own follow-ups, from the FOLLOWUP_EXAMPLES app setting: one per "||", "\n" for a line break. */
@@ -230,9 +266,14 @@ function guard(text, { avoid }) {
   return { text: clean, problems };
 }
 
-/** The draft for one landlord: { text, by: 'ai' | 'rules', why? }. */
+/**
+ * The draft for one landlord: { text, by: 'ai' | 'rules', why?, kind, v }. `kind` is the kind of
+ * follow-up it is (KINDS) and `v` the wording it was written with: both are kept with it when it is
+ * sent, so replies can be counted by wording.
+ */
 async function draft(input, avoid) {
-  const fallback = why => ({ text: guard(rulesDraft(input), { avoid: [] }).text, by: 'rules', why });
+  const kind = kindOf(input.replied, input.n);
+  const fallback = why => ({ text: guard(rulesDraft(input), { avoid: [] }).text, by: 'rules', why, kind, v: WORDING_VERSION });
   if (!openai.isConfigured()) return fallback('');
   let raw;
   try {
@@ -248,14 +289,32 @@ async function draft(input, avoid) {
   }
   const checked = guard(raw && raw.text, { avoid });
   if (checked.problems.length) return fallback('What the AI wrote ' + checked.problems.join(', ') + ', so it uses the standard wording.');
-  return { text: checked.text, by: 'ai' };
+  return { text: checked.text, by: 'ai', kind, v: WORDING_VERSION };
 }
 
-module.exports = { missingFor, askFor, leaseKind, rulesDraft, draftPrompt, guard, draft, teamExamples, DEFAULT_CHECKLIST, MG_PART, LIMITS };
+/** The confidential-client answer for one landlord, ready to show: { text, by: 'rules', why, kind: 'confidential', v }. */
+function confidential(input, avoid) {
+  let text = confidentialDraft(input);
+  let why = '';
+  if (guard(text, { avoid }).problems.includes('names the client')) {
+    text = confidentialDraft(Object.assign({}, input, { describe: '' }));
+    why = 'The description saved with the project names the client, so ' + DESCRIBE_PLACEHOLDER + ' stands in its place.';
+  }
+  return { text: guard(text, { avoid: [] }).text, by: 'rules', why, kind: 'confidential', v: WORDING_VERSION };
+}
+
+module.exports = { missingFor, askFor, leaseKind, rulesDraft, confidentialDraft, confidential, draftPrompt, guard, draft, teamExamples, kindOf,
+  DEFAULT_CHECKLIST, MG_PART, LIMITS, WORDING_VERSION, DESCRIBE_PLACEHOLDER, KINDS };
 
 /* ── the follow-up log, kept with the project (followupsJson) ─────────────────
  * By thread key ("email|normalized subject", as the response report keys a reply):
- *   { sent: [{ n, at, by }],                 the follow-ups sent from the tool
+ *   { sent: [{ n, at, by, kind?, src?, edited?, v?, reply? }],
+ *                                            the emails sent from the tool's Follow-ups: n is which
+ *                                            follow-up (0 for the confidential-client answer, which
+ *                                            is not one); kind (KINDS), src ('ai' | 'rules'), edited
+ *                                            (changed before it was sent) and v (WORDING_VERSION)
+ *                                            say which wording it was; reply is when the landlord
+ *                                            next replied, set by { replied: { at } }
  *     call: { at, by, note } | null,         "Spoke by phone": no more emails to that landlord
  *     done: { at, by } | null,               the person marked the landlord done
  *     read: { at, ooo, question, call, phone, referral, refName, refEmail, heard, statuses } | null }
@@ -263,7 +322,11 @@ module.exports = { missingFor, askFor, leaseKind, rulesDraft, draftPrompt, guard
  *                                            was read (at: when that reply was received), and the
  *                                            fields it gave for each property (heard), so a reply read
  *                                            before and not saved is not asked about again
- * A PATCH sends { followups: { key: { sent: { n } } | { call: { note } | null } | { done: bool } | { read: {...} | null } } }.
+ * A PATCH sends { followups: { key: { sent: { n, kind, src, edited, v } } | { replied: { at } } | { call: { note } | null }
+ *                                    | { done: bool } | { read: {...} | null } } }.
+ * { replied: { at } } marks the reply on the last email sent before that time, when it has none yet:
+ * a reply answers the latest email the landlord had. Sent from the page whenever it sees a reply
+ * (not an automatic one) newer than an email in the log.
  */
 const { BY_KEY } = require('./fields');
 const LOG = { keys: 300, key: 800, sent: 12, note: 500, quote: 240, pids: 40, heardPerPid: 30, budget: 60000 };
@@ -312,8 +375,21 @@ function applyLog(stored, patch, user, now) {
     if (!key || !change || typeof change !== 'object' || Array.isArray(change)) continue;
     const entry = Object.assign({ sent: [], call: null, done: null, read: null }, log[key]);
     if (change.sent && typeof change.sent === 'object') {
-      const n = Math.max(1, Math.min(9, parseInt(change.sent.n, 10) || 1));
-      entry.sent = (Array.isArray(entry.sent) ? entry.sent : []).concat({ n, at: now, by }).slice(-LOG.sent);
+      const s = change.sent;
+      const kind = KINDS.includes(s.kind) ? s.kind : '';
+      const n = kind === 'confidential' ? 0 : Math.max(1, Math.min(9, parseInt(s.n, 10) || 1));
+      const e = { n, at: now, by };
+      if (kind) Object.assign(e, { kind, src: s.src === 'ai' ? 'ai' : 'rules', edited: s.edited === true, v: Math.max(1, Math.min(99, parseInt(s.v, 10) || 1)) });
+      entry.sent = (Array.isArray(entry.sent) ? entry.sent : []).concat(e).slice(-LOG.sent);
+    }
+    if (change.replied && typeof change.replied === 'object') {
+      const at = Date.parse(String(change.replied.at || ''));
+      // Not a time to come (a clock a little ahead is allowed for).
+      if (Number.isFinite(at) && at <= Date.parse(now) + 10 * 60000) {
+        const before = (Array.isArray(entry.sent) ? entry.sent : []).filter(e => Date.parse(e.at) < at);
+        const last = before[before.length - 1];
+        if (last && !last.reply) last.reply = new Date(at).toISOString();
+      }
     }
     if ('call' in change) entry.call = change.call && typeof change.call === 'object' ? { at: now, by, note: cleanText(change.call.note, LOG.note) } : null;
     if ('done' in change) entry.done = change.done === true ? { at: now, by } : null;
@@ -326,5 +402,44 @@ function applyLog(stored, patch, user, now) {
   return { log };
 }
 
+/*
+ * Reply rates by wording, from the logs of any number of projects. Each email sent from Follow-ups
+ * with a kind is counted under its kind, who wrote it (src) and its wording (v):
+ *   replied   the landlord replied after it, before anything else was sent to them;
+ *   waiting   no reply yet, nothing sent since, and sent less than SETTLE_DAYS ago: too soon to say;
+ *   the rest  no reply (another email went after it, or SETTLE_DAYS have passed).
+ * rate is replied out of those that are no longer waiting, in whole percent (null when none are).
+ * Emails sent from Outlook are not in the log and are not counted.
+ */
+const SETTLE_DAYS = 7;
+function replyRates(logs, now) {
+  const nowMs = Date.parse(now);
+  const rows = new Map();
+  for (const log of logs || []) {
+    for (const entry of Object.values(log && typeof log === 'object' ? log : {})) {
+      const sent = entry && Array.isArray(entry.sent) ? entry.sent : [];
+      sent.forEach((e, i) => {
+        const at = Date.parse(e && e.at);
+        if (!e || !KINDS.includes(e.kind) || !Number.isFinite(at)) return;
+        const src = e.src === 'ai' ? 'ai' : 'rules';
+        const v = parseInt(e.v, 10) || 1;
+        const id = e.kind + '|' + src + '|' + v;
+        const row = rows.get(id) || { kind: e.kind, src, v, sent: 0, replied: 0, waiting: 0, edited: 0 };
+        row.sent++;
+        if (e.edited) row.edited++;
+        if (e.reply) row.replied++;
+        else if (!sent[i + 1] && nowMs - at < SETTLE_DAYS * 864e5) row.waiting++;
+        rows.set(id, row);
+      });
+    }
+  }
+  return Array.from(rows.values()).map(r => {
+    const settled = r.sent - r.waiting;
+    return Object.assign(r, { rate: settled ? Math.round(100 * r.replied / settled) : null });
+  }).sort((a, b) => (KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)) || a.src.localeCompare(b.src) || a.v - b.v);
+}
+
 module.exports.applyLog = applyLog;
 module.exports.cleanRead = cleanRead;
+module.exports.replyRates = replyRates;
+module.exports.SETTLE_DAYS = SETTLE_DAYS;

@@ -1504,8 +1504,11 @@ async function readDocument(file, name, token) {
     // The email.
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Here is the rate: $28.00 NNN.' })] });
     eq([c.data.threads[0].by, c.data.threads[0].text], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, suite number, floor plan?'], 'a reply with gaps: the AI writes it, and its sign-off is taken off (the page adds the person\'s own)');
+    eq([c.data.threads[0].kind, c.data.threads[0].v], ['replied', 1], 'a draft says its kind and the wording it was written with, for the reply rates');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true })] });
     ok(/^Hi Andrew,\n\nWe would love to include your property in our client survey/.test(c.data.threads[0].text), 'no reply yet: greeted by first name, with the reason the details are wanted', c.data.threads[0].text);
+    eq(c.data.threads[0].kind, 'noreply-1', 'the first follow-up to a landlord who has not replied');
+    eq((await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true, n: 2 })] })).data.threads[0].kind, 'noreply-2', 'the second');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Thanks.\nECHO: Is this still a fit for kelly services?' })] });
     eq([c.data.threads[0].by, /names the client/.test(c.data.threads[0].why), c.data.threads[0].text], ['rules', true, 'Andrew,\n\nThank you! Do you have the square footage, expenses, suite number and floor plan here?'],
       'a draft that names the client is not used: the standard wording replaces it, and says why');
@@ -1544,6 +1547,10 @@ async function readDocument(file, name, token) {
       eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Do you have the rate and expenses?',
         'no reply yet: the standard wording says the property is wanted for the client survey, then asks; it never "checks in"');
       eq(await quiet(2), 'Hi Al,\n\nFollowing up on this one. We\'d like to include it in our client survey. Do you have the rate and expenses?', 'the second, shorter still');
+      eq([d.threads[0].kind, d.threads[0].v], ['replied', 1], 'the standard wording says its kind and wording too');
+      const conf = await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: true, draft: true, confidential: true, props: [{ pid: rec.pid, address: '9 Elm St' }] }] });
+      eq([conf.threads[0].by, conf.threads[0].kind, conf.threads[0].text], ['rules', 'confidential', 'Al,\n\nThank you! I can\'t disclose the client right now, but they\'re [type of business]. Do you have the rate and expenses here?'],
+        'the confidential-client answer on a project with no description of the client: [type of business] is left for the person to fill in');
       await call('PUT', `/api/projects/${p2}`, { name: 'No AI', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'Al', subject: '9 Elm St' }],
         checklist: [{ text: 'Rental rate', keys: ['rate'], high: true }, { text: 'Floor plan', keys: ['floorplan'], high: false }] });
       eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Could you send over the details from my email below, mainly the rate?',
@@ -1570,6 +1577,56 @@ async function readDocument(file, name, token) {
     await api('PATCH', `/api/projects/${pr2}`, { followups: { k: { done: true } } });
     await api('PUT', `/api/projects/${pr2}`, { name: 'Again', subjects: ['s'], drafts: [{ email: 'andrew@edge.example', name: 'Andrew', subject: 's' }] });
     ok(!!(await api('GET', `/api/projects/${pr2}`)).data.project.followups.k, 'generating the drafts again keeps the follow-up log');
+
+    // The answer when a landlord asks who the client is and it can't be said: fixed wording, in the team's words.
+    await api('PATCH', `/api/projects/${pr}`, { anonymous: { names: ['Uptown Fit'], describe: '  a national   fitness concept. ' } });
+    eq((await api('GET', `/api/projects/${pr}`)).data.project.anonymous, { names: ['Uptown Fit'], describe: 'a national fitness concept.' }, 'an anonymous outreach keeps how to describe the client');
+    const aiCount = async () => (await (await fetch(BASE + '/mock/log')).json()).filter(e => e.svc === 'aoai').length;
+    const before = await aiCount();
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, confidential: true, replyText: 'Who is the client?' })] });
+    eq([c.data.threads[0].by, c.data.threads[0].kind, c.data.threads[0].v, c.data.threads[0].why, c.data.threads[0].text],
+      ['rules', 'confidential', 1, '', 'Andrew,\n\nThank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Do you have the square footage and expenses here?'],
+      'it says the client can\'t be disclosed, describes them as the project says, and asks only for the rate, size and expenses still missing');
+    eq(await aiCount(), before, 'the AI is not asked to write it');
+    c = await fu({ threads: [Object.assign({}, kayla, { draft: true, confidential: true, firstName: '' })] });
+    eq(c.data.threads[0].text, 'Thank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Does the MG rate for 401 Headquarters Dr include utilities and janitorial? Do you have the square footage for 408 Headquarters Dr?',
+      'several properties: each question names its address (an MG rate asks what it includes); with no first name, no greeting');
+    await api('PATCH', `/api/projects/${pr}`, { anonymous: { names: ['Uptown Fit'], describe: 'Uptown Fit, a gym' } });
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, confidential: true })] });
+    ok(/they're \[type of business\]\./.test(c.data.threads[0].text) && !/Uptown/.test(c.data.threads[0].text) && /names the client/.test(c.data.threads[0].why),
+      'a description that names the client is not used: [type of business] takes its place, and it says why', c.data.threads[0]);
+    await api('PATCH', `/api/projects/${pr}`, { anonymous: null });
+
+    // What each email sent was, and whether the landlord replied to it: the reply rates.
+    const pr3 = (await api('POST', '/api/projects', { name: 'Rates', subjects: ['s'], drafts: [{ email: 'a@x.example', name: 'A', subject: 's' }] })).data.id;
+    const log3 = async change => (await api('PATCH', `/api/projects/${pr3}`, { followups: change })).data.followups;
+    await log3({ k1: { sent: { n: 1, kind: 'noreply-1', src: 'rules', edited: false, v: 1 } } });
+    await log3({ k1: { sent: { n: 2, kind: 'noreply-2', src: 'ai', edited: true, v: 1 } } });
+    let lg = await log3({ k2: { sent: { n: 4, kind: 'confidential', src: 'rules', v: 1 } }, k3: { sent: { n: 1, kind: 'bogus', src: 'ai' } } });
+    eq([lg.k1.sent.map(e => [e.n, e.kind, e.src, e.edited, e.v]), [lg.k2.sent[0].n, lg.k2.sent[0].kind], lg.k3.sent[0]],
+      [[[1, 'noreply-1', 'rules', false, 1], [2, 'noreply-2', 'ai', true, 1]], [0, 'confidential'], { n: 1, at: lg.k3.sent[0].at, by: 'dev.user@tsgnational.com' }],
+      'each email is logged with its kind, who wrote it, whether it was changed and its wording; the confidential answer is not a follow-up (0); an unknown kind is logged as before');
+    const soon = new Date(Date.now() + 60000).toISOString();
+    lg = await log3({ k1: { replied: { at: soon } }, k2: { replied: { at: '2999-01-01T00:00:00Z' } }, k9: { replied: { at: soon } } });
+    eq([lg.k1.sent.map(e => e.reply || ''), lg.k2.sent[0].reply, 'k9' in lg], [['', soon], undefined, false],
+      'a reply counts for the last email sent before it; a reply dated in the future, or for a landlord with nothing sent, changes nothing');
+    lg = await log3({ k1: { replied: { at: new Date(Date.now() + 120000).toISOString() } } });
+    eq(lg.k1.sent[1].reply, soon, 'an email already answered keeps the first reply');
+    const rates = await api('GET', `/api/followups/rates?project=${pr3}`);
+    const row = (list, kind) => (list || []).find(x => x.kind === kind) || null;
+    eq([rates.status, rates.data.settleDays, rates.data.project.length],
+      [200, 7, 3], 'Reply rates answers for one project, with the days after which an email with no reply counts as unanswered');
+    eq([row(rates.data.project, 'noreply-1'), row(rates.data.project, 'noreply-2'), row(rates.data.project, 'confidential')], [
+      { kind: 'noreply-1', src: 'rules', v: 1, sent: 1, replied: 0, waiting: 0, edited: 0, rate: 0 },
+      { kind: 'noreply-2', src: 'ai', v: 1, sent: 1, replied: 1, waiting: 0, edited: 1, rate: 100 },
+      { kind: 'confidential', src: 'rules', v: 1, sent: 1, replied: 0, waiting: 1, edited: 0, rate: null }],
+      'an email followed by another is unanswered, one with a reply is answered, and a recent one with neither is still waiting (left out of the rate)');
+    ok(rates.data.all.length >= 3 && row(rates.data.all, 'noreply-2').sent >= 1, 'and for all projects', rates.data.all);
+    eq((await api('GET', '/api/followups/rates', null, { token: '' })).status, 401, 'Reply rates needs sign-in');
+    const { replyRates } = require('../api/src/shared/followup');
+    const old = { k: { sent: [{ n: 1, at: '2026-11-01T15:00:00.000Z', kind: 'noreply-1', src: 'rules', v: 1 }] } };
+    eq(replyRates([old], '2026-11-07T15:00:00.000Z')[0].waiting, 1, 'six days on, an email with no reply is still waiting');
+    eq([replyRates([old], '2026-11-09T15:00:00.000Z')[0].waiting, replyRates([old], '2026-11-09T15:00:00.000Z')[0].rate], [0, 0], 'eight days on, it counts as unanswered');
   }
 
   console.log('the layout the Market Survey tool reads');

@@ -96,7 +96,12 @@ function priorities(checklist) {
   return { rate: asked.has('rate') || asked.has('price'), sf: asked.has('sf'), expenses: asked.has('expenses') };
 }
 
-/** Anonymous outreach as the page sent it: { names } (up to 10, each up to 80 characters), or null when it is not. */
+/**
+ * Anonymous outreach as the page sent it: { names, describe } or null when it is not. names: up to
+ * 10, each up to 80 characters. describe: how to describe the client when a landlord asks who it is
+ * ("a national discount clothing retailer"), up to 160 characters; used in the confidential-client
+ * answer (shared/followup.js).
+ */
 function cleanAnonymous(input) {
   if (!input) return null;
   const raw = isObj(input) && Array.isArray(input.names) ? input.names : [];
@@ -109,7 +114,8 @@ function cleanAnonymous(input) {
     names.push(name);
     if (names.length >= 10) break;
   }
-  return { names };
+  const describe = isObj(input) ? clean(input.describe, 160) : '';
+  return describe ? { names, describe } : { names };
 }
 
 module.exports = { cleanChecklist, cleanSurvey, cleanAnonymous, priorities, PRIORITY_KEYS, LIMITS };
