@@ -291,7 +291,8 @@ async function saveSet(projectId, incoming, user) {
 /* ── adding to a project's list ───────────────────────────────────────────── */
 /**
  * Add properties that are not on file yet. What is on file is left exactly as it is: nothing is
- * replaced and nothing is removed. `incoming`: [{ row, source? }]. → { added, already, total }.
+ * replaced and nothing is removed. `incoming`: [{ row, data?, extra?, source? }] (the details read
+ * from a report come with outreach added to the project). → { added, already, total }.
  */
 async function addSet(projectId, incoming, user) {
   const client = await store.table(TABLE);
@@ -310,7 +311,7 @@ async function addSet(projectId, incoming, user) {
     if (k && streets.has(k)) { already++; continue; }
     if (k) streets.add(k);
     const rec = {
-      pid: newPid(), row, data: {}, extra: {}, meta: {}, source: cleanSource(raw.source, user, now),
+      pid: newPid(), row, data: cleanData(raw.data), extra: cleanExtra(raw.extra), meta: {}, source: cleanSource(raw.source, user, now),
       status: '', createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
     };
     actions.push(['create', Object.assign(toEntity(projectId, rec), { order: ++order })]);

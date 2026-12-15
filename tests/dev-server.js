@@ -299,8 +299,19 @@ function readReply(user) {
   const entry = (key, init) => { if (!entries.has(key)) entries.set(key, Object.assign({ known: null, street: null, city: null, state: null, zip: null, name: null, status: 'unknown', status_quote: null, elimination: null, elimination_quote: null, data: [], notes: [] }, init)); return entries.get(key); };
   const facts = (e, line) => {
     const add = (key, value) => { if (value && !e.data.some(d => d.key === key)) e.data.push({ key, value, quote: line }); };
+    // the mistake: every suite handed over as items of its own (a "suite", an "sf" and a "rate" each) instead of lines of one value
+    if (/SPLITSUITES/.test(line)) {
+      for (const m of line.matchAll(/Suite (\w+)[^;]*?([\d,]+ SF)(?:[^;]*?(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?))?/g)) {
+        e.data.push({ key: 'suite', value: m[1], quote: line }, { key: 'sf', value: m[2], quote: line });
+        if (m[3]) e.data.push({ key: 'rate', value: m[3], quote: line });
+      }
+      return;
+    }
     const suites = [...line.matchAll(/Suite (\w+)[^;.]*?([\d,]+ SF)/g)].map(m => `Suite ${m[1]} | ${m[2]}`);
     add('sf', suites.length ? suites.join('\n') : (/([\d,]+ SF)\b/.exec(line) || [])[1]);
+    // parking and signage as a model words them: praise, a count where the ratio is asked for, the ratio inside a sentence
+    add('parking', (/((?:ample|plenty of|lots of)[^.;]*parking|parking ratio (?:of |is )[\d.]+\s*\/\s*1,000 SF|\d+ surface spaces)/i.exec(line) || [])[1]);
+    add('signage', (/((?:good|great|excellent) signage|(?:monument|pylon|building|fascia)[^.;:]*signage[^.;]*)/i.exec(line) || [])[1]);
     add('rate', (/(\$[\d.]+\/SF(?: (?:NNN|FS|MG))?)/.exec(line) || /asking (\$[\d.]+ per square foot)/i.exec(line) || [])[1]);
     // the amounts as a model hands them over: with their unit and the words around them
     add('expenses', (/(\$[\d.]+(?:\/SF| per square foot) (?:in OPEX|for NNN expenses))/i.exec(line) || [])[1]);
@@ -317,6 +328,7 @@ function readReply(user) {
       const said = sent.replace(/^\d[^:]*:\s*/, '');
       if (/\b(landlord|owner|ownership|sublease|tours?|prefers?|requires?)\b/i.test(said) && !/[\d$]/.test(said)) e.notes.push({ text: '- ' + said, quote: said });
       else if (/\bdelivered\b/i.test(said)) e.notes.push({ text: said, quote: said });                    // a detail no field holds, figure or not
+      else if (/^(great|excellent) (visibility|location)\b/i.test(said)) e.notes.push({ text: said, quote: said });   // the mistake: praise, kept as a note
       else if (/\b(landlord|owner) is asking\b/i.test(said)) e.notes.push({ text: said, quote: said });    // the mistake: the rate, said again as a note
     }
     if (/attached/i.test(line)) e.notes.push({ text: 'A flyer is attached to the email.', quote: line });
@@ -337,6 +349,9 @@ function readReply(user) {
     if (!line || /^Subject:/.test(line) || /^(hi|hello|thanks|regards|best)\b/i.test(line)) continue;
     const k = known.find(x => line.toLowerCase().startsWith(x.street.toLowerCase() + ':') || line.toLowerCase().startsWith(x.street.toLowerCase().replace(/\bpkwy\b/, 'parkway') + ':'));
     if (k) { facts(entry('k' + k.n, { known: k.n }), line); continue; }
+    // the mistake: a property given a second time, as an entry of its own, for another of its suites
+    const k2 = /^ALSO /.test(line) && known.find(x => line.toLowerCase().startsWith('also ' + x.street.toLowerCase() + ':'));
+    if (k2) { facts(entry('again' + k2.n + line, { known: k2.n }), line); continue; }
     const am = /(\d+ [A-Za-z0-9 .]+?), ([A-Za-z .]+), ([A-Z]{2}) (\d{5})/.exec(line);
     if (am && !known.some(x => x.street.toLowerCase() === am[1].toLowerCase())) { facts(entry('n' + am[1], { street: am[1], city: am[2], state: am[3], zip: am[4] }), line); continue; }
     if (am) { facts(entry('k' + known.find(x => x.street.toLowerCase() === am[1].toLowerCase()).n, { known: known.find(x => x.street.toLowerCase() === am[1].toLowerCase()).n }), line); continue; }

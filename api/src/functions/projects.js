@@ -32,6 +32,12 @@
  *                                     merged in, an empty string removes the note
  *                                 { addThreads:[{email,name,subject}], since? }   more email threads
  *                                     for a project collected from a mailbox (only those)
+ *                                 { addDrafts:[{email,name,subject}], subjects?:[..], dropDrafts?:[key] }
+ *                                     more outreach for a project that is already saved: the drafts not
+ *                                     in it yet are added and nothing in it is replaced. dropDrafts are
+ *                                     the keys an earlier add returned: those never opened are taken out
+ *                                     first, for when the same drafts are generated again.
+ *                                     → also { draftsAdded, addedKeys, draftCount }
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
  *                                 { anonymous:{names:[..], describe?} | null }   mark the outreach anonymous, or not
@@ -383,6 +389,20 @@ async function patchProject(request, id, user) {
     }))
     .filter(d => d.email);
 
+  const addDrafts = (Array.isArray(body.addDrafts) ? body.addDrafts : []).slice(0, LIMITS.maxDrafts)
+    .map(d => ({
+      email: clean(d && d.email, LIMITS.email).toLowerCase(),
+      name: clean(d && d.name, LIMITS.contactName),
+      subject: clean(d && d.subject, LIMITS.subject),
+      opened: false,
+      openedAt: '',
+    }))
+    .filter(d => d.email);
+  const dropDrafts = new Set((Array.isArray(body.dropDrafts) ? body.dropDrafts : []).slice(0, LIMITS.maxDrafts)
+    .map(k => clean(k, LIMITS.replyKey)).filter(Boolean));
+  const addSubjects = (Array.isArray(body.subjects) ? body.subjects : []).slice(0, LIMITS.maxSubjects)
+    .map(s => clean(s, LIMITS.subject)).filter(Boolean);
+
   const planOf = {};
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
@@ -390,8 +410,8 @@ async function patchProject(request, id, user) {
   const planning = Object.keys(planOf).length > 0;
   const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !planning && !followupPatch) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, checklist, survey, anonymous or followups.' });
+  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !addDrafts.length && !planning && !followupPatch) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, addDrafts, checklist, survey, anonymous or followups.' });
   }
 
   const client = getClient();
@@ -417,6 +437,35 @@ async function patchProject(request, id, user) {
       }
     });
     update.draftsJson = JSON.stringify(drafts);
+  }
+
+  // More outreach for a saved project: the drafts that are not in it yet are added to it.
+  let draftsAdded, addedKeys;
+  if (addDrafts.length) {
+    let drafts = [];
+    try { drafts = JSON.parse(update.draftsJson || entity.draftsJson || '[]'); } catch (err) {}
+    // Generated again in the same sitting: what that sitting added before and never opened goes,
+    // and is added afresh. A draft that was opened was sent, so it stays.
+    if (dropDrafts.size) drafts = drafts.filter(d => d.opened || !dropDrafts.has(threadKey(d)));
+    const have = new Set(drafts.map(threadKey));
+    const fresh = addDrafts.filter(d => !have.has(threadKey(d)) && have.add(threadKey(d)));
+    const most = entity.collected ? LIMITS.maxThreads : LIMITS.maxDrafts;
+    if (drafts.length + fresh.length > most) {
+      return json(400, { ok: false, error: `A project holds up to ${most} ${entity.collected ? 'email threads' : 'drafts'} — this one has ${drafts.length}. Save these as a new project.` });
+    }
+    drafts = drafts.concat(fresh);
+    update.draftsJson = JSON.stringify(drafts);
+    if (update.draftsJson.length > 32000) {      // what one table text property holds
+      return json(400, { ok: false, error: 'This project cannot hold that many more drafts. Save these as a new project.' });
+    }
+    update.draftCount = drafts.length;
+    draftsAdded = fresh.length;
+    addedKeys = fresh.map(threadKey);
+    if (addSubjects.length) {
+      let subjects = [];
+      try { subjects = JSON.parse(entity.subjectsJson || '[]'); } catch (err) {}
+      update.subjectsJson = JSON.stringify(Array.from(new Set(subjects.concat(addSubjects))).slice(0, LIMITS.maxSubjects));
+    }
   }
 
   let added;
@@ -491,6 +540,7 @@ async function patchProject(request, id, user) {
   await client.updateEntity(update, 'Merge');
   const out = { ok: true };
   if (added !== undefined) Object.assign(out, { added, threadCount: update.draftCount });
+  if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
   if (followups) out.followups = followups;
   return json(200, out);
 }
