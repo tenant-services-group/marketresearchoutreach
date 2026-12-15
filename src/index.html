@@ -829,6 +829,31 @@
   .replace-box .was{ color:var(--text-soft); }
   .replace-box .btn-row{ margin-top:0; }
   .new-badge{ display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; background:var(--orange); color:#fff; vertical-align:middle; }
+  /* ── follow-ups: one row per landlord ── */
+  .fu-row{ padding:12px 14px; border:1px solid var(--line-strong); border-radius:var(--r); margin:0 0 10px; background:var(--glass-3); }
+  .fu-row.quiet{ opacity:.78; }
+  .fu-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+  .fu-name{ font-weight:700; color:var(--primary); }
+  .fu-email{ font-size:12.5px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .fu-badge{ display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--primary); white-space:nowrap; }
+  .fu-badge.due{ background:var(--orange); border-color:var(--orange); color:#fff; }
+  .fu-badge.you{ color:var(--accent-text); border-color:rgba(244,125,72,.55); }
+  .fu-badge.done{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
+  .fu-badge.wait{ color:var(--text-soft); }
+  .fu-props{ font-size:13px; margin-top:3px; overflow-wrap:anywhere; }
+  .fu-meta{ font-size:12px; color:var(--text-soft); margin-top:3px; }
+  .fu-missing{ font-size:13px; margin-top:6px; }
+  .fu-missing b{ font-weight:600; }
+  .fu-missing .hi{ color:var(--accent-text); font-weight:600; }
+  .fu-quote{ margin:8px 0 0; padding:6px 10px; border-left:3px solid var(--orange); background:var(--inset-bg); font-size:13px; overflow-wrap:anywhere; }
+  .fu-draft{ margin-top:10px; }
+  .fu-draft textarea{ width:100%; min-height:92px; padding:8px 10px; font:inherit; font-size:13.5px; line-height:1.45; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); resize:vertical; box-sizing:border-box; }
+  .fu-draft textarea:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .fu-sig{ font-size:12.5px; color:var(--text-soft); white-space:pre-line; margin:4px 0 0; }
+  .fu-by{ font-size:12px; color:var(--text-soft); margin-top:4px; }
+  .fu-actions{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:8px; }
+  .fu-call{ margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+  .fu-call textarea{ flex:1; min-width:220px; min-height:54px; padding:6px 9px; font:inherit; font-size:13px; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); }
   .pd-files-add{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-soft); }
   .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
   .pd-extra b{ color:var(--text); font-weight:600; }
@@ -1509,6 +1534,31 @@
         <button type="button" class="link-btn" id="respNextPropsBtn">Open the Property Report</button>
       </div>
     </div>
+  </div>
+
+  <!-- Follow-ups: each landlord the project emailed, what they have not given yet, and the email that asks for it. -->
+  <div class="card" id="fuCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Follow-ups</h2>
+    <p class="hint">Each landlord this project emailed: whether they replied, what is still missing from the list the email asked for, and when to follow up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due. Nothing is sent until you press <b>Send</b>: it goes from your mailbox, in the same email thread, and shows in your Sent Items.</p>
+    <details class="how" id="fuHow">
+      <summary>How follow-ups work</summary>
+      <dl>
+        <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
+        <dt>What it asks</dt><dd>Follow-up 1 asks for everything still missing from the list. Follow-up 2 asks only for the rate, square footage and expenses, if any of them is still missing.</dd>
+        <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
+        <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, nothing is drafted. Their words are shown for you to answer yourself. Follow-ups start again once you have replied in the thread.</dd>
+        <dt>Stops</dt><dd>When everything asked for is in, every property is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you mark the landlord <b>Done</b>.</dd>
+        <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
+      </dl>
+    </details>
+    <div class="btn-row">
+      <button type="button" class="primary" id="fuRunBtn" style="width:auto; margin:0;">Run today&rsquo;s check</button>
+      <button type="button" class="link-btn" id="fuSendAllBtn" disabled>Send all drafted</button>
+      <label class="fu-quiet-pick" style="font-size:13px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="fuHideQuiet"> Hide landlords with nothing to do</label>
+    </div>
+    <div class="status" id="fuStatus"></div>
+    <div class="review-summary" id="fuSummary"></div>
+    <div id="fuList"></div>
   </div>
 
 </div>
@@ -4643,6 +4693,7 @@ function clearReplies(){
   respProjectDetail = null;
   respFetched = '';
   document.getElementById('respFound').style.display = 'none';
+  document.getElementById('fuCard').style.display = 'none';
   setStatus('respStatus', '', '');
 }
 // The page is drawn at once, without waiting for the browser to report the new address.
@@ -5435,6 +5486,7 @@ async function fetchReplies(projectId){
         : 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
       document.getElementById('respFound').style.display = 'none';
       respFetched = projectId;
+      fuAfterFetch().catch(() => {});
       return true;
     }
     respFetched = projectId;
@@ -5451,6 +5503,7 @@ async function fetchReplies(projectId){
     } catch (err) {
       respMondayUnavailable(/not (set up|configured)|MONDAY_API_TOKEN/i.test(err.message) ? 'it is not set up on this site' : 'it could not be reached');
     }
+    fuAfterFetch().catch(() => {});
     return true;
   } catch (err) {
     setStatus('respStatus', err.message, 'error');
@@ -5569,9 +5622,11 @@ async function readReply(idx){
     ai.unassigned = data.unassigned || [];
     ai.listed = data.listed !== false;
     ai.notes = notes;
+    ai.did = data.reply || null;
     ai.state = 'done';
     ai.msg = '';
     ai.read = true;
+    fuRemember(r);
   } catch (err) {
     ai.state = 'error';
     ai.msg = err.message || 'The reply could not be read.';
@@ -6082,6 +6137,23 @@ async function saveReplyAi(idx, btn, ind){
   }
 }
 
+/** Reads replies with AI, two at a time. A reply the reader was too busy for is tried once more after a pause. */
+async function readRepliesWithAi(todo, onEach){
+  let at = 0;
+  const worker = async () => {
+    while (at < todo.length){
+      const r = todo[at++];
+      await readReply(respReplies.indexOf(r));
+      const ai = respAi[r.key];
+      if (ai && ai.state === 'error' && /busy|too long/i.test(ai.msg || '')){
+        await sleep(15000);
+        await readReply(respReplies.indexOf(r));
+      }
+      if (onEach) onEach(r);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
 document.getElementById('respReadAllBtn').addEventListener('click', async function(){
   const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].read));
   const ind = document.getElementById('respReadStatus');
@@ -6090,23 +6162,10 @@ document.getElementById('respReadAllBtn').addEventListener('click', async functi
   try {
     // Two at a time: a long list goes faster, without crowding the reader. A reply the reader
     // was too busy for is tried once more after a pause.
-    let at = 0, done = 0;
+    let done = 0;
     const tell = () => { ind.textContent = 'Reading ' + todo.length + ' repl' + (todo.length === 1 ? 'y' : 'ies') + '… ' + done + ' done'; };
-    const worker = async () => {
-      while (at < todo.length){
-        const r = todo[at++];
-        await readReply(respReplies.indexOf(r));
-        const ai = respAi[r.key];
-        if (ai && ai.state === 'error' && /busy|too long/i.test(ai.msg || '')){
-          await sleep(15000);
-          await readReply(respReplies.indexOf(r));
-        }
-        done++;
-        tell();
-      }
-    };
     tell();
-    await Promise.all([worker(), worker()]);
+    await readRepliesWithAi(todo, () => { done++; tell(); });
     const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
     ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Open each one, set its status and add what is right to the Property Report.';
   } finally {
@@ -6710,6 +6769,455 @@ document.getElementById('respExcelBtn').addEventListener('click', function(){
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Responses');
   XLSX.writeFile(wb, 'response-report.xlsx');
+});
+
+// ================= Follow-ups =================
+// Each landlord the project emailed is a thread: the email it was sent to and its subject, keyed
+// as a reply is ("email|normalized subject"). For each one the page works out where it stands
+// from three things: the landlord's latest reply (found by Check for replies), the emails sent to
+// them (from the signed-in person's Sent Items, so a follow-up sent from Outlook counts too), and
+// the follow-up log kept with the project (what was sent from here, a call, Done, and what the
+// latest reply was found to do when it was read). What is still missing comes from the API
+// (POST /api/projects/{id}/followups), by fixed rules; the email is drafted there too.
+// Nothing is sent without the person pressing Send. It goes as a reply in the same thread.
+const FU_MAX = 2;                 // follow-up emails before the landlord is someone to call
+const FU_SENT_PAGES = 8;          // Sent Items: up to 2,000 emails since the project's date
+let fuThreads = [];
+let fuFor = '';                   // the project the list is for
+let fuSentItems = null;           // [{ id, at, subject, to, cc }] since the project's date; null when they could not be read
+let fuBusy = false;
+
+const fuYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+/** The days the office is closed in a year: New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas Day (a weekend holiday is kept on the Friday or Monday). */
+const fuHolidayCache = {};
+function fuHolidays(year){
+  if (fuHolidayCache[year]) return fuHolidayCache[year];
+  const out = new Set();
+  const fixed = (m, d) => { const t = new Date(year, m, d); if (t.getDay() === 6) t.setDate(d - 1); else if (t.getDay() === 0) t.setDate(d + 1); out.add(fuYmd(t)); };
+  const nth = (m, weekday, n) => { const t = new Date(year, m, 1); while (t.getDay() !== weekday) t.setDate(t.getDate() + 1); t.setDate(t.getDate() + 7 * (n - 1)); return t; };
+  const last = (m, weekday) => { const t = new Date(year, m + 1, 0); while (t.getDay() !== weekday) t.setDate(t.getDate() - 1); return t; };
+  fixed(0, 1); fixed(6, 4); fixed(11, 25);
+  out.add(fuYmd(last(4, 1)));
+  out.add(fuYmd(nth(8, 1, 1)));
+  const thanks = nth(10, 4, 4);
+  out.add(fuYmd(thanks));
+  out.add(fuYmd(new Date(year, 10, thanks.getDate() + 1)));
+  return (fuHolidayCache[year] = out);
+}
+function fuWorkday(d){ return d.getDay() !== 0 && d.getDay() !== 6 && !fuHolidays(d.getFullYear()).has(fuYmd(d)); }
+/** The first business day after a moment, at the start of that day. */
+function fuNextWorkday(ms){
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  do { d.setDate(d.getDate() + 1); } while (!fuWorkday(d));
+  return d.getTime();
+}
+const fuDay = ms => ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+const fuToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/** The project's emails in the signed-in person's Sent Items, since the project was started. */
+async function fuLoadSent(token, sinceIso){
+  const out = [];
+  let url = 'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$select=id,subject,sentDateTime,toRecipients,ccRecipients' +
+    '&$orderby=sentDateTime desc&$top=250&$filter=' + encodeURIComponent('sentDateTime ge ' + sinceIso);
+  const list = rs => (Array.isArray(rs) ? rs : []).map(x => String(((x && x.emailAddress) || {}).address || '').toLowerCase()).filter(Boolean);
+  for (let page = 0; page < FU_SENT_PAGES && url; page++){
+    const data = await graphJson(url, token);
+    (data.value || []).forEach(m => {
+      if (!m.id || !m.sentDateTime) return;
+      out.push({ id: m.id, at: Date.parse(m.sentDateTime), subject: normalizeSubject(m.subject), to: list(m.toRecipients), cc: list(m.ccRecipients) });
+    });
+    url = data['@odata.nextLink'] || null;
+  }
+  return out;
+}
+
+/** The landlords of the project being worked, each with its reply, its emails sent and its properties on file. */
+function fuBuildThreads(){
+  const p = respProjectDetail;
+  const seen = new Set();
+  const onFile = (respProps.id === p.id && respProps.list) || [];
+  const out = [];
+  (p.drafts || []).forEach(d => {
+    const email = String(d.email || '').toLowerCase();
+    const subj = normalizeSubject(d.subject);
+    const key = email + '|' + subj;
+    if (!email || seen.has(key)) return;
+    seen.add(key);
+    const reply = respReplies.find(r => r.key === key) ||
+      respReplies.find(r => r.fromEmail === email && subj && normalizeSubject(r.subject).indexOf(subj) !== -1) || null;
+    let addresses = p.collect ? (reply ? reply.addresses.slice() : []) : addressesFromSubject(d.subject);
+    let props = addresses.map(a => { const rec = onFile.find(x => looseAddr(x.row.address) === looseAddr(a)); return { pid: rec ? rec.pid : '', address: a, rec: rec || null }; });
+    if (!props.length) props = onFile.filter(x => String(x.row.email || '').toLowerCase() === email).map(rec => ({ pid: rec.pid, address: rec.row.address, rec }));
+    const ours = (fuSentItems || []).filter(m => (m.to.includes(email) || m.cc.includes(email)) && subj && (m.subject === subj || m.subject.indexOf(subj) !== -1))
+      .sort((a, b) => a.at - b.at);
+    out.push({ key, email, name: d.name || (reply && reply.fromName) || '', subject: d.subject || '', reply, props, ours, check: null, draft: null, state: null });
+  });
+  return out;
+}
+
+/** What the landlord's latest reply was found to do: from reading it in this visit, or from the log when that reply was read before. */
+function fuReadOf(t){
+  if (!t.reply) return null;
+  const ai = respAi[t.reply.key];
+  if (ai && ai.read && ai.did !== undefined){
+    const d = ai.did || {};
+    const heard = {}, statuses = {};
+    (ai.entries || []).forEach(e => {
+      if (!e.pid) return;
+      const keys = (e.values || []).filter(v => v.key !== 'notes' && String(v.value || '').trim()).map(v => v.key);
+      if (keys.length) heard[e.pid] = keys;
+      if (e.status) statuses[e.pid] = e.status;
+    });
+    return { at: t.reply.receivedAt, ooo: !!d.ooo, question: d.question ? d.question.quote : '', call: d.call ? d.call.quote : '', phone: d.call ? d.call.phone || '' : '',
+      referral: d.referral ? d.referral.quote : '', refName: d.referral ? d.referral.name || '' : '', refEmail: d.referral ? d.referral.email || '' : '', heard, statuses };
+  }
+  const log = fuLog(t);
+  const read = log.read;
+  if (read && read.at && Date.parse(read.at) === Date.parse(t.reply.receivedAt)) return read;
+  // Where the AI reader is not set up, a reply cannot be read here: it counts as an answer that gave
+  // nothing new, and the person is asked to read it themselves before sending.
+  if (!replyReaderReady()) return { at: t.reply.receivedAt, ooo: false, question: '', call: '', phone: '', referral: '', refName: '', refEmail: '', heard: {}, statuses: {}, blind: true };
+  return null;
+}
+const fuLog = t => ((respProjectDetail && respProjectDetail.followups) || {})[t.key] || {};
+
+/** Where a landlord stands: { code, label, tone, due, n, ... }. */
+function fuStateOf(t){
+  const log = fuLog(t);
+  const read = fuReadOf(t);
+  const theirAt = t.reply && !(read && read.ooo) ? Date.parse(t.reply.receivedAt) || 0 : 0;
+  // Our emails: those in Sent Items, and those the log says were sent from here (the same email is counted once).
+  const times = t.ours.map(m => m.at);
+  (log.sent || []).forEach(s => { const at = Date.parse(s.at); if (at && !times.some(x => Math.abs(x - at) < 5 * 60000)) times.push(at); });
+  times.sort((a, b) => a - b);
+  const first = times[0] || Date.parse(respProjectDetail.createdAt) || 0;
+  const lastOurs = times.length ? times[times.length - 1] : first;
+  const since = theirAt || first;
+  let n = times.filter(x => x > since + 1000).length;
+  if (read && (read.question || read.call) && theirAt && n > 0) n -= 1;     // the first email after a question is the answer to it
+  const answered = theirAt && lastOurs > theirAt;
+  const phone = (read && read.phone) || t.props.map(p => p.rec && (p.rec.data.brokerphone || p.rec.data.ownerphone || p.rec.data.pmphone)).find(Boolean) || '';
+  const base = { n, theirAt, lastOurs, first, read, phone, due: false };
+  const st = (code, label, tone, more) => Object.assign(base, { code, label, tone }, more || {});
+  if (log.done) return st('done', 'Done', 'done', { quiet: true });
+  if (log.call) return st('called', 'Spoke by phone', 'done', { quiet: true, note: log.call.note || '' });
+  if (read && read.referral) return st('referral', 'Passed to ' + (read.refName || read.refEmail || 'someone else'), 'you', { quote: read.referral, quiet: !!answered });
+  if (t.reply && !read) return st('unread', 'Reply not read yet', 'wait');
+  if (read && read.question && !answered) return st('question', 'Asked a question', 'you', { quote: read.question });
+  if (read && read.call && !answered) return st('callreq', 'Asked you to call', 'you', { quote: read.call });
+  if (t.check && t.check.unavailable) return st('unavailable', 'Not available', 'done', { quiet: true });
+  if (t.check && t.check.complete) return st('complete', 'Everything is in', 'done', { quiet: true });
+  if (n >= FU_MAX) return st('call', 'Call', 'you');
+  if (!t.check) return st('wait', 'Checking…', 'wait');
+  // Due on the first business day after the last email (at once, when they replied since). Nothing is due on a weekend or holiday.
+  const workday = fuWorkday(new Date());
+  let next = theirAt && theirAt > lastOurs ? fuToday() : fuNextWorkday(lastOurs);
+  if (fuToday() >= next && workday) return st('due', 'Follow-up ' + (n + 1) + ' due', 'due', { due: true });
+  if (fuToday() >= next) next = fuNextWorkday(Date.now());
+  return st('wait', (n || theirAt ? 'Next follow-up ' : 'Follow-up 1 on ') + fuDay(next), 'wait', { next });
+}
+
+/** A thread as the check is given it: its properties, what the latest reply gave for each, and which follow-up this would be. */
+function fuThreadBody(t, draft){
+  const s = t.state || fuStateOf(t);
+  const read = s.read;
+  return {
+    key: t.key,
+    firstName: firstNameOf(t.reply && t.reply.fromName) || firstNameOf(t.name),
+    replied: !!s.theirAt && s.theirAt > s.lastOurs,
+    replyText: draft && t.reply && s.theirAt ? String(t.reply.bodyText || '').slice(0, 4000) : '',
+    n: Math.min(FU_MAX, s.n + 1),
+    draft: !!draft,
+    props: t.props.map(p => ({
+      pid: p.pid, address: p.address,
+      heard: p.pid && read && read.heard ? read.heard[p.pid] || [] : [],
+      answered: !!s.theirAt,
+      // What the reader made of the reply counts only while nothing is on file for the property.
+      status: p.pid && read && read.statuses && read.statuses[p.pid] === 'non-affirmative' ? 'non-affirmative' : '',
+    })),
+  };
+}
+
+/** What is missing for every landlord, from the API; then where each one stands. */
+async function fuCheck(){
+  fuThreads.forEach(t => { t.state = fuStateOf(t); });
+  if (!fuThreads.length) return;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/followups', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threads: fuThreads.map(t => fuThreadBody(t, false)) })
+  }));
+  if (!data.ok) throw new Error(data.error || 'What is missing could not be worked out.');
+  data.threads.forEach(c => { const t = fuThreads.find(x => x.key === c.key); if (t) t.check = c; });
+  fuThreads.forEach(t => { t.state = fuStateOf(t); if (!t.state.due) t.draft = null; });
+}
+
+/** After Check for replies: the landlords of the project, read from Sent Items and the log. */
+async function fuAfterFetch(){
+  const card = document.getElementById('fuCard');
+  const p = respProjectDetail;
+  if (!p || !(p.drafts || []).length){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  if (fuFor !== p.id){ fuThreads = []; fuFor = p.id; }
+  setStatus('fuStatus', 'Looking at the emails you sent for this project…', '');
+  try {
+    try { await loadMe(); } catch (err) { /* the signature is filled in when a follow-up is sent */ }
+    const token = await graphToken();
+    const since = ((p.collect && p.collect.since) || p.createdAt || '').slice(0, 19) + 'Z';
+    try { fuSentItems = await fuLoadSent(token, since); } catch (err) { fuSentItems = null; }
+    try { await loadRespProps(); } catch (err) { /* the check works from what it can */ }
+    const drafts = new Map(fuThreads.map(t => [t.key, t.draft]));
+    fuThreads = fuBuildThreads();
+    fuThreads.forEach(t => { t.draft = drafts.get(t.key) || null; });
+    await fuCheck();
+    setStatus('fuStatus', fuSentItems ? '' : 'Your Sent Items could not be read, so follow-ups sent from Outlook are not counted, and a landlord who has not replied cannot be followed up from here.', fuSentItems ? '' : 'warn');
+  } catch (err) {
+    setStatus('fuStatus', err.message, 'error');
+  }
+  fuRender();
+}
+
+/** Run today's check: read every new reply with AI, work out what is missing, and draft a follow-up for each landlord who is due. */
+async function fuRun(){
+  if (fuBusy || !respProjectDetail) return;
+  fuBusy = true;
+  const btn = document.getElementById('fuRunBtn');
+  btn.disabled = true;
+  try {
+    // 1. Replies not read yet (in this visit or before) are read, two at a time.
+    const unread = fuThreads.filter(t => t.reply && !fuLog(t).done && !fuReadOf(t)).map(t => t.reply);
+    if (unread.length && replyReaderReady()){
+      let done = 0;
+      setStatus('fuStatus', 'Reading ' + unread.length + ' new repl' + (unread.length === 1 ? 'y' : 'ies') + ' with AI… 0 done', '');
+      await readRepliesWithAi(unread, () => { done++; setStatus('fuStatus', 'Reading ' + unread.length + ' new repl' + (unread.length === 1 ? 'y' : 'ies') + ' with AI… ' + done + ' done', ''); });
+    }
+    // 2. What is still missing, and who is due.
+    setStatus('fuStatus', 'Checking what each landlord has not given yet…', '');
+    await fuCheck();
+    fuRender();
+    // 3. A draft for each landlord who is due, three at a time.
+    const due = fuThreads.filter(t => t.state.due && !t.draft);
+    let made = 0, failed = 0;
+    if (due.length) setStatus('fuStatus', 'Drafting ' + due.length + ' follow-up' + (due.length === 1 ? '' : 's') + '…', '');
+    await inTurns(due, 3, async t => {
+      try { await fuDraft(t); made++; } catch (err) { failed++; t.draftError = err.message; }
+      fuRender();
+    }).catch(() => {});
+    const dueNow = fuThreads.filter(t => t.state.due).length;
+    setStatus('fuStatus', dueNow
+      ? made + ' follow-up' + (made === 1 ? '' : 's') + ' drafted' + (failed ? ', ' + failed + ' could not be drafted' : '') + '. Read each one, change what you like, and send it.'
+      : 'No follow-ups are due today.', failed ? 'warn' : 'success');
+  } catch (err) {
+    setStatus('fuStatus', err.message, 'error');
+  } finally {
+    fuBusy = false;
+    btn.disabled = false;
+    fuRender();
+  }
+}
+async function fuDraft(t){
+  t.draftError = '';
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/followups', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threads: [fuThreadBody(t, true)] })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The follow-up could not be drafted.');
+  const c = data.threads[0];
+  t.check = Object.assign({}, c);
+  t.draft = { text: c.text || '', by: c.by || 'rules', why: c.why || '', n: Math.min(FU_MAX, t.state.n + 1) };
+}
+
+/** The email a follow-up is sent as: the text, "Thank you," and the person's signature, as the tool's other emails are signed. */
+function fuMailHtml(text, me){
+  const para = t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>';
+  return '<div style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#1d1d1d">' +
+    String(text || '').trim().split(/\n{2,}/).map(t => t.trim()).filter(Boolean).map(para).join('') +
+    '<p style="margin:0">Thank you,</p>' + signatureHtml(me || {}) + '</div>';
+}
+/** Who a landlord is: the name on their reply, else the name on file for their email, else the name the draft went to. */
+function fuWho(t){
+  if (t.reply && t.reply.fromName) return t.reply.fromName;
+  const rec = t.props.map(p => p.rec).find(r => r && String(r.row.email || '').toLowerCase() === t.email);
+  const full = rec ? [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ') : '';
+  return full || t.name || t.email;
+}
+/** Sends a follow-up as a reply in the thread: to the landlord's latest reply, or to the last email sent to them. */
+async function fuSend(t, token){
+  const text = (t.draft && t.draft.text || '').trim();
+  if (!text) throw new Error('The follow-up is empty.');
+  let me = null;
+  try { me = await loadMe(); } catch (err) { me = { name: (msalAccount && msalAccount.name) || '', email: currentUser() }; }
+  const last = t.ours.length ? t.ours[t.ours.length - 1] : null;
+  // To their latest email; an automatic reply is not answered, the email sent to them is.
+  const read = fuReadOf(t);
+  const toTheirs = t.reply && !(read && read.ooo && last) && (!last || Date.parse(t.reply.receivedAt) >= last.at);
+  let url, payload;
+  if (toTheirs){
+    url = 'https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(t.reply.id) + '/replyAll';
+    payload = { comment: fuMailHtml(text, me) };
+  } else if (last){
+    url = 'https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(last.id) + '/reply';
+    const who = a => ({ emailAddress: { address: a } });
+    payload = { message: { toRecipients: (last.to.length ? last.to : [t.email]).map(who), ccRecipients: last.cc.map(who) }, comment: fuMailHtml(text, me) };
+  } else {
+    throw new Error('The first email to ' + t.email + ' is not in your Sent Items, so the follow-up cannot go in the same thread. Send it from the mailbox the first email went from.');
+  }
+  const res = await fetch(url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (!res.ok){
+    let why = 'HTTP ' + res.status;
+    try { why = ((await res.json()).error || {}).message || why; } catch (err) {}
+    throw new Error('Not sent: ' + why);
+  }
+  // Kept in the log (with the server's time); Sent Items shows the same email on the next visit, and it is counted once.
+  const n = t.draft.n;
+  t.draft = null;
+  t.sentNow = n;
+  await fuSaveLog(t, { sent: { n } });
+  t.state = fuStateOf(t);
+}
+async function fuSaveLog(t, change){
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ followups: { [t.key]: change } })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The follow-up log could not be saved.');
+  respProjectDetail.followups = data.followups || {};
+}
+/** A reply read with AI: what it was found to do is kept, so a later visit knows without reading it again. */
+function fuRemember(r){
+  if (!respProjectDetail) return;
+  const t = fuThreads.find(x => x.reply === r) || null;
+  const key = t ? t.key : r.key;
+  const read = fuReadOf(t || { reply: r, key });
+  if (!read) return;
+  apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ followups: { [key]: { read } } })
+  }).then(readApiJson).then(data => {
+    if (data && data.ok) respProjectDetail.followups = data.followups || {};
+    if (t){ t.state = fuStateOf(t); fuRender(); }
+  }).catch(() => { /* kept for this visit only */ });
+}
+
+const FU_ORDER = { due: 0, question: 1, callreq: 1, call: 1, referral: 2, unread: 3, wait: 4, complete: 5, unavailable: 5, called: 6, done: 6 };
+function fuMissingHtml(t){
+  if (!t.check || ['done', 'called', 'unavailable', 'complete'].includes(t.state.code)) return '';
+  const props = t.check.props.filter(p => p.missing.length);
+  if (!props.length) return '';
+  const part = p => p.missing.map(m => m.parts.map(x => m.high ? '<span class="hi">' + escapeHtml(x) + '</span>' : escapeHtml(x)).join(', ')).join(', ');
+  if (t.check.props.length === 1) return '<div class="fu-missing"><b>Still missing:</b> ' + part(props[0]) + '</div>';
+  return '<div class="fu-missing"><b>Still missing:</b>' + props.map(p => '<div>' + escapeHtml(p.address) + ': ' + part(p) + '</div>').join('') + '</div>';
+}
+function fuRender(){
+  const list = document.getElementById('fuList');
+  if (!list) return;
+  const hide = document.getElementById('fuHideQuiet').checked;
+  const counts = { due: 0, you: 0, wait: 0, done: 0 };
+  fuThreads.forEach(t => { if (!t.state) t.state = fuStateOf(t); counts[t.state.due ? 'due' : t.state.tone === 'you' ? 'you' : t.state.tone === 'done' ? 'done' : 'wait']++; });
+  document.getElementById('fuSummary').innerHTML = fuThreads.length
+    ? '<b>' + counts.due + '</b> due today · <b>' + counts.you + '</b> for you to answer or call · <b>' + counts.wait + '</b> waiting · <b>' + counts.done + '</b> complete or stopped'
+    : '';
+  const shown = fuThreads.slice().sort((a, b) => (FU_ORDER[a.state.code] - FU_ORDER[b.state.code]) || a.email.localeCompare(b.email))
+    .filter(t => !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow));
+  list.innerHTML = shown.map(t => {
+    const s = t.state;
+    const who = fuWho(t);
+    const meta = [
+      s.first ? 'First email ' + fuDay(s.first) : '',
+      s.theirAt ? 'Replied ' + fuDay(s.theirAt) : t.reply ? 'Automatic reply ' + fuDay(Date.parse(t.reply.receivedAt)) : 'No reply yet',
+      'Follow-ups ' + (s.theirAt ? 'since their reply' : 'sent') + ': ' + s.n + ' of ' + FU_MAX,
+      t.sentNow ? 'Follow-up ' + t.sentNow + ' sent just now' : '',
+    ].filter(Boolean).join(' · ');
+    const quote = s.quote ? '<blockquote class="fu-quote">“' + escapeHtml(s.quote) + '”</blockquote>' : '';
+    const ooo = s.read && s.read.ooo ? '<div class="fu-meta">Their latest email is an automatic reply, so it does not count as an answer.</div>' :
+      s.read && s.read.blind ? '<div class="fu-meta">The AI reader is not set up on this site, so their reply was not read here: read it yourself before you send.</div>' : '';
+    const phone = (s.code === 'call' || s.code === 'callreq') ? '<div class="fu-missing"><b>Call ' + escapeHtml(firstNameOf(who) || who) + ':</b> ' + (s.phone ? escapeHtml(s.phone) : 'no phone number on file') + '</div>' : '';
+    const note = s.note ? '<div class="fu-meta">Call notes: ' + escapeHtml(s.note) + '</div>' : '';
+    const draft = t.draft ? '<div class="fu-draft">' +
+        '<textarea class="fu-text" data-key="' + escapeHtml(t.key) + '" aria-label="Follow-up to ' + escapeHtml(who) + '">' + escapeHtml(t.draft.text) + '</textarea>' +
+        '<p class="fu-sig">Thank you,\n' + escapeHtml([myPerson && myPerson.name, myPerson && myPerson.title].filter(Boolean).join(', ') || 'Your name') + ' (your signature, as on the tool\u2019s other emails)</p>' +
+        '<div class="fu-by">' + (t.draft.by === 'ai' ? 'Drafted by AI for follow-up ' + t.draft.n + '.' : 'Standard wording for follow-up ' + t.draft.n + '.') + (t.draft.why ? ' ' + escapeHtml(t.draft.why) : '') + '</div>' +
+      '</div>' : (t.draftError ? '<div class="status error" style="display:block">' + escapeHtml(t.draftError) + '</div>' : '');
+    const btn = (cls, label, title) => '<button type="button" class="' + cls + '" data-key="' + escapeHtml(t.key) + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + label + '</button>';
+    const acts = [];
+    if (t.draft) acts.push(btn('copy-btn fu-send', 'Send', 'Sends this as a reply in the same thread, from your mailbox.'), btn('link-btn fu-redraft', 'Draft again'), btn('link-btn fu-skip', 'Skip today', 'Removes the draft. Nothing is sent.'));
+    else if (s.due) acts.push(btn('copy-btn fu-make', 'Draft follow-up'));
+    if (t.reply && t.reply.webLink && ['question', 'callreq', 'referral'].includes(s.code)) acts.push('<a class="link-btn fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
+    if (!['done', 'called'].includes(s.code)) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails go to them.'));
+    if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
+    acts.push(s.code === 'done' ? btn('link-btn fu-undone', 'Undo done') : btn('link-btn fu-done', 'Done', 'Stops the follow-ups to this landlord.'));
+    return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
+      '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
+      '<div class="fu-props">' + escapeHtml(t.props.map(p => p.address).join(' | ') || stripReplyPrefix(t.subject)) + '</div>' +
+      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + ooo + quote + phone + note + fuMissingHtml(t) + draft +
+      '<div class="fu-call" hidden><textarea class="fu-call-note" placeholder="What you learned on the call (optional)" maxlength="500"></textarea>' + btn('copy-btn fu-call-save', 'Save call') + '</div>' +
+      '<div class="fu-actions">' + acts.join('') + '<span class="note-save fu-ind"></span></div>' +
+      '</div>';
+  }).join('') || (fuThreads.length ? '<p class="hint">Nothing to do for any landlord right now.</p>' : '');
+  document.getElementById('fuSendAllBtn').disabled = !fuThreads.some(t => t.draft);
+}
+const fuThreadOf = el => fuThreads.find(t => t.key === el.closest('.fu-row').dataset.key);
+document.getElementById('fuRunBtn').addEventListener('click', fuRun);
+document.getElementById('fuHideQuiet').addEventListener('change', fuRender);
+document.getElementById('fuList').addEventListener('input', function(e){
+  if (!e.target.classList.contains('fu-text')) return;
+  const t = fuThreadOf(e.target);
+  if (t && t.draft) t.draft.text = e.target.value;
+});
+document.getElementById('fuList').addEventListener('click', async function(e){
+  const b = e.target.closest('button');
+  if (!b || !b.closest('.fu-row')) return;
+  const t = fuThreadOf(b);
+  if (!t) return;
+  const row = b.closest('.fu-row');
+  const ind = row.querySelector('.fu-ind');
+  const say = (msg, cls) => { ind.textContent = msg; ind.className = 'note-save fu-ind' + (cls ? ' ' + cls : ''); };
+  b.disabled = true;
+  try {
+    if (b.classList.contains('fu-send')){
+      say('Sending…');
+      const token = await mailToken();
+      await fuSend(t, token);
+      fuRender();
+      return;
+    }
+    if (b.classList.contains('fu-make') || b.classList.contains('fu-redraft')){
+      say('Drafting…');
+      await fuDraft(t);
+      fuRender();
+      return;
+    }
+    if (b.classList.contains('fu-skip')){ t.draft = null; fuRender(); return; }
+    if (b.classList.contains('fu-phone')){ row.querySelector('.fu-call').hidden = false; row.querySelector('.fu-call-note').focus(); b.disabled = false; return; }
+    if (b.classList.contains('fu-call-save')){ say('Saving…'); await fuSaveLog(t, { call: { note: row.querySelector('.fu-call-note').value } }); t.draft = null; }
+    if (b.classList.contains('fu-unphone')){ say('Saving…'); await fuSaveLog(t, { call: null }); }
+    if (b.classList.contains('fu-done')){ say('Saving…'); await fuSaveLog(t, { done: true }); t.draft = null; }
+    if (b.classList.contains('fu-undone')){ say('Saving…'); await fuSaveLog(t, { done: false }); }
+    t.state = fuStateOf(t);
+    fuRender();
+  } catch (err) {
+    say(err.message, 'error');
+    b.disabled = false;
+  }
+});
+document.getElementById('fuSendAllBtn').addEventListener('click', async function(){
+  const todo = fuThreads.filter(t => t.draft && t.draft.text.trim());
+  if (!todo.length) return;
+  this.disabled = true;
+  let sent = 0;
+  const failed = [];
+  try {
+    const token = await mailToken();
+    for (const t of todo){
+      setStatus('fuStatus', 'Sending ' + (sent + failed.length + 1) + ' of ' + todo.length + '…', '');
+      try { await fuSend(t, token); sent++; } catch (err) { failed.push(t.email + ': ' + err.message); }
+    }
+    setStatus('fuStatus', sent + ' follow-up' + (sent === 1 ? '' : 's') + ' sent' + (failed.length ? '. Not sent: ' + failed.join('; ') : '.'), failed.length ? 'warn' : 'success');
+  } catch (err) {
+    setStatus('fuStatus', 'Nothing was sent: ' + err.message, 'error');
+  } finally {
+    fuRender();
+  }
 });
 
 // ================= Property data (a project's stored records) =================

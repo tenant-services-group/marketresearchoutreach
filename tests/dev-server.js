@@ -347,7 +347,36 @@ function readReply(user) {
       for (const d of b.data) if (d.key !== 'notes' && !e.data.some(x => x.key === d.key)) e.data.push({ key: d.key, value: d.value, quote: d.value.split('\n')[0] });
     }
   }
-  return { properties: Array.from(entries.values()), unassigned };
+  // What the newest answering-side message does: an automatic reply, a question, a request to
+  // talk, a hand-off. Read from that message only, as the model is asked to.
+  const newest = (who.length === parts.length && who[0] === 'ASKING side' ? '' : parts[0] || '').split('\n').map(l => l.trim()).filter(l => l && !/^(?:From|Sent|Date|To|Cc|Subject):/.test(l));
+  const lineOf = re => newest.find(l => re.test(l)) || null;
+  const callLine = lineOf(/\b(give me a call|call me|call to discuss|hop on a call|set up a call|talk by phone|let'?s talk)\b/i);
+  const refLine = lineOf(/\b(please (?:reach out to|contact)|is handled by|handles this|looping in)\b/i);
+  const question = newest.find(l => /\?\s*$/.test(l) && !/let me know if you have (?:any )?questions/i.test(l) && l !== callLine) || null;
+  const reply = {
+    out_of_office: newest.some(l => /out of (?:the )?office|automatic reply|on vacation|away from the office/i.test(l)),
+    question,
+    call: callLine,
+    call_phone: callLine ? ((/(\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4})/.exec(newest.join(' ')) || [])[1] || null) : null,
+    referral: refLine,
+    referral_name: refLine ? ((/(?:reach out to|contact|handled by|looping in) ([A-Z][a-z]+ [A-Z][a-z]+)/.exec(refLine) || [])[1] || null) : null,
+    referral_email: refLine ? ((/([\w.+-]+@[\w-]+\.[\w.]+\w)/.exec(refLine) || [])[1] || null) : null,
+  };
+  return { properties: Array.from(entries.values()), unassigned, reply };
+}
+/* A follow-up, written the way a model would: from the first name, whether they replied, and what to ask for.
+   Its wording differs from the standard wording, so a check can tell who wrote a draft. A message
+   with an "ECHO:" line has that line written back, to stand in for a model that says what it should not. */
+function writeFollowup(user) {
+  const first = (/^Broker's first name: (.*)$/m.exec(user) || [])[1];
+  const name = first && first !== 'not known' ? first : '';
+  const replied = /^Has the broker replied: yes$/m.test(user);
+  const asks = [...user.matchAll(/^- ([^\n:]+): (.+)$/gm)].map(m => ({ address: m[1], ask: m[2].split('; ') }));
+  const echo = (/^ECHO: (.*)$/m.exec(user) || [])[1];
+  if (echo) return { text: echo };
+  const ask = asks.map(a => 'Could you send over the ' + a.ask.join(', ') + (asks.length > 1 ? ' for ' + a.address : '') + '?').join(' ');
+  return { text: (replied ? (name ? name + ',\n\nThanks! ' : 'Thanks! ') + ask : (name ? 'Hi ' + name + ',\n\n' : '') + 'Just checking in to see if this could work for my client.' + (/follow-up 2 of 2/.test(user) ? ' ' + ask : '')) + '\n\nThank you,\nSam Analyst' };
 }
 function mockOpenAI(req, res, body) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -358,6 +387,8 @@ function mockOpenAI(req, res, body) {
   let out;
   if (schema.name === 'reply_properties') {
     out = readReply(user);
+  } else if (schema.name === 'followup_draft') {
+    out = writeFollowup(user);
   } else if (schema.name === 'outreach_properties') {
     out = { properties: readBlocks(user.slice(user.indexOf('<document>'))) };
   } else {

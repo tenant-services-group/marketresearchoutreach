@@ -32,6 +32,9 @@
  *                                     for a project collected from a mailbox (only those)
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
+ *                                 { followups: { key: { sent:{n} } | { call:{note}|null } | { done:bool } | { read:{..}|null } } }
+ *                                     the follow-up log by thread key (shared/followup.js applyLog);
+ *                                     the answer carries the whole log as it now stands
  *   DELETE /api/projects/{id}   → delete a project
  *
  * Every route needs a signed-in TSG user (shared/auth.js). A project is saved under the
@@ -50,6 +53,7 @@ const shares = require('../shared/shares');
 const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
 const plan = require('../shared/plan');
+const followup = require('../shared/followup');
 
 const LIMITS = {
   name: 120,
@@ -111,7 +115,7 @@ app.http('projects', {
       if (request.method === 'GET') return await getProject(id);
       if (request.method === 'POST') return await createProject(request, user);
       if (request.method === 'PUT') return await replaceProject(request, id, user);
-      if (request.method === 'PATCH') return await patchProject(request, id);
+      if (request.method === 'PATCH') return await patchProject(request, id, user);
       if (request.method === 'DELETE') return await deleteProject(id);
       return json(405, { ok: false, error: 'Method not allowed.' });
     } catch (err) {
@@ -186,6 +190,7 @@ async function getProject(id) {
         collect: e.collected ? parseJson(e.collectJson, {}) : null,
         checklist: parseList(e.checklistJson),
         survey: parseJson(e.surveyJson, null),
+        followups: parseJson(e.followupsJson, {}),
       },
     });
   } catch (err) {
@@ -339,7 +344,7 @@ async function deleteProject(id) {
 
 // Incremental updates from the page: opened drafts (Generate Emails), and the
 // response report's completed marks and per-reply notes. A body may combine them.
-async function patchProject(request, id) {
+async function patchProject(request, id, user) {
   if (!id) return json(400, { ok: false, error: 'Project id is required.' });
   let body = {};
   try { body = await request.json(); } catch (err) {}
@@ -373,9 +378,10 @@ async function patchProject(request, id) {
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
   const planning = Object.keys(planOf).length > 0;
+  const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !planning) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, checklist or survey.' });
+  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !planning && !followupPatch) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, checklist, survey or followups.' });
   }
 
   const client = getClient();
@@ -463,6 +469,18 @@ async function patchProject(request, id) {
     update.notesJson = notesJson;
   }
 
+  // The follow-up log: what was sent to each landlord, a call, a landlord marked done, what a reply was found to do.
+  let followups;
+  if (followupPatch) {
+    const applied = followup.applyLog(parseJson(entity.followupsJson, {}), followupPatch, user, new Date().toISOString());
+    if (applied.error) return json(400, { ok: false, error: applied.error });
+    followups = applied.log;
+    update.followupsJson = JSON.stringify(followups);
+  }
+
   await client.updateEntity(update, 'Merge');
-  return json(200, added === undefined ? { ok: true } : { ok: true, added, threadCount: update.draftCount });
+  const out = { ok: true };
+  if (added !== undefined) Object.assign(out, { added, threadCount: update.draftCount });
+  if (followups) out.followups = followups;
+  return json(200, out);
 }

@@ -1435,6 +1435,126 @@ async function readDocument(file, name, token) {
       'on the board, the Notes and the update of a forwarded reply carry the landlord\'s message, not the colleague\'s signature or the inquiry', [row.values.notes, row.updates]);
   }
 
+  console.log('follow-ups: what a reply does, what is missing, and the email that asks for it');
+  {
+    await fetch(BASE + '/mock/reset');
+    const checklist = [
+      { text: 'Suite number/floor/location in the building', keys: ['suite'], high: false },
+      { text: 'Rental Rate and estimate of any additional expenses', keys: ['rate', 'expenses'], high: true },
+      { text: 'Floor plan', keys: ['floorplan'], high: false },
+      { text: 'Current availability', keys: [], high: false },
+      { text: 'Square footage of the space', keys: ['sf'], high: true },
+    ];
+    const pr = (await api('POST', '/api/projects', { name: 'Uptown Fitness', subjects: ['s'], checklist,
+      survey: { template: null, title: 'Kelly Services | Market Survey', client: 'Kelly Services', market: 'Dallas, TX' },
+      drafts: [{ email: 'andrew@edge.example', name: 'Andrew Shaw', subject: '5400 E Mockingbird Ln' }, { email: 'kayla@apm.example', name: 'Kayla', subject: '401 Headquarters Dr, 408 Headquarters Dr' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5400 E Mockingbird Ln', firstName: 'Andrew', email: 'andrew@edge.example' }, data: { rate: '$28.00 NNN' }, source: { kind: 'layout' } },
+      { row: { address: '401 Headquarters Dr', firstName: 'Kayla', email: 'kayla@apm.example' }, data: { rate: '$18.00 MG', sf: '2,400 SF' }, source: { kind: 'layout' } },
+      { row: { address: '408 Headquarters Dr', firstName: 'Kayla', email: 'kayla@apm.example' }, data: { rate: '$24.00 Full Service' }, source: { kind: 'layout' } },
+      { row: { address: '1 Gone Ave', email: 'kayla@apm.example' }, source: { kind: 'layout' } },
+    ] });
+    const recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    const pid = a => recs.find(r => r.row.address === a).pid;
+    await api('PATCH', `/api/projects/${pr}/properties/${pid('1 Gone Ave')}`, { status: 'non-affirmative' });
+
+    // What the landlord's newest message does, besides giving information.
+    const did = async (bodyText, extra) => (await api('POST', `/api/projects/${pr}/replies/read`, { reply: Object.assign({ fromEmail: 'andrew@edge.example', fromName: 'Andrew Shaw', receivedAt: '2026-12-14T15:00:00Z', subject: 'RE: 5400 E Mockingbird Ln', bodyText, addresses: ['5400 E Mockingbird Ln'] }, extra) })).data;
+    let r = await did('We have 2,000 SF available.\nWho is the client?');
+    eq(r.reply, { ooo: false, question: { quote: 'Who is the client?' }, call: null, referral: null }, 'a question the landlord asks is found, with its words');
+    eq((await did('We have 2,000 SF available. Let me know if you have any questions?')).reply.question, null, '"let me know if you have any questions" is not a question for the analyst');
+    eq((await did('Give me a call to discuss, 214-555-0199.')).reply.call, { quote: 'Give me a call to discuss, 214-555-0199.', phone: '214-555-0199' }, 'a request to talk is found, with the number to call');
+    eq((await did('I am out of the office until Monday, December 21.')).reply.ooo, true, 'an automatic out-of-office reply is found');
+    eq((await did('Please reach out to Pat Jones at pat@leasing.example, she handles this one.')).reply.referral, { quote: 'Please reach out to Pat Jones at pat@leasing.example, she handles this one.', name: 'Pat Jones', email: 'pat@leasing.example' },
+      'a hand-off to someone else is found, with their name and email');
+    r = await did('Yes, 2,000 SF is available.\n\nFrom: Dev User <dev.user@tsgnational.com>\nSent: Monday, December 14, 2026 9:00 AM\nTo: Andrew Shaw <andrew@edge.example>\nSubject: 5400 E Mockingbird Ln\n\nWould the following work for my client?');
+    eq(r.reply.question, null, 'a question in what the asking side wrote (the inquiry, quoted under the reply) is not the landlord\'s');
+
+    // What is still missing, by fixed rules.
+    const fu = body => api('POST', `/api/projects/${pr}/followups`, body);
+    ok((await api('POST', `/api/projects/${pr}/followups`, { threads: [{ key: 'k', props: [] }] }, { token: '' })).status === 401, 'the follow-up check needs sign-in');
+    ok((await api('POST', '/api/projects/0000000000000-zzzz/followups', { threads: [{ key: 'k' }] })).status === 404, 'an unknown project: 404');
+    eq((await fu({ threads: [] })).status, 400, 'nothing to check: 400');
+    const many = await fu({ threads: [1, 2, 3, 4].map(i => ({ key: 'k' + i, draft: true, props: [{ pid: pid('5400 E Mockingbird Ln') }] })) });
+    ok(many.status === 400 && /Up to 3 follow-ups/.test(many.data.error), 'at most 3 follow-ups are written in one call', many.data);
+    const andrew = { key: 'andrew@edge.example|5400 e mockingbird ln', firstName: 'Andrew', props: [{ pid: pid('5400 E Mockingbird Ln'), address: '5400 E Mockingbird Ln' }] };
+    const kayla = { key: 'kayla@apm.example|401 headquarters dr, 408 headquarters dr', firstName: 'Kayla', replied: true,
+      props: ['401 Headquarters Dr', '408 Headquarters Dr', '1 Gone Ave'].map(a => ({ pid: pid(a), address: a })) };
+    let c = await fu({ threads: [Object.assign({ replied: true }, andrew), kayla] });
+    ok(c.status === 200 && c.data.ai === true, 'the check answers, and says the AI is set up', c.data);
+    const [a1, k1] = c.data.threads;
+    eq([a1.key, a1.complete, a1.props[0].missing.map(m => m.parts.join('+')), a1.props[0].ask], [andrew.key, false, ['suite number', 'expenses', 'floor plan', 'square footage'], ['square footage', 'expenses', 'suite number', 'floor plan']],
+      'an NNN rate with nothing else: the expenses, the size and the rest are missing, asked for rate, size and expenses first; an item no field holds counts once they have answered');
+    eq(k1.props.map(p => [p.address, p.missing.map(m => m.parts.join('+'))]), [
+      ['401 Headquarters Dr', ['suite number', 'what the MG rate includes (utilities, janitorial)', 'floor plan']],
+      ['408 Headquarters Dr', ['suite number', 'floor plan', 'square footage']],
+      ['1 Gone Ave', []]], 'a modified gross rate asks what it includes; a full service rate needs no expenses; a property that is not available needs nothing');
+    eq([k1.complete, k1.unavailable, k1.props[2].status], [false, false, 'non-affirmative'], 'the thread is neither complete nor all unavailable');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, n: 2, props: [Object.assign({ heard: ['suite', 'bogus'] }, andrew.props[0])] })] });
+    eq(c.data.threads[0].props[0].ask, ['square footage', 'expenses'], 'the second follow-up asks only for the rate, size and expenses still missing; what a reply read in this visit gave is not asked again');
+    c = await fu({ threads: [Object.assign({}, andrew, { props: [Object.assign({ heard: ['sf', 'expenses', 'suite', 'floorplan'] }, andrew.props[0])], replied: true })] });
+    eq([c.data.threads[0].complete, c.data.threads[0].props[0].missing], [true, []], 'everything asked for is in: complete');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: false })] });
+    eq(c.data.threads[0].props[0].missing.map(m => m.parts.join('+')), ['suite number', 'expenses', 'floor plan', 'current availability', 'square footage'], 'no reply yet: an item no field holds is still missing');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, props: [Object.assign({ status: 'non-affirmative' }, andrew.props[0])] })] });
+    eq([c.data.threads[0].unavailable, c.data.threads[0].props[0].status, c.data.threads[0].props[0].missing], [true, 'non-affirmative', []], 'the reply reader found the space is not available and nothing is on file: nothing is missing, and the landlord is not followed up');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, props: [Object.assign({ status: 'affirmative' }, andrew.props[0])] })] });
+    eq([c.data.threads[0].unavailable, c.data.threads[0].props[0].status], [false, ''], 'any other status sent with the check is ignored: the status on file is the person\'s to set');
+
+    // The email.
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Here is the rate: $28.00 NNN.' })] });
+    eq([c.data.threads[0].by, c.data.threads[0].text], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, suite number, floor plan?'], 'a reply with gaps: the AI writes it, and its sign-off is taken off (the page adds the person\'s own)');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true })] });
+    eq(c.data.threads[0].text, 'Hi Andrew,\n\nJust checking in to see if this could work for my client.', 'no reply yet: a check-in, greeted by first name');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Thanks.\nECHO: Is this still a fit for kelly services?' })] });
+    eq([c.data.threads[0].by, /names the client/.test(c.data.threads[0].why), c.data.threads[0].text], ['rules', true, 'Andrew,\n\nThank you! Do you have the square footage, expenses, suite number and floor plan here?'],
+      'a draft that names the client is not used: the standard wording replaces it, and says why');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'ECHO: What is your client\'s budget?' })] });
+    eq([c.data.threads[0].by, /budget/.test(c.data.threads[0].why)], ['rules', true], 'nor one that mentions a budget');
+    c = await fu({ threads: [Object.assign({}, kayla, { draft: true, n: 2 })] });
+    eq(c.data.threads[0].text, 'Kayla,\n\nThanks! Could you send over the what the MG rate includes (utilities, janitorial) for 401 Headquarters Dr? Could you send over the square footage for 408 Headquarters Dr?',
+      'several properties in one thread: one email, each question naming its address');
+    const ent = ((await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects || []).find(e => e.rowKey === pr) || {};
+    ok(!ent.followupsJson && !JSON.stringify(ent).includes('Here is the rate'), 'checking and drafting store nothing, and the landlord\'s message is not kept');
+
+    // Without the AI: the standard wording.
+    {
+      const off = 'http://127.0.0.1:4381';
+      const offMe = (await (await fetch(off + '/mock/token?email=Dev.User@tsgnational.com')).json()).token;
+      await fetch(off + '/mock/reset');
+      const call = async (method, url, body) => (await fetch(off + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': offMe }, body: body && JSON.stringify(body) })).json();
+      const cfg = await call('GET', '/api/config');
+      eq([cfg.features.followupAi, cfg.features.followupExamples], [false, false], '/api/config says the follow-ups are not written by AI on a site without it');
+      const p2 = (await call('POST', '/api/projects', { name: 'No AI', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'Al', subject: '9 Elm St' }] })).id;
+      await call('PUT', `/api/projects/${p2}/properties`, { properties: [{ row: { address: '9 Elm St', email: 'a@b.example' }, data: { sf: '1,000 SF' }, source: { kind: 'layout' } }] });
+      const rec = (await call('GET', `/api/projects/${p2}/properties`)).properties[0];
+      const d = await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: true, draft: true, props: [{ pid: rec.pid, address: '9 Elm St' }] }] });
+      eq([d.ai, d.threads[0].by, d.threads[0].why, d.threads[0].text], [false, 'rules', '', 'Al,\n\nThank you! Do you have the rate and expenses here?'],
+        'without the AI the standard wording is used, and with no checklist the rate, size and expenses are what is asked for');
+    }
+
+    // The follow-up log, kept with the project.
+    const key = andrew.key;
+    let p = await api('PATCH', `/api/projects/${pr}`, { followups: { [key]: { sent: { n: 1 }, read: { at: '2026-12-14T15:00:00Z', question: 'Who is the client?', heard: { [pid('5400 E Mockingbird Ln')]: ['sf', 'bogus', 'notes'] }, statuses: { [pid('5400 E Mockingbird Ln')]: 'possible' } } } } });
+    const e1 = p.data.followups[key];
+    eq([p.status, e1.sent.length, e1.sent[0].n, e1.sent[0].by, /^\d{4}-/.test(e1.sent[0].at), e1.read.question, e1.read.heard, e1.read.statuses, e1.call, e1.done],
+      [200, 1, 1, 'dev.user@tsgnational.com', true, 'Who is the client?', { [pid('5400 E Mockingbird Ln')]: ['sf'] }, { [pid('5400 E Mockingbird Ln')]: 'possible' }, null, null],
+      'a follow-up sent is logged with who sent it and when; what the reply did, and the fields it gave, are kept (unknown fields dropped)');
+    p = await api('PATCH', `/api/projects/${pr}`, { followups: { [key]: { sent: { n: 2 }, call: { note: 'Spoke with Andrew: $28 NNN, $9.10 NNN est.' } } } });
+    eq([p.data.followups[key].sent.map(x => x.n), p.data.followups[key].call.note], [[1, 2], 'Spoke with Andrew: $28 NNN, $9.10 NNN est.'], 'a second follow-up and a call are added to the log');
+    const got = (await api('GET', `/api/projects/${pr}`)).data.project.followups;
+    eq(Object.keys(got), [key], 'the project carries its follow-up log');
+    p = await api('PATCH', `/api/projects/${pr}`, { followups: { 'kayla@apm.example|x': { done: true } } });
+    eq([!!p.data.followups['kayla@apm.example|x'].done, p.data.followups['kayla@apm.example|x'].done.by], [true, 'dev.user@tsgnational.com'], 'a landlord marked done');
+    p = await api('PATCH', `/api/projects/${pr}`, { followups: { 'kayla@apm.example|x': { done: false } } });
+    eq(Object.keys(p.data.followups), [key], 'undone, an entry that holds nothing is removed');
+    eq((await api('PATCH', `/api/projects/${pr}`, { followups: [] })).status, 400, 'a log that is not an object of keys changes nothing: 400');
+    const pr2 = (await api('POST', '/api/projects', { name: 'Again', subjects: ['s'], drafts: [{ email: 'andrew@edge.example', name: 'Andrew', subject: 's' }] })).data.id;
+    await api('PATCH', `/api/projects/${pr2}`, { followups: { k: { done: true } } });
+    await api('PUT', `/api/projects/${pr2}`, { name: 'Again', subjects: ['s'], drafts: [{ email: 'andrew@edge.example', name: 'Andrew', subject: 's' }] });
+    ok(!!(await api('GET', `/api/projects/${pr2}`)).data.project.followups.k, 'generating the drafts again keeps the follow-up log');
+  }
+
   console.log('the layout the Market Survey tool reads');
   {
     await fetch(BASE + '/mock/reset');
