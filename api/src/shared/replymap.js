@@ -40,6 +40,9 @@ const MAX_ATTACHMENT = 20000;
 const MAX_ATTACHMENTS_TOTAL = 48000;
 const MAX_KNOWN = 80;
 const STATUSES = ['affirmative', 'possible', 'non-affirmative'];
+// Why a property is out, suggested for one the reply rules out: the reasons a reply can give.
+// (The other labels of the boards' Elimination Reason column, such as Pending, are the team's to set.)
+const ELIMINATIONS = ['Availability Issues', 'Landlord Constraints', 'Physical Constraints', 'Market Mismatch', 'Use Restrictions', 'Parking Issues'];
 const TYPE_HINT = { currency: 'a dollar figure', date: 'a date', url: 'a web address', textarea: 'text' };
 // Notes are asked for apart from the fields, one fact at a time, and kept in the "notes" field.
 const DATA_KEYS = FIELDS.map(f => f.key).filter(k => k !== 'notes');
@@ -110,12 +113,14 @@ function replySchema() {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['known', 'street', 'city', 'state', 'zip', 'name', 'status', 'status_quote', 'data', 'notes'],
+          required: ['known', 'street', 'city', 'state', 'zip', 'name', 'status', 'status_quote', 'elimination', 'elimination_quote', 'data', 'notes'],
           properties: {
             known: { type: ['integer', 'null'] },
             street: nullable, city: nullable, state: nullable, zip: nullable, name: nullable,
             status: { type: 'string', enum: STATUSES.concat('unknown') },
             status_quote: nullable,
+            elimination: { type: ['string', 'null'], enum: ELIMINATIONS.concat(null) },
+            elimination_quote: nullable,
             data: {
               type: 'array',
               items: {
@@ -298,6 +303,14 @@ function replyPrompt({ reply, known, text, thread }) {
     '- The properties that were asked about are in the numbered list. When an entry is about one of them, set "known" to its number and leave street, city, state, zip and name null.',
     '- When the broker brings up a property that is NOT on the list (another building they offer), set "known" to null and give its "street" (street address only), "city", "state" (two-letter code), "zip" and "name" as far as they are stated.',
     '- "status": "affirmative" when the reply offers available space at that property; "non-affirmative" when it says nothing is available, the space is leased, or it is not a fit; "possible" when space may come available or the answer is conditional; "unknown" when the reply does not say. "status_quote" is the phrase that says so, or null.',
+    '- "elimination": ONLY when "status" is "non-affirmative", the reason the property is out, as the reply gives it; otherwise null. One of:',
+    '  "Availability Issues": nothing is available, the space is leased, under contract, off the market, or will not be free in time.',
+    '  "Landlord Constraints": the landlord will not do the deal: not this tenant, credit, term or deal size, the landlord is not interested, or is keeping the space.',
+    '  "Physical Constraints": the space cannot work as it is built: too small, too large, cannot be divided or combined, no drive-thru, the clear height, power, loading or layout.',
+    '  "Market Mismatch": the rate or price is out of reach, or the location, trade area or kind of property is not what is wanted.',
+    '  "Use Restrictions": the use is not allowed: zoning, a restrictive covenant, or an exclusive another tenant holds.',
+    '  "Parking Issues": there is not enough parking, or the parking cannot be given.',
+    '  "elimination_quote" is the phrase that gives the reason, or null. When the reply rules the property out without saying why, both are null: do not guess.',
     '- "data" lists what is stated about that property, each as a key from the list below, its value, and "quote": the exact words of the email or attachment the value was taken from, copied verbatim (at most 200 characters).',
     '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once.',
     '- "sf" is the size of the space on offer, and it is wanted whenever the reply OR an attached flyer gives one, however it is worded: "Available: 4,200 SF", "±5,200 RSF", "2,500 - 10,000 SF", "up to 12,000 square feet", "divisible to 3,000 SF", a line of a suite or availability table, or the whole building when the whole building is offered. A flyer is the usual place for it: read its headline, its availability table and its floor plan labels. A range stays a range ("2,500-10,000 SF"). The narrower size keys (maxcontig, smallest, directavail, subletavail, bldgsf, typfloor) are given IN ADDITION when the text states them as such, never instead of "sf".',
@@ -548,6 +561,7 @@ function cleanReply(raw, { records, known, text, sides }) {
         isNew: !rec,
         row: rec ? rec.row : row,
         status: '', statusQuote: '', storedStatus: rec ? rec.status || '' : '',
+        elimination: '', eliminationQuote: '', storedElimination: rec ? rec.elimination || '' : '',
         statusProtected: !!(rec && rec.meta && rec.meta.status && rec.meta.status.src === 'edit'),
         values: [],
         notes: [], notesLeftOut: 0, rec, said: [], worked: [],
@@ -558,6 +572,11 @@ function cleanReply(raw, { records, known, text, sides }) {
     if (!entry.status && STATUSES.includes(item.status) && !onlyAsked(item.status_quote)) {
       entry.status = item.status;
       entry.statusQuote = sanitizeText(item.status_quote, 240);
+      // Why it is out: suggested only with Non-affirmative, and only on the answering side's own words.
+      if (item.status === 'non-affirmative' && ELIMINATIONS.includes(item.elimination) && !onlyAsked(item.elimination_quote)) {
+        entry.elimination = item.elimination;
+        entry.eliminationQuote = sanitizeText(item.elimination_quote, 240);
+      }
     }
     for (const n of Array.isArray(item.notes) ? item.notes : []) {
       const line = sanitizeText(n && n.text, MAX_NOTE_LEN).replace(/\s*\n\s*/g, ' ').replace(/^[-–—•*\s]+/, '').trim();
@@ -655,6 +674,52 @@ function replyKind(raw, onlyAsked) {
   };
 }
 
+/* ── a reading kept with the project, shown again later ───────────────────── */
+/**
+ * A reading is kept as it was made (shared/replyreads.js). When it is shown again, by the person
+ * who read it or by a colleague, the records may have moved on: a value has been added to the
+ * Property Report, a status chosen, a property removed. Each entry is set against the records as
+ * they are now, so a value already on file shows as on file and nothing is offered twice.
+ */
+function refreshEntries(entries, records) {
+  const byPid = new Map(records.map(r => [r.pid, r]));
+  const out = [];
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    if (!raw || typeof raw !== 'object' || !raw.row) continue;
+    const e = Object.assign({}, raw);
+    // A property the reply added that has since been saved is found by its address.
+    let rec = e.pid ? byPid.get(e.pid) || null : null;
+    if (!rec) rec = findRecord(records, e.row);
+    if (e.pid && !rec) { e.pid = ''; e.isNew = true; }
+    if (rec) { e.pid = rec.pid; e.isNew = false; e.row = rec.row; }
+    e.storedStatus = rec ? rec.status || '' : '';
+    e.statusProtected = !!(rec && rec.meta && rec.meta.status && rec.meta.status.src === 'edit');
+    e.storedElimination = rec ? rec.elimination || '' : '';
+    e.values = (Array.isArray(e.values) ? e.values : []).filter(v => v && BY_KEY.has(v.key)).map(v0 => {
+      const v = Object.assign({}, v0);
+      const stored = rec ? rec.data[v.key] || '' : '';
+      const meta = rec && rec.meta ? rec.meta[v.key] : null;
+      if (v.key === 'notes') {
+        // This reply's lines, under what is on file now; none of them twice.
+        const have = new Set(stored.split('\n').map(squash).filter(Boolean));
+        const mine = Array.isArray(v.added) ? v.added : String(v.value || '').split('\n').filter(Boolean);
+        const added = mine.filter(line => !have.has(squash(line)));
+        v.added = added;
+        v.value = (stored && added.length ? stored + '\n' : stored && !added.length ? stored : '') + added.join('\n');
+        v.state = !stored ? 'new' : added.length ? 'changed' : 'same';
+      } else {
+        v.state = !stored ? 'new' : stored === v.value ? 'same' : 'changed';
+      }
+      v.stored = stored;
+      v.protected = !!(meta && meta.src === 'edit');
+      v.storedBy = meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null;
+      return v;
+    });
+    out.push(e);
+  }
+  return out;
+}
+
 /* ── the broker's own words ───────────────────────────────────────────────── */
 // Where the thread quoted under a reply begins: Outlook's "From: … Sent: …" block and its rule,
 // "-----Original Message-----", "On … wrote:", and lines quoted with ">".
@@ -672,4 +737,4 @@ function messageOf(bodyText) {
   return own || String(bodyText || '').trim();
 }
 
-module.exports = { replyKind, messageOf, threadOf, sidesOf, threadLines, answerOf, askingSide, replySchema, replyPrompt, cleanReply, perSfYear, singleSize, sourceText, knownFor, findRecord, looseStreet, quoteFound, figuresFound, restatesAField, STATUSES, MAX_BODY, MAX_ATTACHMENT };
+module.exports = { refreshEntries, ELIMINATIONS, replyKind, messageOf, threadOf, sidesOf, threadLines, answerOf, askingSide, replySchema, replyPrompt, cleanReply, perSfYear, singleSize, sourceText, knownFor, findRecord, looseStreet, quoteFound, figuresFound, restatesAField, STATUSES, MAX_BODY, MAX_ATTACHMENT };

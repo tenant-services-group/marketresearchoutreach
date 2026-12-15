@@ -93,7 +93,8 @@ function labelForStatus(status, choices) {
 
 /**
  * What a property shows as chosen: what a broker saved here, else what the board holds, else for
- * Affirmatives the status the property was given when its reply was read (`suggested` says so;
+ * Affirmatives the status the property was given when its reply was read, and for Elimination
+ * Reason the reason chosen then for a property that is Non-affirmative (`suggested` says so;
  * it is shown, and stored as the broker's only once a broker changes it).
  */
 function effective(rec, board, choices) {
@@ -103,6 +104,12 @@ function effective(rec, board, choices) {
   if (!out.affirmatives && rec.status) {
     const label = labelForStatus(rec.status, choices || choicesFor(board));
     if (label) { out.affirmatives = label; out.suggested = ['affirmatives']; }
+  }
+  // Why a Non-affirmative property is out, as chosen when its reply was worked: shown the same way.
+  if (!out.eliminationReason && rec.elimination) {
+    const c = (choices || choicesFor(board)).find(x => x.key === 'eliminationReason');
+    const hit = c && c.labels.find(l => letters(l.label) === letters(rec.elimination));
+    if (hit) { out.eliminationReason = hit.label; out.suggested = (out.suggested || []).concat('eliminationReason'); }
   }
   return out;
 }

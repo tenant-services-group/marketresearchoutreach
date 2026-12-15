@@ -4,16 +4,30 @@
  * (signed-in TSG users only).
  *
  *   POST /api/projects/{id}/replies/read
- *     body: { reply: { fromEmail, fromName, receivedAt, subject, bodyText, addresses: [..] },
- *             attachments: [{ name, text }] }      text of attached flyers, read with /api/extract
+ *     body: { reply: { key?, fromEmail, fromName, receivedAt, subject, bodyText, addresses: [..],
+ *                      attachments?: [name], skipped?: [name] },
+ *             attachments: [{ name, text }],       text of attached flyers, read with /api/extract
+ *             notes?: [text] }                     what the page could not read (an attachment left out)
  *     → { ok, entries: [{ pid, isNew, row, status, statusQuote, storedStatus, statusProtected,
+ *                         elimination, eliminationQuote, storedElimination,
  *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }],
  *                         notesLeftOut }],       the minute notes are the value with key "notes" (and `added`: this reply's lines)
- *         unassigned: [{ what, quote }], listed,
+ *         unassigned: [{ what, quote }], listed, kept,
  *         reply: { ooo, question: { quote } | null, call: { quote, phone } | null, referral: { quote, name, email } | null } }
- *     Reads; stores nothing. One entry per property, each with its own values (shared/replymap.js).
+ *     One entry per property, each with its own values (shared/replymap.js). Nothing is written to
+ *     a property record. `elimination` is why a property the reply rules out is out, as one of the
+ *     boards' Elimination Reason labels: a suggestion, like `status`.
  *     `reply` is what the landlord's newest message does besides giving information: an
  *     out-of-office reply, a question, a request to talk, or a hand-off. The follow-ups use it.
+ *     With `reply.key` the email and its reading are kept with the project (`kept`), for the
+ *     person who read it and for the team (shared/replyreads.js).
+ *
+ *   GET /api/projects/{id}/replies
+ *     → { ok, replies: [{ key, fromEmail, fromName, subject, receivedAt, addresses, attachments: [name],
+ *                         skippedAttachments: [name], bodyText, readAt, readBy, readByName,
+ *                         entries, unassigned, listed, reply, notes }] }
+ *     The readings kept for the project, the latest reply first, each set against the property
+ *     records as they are now (a value added since shows as on file).
  *
  *   POST /api/projects/{id}/replies/apply
  *     body: { source: { from, date, name? },
@@ -21,11 +35,13 @@
  *     → { ok, results: [{ pid, created, applied, kept, property } | { pid, error }], propertyCount }
  *     Stores what the person confirmed (shared/records.js applyReply).
  *
- * The email itself is not stored: only the values, with whose reply they came from and its date.
+ * A reply read with AI is kept with the project, as text, with what was read from it. Its
+ * attachments are not: a file is stored only when it is added to a property.
  */
 const { app } = require('@azure/functions');
 const records = require('../shared/records');
 const replymap = require('../shared/replymap');
+const replyReads = require('../shared/replyreads');
 const openai = require('../shared/openai');
 const { projectOf } = require('../shared/project');
 const { getClient, PARTITION } = require('../shared/store');
@@ -51,6 +67,7 @@ app.http('replyRead', {
       bodyText: String(r.bodyText == null ? '' : r.bodyText).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, replymap.MAX_BODY),
       addresses: (Array.isArray(r.addresses) ? r.addresses : []).map(a => sanitizeText(a, 255)).filter(Boolean).slice(0, 40),
     };
+    const names = list => (Array.isArray(list) ? list : []).map(n => sanitizeText(n, 200)).filter(Boolean).slice(0, 20);
     if (!reply.bodyText.trim()) throw new HttpError(400, 'This reply has no text to read.');
     const attachments = (Array.isArray(body.attachments) ? body.attachments : []).slice(0, 5)
       .map(a => ({ name: sanitizeText(a && a.name, 200), text: String((a && a.text) || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '') }))
@@ -74,7 +91,29 @@ app.http('replyRead', {
     const { entries, unassigned, reply: did } = replymap.cleanReply(raw, { records: all, known, text, sides });
     // `listed`: the project has a list of its own (anything that did not come from a reply).
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
-    return json(200, { ok: true, entries, unassigned, listed, reply: did });
+    // Kept with the project, so the reading is there after the page is left, and for the team.
+    // A reading that cannot be kept is still handed back: the person has it for this visit.
+    let kept = false;
+    try {
+      kept = await replyReads.keep(project.id, Object.assign({}, reply, { key: sanitizeText(r.key, 800), attachments: names(r.attachments), skipped: names(r.skipped) }),
+        { entries, unassigned, listed, reply: did, notes: names(body.notes) }, user);
+    } catch (err) { kept = false; }
+    return json(200, { ok: true, entries, unassigned, listed, reply: did, kept });
+  }),
+});
+
+app.http('replyList', {
+  route: 'projects/{id}/replies',
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    await requireUser(request);
+    const project = await projectOf(request.params.id);
+    const kept = await replyReads.list(project.id);
+    if (!kept.length) return json(200, { ok: true, replies: [] });
+    const all = await records.list(project.id);
+    const listed = all.some(r => !r.source || r.source.kind !== 'reply');
+    return json(200, { ok: true, replies: kept.map(k => Object.assign(k, { entries: replymap.refreshEntries(k.entries, all), listed })) });
   }),
 });
 

@@ -1633,6 +1633,70 @@ async function readDocument(file, name, token) {
     eq([replyRates([old], '2026-11-09T15:00:00.000Z')[0].waiting, replyRates([old], '2026-11-09T15:00:00.000Z')[0].rate], [0, 0], 'eight days on, it counts as unanswered');
   }
 
+  console.log('a reading kept for the team, and the reason a property is out');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Team', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', firstName: 'Jane', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '1 Main St', firstName: 'Jane', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+    ] });
+    const recs = (await api('GET', base + '/properties')).data.properties;
+    const pidOf = a => recs.find(x => x.row.address === a).pid;
+    const TEXT = '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN.\n1 Main St: nothing available, the building is fully leased.';
+    const reply = over => Object.assign({ key: 'jane@cw.example|5700 granite pkwy, 1 main st', fromEmail: 'Jane@CW.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z', subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText: TEXT, addresses: ['5700 Granite Pkwy', '1 Main St'], attachments: ['Flyer.pdf'], skipped: ['Big.pdf (21.0 MB: over the 20 MB limit)'] }, over);
+
+    const cfg = (await api('GET', '/api/config', null, { token: '' })).data;
+    eq(cfg.eliminations, ['Landlord Constraints', 'Physical Constraints', 'Market Mismatch', 'Availability Issues', 'Use Restrictions', 'Parking Issues', 'Broker Removed', 'N/A'], 'the site\'s settings carry the reasons a property can be out for');
+
+    eq([(await api('GET', base + '/replies', null, { token: '' })).status, (await api('GET', '/api/projects/0000000000000-zzzz/replies')).status, (await api('GET', base + '/replies')).data.replies], [401, 404, []], 'the kept readings need the sign-in and a project; none are kept before a reply is read');
+
+    // Reading: the reason is suggested, and the reading is kept.
+    const r1 = (await api('POST', base + '/replies/read', { reply: reply(), notes: ['Scan.pdf could not be read.'] })).data;
+    const mainEntry = r1.entries.find(e => e.row.address === '1 Main St'), graniteEntry = r1.entries.find(e => e.row.address === '5700 Granite Pkwy');
+    eq([r1.kept, mainEntry.status, mainEntry.elimination, mainEntry.eliminationQuote, mainEntry.storedElimination, graniteEntry.elimination], [true, 'non-affirmative', 'Availability Issues', '1 Main St: nothing available, the building is fully leased.', '', ''],
+      'the reader suggests why a Non-affirmative property is out, with the words behind it, and none for a property that is in');
+    eq((await api('GET', base + '/properties')).data.properties.map(x => [x.status, x.elimination]), [['', ''], ['', '']], 'reading saves no status and no reason');
+    const guess = (await api('POST', base + '/replies/read', { reply: reply({ key: 'x|guess', bodyText: '1 Main St: not available. GUESSREASON' }) })).data.entries.find(e => e.row.address === '1 Main St');
+    eq([guess.status, guess.elimination], ['non-affirmative', ''], 'a reason a reply cannot give (the team\'s own) is not taken from the reader');
+
+    // The teammate sees it: the email as text, who read it, and its cards against what is on file now.
+    let list = (await api('GET', base + '/replies', null, { token: TEAMMATE })).data.replies;
+    const k = list.find(x => x.key === 'jane@cw.example|5700 granite pkwy, 1 main st');
+    eq([list.length, k.fromEmail, k.fromName, k.subject, k.bodyText, k.readBy, k.readByName, k.attachments, k.skippedAttachments, k.notes, k.entries.length, k.listed],
+      [2, 'jane@cw.example', 'Jane Smith', 'RE: 5700 Granite Pkwy, 1 Main St', TEXT, 'dev.user@tsgnational.com', 'Dev User', ['Flyer.pdf'], ['Big.pdf (21.0 MB: over the 20 MB limit)'], ['Scan.pdf could not be read.'], 2, true],
+      'a teammate gets the reading: the email\'s text, who read it, the names of its attachments, what could not be read and a card a property');
+    ok(!JSON.stringify(list).includes('contentBytes'), 'no attachment is kept with a reading: only its name');
+
+    // The person's choice is saved on the property, and the reading follows what is on file.
+    const applied = (await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', receivedAt: '2026-12-01T15:00:00Z' }, items: [
+      { pid: pidOf('1 Main St'), status: 'non-affirmative', elimination: 'Availability Issues', data: {} },
+      { pid: pidOf('5700 Granite Pkwy'), status: 'affirmative', elimination: 'Availability Issues', data: { sf: 'Suite 300 | 6,167 SF' } },
+    ] })).data;
+    let now = (await api('GET', base + '/properties')).data.properties;
+    eq([applied.ok, now.find(x => x.row.address === '1 Main St').elimination, now.find(x => x.row.address === '5700 Granite Pkwy').elimination], [true, 'Availability Issues', ''], 'Add to Property Report saves the reason with a Non-affirmative status, and none with any other');
+    list = (await api('GET', base + '/replies', null, { token: TEAMMATE })).data.replies;
+    const again = list.find(x => x.key === k.key).entries;
+    const sf = again.find(e => e.row.address === '5700 Granite Pkwy').values.find(v => v.key === 'sf');
+    eq([again.find(e => e.row.address === '1 Main St').storedStatus, again.find(e => e.row.address === '1 Main St').storedElimination, again.find(e => e.row.address === '5700 Granite Pkwy').storedStatus, sf.stored, sf.state],
+      ['non-affirmative', 'Availability Issues', 'affirmative', 'Suite 300 | 6,167 SF', 'same'], 'the kept reading is shown against what is on file now: the status, the reason and the values confirmed');
+
+    // By hand, on the property.
+    const patch = body => api('PATCH', `${base}/properties/${pidOf('1 Main St')}`, body);
+    eq([(await patch({ elimination: 'parking issues' })).data.property.elimination, (await patch({ elimination: 'Because' })).data.property.elimination, (await patch({ elimination: '' })).data.property.elimination], ['Parking Issues', 'Parking Issues', ''], 'the reason is one of the list (any capitals), anything else changes nothing, and it can be cleared');
+    await patch({ elimination: 'Use Restrictions' });
+    eq([(await patch({ status: 'possible' })).data.property.elimination, (await patch({ status: 'non-affirmative' })).data.property.elimination], ['', ''], 'a property that comes back in loses its reason, and does not get it back by itself');
+    eq((await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { elimination: 'Market Mismatch' })).data.property.elimination, '', 'a property that is in holds no reason');
+
+    // A reading that is read again replaces the one kept; deleting the project takes the readings with it.
+    await api('POST', base + '/replies/read', { reply: reply({ bodyText: TEXT + '\nThanks.' }) }, { token: TEAMMATE });
+    list = (await api('GET', base + '/replies')).data.replies;
+    eq([list.length, list.find(x => x.key === k.key).readBy, /Thanks\.$/.test(list.find(x => x.key === k.key).bodyText)], [2, 'second.user@tsgnational.com', true], 'reading a reply again replaces what was kept for it');
+    await api('DELETE', '/api/projects/' + pr);
+    eq(((await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyReads || []).length, 0, 'deleting the project removes its kept readings');
+  }
+
   console.log('the layout the Market Survey tool reads');
   {
     await fetch(BASE + '/mock/reset');

@@ -103,6 +103,12 @@
   .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
   .hero .link-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:none;}
   .hero .link-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5);color:#fff;}
+  /* who is signed in, with Sign in or Sign out beside it, on every page */
+  .hero .link-btn.sign-in{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
+  .hero .link-btn.sign-in:hover{background:#fff;border-color:#fff;color:var(--navy);}
+  .signed-as{font-size:12.5px;color:rgba(255,255,255,.9);overflow-wrap:anywhere;}
+  .signed-as b{color:#fff;font-weight:700;}
+  .signin-note.warn{background:var(--accent-50);color:var(--text);}
   /* what went wrong with the sign-in, shown under the heading on whichever page the person is on */
   .signin-note{display:none;margin:calc(-1 * var(--sp-2)) 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
   .signin-note.visible{display:block;}
@@ -653,10 +659,29 @@
   .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
   details.reply-mail{ margin-top:8px; }
   details.reply-mail pre{ max-height:420px; overflow:auto; }
+  /* An open reply: the email, and beside it what was read from it. On a narrow screen, and until
+     the reply is read, the email takes the whole width and the reading follows it. */
+  .reply-cols{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+  .reply-readcol{ min-width:0; }
+  .reply-cols.read .reply-readcol{ scroll-margin-top:calc(var(--menu-h, 72px) + 12px); }
+  @media (min-width:1140px){
+    .reply-cols.read{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); }
+    .reply-cols.read .reply-mailcol{ position:sticky; top:calc(var(--menu-h, 72px) + 12px); max-height:calc(100vh - var(--menu-h, 72px) - 24px); overflow:auto; }
+    .reply-cols.read details.reply-mail pre{ max-height:none; }
+    .reply-cols.read .rr{ margin-top:0; border-top:0; padding-top:0; }
+    .reply-cols.read .rr-val{ grid-template-columns:auto minmax(96px, 132px) minmax(0, 1fr); }
+  }
+  .reply-kept{ margin:0 0 8px; padding:8px 12px; border-radius:var(--r); border-left:3px solid var(--navy); background:var(--inset-bg); font-size:12.5px; line-height:1.45; }
+  /* Something is at work: a turning circle on the button that started it. */
+  .spin{ display:inline-block; width:13px; height:13px; margin-right:7px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; vertical-align:-2px; animation:spin .8s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce){ .spin{ animation-duration:2.4s; } }
+  button[aria-busy="true"]{ cursor:progress; }
+  .rr-msg .spin{ color:var(--accent-text); }
   /* ---- the reply email a property was shared with: its button in the Team View, and the box it opens ---- */
-  .bv-mail-btn{ display:inline-flex; align-items:center; gap:5px; margin-top:6px; padding:3px 9px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font:inherit; font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
-  .bv-mail-btn:hover{ border-color:rgba(244,125,72,.55); color:var(--accent-text); }
-  .bv-mail-btn svg{ width:13px; height:13px; flex:none; }
+  .bv-mail-btn{ display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:6px 13px; border:1px solid var(--navy); border-radius:var(--r-pill); background:var(--navy); color:#fff; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; box-shadow:var(--sh-1); }
+  .bv-mail-btn:hover{ background:var(--orange); border-color:var(--orange); color:#fff; }
+  .bv-mail-btn svg{ width:14px; height:14px; flex:none; }
   dialog.pop.mail{ width:min(820px, calc(100vw - 24px)); }
   .mail-head{ margin:6px 0 12px; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
   .mail-head b{ color:var(--text); }
@@ -669,6 +694,14 @@
   .rr-head select.rr-status.set{ border-style:solid; border-color:var(--navy); background:var(--navy); color:#fff; }
   .rr-head select.rr-status option{ color:var(--text); background:var(--bg); font-weight:400; }
   .rr-suggest{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .rr-onfile{ display:grid; grid-template-columns:minmax(96px, 30%) 1fr; gap:4px 12px; margin:6px 0 2px; padding:8px 10px; border-radius:var(--r); background:var(--inset-bg); font-size:12.5px; line-height:1.4; }
+  .rr-onfile dt{ font-weight:600; color:var(--primary); }
+  .rr-onfile dd{ margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .rr-elim{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; padding:8px 10px; border-radius:var(--r); background:var(--inset-bg); }
+  .rr-elim-pick{ display:flex; align-items:center; gap:8px; }
+  .rr-elim .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
+  .rr-elim select{ width:auto; padding:5px 9px; font-size:13px; }
+  .rr-elim .link-btn{ padding:3px 10px; font-size:12px; }
   .rr-suggest .link-btn{ padding:3px 10px; font-size:12px; }
   .rr-sub.calc{ color:var(--primary); font-weight:600; }
   .rr-prop.fresh{ animation:rrFresh 1.6s ease-out 1; }
@@ -779,6 +812,9 @@
   dialog.pop.file{ width:min(1100px, calc(100vw - 24px)); }
   .fp-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
   .fp-frame{ width:100%; height:min(75vh, 900px); border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
+  .fp-pages{ max-height:75vh; overflow:auto; padding:10px; border:1px solid var(--line-strong); border-radius:var(--r); background:#8a8f94; }
+  .fp-pages canvas{ display:block; width:100%; height:auto; margin:0 auto 10px; background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.35); }
+  .fp-pages canvas:last-child{ margin-bottom:0; }
   .fp-img{ display:block; max-width:100%; max-height:75vh; margin:0 auto; border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
   .rr-sub.check{ color:var(--accent-text); font-weight:600; }
   .rr-unassigned{ border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); padding:10px 12px; margin-bottom:8px; font-size:12.5px; line-height:1.5; }
@@ -814,6 +850,8 @@
   .pd-item > summary .pd-sub{ font-size:12.5px; color:var(--text-soft); overflow-wrap:anywhere; }
   .pd-item > summary .pd-count{ font-size:12px; color:var(--text-soft); white-space:nowrap; }
   .pd-body{ border-top:1px solid var(--glass-line); padding:14px; }
+  .pd-notes{ font-size:12.5px; color:var(--text); margin-top:3px; line-height:1.4; overflow-wrap:anywhere; }
+  .pd-notes b{ color:var(--primary); }
   .pd-group{ font-size:11.5px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:.05em; margin:14px 0 8px; }
   .pd-group:first-child{ margin-top:0; }
   .pd-grid{ display:grid; grid-template-columns:1fr; gap:10px; }
@@ -831,6 +869,10 @@
   .pd-add select{ width:auto; min-width:220px; max-width:100%; }
   .pd-file{ display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; font-size:13px; padding:5px 0; border-bottom:1px solid var(--glass-line); }
   .pd-file-name{ background:none; border:0; padding:0; font:inherit; font-weight:600; color:var(--accent-text); cursor:pointer; text-decoration:underline; text-align:left; overflow-wrap:anywhere; }
+  .pd-file-acts{ display:inline-flex; gap:6px; }
+  .pd-file-acts .copy-btn, .pd-file .pd-file-del{ padding:4px 11px; font-size:12px; }
+  .att-list .att-item{ display:inline-flex; align-items:baseline; gap:6px; margin-right:12px; }
+  .att-save{ padding:0; border:0; background:none; font:inherit; font-size:11.5px; font-weight:600; color:var(--accent-text); text-decoration:underline; cursor:pointer; }
   .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
   .pd-file-label, .rr-keep-as input{ width:150px; max-width:100%; padding:3px 7px; font:inherit; font-size:12.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
   .rr-keep-row{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
@@ -856,6 +898,8 @@
   .fu-badge.wait{ color:var(--text-soft); }
   .fu-props{ font-size:13px; margin-top:3px; overflow-wrap:anywhere; }
   .fu-meta{ font-size:12px; color:var(--text-soft); margin-top:3px; }
+  .fu-stopped{ font-weight:600; color:var(--primary); }
+  .fu-manual{ margin:0 0 12px; padding:9px 13px; border-left:3px solid var(--navy); border-radius:var(--r); background:var(--inset-bg); font-size:13px; line-height:1.5; }
   .fu-missing{ font-size:13px; margin-top:6px; }
   .fu-missing b{ font-weight:600; }
   .fu-missing .hi{ color:var(--accent-text); font-weight:600; }
@@ -1052,7 +1096,9 @@
       <p class="hero-sub" id="pageSub">Two tools: build and send the outreach, then follow up on the replies.</p>
     </div>
     <div class="hero-actions">
-      <button type="button" class="link-btn" id="signInBtn" title="Sign in to save projects, read reports with AI, and read replies" style="display:none;">Sign in</button>
+      <span class="signed-as" id="signedAs" hidden></span>
+      <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
+      <button type="button" class="link-btn" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
       <button type="button" class="link-btn" id="resetPageBtn" title="Clear everything and start fresh" style="display:none;">Reset all</button>
     </div>
   </div>
@@ -1074,6 +1120,15 @@
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
   <a class="tool-item" id="menuTutorial" href="/tutorial.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
 </nav>
+
+<!-- A file shown over the page: an attachment of a reply, or a file kept with a property. -->
+<dialog class="pop file" id="filePreviewDialog" aria-labelledby="fpH">
+<div class="card">
+  <div class="pop-head"><h2 id="fpH">Attachment</h2><button type="button" class="pop-x" data-close="filePreviewDialog" aria-label="Close">&times;</button></div>
+  <div class="fp-tools"><a class="link-btn" id="fpTab" target="_blank" rel="noopener">Open in a new tab</a><a class="link-btn" id="fpSave">Download</a><span class="hint" id="fpNote" style="margin:0;" role="status"></span></div>
+  <div id="fpBody"></div>
+</div>
+</dialog>
 
 <!-- The home page is the heading and the menu: nothing else is on it. -->
 <div class="view" id="viewHome"></div>
@@ -1429,13 +1484,6 @@
 
   <div class="status" id="projectsStatus" style="margin:-6px 0 12px;"></div>
 
-  <dialog class="pop file" id="filePreviewDialog" aria-labelledby="fpH">
-  <div class="card">
-    <div class="pop-head"><h2 id="fpH">Attachment</h2><button type="button" class="pop-x" data-close="filePreviewDialog" aria-label="Close">&times;</button></div>
-    <div class="fp-tools"><a class="link-btn" id="fpTab" target="_blank" rel="noopener">Open in a new tab</a><a class="link-btn" id="fpSave">Download</a><span class="hint" id="fpNote" style="margin:0;"></span></div>
-    <div id="fpBody"></div>
-  </div>
-  </dialog>
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
@@ -1529,18 +1577,18 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a project and check for replies. Open a reply from the list, set a status for each property it is about, add what it says to the Property Report, and mark it completed. Nothing leaves this page until you share it.</p>
+    <p class="hint">Pick a project and check for replies. Open a reply from the list, set a status for each property it is about, add what it says to the Property Report, and mark it completed. What you read and save is kept with the project, where your team can pick it up. Nothing goes to Monday.com, and nothing is emailed, until you share it.</p>
     <details class="how" id="respHow">
       <summary>What each button does</summary>
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox, and every shared mailbox you can open, for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. Nothing is saved yet. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
-        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox; attachments stay in your mailbox unless you keep them with a property. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
-        <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures; other files download). Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
+        <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures), or <b>Download</b> beside it to save the file. Files kept with a property open the same way from the Property Report and the Team View. Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
       </dl>
     </details>
     <div class="fields-grid">
@@ -1586,7 +1634,8 @@
   <!-- Follow-ups: each landlord the project emailed, what they have not given yet, and the email that asks for it. -->
   <div class="card" id="fuCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Follow-ups</h2>
-    <p class="hint">Each landlord this project emailed: whether they replied, what is still missing from the list the email asked for, and when to follow up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due. Nothing is sent until you press <b>Send</b>: it goes from your mailbox, in the same email thread, and shows in your Sent Items.</p>
+    <p class="hint">Each landlord this project emailed: whether they replied, what is still missing from the list the email asked for, and when to follow up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due.</p>
+    <p class="fu-manual" id="fuManual"><b>No email is ever sent automatically.</b> &ldquo;Due&rdquo; means a follow-up is ready to be drafted, not that one is on its way. A follow-up goes out only when you press <b>Send</b> on it (or <b>Send all drafted</b>): from your mailbox, in the same email thread, and it shows in your Sent Items.</p>
     <details class="how" id="fuHow">
       <summary>How follow-ups work</summary>
       <dl>
@@ -1596,7 +1645,7 @@
         <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, nothing is drafted. Their words are shown for you to answer yourself. Follow-ups start again once you have replied in the thread.</dd>
         <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
         <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
-        <dt>Stops</dt><dd>When everything asked for is in, every property is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you mark the landlord <b>Done</b>.</dd>
+        <dt>Stops</dt><dd>When everything asked for is in, every property in the thread is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you press <b>Stop follow-ups</b> for the landlord. A stopped landlord says so on their row, and <b>Resume follow-ups</b> brings them back. A thread about several properties goes on while one of them is still open.</dd>
         <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
       </dl>
     </details>
@@ -1762,7 +1811,7 @@
         <p class="fields-note" id="shareColsNote" style="margin:8px 0 0;"></p>
       </div>
     </div>
-    <p class="fields-note" style="margin:14px 0 0;">Sharing also keeps a copy of the latest reply email for each property, read from your mailbox, so the team can open it from the Team View with <b>Reply email</b>. Attachments are not copied; the files you kept are listed in the table.</p>
+    <p class="fields-note" style="margin:14px 0 0;">Sharing also keeps a copy of the latest reply email for each property, read from your mailbox, so the team can open it from the Team View with <b>View Email</b>. Attachments are not copied; the files you kept are listed in the table.</p>
     <div class="btn-row">
       <button type="button" class="primary" id="shareSendBtn" style="width:auto;">Share with Team</button>
       <button type="button" class="link-btn" id="shareCloseBtn">Close</button>
@@ -2965,42 +3014,101 @@ function linkedMailText(r){
   return out + escapeHtml(text.slice(at));
 }
 
-// ---- an attachment of a reply, shown over the page ----
+// ---- a file shown over the page: an attachment of a reply, or a file kept with a property ----
+// A picture is shown as it is. A PDF is drawn by the page itself, page by page (the same reader
+// that reads a report in step 1), so it shows whatever the browser is set to do with PDFs: some
+// are set to download them, and the site's security policy keeps the browser's own PDF viewer
+// out of a frame. Any other kind of file is offered as a download.
 const FP_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const FP_MAX_PAGES = 40;
 let fpUrl = '';
-function previewAttachment(a){
-  if (fpUrl) URL.revokeObjectURL(fpUrl);
-  const ext = fileExt(a.name);
-  const type = FP_TYPES[ext] || 'application/octet-stream';
-  const bin = atob(a.contentBytes);
+let fpTurn = 0;               // which preview is on screen: a slow one does not draw into the next
+function base64Bytes(b64){
+  const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+/** file: { name, contentBytes (base64) } or { name, bytes (Uint8Array) }. */
+function previewAttachment(a){
+  if (fpUrl) URL.revokeObjectURL(fpUrl);
+  const turn = ++fpTurn;
+  const ext = fileExt(a.name);
+  const type = FP_TYPES[ext] || 'application/octet-stream';
+  const bytes = a.bytes || base64Bytes(a.contentBytes);
   fpUrl = URL.createObjectURL(new Blob([bytes], { type }));
   document.getElementById('fpH').textContent = a.name;
   const tab = document.getElementById('fpTab'), save = document.getElementById('fpSave');
   tab.href = fpUrl; save.href = fpUrl; save.download = a.name;
   tab.hidden = !FP_TYPES[ext];
   const body = document.getElementById('fpBody');
+  const note = document.getElementById('fpNote');
   body.innerHTML = '';
+  note.textContent = FP_TYPES[ext] ? '' : 'This kind of file cannot be shown here: download it to open it.';
   if (ext === 'pdf'){
-    const f = document.createElement('iframe');
-    f.className = 'fp-frame'; f.src = fpUrl; f.title = a.name;
-    body.appendChild(f);
+    const pages = document.createElement('div');
+    pages.className = 'fp-pages';
+    pages.tabIndex = 0;
+    pages.setAttribute('aria-label', 'Pages of ' + a.name);
+    body.appendChild(pages);
+    note.textContent = 'Opening the PDF…';
+    drawPdfPages(bytes, pages, turn).then(shown => {
+      if (turn !== fpTurn) return;
+      note.textContent = shown.total > shown.drawn
+        ? 'The first ' + shown.drawn + ' of ' + shown.total + ' pages are shown: download the file for the rest.'
+        : shown.total + ' page' + (shown.total === 1 ? '' : 's');
+    }).catch(() => {
+      // A PDF the page cannot draw (protected, or damaged) is handed to the browser's own viewer.
+      if (turn !== fpTurn) return;
+      body.innerHTML = '';
+      const f = document.createElement('iframe');
+      f.className = 'fp-frame'; f.src = fpUrl; f.title = a.name;
+      body.appendChild(f);
+      note.textContent = 'If the PDF does not show below, use Open in a new tab or Download.';
+    });
   } else if (FP_TYPES[ext]){
     const img = document.createElement('img');
     img.className = 'fp-img'; img.src = fpUrl; img.alt = a.name;
     body.appendChild(img);
   }
-  document.getElementById('fpNote').textContent = FP_TYPES[ext] ? '' : 'This kind of file cannot be shown here: download it to open it.';
   openPop('filePreviewDialog');
 }
-document.getElementById('filePreviewDialog').addEventListener('close', () => { document.getElementById('fpBody').innerHTML = ''; });
+/** Draws the pages of a PDF into `box`, one canvas a page, as wide as the box. → { drawn, total } */
+async function drawPdfPages(bytes, box, turn){
+  if (!window.pdfjsLib) throw new Error('no reader');
+  // The reader takes the bytes it is given: it gets a copy, the download keeps the original.
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+  const total = doc.numPages;
+  const wide = Math.max(320, Math.min(1040, (box.clientWidth || 900) - 20));
+  const sharp = Math.min(2, window.devicePixelRatio || 1);
+  let drawn = 0;
+  for (let n = 1; n <= Math.min(total, FP_MAX_PAGES); n++){
+    if (turn !== fpTurn) break;
+    const page = await doc.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const view = page.getViewport({ scale: wide / base.width * sharp });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(view.width);
+    canvas.height = Math.round(view.height);
+    canvas.style.maxWidth = Math.round(view.width / sharp) + 'px';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'Page ' + n + ' of ' + total);
+    box.appendChild(canvas);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+    drawn++;
+  }
+  if (!drawn) throw new Error('no pages');
+  return { drawn, total };
+}
+document.getElementById('filePreviewDialog').addEventListener('close', () => { fpTurn++; document.getElementById('fpBody').innerHTML = ''; });
 document.getElementById('respList').addEventListener('click', function(e){
-  const b = e.target.closest('.att-open');
+  const b = e.target.closest('.att-open, .att-save');
   if (!b) return;
   const r = respReplies[Number(b.dataset.idx)];
   const a = r && r.attachments[Number(b.dataset.n)];
-  if (a) previewAttachment(a);
+  if (!a) return;
+  if (b.classList.contains('att-save')) saveBlob(new Blob([base64Bytes(a.contentBytes)], { type: FP_TYPES[fileExt(a.name)] || 'application/octet-stream' }), a.name);
+  else previewAttachment(a);
 });
 
 // The API's error pages aren't JSON, so res.json() turned a 413/timeout into an
@@ -3292,6 +3400,21 @@ let selectedTpl = null; // {kind: 'industry' or 'client', name}: the saved templ
 let fieldValues = {};
 let manualMode = false; // true once the user hand-edits the generic preview
 
+/** A button that is at work: a turning circle and what it is doing, until it is done. */
+function setBusy(btn, on, label){
+  if (!btn) return;
+  if (on){
+    if (btn.dataset.idle === undefined) btn.dataset.idle = btn.textContent;
+    btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + escapeHtml(label || btn.dataset.idle);
+    btn.setAttribute('aria-busy', 'true');
+    btn.disabled = true;
+  } else {
+    if (btn.dataset.idle !== undefined){ btn.textContent = label || btn.dataset.idle; delete btn.dataset.idle; }
+    else if (label) btn.textContent = label;
+    btn.removeAttribute('aria-busy');
+    btn.disabled = false;
+  }
+}
 function setStatus(elId, msg, cls){
   const el = document.getElementById(elId);
   el.textContent = msg;
@@ -3930,7 +4053,7 @@ let surveyTried = false;      // listed without being asked once already: a fail
 function loadSurveyOptions(interactive){
   if (surveyOptions) return Promise.resolve(surveyOptions);
   if (surveyLoading) return surveyLoading;
-  if (!interactive && (surveyTried || !msalAccount)) return Promise.resolve(null);
+  if (!interactive && (surveyTried || !msalAccount || signInExpired)) return Promise.resolve(null);
   if (!interactive) surveyTried = true;
   surveyLoading = (async () => {
     const cfg = await loadConfig();
@@ -3939,8 +4062,9 @@ function loadSurveyOptions(interactive){
       surveyOptions = { connected: false, templates: [], people: [] };
       return surveyOptions;
     }
-    if (!msalAccount && !(await ensureSignedIn())) return null;
+    if ((!msalAccount || signInExpired) && !(await ensureSignedIn())) return null;
     setStatus('surveyStatus', 'Listing the client templates…', '');
+    renderSurveyTemplates();
     const data = await readApiJson(await apiFetch('/api/survey/options'));
     if (!data.ok) throw new Error(data.error || 'unknown error');
     surveyOptions = data;
@@ -3994,7 +4118,10 @@ function renderSurveyTemplates(){
   const was = sel.value;
   const shown = list.filter(t => !q || (t.name + ' ' + t.client + ' ' + t.title + ' ' + t.industry + ' ' + t.ownerName).toLowerCase().indexOf(q) !== -1);
   const label = t => t.name + (t.industry ? ' · ' + t.industry.charAt(0).toUpperCase() + t.industry.slice(1) : '');
-  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : 'Sign in to list the client templates') + '</option>' +
+  // Drawn once before the sign-in part of the script has run, when nobody is signed in yet.
+  let signedIn = false;
+  try { signedIn = !!msalAccount && !signInExpired; } catch (e) {}
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the client templates…' : signedIn ? 'Click to list the client templates' : 'Sign in to list the client templates') + '</option>' +
     shown.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
     (q && !shown.length && list.length ? '<option value="" disabled>No template matches “' + escapeHtml(q) + '”</option>' : '');
   if (was && shown.some(t => t.owner + '/' + t.id === was)) sel.value = was;
@@ -4070,7 +4197,13 @@ function surveyForSave(){
 }
 
 (function initSurveyBox(){
-  document.getElementById('surveyLoadBtn').addEventListener('click', () => loadSurveyOptions(true));
+  document.getElementById('surveyLoadBtn').addEventListener('click', function(){ setBusy(this, true, 'Listing…'); loadSurveyOptions(true).then(() => setBusy(this, false)); });
+  // The box says "Sign in to list the client templates": pressing it does that, like the button under it.
+  ['mousedown', 'keydown'].forEach(ev => document.getElementById('surveyTpl').addEventListener(ev, function(e){
+    if (surveyOptions || surveyLoading || (ev === 'keydown' && [' ', 'Enter', 'ArrowDown', 'ArrowUp'].indexOf(e.key) === -1)) return;
+    e.preventDefault();
+    loadSurveyOptions(true);
+  }));
   document.getElementById('surveyTplFilter').addEventListener('input', renderSurveyTemplates);
   document.getElementById('surveyTpl').addEventListener('change', () => {
     const t = chosenSurveyTemplate();
@@ -4355,10 +4488,10 @@ async function loadProjects(){
   setStatus('projectsStatus', 'Loading\u2026', '');
   try {
     // The list is the team's, and reading it needs the sign-in.
-    if ((await ensureEntra()) && !msalAccount){
+    if ((await ensureEntra()) && !signedIn()){
       allProjects = [];
       renderProjects();
-      setStatus('projectsStatus', 'Sign in (top of the page) to see saved projects.', '');
+      setStatus('projectsStatus', msalAccount ? 'Your sign-in has expired. Click “Sign in again” at the top of the page to see saved projects.' : 'Sign in (top of the page) to see saved projects.', '');
       return;
     }
     const showAll = document.getElementById('showAllProjects').checked;
@@ -4390,6 +4523,8 @@ async function loadProjects(){
     }
     setStatus('projectsStatus', '', '');
   } catch (err) {
+    // A sign-in that has run out is said as that, not as an error: the note under the heading says what to do.
+    if (signInExpired){ setStatus('projectsStatus', 'Your sign-in has expired. Click “Sign in again” at the top of the page to see saved projects.', ''); return; }
     setStatus('projectsStatus', err.fromApi ? err.message : 'Couldn\u2019t load projects \u2014 the projects API isn\u2019t deployed or configured yet.', 'error');
   }
 }
@@ -4597,24 +4732,60 @@ async function initEntra(){
   if (typeof app.initialize === 'function') await app.initialize();
   msalApp = app;
   const known = app.getAllAccounts ? app.getAllAccounts() : [];
-  if (known.length) setAccount(known[0], true);
+  if (known.length){
+    setAccount(known[0], true);
+    // Remembered is not the same as signed in: the sign-in is tried quietly, and when it has
+    // expired the page says so at once (idToken marks it) instead of on the first thing that fails.
+    idToken().catch(() => {});
+  }
+  renderSignIn();
   return true;
 }
 
+// Signed in, as far as this page can tell: an account is remembered AND its sign-in still works.
+// A remembered account whose sign-in has run out (Microsoft ends it after a day, or sooner when
+// the organization says so) is not signed in: the page says so and offers Sign in again, where
+// it used to show the person's name while the server answered "Sign in to continue".
+let signInExpired = false;
+const RESP_HINT = 'Sign in (top of the page) to see saved projects and search your mailbox.';
+function renderSignIn(){
+  const who = msalAccount ? msalAccount.username || '' : '';
+  const ok = !!msalAccount && !signInExpired;
+  const as = document.getElementById('signedAs');
+  const btn = document.getElementById('signInBtn');
+  as.hidden = !msalAccount;
+  as.innerHTML = !msalAccount ? '' : ok ? 'Signed in as <b>' + escapeHtml(who || 'your Microsoft account') + '</b>' : 'Sign-in expired for <b>' + escapeHtml(who) + '</b>';
+  btn.hidden = ok;
+  btn.textContent = msalAccount ? 'Sign in again' : 'Sign in';
+  document.getElementById('signOutBtn').hidden = !msalAccount;
+  if (ok) renderMailboxNotes();
+  else document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
+}
+const signedIn = () => !!msalAccount && !signInExpired;
+/** The sign-in no longer works (the server said so, or Microsoft would not renew it). Said once, where the person is. */
+function markSignInExpired(){
+  if (!msalAccount || signInExpired) return;
+  signInExpired = true;
+  renderSignIn();
+  const el = document.getElementById('signInNote');
+  el.textContent = 'Your sign-in has expired. Click “Sign in again” at the top of the page, then carry on where you were.';
+  el.className = 'signin-note warn visible';
+  if (typeof renderSurveyTemplates === 'function') renderSurveyTemplates();
+}
 function setAccount(account, quiet){
   msalAccount = account || null;
   if (!msalAccount) return;
+  signInExpired = false;
   signInNote('');
-  const who = msalAccount.username || '';
-  const btn = document.getElementById('signInBtn');
-  btn.textContent = (who || 'Signed in').split('@')[0];
-  btn.title = 'Signed in as ' + who;
-  document.getElementById('respSignInHint').textContent = 'Signed in as ' + who + '.';
+  renderSignIn();
   updateRespReady();
   // The Outlook folder list of "New project from my mailbox", if that card is waiting for it.
   if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   pdRefreshStatus();
   checkErrorsAccess();
+  // The client templates are listed again after a sign-in: the try made before it was refused.
+  if (!quiet) surveyTried = false;
+  renderSurveyTemplates();
   if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
@@ -4628,7 +4799,7 @@ function setAccount(account, quiet){
 function signInNote(msg, err){
   const el = document.getElementById('signInNote');
   el.textContent = msg || '';
-  el.classList.toggle('visible', !!msg);
+  el.className = 'signin-note' + (msg ? ' visible' : '');
   // Tracked with Microsoft's own words. A window the person closed themselves is not an error.
   const raw = String((err && err.message) || '');
   if (msg && !/user_cancelled/.test(raw)) reportError('signin', msg, { where: 'signInNote', detail: raw });
@@ -4649,17 +4820,48 @@ function signInProblem(err){
   return 'Sign-in failed: ' + ((err && err.message) || m);
 }
 
+// What the Microsoft window is asked. A first sign-in shows the account picker, so the window
+// has something to choose in rather than opening and closing by itself. A sign-in that has
+// expired is renewed for the same account.
+function loginRequest(){
+  const req = { scopes: ['Mail.Read'] };
+  if (msalAccount && msalAccount.username) req.loginHint = msalAccount.username;
+  else req.prompt = 'select_account';
+  return req;
+}
 document.getElementById('signInBtn').addEventListener('click', async function(){
+  if (this.getAttribute('aria-busy') === 'true') return;
+  const label = this.textContent;
   try {
     signInNote('');
+    setBusy(this, true, 'Signing in…');
     if (!(await ensureEntra())) return;
-    const result = await msalApp.loginPopup({ scopes: ['Mail.Read'] });
+    const result = await msalApp.loginPopup(loginRequest());
     setAccount(result.account);
     setStatus('respStatus', '', '');
   } catch (err) {
     setStatus('respStatus', 'Sign-in failed: ' + err.message, 'error');
     signInNote(signInProblem(err), err);
+  } finally {
+    setBusy(this, false, label);
+    renderSignIn();
   }
+});
+// Sign out of Outreach on this computer: the remembered account is forgotten and the page starts
+// again, so nothing of the person's stays on screen. Their Microsoft session in the browser
+// (Outlook, Teams) is left alone.
+document.getElementById('signOutBtn').addEventListener('click', async function(){
+  this.disabled = true;
+  const account = msalAccount;
+  try {
+    if (msalApp && account && typeof msalApp.logoutRedirect === 'function') await msalApp.logoutRedirect({ account, onRedirectNavigate: () => false });
+  } catch (err) { /* forgotten below all the same */ }
+  try {
+    // Whatever the library left behind for this sign-in.
+    Object.keys(localStorage).filter(k => /login\.(microsoftonline|windows)\.net|^msal\./i.test(k)).forEach(k => localStorage.removeItem(k));
+  } catch (err) {}
+  msalAccount = null;
+  location.reload();
 });
 
 // For actions that need the sign-in (saving a project, reading a report with AI, Monday):
@@ -4667,8 +4869,8 @@ document.getElementById('signInBtn').addEventListener('click', async function(){
 async function ensureSignedIn(){
   try {
     if (!(await ensureEntra())) return false;
-    if (msalAccount) return true;
-    const result = await msalApp.loginPopup({ scopes: ['Mail.Read'] });
+    if (msalAccount && !signInExpired) return true;
+    const result = await msalApp.loginPopup(loginRequest());
     setAccount(result.account);
     return !!msalAccount;
   } catch (err) {
@@ -4695,6 +4897,9 @@ async function idToken(){
     }
     return r.idToken || '';
   } catch (err) {
+    // Microsoft would not renew the sign-in without the person: it has expired. (A network
+    // failure is not that: the request goes without a token and the API's answer says the rest.)
+    if (/interaction_required|login_required|consent_required|invalid_grant|no_tokens_found|token_refresh_required|monitor_window_timeout|AADSTS(50058|70008|700082|700084|50173|160021)/i.test(String((err && (err.errorCode + ' ' + err.message)) || err))) markSignInExpired();
     return '';
   }
 }
@@ -4715,6 +4920,11 @@ async function apiFetch(url, opts){
   } catch (err) {
     if (!mine && !(err && err.name === 'AbortError')) reportApiFailure('No answer from the server: ' + what, String((err && err.message) || err));
     throw err;
+  }
+  // The server did not take the sign-in although an account is remembered here: it has expired.
+  if (res.status === 401 && msalAccount){
+    const code = await res.clone().json().then(d => (d && d.code) || '', () => '');
+    if (code === 'signin') markSignInExpired();
   }
   if (res.status >= 500 && !mine){
     const said = await res.clone().json().then(d => (d && typeof d.error === 'string' && d.error.replace(/\s+/g, ' ').trim()) || '', () => '');
@@ -4938,7 +5148,7 @@ async function checkRepliesFor(id){
   closePops();
   setWorkProject(id);
   goTo('#/review');
-  if (!msalAccount && !(await ensureSignedIn())){
+  if (!signedIn() && !(await ensureSignedIn())){
     setStatus('respStatus', 'Sign in (top of the page) to search your mailbox.', 'warn');
     return;
   }
@@ -5067,7 +5277,7 @@ function mailboxSummary(list){
 }
 function renderMailboxNotes(){
   const list = mbxState.who === currentUser() ? mbxState.list : null;
-  if (msalAccount){
+  if (signedIn()){
     document.getElementById('respSignInHint').textContent = 'Signed in as ' + (msalAccount.username || '') + '.' +
       (list ? ' Replies are looked for in ' + mailboxSummary(list) + ', every folder.' : '');
   }
@@ -5761,7 +5971,7 @@ document.getElementById('respFetchBtn').addEventListener('click', function(){ fe
 async function fetchReplies(projectId){
   if (!projectId || !msalAccount) return false;
   const btn = document.getElementById('respFetchBtn');
-  btn.disabled = true;
+  setBusy(btn, true, 'Checking\u2026');
   setStatus('respStatus', 'Loading project and searching your mailbox\u2026', '');
   try {
     const pres = await apiFetch('/api/projects/' + encodeURIComponent(projectId));
@@ -5848,6 +6058,31 @@ async function fetchReplies(projectId){
       r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
     });
 
+    // The replies of this project that were read with AI are kept with it (GET …/replies): the
+    // email as it was read, and what was read from it. One that is not in a mailbox searched
+    // here was read by a colleague, from theirs: it is listed from that copy, so the work on a
+    // project can be passed on. One that is here too shows its reading without being read again.
+    let keptReads = [];
+    try {
+      const kd = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/replies'));
+      if (kd.ok) keptReads = kd.replies || [];
+    } catch (err) { /* the mailbox's replies still list */ }
+    const keyOf = r => r.fromEmail + '|' + normalizeSubject(r.subject);
+    let fromTeam = 0;
+    keptReads.forEach(k => {
+      if (!k.key || respReplies.some(r => keyOf(r) === k.key)) return;
+      fromTeam++;
+      respReplies.push({
+        id: '', kept: true, fromEmail: k.fromEmail, fromName: k.fromName, receivedAt: k.receivedAt, subject: k.subject,
+        bodyText: k.bodyText || '', addresses: (k.addresses || []).slice(), hasAttachments: false, webLink: '',
+        // Not in a mailbox of yours: a follow-up to this thread goes from the mailbox it is in.
+        mbx: { own: false, address: k.readBy || '' },
+        attachments: [], skippedAttachments: [], skippedWhy: {}, safeLinks: {},
+        keptAttachments: (k.attachments || []).concat(k.skippedAttachments || [])
+      });
+    });
+    if (fromTeam) respReplies.sort((a, b) => (a.receivedAt || '') < (b.receivedAt || '') ? 1 : -1);
+
     // The project's properties on file: what "Add a property" offers, and for a collected
     // project (no subject built from addresses) what each email is matched to.
     // They also give each reply the status its properties already have.
@@ -5905,6 +6140,18 @@ async function fetchReplies(projectId){
       const ai = respAi[r.key];
       if (ai && ai.fields){ r.fields = ai.fields; mergeAddresses(r, ai.addAddresses || []); }
     });
+    // A reading kept with the project is shown on its reply: unless the reply has been read in
+    // this visit, or a later email has come in on the thread since (that one is read afresh).
+    keptReads.forEach(k => {
+      const r = respReplies.find(x => x.key === k.key);
+      if (!r || (!r.kept && Date.parse(r.receivedAt) !== Date.parse(k.receivedAt))) return;
+      r.readBy = k.readBy || ''; r.readByName = k.readByName || ''; r.readAt = k.readAt || '';
+      const have = respAi[r.key];
+      if (have && (have.read || have.state === 'reading' || (have.entries || []).length)) return;
+      respAi[r.key] = { state: 'done', msg: '', entries: readingEntries(r, k, []), unassigned: k.unassigned || [], listed: k.listed !== false,
+        notes: k.notes || [], did: k.reply || null, read: true };
+    });
+    const teamNote = fromTeam ? ' ' + fromTeam + ' repl' + (fromTeam === 1 ? 'y is' : 'ies are') + ' not in your mailbox: ' + (fromTeam === 1 ? 'it was' : 'they were') + ' read by a colleague and ' + (fromTeam === 1 ? 'is' : 'are') + ' shown from the copy kept with the project.' : '';
 
     if (!respReplies.length){
       setStatus('respStatus', (collect
@@ -5920,7 +6167,7 @@ async function fetchReplies(projectId){
     document.getElementById('respFound').style.display = 'block';
     setStatus('respStatus', (cutShort
       ? 'Only the ' + looked.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older ' + (collect ? 'thread' : 'reply') + ' of this project may be missing.'
-      : '') + missedNote, cutShort || missedNote ? 'warn' : '');
+      : '') + missedNote + teamNote, cutShort || missedNote ? 'warn' : '');
     // The board lists, for whoever sends the replies to a board. A board is optional, so a
     // Monday.com that is not set up or not answering does not stand in the way of the replies.
     try {
@@ -5935,7 +6182,7 @@ async function fetchReplies(projectId){
     setStatus('respStatus', err.message, 'error');
     return false;
   } finally {
-    btn.disabled = false;
+    setBusy(btn, false);
     updateRespReady();
   }
 }
@@ -5976,10 +6223,56 @@ function base64Blob(b64){
   return new Blob([bytes]);
 }
 
-async function readReply(idx){
+/**
+ * What the reader returned, made ready for the cards: what starts ticked, the status and the
+ * reason as they are on file, and which attachments can be kept with each property. Used for a
+ * reply read now, and for a reading kept with the project that is opened again. `texts` is the
+ * text of the attachments read in this visit: [{ name, text }].
+ */
+function readingEntries(r, data, texts){
+  const entries = (data.entries || []).map(e => {
+    // Ticked from the start: a value that is new or changed, was found word for word in the
+    // email, and would not replace something a person corrected by hand.
+    e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected; v.edited = v.value; });
+    // A property the broker added waits for a tick. Where the project has no list at all
+    // (collected from a mailbox), every property found is a candidate and starts ticked.
+    e.include = !e.isNew || data.listed === false;
+    // The status is the person's own decision: it starts at what is on file (No status when
+    // nothing is), and what the reader suggests is shown beside it, not chosen for them.
+    // The reason a property is out goes the same way.
+    e.pick = e.storedStatus || '';
+    e.elimPick = e.storedElimination || '';
+    return e;
+  });
+  // A reply's attachments can be kept with a property. Ticked from the start: a flyer whose
+  // text names the property, or any attachment when the reply is about one property only.
+  const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
+  const onFile = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  entries.forEach(e => {
+    const used = {};
+    const rec = e.pid ? onFile.find(x => x.pid === e.pid) : null;
+    e.keep = storable.map(a => {
+      const read = (texts || []).find(x => x.name === a.name);
+      const about = !!(read && e.row.address && addressesInText([e.row.address], read.text).length);
+      // Listed as: guessed from the file's name; two of a kind are told apart by number.
+      let label = guessFileLabel(a.name);
+      if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
+      // A file already kept with the property (in an earlier visit) is not offered a second time.
+      const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === 'reply');
+      if (have) return { name: a.name, tick: false, saved: true, label: have.label || '' };
+      return { name: a.name, tick: about || entries.length === 1 || fileNames(a.name, e.row.address), saved: false, label };
+    });
+  });
+  return entries;
+}
+
+async function readReply(idx, show){
   const r = respReplies[idx];
-  if (!r || !respProjectDetail) return;
+  if (!r || !respProjectDetail || r.kept) return;
   const before = respAi[r.key] || {};
+  if (before.state === 'reading') return;
+  const readBtn = () => document.querySelector('.resp-read[data-idx="' + respReplies.indexOf(r) + '"]');
+  setBusy(readBtn(), true, 'Reading…');
   // Properties added by hand and not saved yet stay on the reply while it is read.
   const byHand = (before.entries || []).filter(e => e.manual);
   const ai = respAi[r.key] = { state: 'reading', msg: 'Reading the reply…', fields: before.fields, addAddresses: before.addAddresses, read: !!before.read };
@@ -6013,36 +6306,15 @@ async function readReply(idx){
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        reply: { fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText, addresses: r.addresses },
-        attachments
+        // With its key, the email and this reading are kept with the project: for a later visit, and for the team.
+        reply: { key: r.key, fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText, addresses: r.addresses,
+          attachments: r.attachments.map(a => a.name), skipped: r.skippedAttachments || [] },
+        attachments,
+        notes
       })
     });
-    ai.entries = (data.entries || []).map(e => {
-      // Ticked from the start: a value that is new or changed, was found word for word in the
-      // email, and would not replace something a person corrected by hand.
-      e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected; v.edited = v.value; });
-      // A property the broker added waits for a tick. Where the project has no list at all
-      // (collected from a mailbox), every property found is a candidate and starts ticked.
-      e.include = !e.isNew || data.listed === false;
-      // The status is the person's own decision: it starts at what is on file (No status when
-      // nothing is), and what the reader suggests is shown beside it, not chosen for them.
-      e.pick = e.storedStatus || '';
-      return e;
-    });
-    // A reply's attachments can be kept with a property. Ticked from the start: a flyer whose
-    // text names the property, or any attachment when the reply is about one property only.
-    const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
-    ai.entries.forEach(e => {
-      const used = {};
-      e.keep = storable.map(a => {
-        const read = attachments.find(x => x.name === a.name);
-        const about = !!(read && e.row.address && addressesInText([e.row.address], read.text).length);
-        // Listed as: guessed from the file's name; two of a kind are told apart by number.
-        let label = guessFileLabel(a.name);
-        if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
-        return { name: a.name, tick: about || ai.entries.length === 1 || fileNames(a.name, e.row.address), saved: false, label };
-      });
-    });
+    ai.entries = readingEntries(r, data, attachments);
+    r.readBy = currentUser(); r.readByName = ''; r.readAt = new Date().toISOString();
     // A property added by hand that the reader also found is one card: the reader's.
     byHand.forEach(e => { if (!e.pid || !ai.entries.some(x => x.pid === e.pid)) ai.entries.push(e); });
     ai.unassigned = data.unassigned || [];
@@ -6061,8 +6333,13 @@ async function readReply(idx){
   // Only this reply's panel is redrawn, so a note being typed on another reply keeps its place.
   const at = respReplies.indexOf(r);
   renderReplyAi(at);
-  const again = document.querySelector('.resp-read[data-idx="' + at + '"]');
-  if (again) again.textContent = ai.read ? 'Read again' : 'Read with AI';
+  setBusy(readBtn(), false, ai.read ? 'Read again' : 'Read with AI');
+  // Read from its own button: where the reading is under the email (a narrow screen), the page moves to it.
+  if (show){
+    const panel = document.querySelector('.rr-slot[data-idx="' + at + '"]');
+    const box = panel && panel.getBoundingClientRect();
+    if (box && box.height && (box.top > window.innerHeight - 120 || box.top < 0)) panel.closest('.reply-readcol').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 // ---- a property or a detail added by hand ----
@@ -6081,6 +6358,7 @@ function handEntry(r){
     pid: '', isNew: true, manual: true, include: true,
     row: { address: '', propertyName: '', city: '', state: '', zip: '' },
     status: '', statusQuote: '', storedStatus: '', statusProtected: false, pick: '',
+    elimination: '', eliminationQuote: '', storedElimination: '', elimPick: '',
     values: [], keep: storable.map(a => ({ name: a.name, tick: false, saved: false, label: guessFileLabel(a.name) }))
   };
 }
@@ -6116,25 +6394,30 @@ async function saveStatusNow(e, ind){
   const say = (text, cls) => { if (ind){ ind.textContent = text; ind.className = 'note-save' + (cls ? ' ' + cls : ''); } };
   if (!respProjectDetail) return;
   if (!e.pid){ say(e.pick ? 'Saved when you add this property to the Property Report.' : '', ''); return; }
-  if (e.pick === e.storedStatus) return;
+  // The reason belongs to Non-affirmative: with any other status there is none to save.
+  const wantElim = e.pick === 'non-affirmative' ? e.elimPick || '' : '';
+  if (e.pick === e.storedStatus && wantElim === (e.storedElimination || '')) return;
   const want = e.pick, projectId = respProjectDetail.id;
+  const onlyReason = want === e.storedStatus;
   say('Saving…', '');
   try {
     const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(e.pid), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: want })
+      body: JSON.stringify({ status: want, elimination: wantElim })
     }));
     if (!data.ok) throw new Error(data.error || 'The status was not saved.');
     e.storedStatus = data.property.status || '';
+    e.storedElimination = data.property.elimination || '';
     e.statusProtected = true;
     if (respProps.list && respProps.id === projectId){
       const at = respProps.list.findIndex(x => x.pid === e.pid);
       if (at !== -1) respProps.list[at] = data.property;
     }
     if (propsProject && propsProject.id === projectId) loadProps();
-    if (e.pick === want) say('Status saved ✓', 'ok');
+    if (e.pick === want) say(onlyReason ? 'Reason saved ✓' : 'Status saved ✓', 'ok');
     renderRespMeta();
+    fuStatusChanged();
   } catch (err) {
     say('Status not saved — ' + err.message, 'error');
   }
@@ -6145,6 +6428,8 @@ function handEntryOnFile(e, rec){
   e.storedStatus = rec.status || '';
   e.statusProtected = !!(rec.meta && rec.meta.status && rec.meta.status.src === 'edit');
   if (!e.pickedByHand) e.pick = e.storedStatus;
+  e.storedElimination = rec.elimination || '';
+  if (!e.elimByHand) e.elimPick = e.storedElimination;
   e.values.forEach(v => { v.stored = (rec.data || {})[v.key] || ''; v.state = !v.stored ? 'new' : v.stored === v.edited ? 'same' : 'changed'; });
 }
 // The fields a card does not show yet, for "Add a detail".
@@ -6166,6 +6451,13 @@ function addHandDetail(e, key){
 }
 
 function renderReplyAi(idx){
+  drawReplyAi(idx);
+  // The email moves to the left and the reading to the right once there is a reading to show.
+  const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
+  const cols = slot && slot.closest('.reply-cols');
+  if (cols) cols.classList.toggle('read', !!slot.querySelector('.rr > *'));
+}
+function drawReplyAi(idx){
   const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
   const r = respReplies[idx];
   const ai = r && respAi[r.key];
@@ -6179,7 +6471,13 @@ function renderReplyAi(idx){
   const box = document.createElement('div');
   box.className = 'rr';
   const msg = (text, cls) => { const p = document.createElement('p'); p.className = 'rr-msg' + (cls ? ' ' + cls : ''); p.textContent = text; box.appendChild(p); return p; };
-  if (ai.state === 'reading'){ msg(ai.msg); slot.appendChild(box); return; }
+  if (ai.state === 'reading'){
+    const p = msg(ai.msg);
+    p.setAttribute('role', 'status');
+    p.insertAdjacentHTML('afterbegin', '<span class="spin" aria-hidden="true"></span>');
+    slot.appendChild(box);
+    return;
+  }
   const entries = ai.entries || [];
   if (ai.state === 'error'){ msg(ai.msg, 'error'); if (!entries.length){ slot.appendChild(box); return; } }
 
@@ -6208,10 +6506,12 @@ function renderReplyAi(idx){
     sel.value = e.pick || '';
     const stInd = document.createElement('span');
     stInd.className = 'note-save';
+    let showElim = () => {};
     const choose = value => {
       e.pick = value; e.pickedByHand = true;
       sel.value = value;
       sel.classList.toggle('set', !!value);
+      showElim();
       renderRespMeta();
       saveStatusNow(e, stInd);
     };
@@ -6295,6 +6595,56 @@ function renderReplyAi(idx){
     }
     if (e.storedStatus && e.status && e.status !== e.storedStatus){
       sub('On file: ' + STATUS_LABELS[e.storedStatus] + (e.statusProtected ? ' (set by hand — kept unless you change it here)' : ''), '').style.marginLeft = '0';
+    }
+    // Why the property is out, asked once its status is Non-affirmative. It is the person's own
+    // choice, like the status: the reason the reader suggests is offered, and one press takes it.
+    {
+      const reasons = (appConfig && appConfig.eliminations) || [];
+      const line = document.createElement('div');
+      line.className = 'rr-elim';
+      const lab = document.createElement('label');
+      lab.className = 'rr-elim-pick';
+      const l = document.createElement('span');
+      l.className = 'st-l';
+      l.textContent = 'Elimination reason';
+      const pick = document.createElement('select');
+      pick.className = 'rr-elim-sel';
+      pick.setAttribute('aria-label', 'Elimination reason for ' + rowLine(e.row));
+      const known = reasons.indexOf(e.elimPick) !== -1 || !e.elimPick ? reasons : reasons.concat(e.elimPick);
+      pick.innerHTML = '<option value="">Not set</option>' + known.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
+      pick.value = e.elimPick || '';
+      const ind = document.createElement('span');
+      ind.className = 'note-save';
+      lab.appendChild(l);
+      lab.appendChild(pick);
+      line.appendChild(lab);
+      let use = null;
+      const take = value => {
+        e.elimPick = value; e.elimByHand = true;
+        pick.value = value;
+        if (use) use.style.display = e.elimPick === e.elimination ? 'none' : '';
+        saveStatusNow(e, ind);
+      };
+      pick.addEventListener('change', function(){ take(this.value); });
+      if (e.elimination){
+        const words = document.createElement('span');
+        words.className = 'rr-sub quote';
+        words.style.margin = '0';
+        words.textContent = 'Suggested ' + e.elimination + (e.eliminationQuote ? ': “' + e.eliminationQuote + '”' : '');
+        use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'link-btn rr-use rr-use-elim';
+        use.textContent = 'Use ' + e.elimination;
+        use.title = 'Sets the elimination reason of this property to what the reader suggests';
+        use.style.display = e.elimPick === e.elimination ? 'none' : '';
+        use.addEventListener('click', function(){ take(e.elimination); });
+        line.appendChild(words);
+        line.appendChild(use);
+      }
+      line.appendChild(ind);
+      showElim = () => { line.style.display = e.pick === 'non-affirmative' && reasons.length ? '' : 'none'; };
+      showElim();
+      card.appendChild(line);
     }
     if (e.isNew && !e.manual){
       const lab = document.createElement('label');
@@ -6390,7 +6740,22 @@ function renderReplyAi(idx){
       card.appendChild(line);
     });
     const same = e.values.length - open(e).length;
-    if (same) sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
+    if (same){
+      sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
+      // What is on file is shown, not only counted: whoever opens the reply next (a colleague
+      // finishing the work) sees what was confirmed from it without going to the Property Report.
+      const list = document.createElement('dl');
+      list.className = 'rr-onfile';
+      e.values.filter(v => v.state === 'same').forEach(v => {
+        const dt = document.createElement('dt');
+        dt.textContent = v.label;
+        const dd = document.createElement('dd');
+        dd.textContent = v.stored || v.edited || '';
+        list.appendChild(dt);
+        list.appendChild(dd);
+      });
+      card.appendChild(list);
+    }
     // A detail the reader did not find, or one listed under "Not assigned to a property".
     const more = fieldsToAdd(e);
     if (more.length){
@@ -6457,8 +6822,9 @@ async function saveReplyAi(idx, btn, ind){
     const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
     if (Object.keys(data).length) item.data = data;
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
+    if (e.pick === 'non-affirmative' && e.elimPick && e.elimPick !== (e.storedElimination || '')){ item.elimination = e.elimPick; force.push('elimination'); }
     if (force.length) item.force = force;
-    if (!item.create && !item.data && !item.status) return;
+    if (!item.create && !item.data && !item.status && !item.elimination) return;
     items.push(item);
     sent.push(e);
   });
@@ -6492,7 +6858,7 @@ async function saveReplyAi(idx, btn, ind){
         const lines = nv.edited.split('\n').map(x => x.trim()).filter(x => x && had.indexOf(x.toLowerCase()) === -1);
         if (lines.length) minuted.push({ where: e.row.address || e.row.propertyName || '', lines });
       }
-      values += res.applied.filter(k => k !== 'status').length;
+      values += res.applied.filter(k => k !== 'status' && k !== 'elimination').length;
       kept += res.kept.length;
       // What was saved is now what is on file: the entry shows only what is still open.
       const rec = res.property;
@@ -6502,6 +6868,7 @@ async function saveReplyAi(idx, btn, ind){
         if (at === -1) respProps.list.push(rec); else respProps.list[at] = rec;
       }
       e.storedStatus = rec.status || ''; e.pick = e.storedStatus || e.pick;
+      e.storedElimination = rec.elimination || ''; e.elimPick = e.storedElimination || e.elimPick;
       e.values.forEach(v => {
         const now = (rec.data || {})[v.key] || '';
         if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; v.byHand = false; }
@@ -6531,7 +6898,7 @@ async function saveReplyAi(idx, btn, ind){
       const onFile = key => { const v = e.values.find(x => x.key === key && x.state === 'same'); return v ? v.stored : ''; };
       // Under the address as the reply already lists it (that is the row's name on the board).
       const name = addressOnReply(r, e.row.address) || e.row.address;
-      fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer') };
+      fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer'), eliminationReason: e.storedStatus === 'non-affirmative' ? e.storedElimination || '' : '' };
       addAddresses.push(name);
     });
     // The note that goes to the Monday Notes column: filled from the saved notes when nothing
@@ -6563,6 +6930,7 @@ async function saveReplyAi(idx, btn, ind){
     }
     if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
     renderRespList();
+    fuStatusChanged();
     if (noteFilled) flushNoteSave(respReplies.indexOf(r));
   } catch (err) {
     ind.textContent = 'Not saved — ' + err.message;
@@ -6589,10 +6957,10 @@ async function readRepliesWithAi(todo, onEach){
   await Promise.all([worker(), worker()]);
 }
 document.getElementById('respReadAllBtn').addEventListener('click', async function(){
-  const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].read));
+  const todo = respReplies.filter(r => !r.completed && !r.kept && !(respAi[r.key] && respAi[r.key].read));
   const ind = document.getElementById('respReadStatus');
   if (!todo.length){ ind.textContent = 'Every pending reply has been read.'; return; }
-  this.disabled = true;
+  setBusy(this, true, 'Reading…');
   try {
     // Two at a time: a long list goes faster, without crowding the reader. A reply the reader
     // was too busy for is tried once more after a pause.
@@ -6603,7 +6971,7 @@ document.getElementById('respReadAllBtn').addEventListener('click', async functi
     const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
     ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Open each one, set its status and add what is right to the Property Report.';
   } finally {
-    this.disabled = false;
+    setBusy(this, false);
   }
 });
 
@@ -6753,6 +7121,14 @@ function renderRespList(){
     row.className = 'result-row' + (r.completed ? ' sent' : '') + (r.open ? ' open' : '');
     row.dataset.idx = idx;
     const ra = (btn, text) => '<div class="ra">' + btn + '<small>' + text + '</small><span class="note-save ra-ind"></span></div>';
+    const reading = !!(respAi[r.key] && respAi[r.key].state === 'reading');
+    // A reply a colleague read: it is in their mailbox, and what is shown is the copy kept when it was read.
+    const who = r.readByName || r.readBy || 'a colleague';
+    const keptNote = r.kept
+      ? '<div class="reply-kept"><b>Read by ' + escapeHtml(who) + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '.</b> This email is in their mailbox, not yours: you see the copy kept when it was read, and what was read from it. ' +
+        'Check the values, set the status and add them to the Property Report as usual. ' + (r.keptAttachments && r.keptAttachments.length ? 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.' : '') + '</div>'
+      : r.readBy && r.readBy !== currentUser() && respAi[r.key] && respAi[r.key].read
+        ? '<div class="reply-kept">Read with AI by <b>' + escapeHtml(who) + '</b>' + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '. <b>Read again</b> reads it afresh.</div>' : '';
     row.innerHTML =
       // The line that is always shown: who, about what, and where the reply stands.
       '<button type="button" class="reply-head" aria-expanded="' + (r.open ? 'true' : 'false') + '">' +
@@ -6764,29 +7140,38 @@ function renderRespList(){
       '<div class="reply-body">' +
       // What can be done with the reply, each with what it does.
       '<div class="reply-actions">' +
-        (replyReaderReady() ? ra('<button type="button" class="copy-btn resp-read" data-idx="' + idx + '">' + (respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>',
-          'Reads this email and its flyers and fills in a card per property below. Saves nothing.') : '') +
+        (replyReaderReady() && !r.kept ? ra('<button type="button" class="copy-btn resp-read" data-idx="' + idx + '"' + (reading ? ' disabled aria-busy="true"' : '') + '>' +
+          (reading ? '<span class="spin" aria-hidden="true"></span>Reading…' : respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>',
+          'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Property Report until you add it.') : '') +
         ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '">Add a property</button>', 'Adds a blank property card to this reply, to fill in by hand.') +
         ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Add to Property Report</button>', 'Saves the ticked values, the status and the ticked files to this project’s Property Report.') +
         ra('<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button>',
           r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing.') +
       '</div>' +
-      '<div class="result-meta">' +
+      keptNote +
+      '<div class="reply-cols">' +
+      '<div class="reply-mailcol result-meta">' +
       '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
-      // The attachments: each opens in a preview over the page, to check what the reader found (or missed).
+      // The attachments: each opens in a preview over the page, to check what the reader found (or missed), and can be downloaded.
       (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
-        '<button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>').join(', ') + '</div>' : '') +
+        '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
+        '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button></span>').join('') + '</div>' : '') +
+      (r.kept && r.keptAttachments && r.keptAttachments.length ? '<div class="subj">&#128206; In ' + escapeHtml(who) + '’s mailbox: ' + escapeHtml(r.keptAttachments.join(', ')) + '</div>' : '') +
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) +
         (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
       (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open this email in Outlook</a></div>' : '') +
       // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
       '<details class="reply-mail" open><summary>Email message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
+      '</div>' +
+      // What was read from it, beside the email on a wide screen.
+      '<div class="reply-readcol">' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span>' +
         '<span class="note-save" data-idx="' + idx + '"></span></div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
+      '</div>' +
       '</div>' +
       '</div>' +
       '</div>';
@@ -6803,7 +7188,7 @@ function renderRespList(){
     });
   });
   list.querySelectorAll('.resp-read').forEach(btn => {
-    btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx)); });
+    btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx), true); });
   });
   list.querySelectorAll('.resp-add').forEach(btn => {
     btn.addEventListener('click', function(){ addHandProperty(Number(this.dataset.idx)); });
@@ -7020,7 +7405,7 @@ async function repliesForSharing(){
   const id = sharePicked.length === 1 ? sharePicked[0] : sharePicked.length ? '' : document.getElementById('respProject').value;
   if (!id){ setStatus('respGoStatus', sharePicked.length > 1 ? 'Monday.com is updated one project at a time. Keep one project chosen.' : 'Choose a project first.', 'warn'); return false; }
   if (respProjectDetail && respProjectDetail.id === id && respFetched === id) return true;
-  if (!msalAccount && !(await ensureSignedIn())){ setStatus('respGoStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return false; }
+  if (!signedIn() && !(await ensureSignedIn())){ setStatus('respGoStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return false; }
   setStatus('respGoStatus', 'Looking in your mailbox for this project\u2019s replies\u2026', '');
   setWorkProject(id);
   const read = await fetchReplies(id);
@@ -7601,6 +7986,29 @@ function fuRemember(r){
   }).catch(() => { /* kept for this visit only */ });
 }
 
+/** A status was set on a reply: the landlord it belongs to may have nothing left to be asked. */
+let fuStatusTimer = null;
+function fuStatusChanged(){
+  if (!fuThreads.length || !respProjectDetail || fuFor !== respProjectDetail.id) return;
+  clearTimeout(fuStatusTimer);
+  fuStatusTimer = setTimeout(async () => {
+    if (fuBusy) return;
+    try {
+      // The records as they are now, then what is still missing for each landlord.
+      const onFile = (respProps.id === respProjectDetail.id && respProps.list) || [];
+      fuThreads.forEach(t => t.props.forEach(p => { const rec = p.pid && onFile.find(x => x.pid === p.pid); if (rec) p.rec = rec; }));
+      await fuCheck();
+      fuRender();
+    } catch (err) { /* shown as it was until the next check */ }
+  }, 400);
+}
+// Why nothing more goes to a landlord, in a line on their row.
+const FU_STOPPED = {
+  unavailable: 'Follow-ups have stopped: every property in this thread is Non-affirmative. Nothing will be drafted or sent.',
+  complete: 'Follow-ups have stopped: everything asked for is in. Nothing will be drafted or sent.',
+  called: 'Follow-ups have stopped: you spoke by phone. Nothing will be drafted or sent.',
+  done: 'Follow-ups have stopped: you stopped them for this landlord. Nothing will be drafted or sent.',
+};
 const FU_ORDER = { due: 0, question: 1, callreq: 1, call: 1, referral: 2, unread: 3, wait: 4, complete: 5, unavailable: 5, called: 6, done: 6 };
 function fuMissingHtml(t){
   if (!t.check || ['done', 'called', 'unavailable', 'complete'].includes(t.state.code)) return '';
@@ -7654,13 +8062,17 @@ function fuRender(){
       acts.push(btn((about ? 'copy-btn' : 'link-btn') + ' fu-conf', 'Reply: client is confidential', 'Drafts the team\u2019s answer when the client can\u2019t be named. You read it, change what you like, and send it.'));
     }
     if (t.reply && t.reply.webLink && ['question', 'callreq', 'referral'].includes(s.code)) acts.push('<a class="link-btn fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
-    if (!['done', 'called'].includes(s.code)) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails go to them.'));
+    // A landlord whose follow-ups have already stopped (not available, or everything is in) has nothing to stop.
+    const stopped = ['unavailable', 'complete'].includes(s.code);
+    if (!['done', 'called'].includes(s.code) && !stopped) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails are drafted for them.'));
     if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
-    acts.push(s.code === 'done' ? btn('link-btn fu-undone', 'Undo done') : btn('link-btn fu-done', 'Done', 'Stops the follow-ups to this landlord.'));
+    if (s.code === 'done') acts.push(btn('link-btn fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this landlord again when one is due. Nothing is sent until you press Send.'));
+    else if (!stopped) acts.push(btn('link-btn fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this landlord.'));
+    const halt = FU_STOPPED[s.code] ? '<div class="fu-meta fu-stopped">' + FU_STOPPED[s.code] + '</div>' : '';
     return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
       '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
       '<div class="fu-props">' + escapeHtml(t.props.map(p => p.address).join(' | ') || stripReplyPrefix(t.subject)) + '</div>' +
-      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + ooo + quote + phone + note + fuMissingHtml(t) + draft +
+      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + halt + ooo + quote + phone + note + fuMissingHtml(t) + draft +
       '<div class="fu-call" hidden><textarea class="fu-call-note" placeholder="What you learned on the call (optional)" maxlength="500"></textarea>' + btn('copy-btn fu-call-save', 'Save call') + '</div>' +
       '<div class="fu-actions">' + acts.join('') + '<span class="note-save fu-ind"></span></div>' +
       '</div>';
@@ -7798,11 +8210,13 @@ function fillPropSummary(rec, summary){
   const who = [r.firstName, r.lastName].filter(Boolean).join(' ');
   const sub = [r.address ? r.propertyName : '', r.leasingCompany, who, r.email].filter(Boolean).join(' — ');
   const n = propDetailCount(rec);
+  const notes = String((rec.data || {}).notes || '').split('\n').map(x => x.trim()).filter(Boolean).join(' · ');
   summary.innerHTML = '<div><div class="pd-addr">' + escapeHtml(propAddress(rec)) + '</div>' +
-    (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') + '</div>' +
+    (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') +
+    (notes ? '<div class="pd-notes" title="' + escapeHtml(notes) + '"><b>Notes:</b> ' + escapeHtml(notes.length > 220 ? notes.slice(0, 220) + '…' : notes) + '</div>' : '') + '</div>' +
     '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
     ((rec.files || []).length ? ' — ' + rec.files.length + ' file' + (rec.files.length === 1 ? '' : 's') : '') +
-    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + '</span>' : '') +
+    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + (rec.status === 'non-affirmative' && rec.elimination ? ': ' + escapeHtml(rec.elimination) : '') + '</span>' : '') +
     (rec.broker && rec.broker.brokerChoice ? '<span class="pd-broker">Team Choice: ' + escapeHtml(rec.broker.brokerChoice) + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
@@ -7859,6 +8273,7 @@ async function savePropValue(rec, part, key, input, mark, item){
   try {
     const change = {};
     if (part === 'status') change.status = input.value;
+    else if (part === 'elimination') change.elimination = input.value;
     else { change[part] = {}; change[part][key] = input.value; }
     const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties/' + encodeURIComponent(rec.pid), {
       method: 'PATCH',
@@ -7869,8 +8284,14 @@ async function savePropValue(rec, part, key, input, mark, item){
     if (!data.ok) throw new Error(data.error || 'The change was not saved.');
     Object.assign(rec, data.property);
     // Show the value as it was stored (a rate or a date is tidied on the way in).
-    const stored = (part === 'status' ? rec.status : part === 'row' ? rec.row[key] : rec.data[key]) || '';
+    const stored = (part === 'status' ? rec.status : part === 'elimination' ? rec.elimination : part === 'row' ? rec.row[key] : rec.data[key]) || '';
     if (document.activeElement !== input) input.value = stored;
+    // The reason is asked for a Non-affirmative property only, and goes when the status moves on.
+    const elim = item.querySelector('.pd-elim');
+    if (elim){
+      elim.style.display = rec.status === 'non-affirmative' && elim.querySelector('option:nth-child(2)') ? '' : 'none';
+      if (part === 'status') elim.querySelector('select').value = rec.elimination || '';
+    }
     setPropMark(rec, key, mark);
     fillPropSummary(rec, item.querySelector('summary'));
     item.querySelector('.pd-source').textContent = propFootText(rec);
@@ -7920,6 +8341,34 @@ function buildPropBody(rec, item){
   sw.appendChild(sl);
   sw.appendChild(ss);
   gs.appendChild(sw);
+  // Why a Non-affirmative property is out. The Team View shows it under Elimination Reason until the team sets its own.
+  const reasons = (appConfig && appConfig.eliminations) || [];
+  const ew = document.createElement('div');
+  ew.className = 'pd-field pd-elim';
+  const el = document.createElement('label');
+  el.textContent = 'Elimination reason';
+  const em = document.createElement('span');
+  em.className = 'pd-mark';
+  setPropMark(rec, 'elimination', em);
+  el.appendChild(em);
+  const es = document.createElement('select');
+  es.setAttribute('aria-label', 'Elimination reason');
+  es.dataset.key = 'elimination';
+  es.innerHTML = '<option value="">Not set</option>' + reasons.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
+  es.value = rec.elimination || '';
+  es.addEventListener('change', function(){ queuePropSave(rec, 'elimination', 'elimination', es, em, item); });
+  ew.appendChild(el);
+  ew.appendChild(es);
+  ew.style.display = rec.status === 'non-affirmative' && reasons.length ? '' : 'none';
+  gs.appendChild(ew);
+
+  // Notes: what the replies said that no field holds, and anything the team adds. Always shown,
+  // filled or not, so they are seen and can be typed here. (The Team View calls them Property Comments.)
+  const gn = group('Notes');
+  const nf = propField(rec, 'data', 'notes', 'Notes', (rec.data || {}).notes || '', 'textarea', item);
+  nf.querySelector('textarea').placeholder = 'Nothing noted yet. Notes added from a reply show here; type to add your own.';
+  nf.querySelector('textarea').rows = Math.min(10, Math.max(3, String((rec.data || {}).notes || '').split('\n').length + 1));
+  gn.appendChild(nf);
 
   // What the team chose in the Team View. Changed there, shown here.
   const bk = rec.broker || {};
@@ -7942,9 +8391,9 @@ function buildPropBody(rec, item){
   }
 
   const data = rec.data || {};
-  const shown = {};
+  const shown = { notes: true };       // under Notes, above
   cats.forEach(c => {
-    const here = fields.filter(f => f.cat === c[0] && data[f.key] !== undefined);
+    const here = fields.filter(f => f.cat === c[0] && data[f.key] !== undefined && !shown[f.key]);
     if (!here.length) return;
     const g = group(c[1]);
     here.forEach(f => { shown[f.key] = true; g.appendChild(propField(rec, 'data', f.key, f.label, data[f.key], f.type, item)); });
@@ -7959,7 +8408,7 @@ function buildPropBody(rec, item){
   }
 
   // A detail the report didn't have can be added from the same list of fields.
-  const open = fields.filter(f => data[f.key] === undefined);
+  const open = fields.filter(f => data[f.key] === undefined && f.key !== 'notes');
   if (open.length){
     const add = document.createElement('div');
     add.className = 'pd-add';
@@ -8062,18 +8511,25 @@ async function keepFile(projectId, pid, blob, name, source){
   if (!data.ok) throw new Error(data.error || 'the file could not be kept');
   return data;
 }
-// A stored file is fetched with the sign-in and handed to the browser as a download.
-async function downloadFile(projectId, pid, f){
+// A stored file is fetched with the sign-in. A PDF or a picture is shown over the page; any other file is handed to the browser as a download.
+async function downloadFile(projectId, pid, f, save){
   const res = await apiFetch(fileUrl(projectId, pid, f.id));
   if (!res.ok){
     let msg = 'The file could not be opened (HTTP ' + res.status + ').';
     try { msg = (await res.json()).error || msg; } catch (err) {}
     throw new Error(msg);
   }
-  const url = URL.createObjectURL(await res.blob());
+  const blob = await res.blob();
+  // A PDF or a picture is shown over the page (with Download beside it); any other file is saved.
+  if (!save && FP_TYPES[fileExt(f.name)]){ previewAttachment({ name: f.name, bytes: new Uint8Array(await blob.arrayBuffer()) }); return; }
+  saveBlob(blob, f.name);
+}
+/** Hands a file to the browser as a download. */
+function saveBlob(blob, name){
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = f.name;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -8096,12 +8552,27 @@ function buildPropFiles(rec, item, box){
     name.type = 'button';
     name.className = 'pd-file-name';
     name.textContent = f.name;
-    name.title = 'Download ' + f.name;
-    name.addEventListener('click', async function(){
+    name.title = (FP_TYPES[fileExt(f.name)] ? 'Preview ' : 'Download ') + f.name;
+    const get = async save => {
       say('Getting ' + f.name + '…');
-      try { await downloadFile(propsProject.id, rec.pid, f); say(''); }
+      try { await downloadFile(propsProject.id, rec.pid, f, save); say(''); }
       catch (err) { say(err.message, 'error'); }
-    });
+    };
+    name.addEventListener('click', () => get(false));
+    // Preview (a PDF or a picture, shown over the page) and Download, each on its own button.
+    const acts = document.createElement('span');
+    acts.className = 'pd-file-acts';
+    const act = (cls, text, save) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'copy-btn ' + cls;
+      b.textContent = text;
+      b.setAttribute('aria-label', text + ' ' + f.name);
+      b.addEventListener('click', () => get(save));
+      acts.appendChild(b);
+    };
+    if (FP_TYPES[fileExt(f.name)]) act('pd-file-view', 'Preview', false);
+    act('pd-file-save', 'Download', true);
     const meta = document.createElement('span');
     meta.className = 'pd-file-meta';
     meta.textContent = fileSize(f.size) + ' — ' + (f.src === 'reply'
@@ -8161,6 +8632,7 @@ function buildPropFiles(rec, item, box){
     line.appendChild(name);
     line.appendChild(label);
     line.appendChild(meta);
+    line.appendChild(acts);
     line.appendChild(del);
     box.appendChild(line);
   });
@@ -9091,7 +9563,7 @@ function renderBrokerTable(){
       (named && p.cells.propertyName && p.cells.propertyName !== p.address ? '<div class="bv-place">' + escapeHtml(p.cells.propertyName) + '</div>' : '') +
       (p.place && !placed ? '<div class="bv-place">' + escapeHtml(p.place) + '</div>' : '') +
       (p.email ? '<button type="button" class="bv-mail-btn" data-pid="' + escapeHtml(p.pid) + '" title="' + escapeHtml('Read the reply' + (p.email.fromName ? ' from ' + p.email.fromName : '') + (p.email.receivedAt ? ', ' + shortDate(p.email.receivedAt) : '')) + '">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Reply email</button>' : '') +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>View Email</button>' : '') +
       '<span class="note-save" data-ind="' + escapeHtml(p.pid) + '"></span></td>' +
     v.choices.map(c => {
       const cur = p.broker[c.key] || '';
@@ -9525,7 +9997,6 @@ function showPage(){
   document.querySelectorAll('[data-nav]').forEach(el => {
     if (el.dataset.nav === name) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
-  document.getElementById('signInBtn').style.display = name === 'home' ? 'none' : '';
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
   if (name !== 'followup') closePops();
@@ -9550,7 +10021,8 @@ if (!(window.opener && /[#&?](code|error)=/.test(location.hash))){
     document.getElementById('aiSetupNote').classList.toggle('visible', !!f && !f.reader);
     renderPd();
   });
-  ensureEntra().catch(function(){});
+  // Sign in (or who is signed in, with Sign out) shows once the page knows which it is.
+  ensureEntra().then(renderSignIn, renderSignIn);
 }
 
 // ================= TSG Hub shell (menu, theme, phone menu) =================

@@ -296,7 +296,7 @@ function readReply(user) {
   const asked = known.filter(k => subject.toLowerCase().includes(k.street.toLowerCase()));
   const entries = new Map();
   const unassigned = [];
-  const entry = (key, init) => { if (!entries.has(key)) entries.set(key, Object.assign({ known: null, street: null, city: null, state: null, zip: null, name: null, status: 'unknown', status_quote: null, data: [], notes: [] }, init)); return entries.get(key); };
+  const entry = (key, init) => { if (!entries.has(key)) entries.set(key, Object.assign({ known: null, street: null, city: null, state: null, zip: null, name: null, status: 'unknown', status_quote: null, elimination: null, elimination_quote: null, data: [], notes: [] }, init)); return entries.get(key); };
   const facts = (e, line) => {
     const add = (key, value) => { if (value && !e.data.some(d => d.key === key)) e.data.push({ key, value, quote: line }); };
     const suites = [...line.matchAll(/Suite (\w+)[^;.]*?([\d,]+ SF)/g)].map(m => `Suite ${m[1]} | ${m[2]}`);
@@ -325,6 +325,11 @@ function readReply(user) {
     if (e.status === 'unknown') {
       const st = /nothing available|fully leased|no space|not available/i.test(line) ? 'non-affirmative' : /may |might |could /i.test(line) ? 'possible' : /available|we have|offering/i.test(line) ? 'affirmative' : 'unknown';
       if (st !== 'unknown') { e.status = st; e.status_quote = line; }
+      // why it is out, when the reply says: only for a property that is out, and only from the reasons a reply can give
+      if (st === 'non-affirmative') {
+        const why = /fully leased|nothing available|no space/i.test(line) ? 'Availability Issues' : /landlord will not|ownership will not/i.test(line) ? 'Landlord Constraints' : /GUESSREASON/.test(line) ? 'Broker Removed' : null;
+        if (why) { e.elimination = why; e.elimination_quote = line; }
+      }
     }
   };
   for (const raw of body.split('\n')) {

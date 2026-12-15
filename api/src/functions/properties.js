@@ -12,7 +12,8 @@
  *                                                body: { properties: [{ row, source? }] }
  *                                                → { ok, added, already, propertyCount }
  *   PATCH /api/projects/{id}/properties/{pid}    correct one record
- *                                                body: { row?: { column: text }, data?: { key: text }, status? }
+ *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination? }
+ *                                                (elimination: why a Non-affirmative property is out; one of the boards' labels, or '')
  *                                                → { ok, property: record }
  *
  * What a record holds, and how a re-send is combined with what the team has changed since, is
