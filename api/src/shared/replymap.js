@@ -312,7 +312,7 @@ function replyPrompt({ reply, known, text, thread }) {
     '  "Parking Issues": there is not enough parking, or the parking cannot be given.',
     '  "elimination_quote" is the phrase that gives the reason, or null. When the reply rules the property out without saying why, both are null: do not guess.',
     '- "data" lists what is stated about that property, each as a key from the list below, its value, and "quote": the exact words of the email or attachment the value was taken from, copied verbatim (at most 200 characters).',
-    '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once.',
+    '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once. Write "expenses" the same way when the suites have different NNN or operating-expense figures ("Suite 100 | $7.55"); when they share one, give it once.',
     '  A flyer usually lists its spaces in an availability table (columns such as Suite, Floor, SF, Rate, Available), a stacking plan, or labels on a site or floor plan. Give EVERY space that is offered: each on its own line of "sf", and when the table gives a rate for each, each on its own line of "rate" under the same suite name ("Suite 100 | $32.00 NNN"). Do not give only the first or the largest space, and do not add them up. A space marked leased, occupied or not available is left out. All the suites of a property go in ONE "sf" value and ONE "rate" value: never one entry, or one "sf", per suite.',
     '- "sf" is the size of the space on offer, and it is wanted whenever the reply OR an attached flyer gives one, however it is worded: "Available: 4,200 SF", "±5,200 RSF", "2,500 - 10,000 SF", "up to 12,000 square feet", "divisible to 3,000 SF", a line of a suite or availability table, or the whole building when the whole building is offered. A flyer is the usual place for it: read its headline, its availability table and its floor plan labels. A range stays a range ("2,500-10,000 SF"). The narrower size keys (maxcontig, smallest, directavail, subletavail, bldgsf, typfloor) are given IN ADDITION when the text states them as such, never instead of "sf".',
     '- A web link to a flyer, brochure or listing for the property goes in "flyer". A link in a signature (a company site, a profile, a contact card, social media) is not one.',
@@ -531,9 +531,10 @@ function sizeOnOffer(found, entry) {
 }
 
 /* ── several suites at one property ────────────────────────────────────────── */
-// The size and the rate are given a line per suite. A model does not always write them that way:
-// it can give "sf" twice, or the same property twice with a suite in each. Both are put together.
-const PER_SUITE = new Set(['sf', 'rate']);
+// The size, the rate and the NNN estimate are given a line per suite. A model does not always
+// write them that way: it can give "sf" twice, or the same property twice with a suite in each.
+// Both are put together.
+const PER_SUITE = new Set(['sf', 'rate', 'expenses']);
 /** "200" → "Suite 200"; "Suite 200", "2nd Floor", "Bldg B" stay as written. */
 function suiteName(raw) {
   const s = sanitizeText(raw, 60).replace(/\s+/g, ' ').trim();
@@ -554,12 +555,75 @@ function joinSuites(first, next) {
   return addLines(named(first.value, first.space), named(next.value, next.space));
 }
 
+/** A value's lines as [{ name, value }]: "Suite 100 | 2,000 SF" → { name: 'Suite 100', value: '2,000 SF' }. */
+const suiteLines = v => String(v || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+  const k = l.lastIndexOf('|');
+  return k < 0 ? { name: '', value: l } : { name: l.slice(0, k).trim(), value: l.slice(k + 1).trim() };
+});
+/** The suite a property's size on file is written under, when it holds one suite. */
+function storedSuite(rec) {
+  const lines = suiteLines(rec && rec.data ? rec.data.sf : '');
+  return lines.length === 1 ? lines[0].name : '';
+}
+/**
+ * What a reading gives for a suite value, put with what is on file. A reply read again, or a
+ * later one, often gives one suite of a property that already holds another: that suite is added
+ * under the ones on file (and a suite on file that the reading gives again takes the reading's
+ * figure) instead of the value on file being replaced by it. A reading that gives nothing the
+ * record does not already hold leaves the value as it is on file. Where the suites cannot be
+ * told apart by name, the reading's value stands, and the page shows it against what is on file.
+ */
+function withStoredSuites(stored, value, storedSpace, space) {
+  if (!stored || !value || squash(stored) === squash(value)) return value;
+  const had = suiteLines(stored), now = suiteLines(value);
+  if (had.length === 1 && !had[0].name && storedSpace) had[0].name = storedSpace;
+  if (now.length === 1 && !now[0].name && space) now[0].name = space;
+  const same = (a, b) => squash(a.name) === squash(b.name);
+  if (!had.every(l => l.name) || !now.every(l => l.name)) return value;
+  if (now.every(n => had.some(h => same(h, n) && squash(h.value) === squash(n.value)))) return stored;
+  const out = had.map(h => now.find(n => same(h, n)) || h).concat(now.filter(n => !had.some(h => same(h, n))));
+  if (out.length === 1) return value;      // still one suite: the reading's figure, as the reading wrote it
+  return out.map(l => `${l.name} | ${l.value}`).join('\n');
+}
+
 /**
  * What the model returned → entries the page can show:
  *   [{ pid, isNew, row, address, status, statusQuote,
  *      values: [{ key, label, value, quote, verified, stored, state: 'new'|'same'|'changed', protected, storedBy }] }]
  * `records` is every record of the project; `known` the ones the model was shown.
  */
+/* ── what a person has already dealt with ─────────────────────────────────── */
+/**
+ * A property's record notes what an earlier reading offered and a person dealt with: left
+ * unticked, or saved in their own wording (records.js `reviewed`). The same value read again is
+ * not offered again: it is marked `reviewed`, and the card leaves it out. Of several suites, only
+ * the lines not dealt with are still offered.
+ */
+const reviewedOf = (rec, key) => new Set(((rec && rec.reviewed && rec.reviewed[key]) || []).map(squash));
+function markReviewed(v, rec) {
+  delete v.reviewed;
+  if (!rec || v.state === 'same') return v;
+  const done = reviewedOf(rec, v.key);
+  if (!done.size) return v;
+  if (!PER_SUITE.has(v.key)) { if (done.has(squash(v.value))) v.reviewed = true; return v; }
+  const read = String(v.read || v.value || '').split('\n').map(l => l.trim()).filter(Boolean);
+  // A line is known by its suite: "$30.00 + NNN" of Suite 250 is not the same rate of another suite.
+  const named = l => (l.indexOf('|') === -1 && v.space ? `${v.space} | ${l}` : l);
+  const fresh = read.filter(l => !done.has(squash(named(l))));
+  if (fresh.length === read.length) return v;
+  if (!fresh.length) { v.reviewed = true; return v; }
+  v.read = fresh.join('\n');
+  v.value = withStoredSuites(v.stored, v.read, storedSuite(rec), fresh.length === 1 ? v.space || '' : '');
+  v.state = !v.stored ? 'new' : v.stored === v.value ? 'same' : 'changed';
+  return v;
+}
+/** The note lines of a reading: those still to offer, and those dealt with before. */
+function splitNotes(lines, rec) {
+  const done = reviewedOf(rec, 'notes');
+  return { fresh: lines.filter(l => !done.has(squash(l))), held: lines.filter(l => done.has(squash(l))) };
+}
+const reviewedFiles = rec => ((rec && rec.reviewed && rec.reviewed['#files']) || []).slice();
+
 function cleanReply(raw, { records, known, text, sides }) {
   const hay = squash(text);
   // What the asking side wrote in the messages quoted under the reply is the inquiry. A value,
@@ -624,6 +688,8 @@ function cleanReply(raw, { records, known, text, sides }) {
       const again = found.find(v => v.key === f.key);
       // Only the size and the rate are said once per suite; of anything else, the first stands.
       if ((again || entry.values.some(v => v.key === f.key)) && !PER_SUITE.has(f.key)) continue;
+      // An NNN figure given a second time is a second suite's only when the suites are named.
+      if (again && f.key === 'expenses' && suiteItems.length < 2 && str(d.value).indexOf('|') === -1) continue;
       let value = mapping.factValue(f.key, mapping.normalizeValue(f, sanitizeText(d.value, 2000)));
       if (PER_SUITE.has(f.key) && suiteItems.length > 1 && timesGiven(f.key) === suiteItems.length) {
         value = named(value, suiteName(suiteItems[seen[f.key] || 0].value));
@@ -656,8 +722,10 @@ function cleanReply(raw, { records, known, text, sides }) {
       entry.said.push(v.said, v.value);
       // The same property given a second time, a suite an entry: its size and rate join the first one's.
       const first = PER_SUITE.has(v.key) ? entry.values.find(x => x.key === v.key) : null;
+      if (first && v.key === 'expenses' && !(v.space && first.space && squash(v.space) !== squash(first.space))) continue;     // not another suite's: the first stands
       if (first) {
-        first.value = joinSuites(first, v);
+        first.read = joinSuites({ value: first.read, space: first.space }, v);
+        first.value = withStoredSuites(first.stored, first.read, storedSuite(rec), '');
         first.verified = first.verified && v.verified;
         first.calc = null;
         first.state = !first.stored ? 'new' : first.stored === first.value ? 'same' : 'changed';
@@ -665,8 +733,11 @@ function cleanReply(raw, { records, known, text, sides }) {
       }
       const stored = rec ? rec.data[v.key] || '' : '';
       const meta = rec && rec.meta ? rec.meta[v.key] : null;
+      // A suite value is put with the suites on file; `read` is what this reading gave on its own.
+      const read = v.value;
+      if (PER_SUITE.has(v.key)) v.value = withStoredSuites(stored, read, storedSuite(rec), v.space || '');
       entry.values.push({
-        key: v.key, label: v.label, value: v.value,
+        key: v.key, label: v.label, value: v.value, read,
         space: v.space || '',
         quote: v.quote,
         verified: v.verified,
@@ -683,6 +754,8 @@ function cleanReply(raw, { records, known, text, sides }) {
   for (const entry of entries) {
     const rec = entry.rec;
     delete entry.rec;
+    entry.values.forEach(v => markReviewed(v, rec));
+    entry.reviewedFiles = reviewedFiles(rec);
     // What a figure was worked out from is noted with the property, so the monthly amount the
     // broker gave is not lost behind the yearly one.
     const fresh = entry.notes.filter(line => !restatesAField(line, entry.said)).concat(entry.worked);
@@ -691,8 +764,10 @@ function cleanReply(raw, { records, known, text, sides }) {
     delete entry.worked;
     const stored = rec ? rec.data.notes || '' : '';
     const have = new Set(stored.split('\n').map(squash).filter(Boolean));
-    const added = fresh.filter(line => !have.has(squash(line)));
-    if (!fresh.length) continue;
+    // A note a person left out before is not offered again.
+    const { fresh: added, held } = splitNotes(fresh.filter(line => !have.has(squash(line))), rec);
+    if (!fresh.length || (!stored && !added.length)) { if (held.length) entry.notesReviewed = held; continue; }
+    if (held.length) entry.notesReviewed = held;
     const meta = rec && rec.meta ? rec.meta.notes : null;
     entry.values.push({
       key: 'notes', label: 'Notes',
@@ -760,15 +835,18 @@ function refreshEntries(entries, records) {
     e.storedStatus = rec ? rec.status || '' : '';
     e.statusProtected = !!(rec && rec.meta && rec.meta.status && rec.meta.status.src === 'edit');
     e.storedElimination = rec ? rec.elimination || '' : '';
+    e.reviewedFiles = reviewedFiles(rec);
+    const heldNotes = Array.isArray(e.notesReviewed) ? e.notesReviewed.slice() : [];
     e.values = (Array.isArray(e.values) ? e.values : []).filter(v => v && BY_KEY.has(v.key)).map(v0 => {
       const v = Object.assign({}, v0);
       const stored = rec ? rec.data[v.key] || '' : '';
       const meta = rec && rec.meta ? rec.meta[v.key] : null;
       if (v.key === 'notes') {
-        // This reply's lines, under what is on file now; none of them twice.
+        // This reply's lines, under what is on file now; none of them twice, and none a person left out.
         const have = new Set(stored.split('\n').map(squash).filter(Boolean));
         const mine = Array.isArray(v.added) ? v.added : String(v.value || '').split('\n').filter(Boolean);
-        const added = mine.filter(line => !have.has(squash(line)));
+        const { fresh: added, held } = splitNotes(mine.filter(line => !have.has(squash(line))), rec);
+        held.forEach(l => { if (!heldNotes.some(x => squash(x) === squash(l))) heldNotes.push(l); });
         v.added = added;
         v.value = (stored && added.length ? stored + '\n' : stored && !added.length ? stored : '') + added.join('\n');
         v.state = !stored ? 'new' : added.length ? 'changed' : 'same';
@@ -778,8 +856,9 @@ function refreshEntries(entries, records) {
       v.stored = stored;
       v.protected = !!(meta && meta.src === 'edit');
       v.storedBy = meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null;
-      return v;
-    });
+      return markReviewed(v, rec);
+    }).filter(v => !(v.key === 'notes' && !v.stored && !(v.added || []).length));
+    if (heldNotes.length) e.notesReviewed = heldNotes; else delete e.notesReviewed;
     out.push(e);
   }
   return out;
