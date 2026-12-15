@@ -4,7 +4,7 @@
    Pipedrive, and Microsoft Graph for the error emails).
    No keys, no cost, no real data.   node tests/dev-server.js   (PORT, default 4380; NO_AI=1 leaves the
    reader unconfigured, NO_PD=1 leaves Pipedrive unconfigured, NO_MAIL=1 leaves the error emails and
-   the Errors list unconfigured) */
+   the Errors list unconfigured, NO_SURVEY=1 leaves the Market Survey tool's templates unconfigured) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -50,6 +50,11 @@ if (!process.env.NO_PD) {
   process.env.PIPEDRIVE_API_BASE = `${BASE}/mock/pd`;
   process.env.PIPEDRIVE_PAGE_SIZE = '3';        // small, so the checks see more than one page
 }
+
+// The Market Survey tool's storage (its client templates and Team Directory), read for the Survey box at
+// Generate. Stood in for below; NO_SURVEY=1 leaves it unconfigured.
+const SURVEY_CONN = 'SurveyStandIn=true';
+if (!process.env.NO_SURVEY) process.env.SURVEY_STORAGE_CONNECTION_STRING = SURVEY_CONN;
 
 // Monday.com is stood in for at /mock/monday. It stays "not set up" (no token) until a check
 // turns it on with /mock/monday?on=1, and /mock/reset turns it off again.
@@ -116,10 +121,41 @@ class TableClient {
   }
 }
 
+/* ── The Market Survey tool's container, in memory: what shared/surveylink.js reads, written the way that
+   tool writes it (metadata values URI-encoded). /mock/survey?empty=1 empties it, ?fresh=1 fills it again, ?broken=1 makes it fail. ── */
+const enc = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, encodeURIComponent(String(v))]));
+function surveyFresh() {
+  const m = new Map();
+  const put = (name, meta, body) => m.set(name, { buffer: Buffer.from(JSON.stringify(body || {})), metadata: meta ? enc(meta) : {}, lastModified: new Date('2026-11-20T15:00:00Z') });
+  put('templates/a1b2c3/tpl-office.json', { name: 'Kelly Services | Market Survey', title: 'Market Survey', client: 'Kelly Services', industry: 'office', owner: 'Dev User', fields: 22, updated: 1764000000000 });
+  put('templates/d4e5f6/tpl-retail.json', { name: 'Café Rio | Retail Survey', title: 'Retail Survey', client: 'Café Rio', industry: 'retail', owner: 'Second User', fields: 18, updated: 1765000000000 });
+  put('templates/d4e5f6/tpl-odd.json', { name: 'Acme Labs | Market Survey', title: 'Market Survey', client: 'Acme Labs', industry: 'spaceport', owner: 'Second User' });
+  put('templates/bad owner/tpl.json', { name: 'Not listed' });
+  put('templates/a1b2c3/readme.txt', { name: 'Not a template' });
+  put('surveys/a1b2c3/s1.json', { title: 'A survey, not a template' });
+  put('settings/people.json', null, { people: [
+    { name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'Dana.Broker@tsgnational.com' },
+    { name: 'Alex Lead', phone: '214-555-0102', email: 'alex.lead@tsgnational.com' },
+    { name: '' },
+  ] });
+  return m;
+}
+let surveyBlobs = surveyFresh();
+let surveyBroken = false;
+const surveyContainer = () => ({
+  listBlobsFlat: ({ prefix }) => (async function* () {
+    if (surveyBroken) throw fail(403, 'AuthorizationPermissionMismatch');
+    for (const [name, b] of surveyBlobs) if (name.startsWith(prefix || '')) yield { name, metadata: Object.assign({}, b.metadata), properties: { lastModified: b.lastModified } };
+  })(),
+  getBlockBlobClient: name => ({
+    downloadToBuffer: async () => { if (surveyBroken) throw fail(403, 'AuthorizationPermissionMismatch'); const b = surveyBlobs.get(name); if (!b) throw Object.assign(fail(404, 'BlobNotFound'), { code: 'BlobNotFound' }); return b.buffer; },
+  }),
+});
+
 /* ── Blob Storage, in memory: the calls shared/files.js makes ── */
 const blobs = new Map();   // name → { buffer, contentType }
 const BlobServiceClient = {
-  fromConnectionString: () => ({
+  fromConnectionString: conn => conn === SURVEY_CONN ? { getContainerClient: () => surveyContainer() } : ({
     getContainerClient: () => ({
       createIfNotExists: async () => {},
       getBlockBlobClient: name => ({
@@ -311,7 +347,36 @@ function readReply(user) {
       for (const d of b.data) if (d.key !== 'notes' && !e.data.some(x => x.key === d.key)) e.data.push({ key: d.key, value: d.value, quote: d.value.split('\n')[0] });
     }
   }
-  return { properties: Array.from(entries.values()), unassigned };
+  // What the newest answering-side message does: an automatic reply, a question, a request to
+  // talk, a hand-off. Read from that message only, as the model is asked to.
+  const newest = (who.length === parts.length && who[0] === 'ASKING side' ? '' : parts[0] || '').split('\n').map(l => l.trim()).filter(l => l && !/^(?:From|Sent|Date|To|Cc|Subject):/.test(l));
+  const lineOf = re => newest.find(l => re.test(l)) || null;
+  const callLine = lineOf(/\b(give me a call|call me|call to discuss|hop on a call|set up a call|talk by phone|let'?s talk)\b/i);
+  const refLine = lineOf(/\b(please (?:reach out to|contact)|is handled by|handles this|looping in)\b/i);
+  const question = newest.find(l => /\?\s*$/.test(l) && !/let me know if you have (?:any )?questions/i.test(l) && l !== callLine) || null;
+  const reply = {
+    out_of_office: newest.some(l => /out of (?:the )?office|automatic reply|on vacation|away from the office/i.test(l)),
+    question,
+    call: callLine,
+    call_phone: callLine ? ((/(\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4})/.exec(newest.join(' ')) || [])[1] || null) : null,
+    referral: refLine,
+    referral_name: refLine ? ((/(?:reach out to|contact|handled by|looping in) ([A-Z][a-z]+ [A-Z][a-z]+)/.exec(refLine) || [])[1] || null) : null,
+    referral_email: refLine ? ((/([\w.+-]+@[\w-]+\.[\w.]+\w)/.exec(refLine) || [])[1] || null) : null,
+  };
+  return { properties: Array.from(entries.values()), unassigned, reply };
+}
+/* A follow-up, written the way a model would: from the first name, whether they replied, and what to ask for.
+   Its wording differs from the standard wording, so a check can tell who wrote a draft. A message
+   with an "ECHO:" line has that line written back, to stand in for a model that says what it should not. */
+function writeFollowup(user) {
+  const first = (/^Broker's first name: (.*)$/m.exec(user) || [])[1];
+  const name = first && first !== 'not known' ? first : '';
+  const replied = /^Has the broker replied: yes$/m.test(user);
+  const asks = [...user.matchAll(/^- ([^\n:]+): (.+)$/gm)].map(m => ({ address: m[1], ask: m[2].split('; ') }));
+  const echo = (/^ECHO: (.*)$/m.exec(user) || [])[1];
+  if (echo) return { text: echo };
+  const ask = asks.map(a => 'Could you send over the ' + a.ask.join(', ') + (asks.length > 1 ? ' for ' + a.address : '') + '?').join(' ');
+  return { text: (replied ? (name ? name + ',\n\nThanks! ' : 'Thanks! ') + ask : (name ? 'Hi ' + name + ',\n\n' : '') + (/follow-up 2 of 2/.test(user) ? 'Circling back on this one for our client survey. ' : 'We would love to include your property in our client survey and need to confirm the details. ') + ask) + '\n\nThank you,\nSam Analyst' };
 }
 function mockOpenAI(req, res, body) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -322,6 +387,8 @@ function mockOpenAI(req, res, body) {
   let out;
   if (schema.name === 'reply_properties') {
     out = readReply(user);
+  } else if (schema.name === 'followup_draft') {
+    out = writeFollowup(user);
   } else if (schema.name === 'outreach_properties') {
     out = { properties: readBlocks(user.slice(user.indexOf('<document>'))) };
   } else {
@@ -657,7 +724,15 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
       }
+      if (url.pathname === '/mock/survey') {
+        if (url.searchParams.get('empty')) surveyBlobs = new Map();
+        if (url.searchParams.get('fresh')) surveyBlobs = surveyFresh();
+        if (url.searchParams.get('broken')) surveyBroken = url.searchParams.get('broken') === '1';
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify(Array.from(surveyBlobs.keys())));
+      }
       if (url.pathname === '/mock/reset') {
+        surveyBlobs = surveyFresh(); surveyBroken = false;
         for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh();
         mondayState = mondayFresh(); delete process.env.MONDAY_API_TOKEN; require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards();
         broken.clear(); mailFails = false; require(path.join(ROOT, 'api/src/shared/errorlog'))._reset();

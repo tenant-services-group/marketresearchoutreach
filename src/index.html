@@ -706,6 +706,35 @@
   .pd-account b{ color:var(--text); }
   .pd-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .pd-actions .primary{ width:auto; }
+  /* ---- What to collect from each landlord, and the survey it is for (step 5) ---- */
+  .plan-box{ margin:4px 0 16px; padding:14px 16px; border:1px solid var(--line-strong); border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); }
+  .plan-title{ font-size:14px; font-weight:700; color:var(--primary); margin:0 0 4px; }
+  .plan-opt{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-soft); margin-left:6px; }
+  .plan-note{ font-size:12.5px; color:var(--text-soft); margin:0 0 10px; line-height:1.5; }
+  .anon-box.on{ border-left-color:var(--orange); }
+  .anon-pick{ display:flex; align-items:center; gap:8px; font-size:14px; color:var(--primary); cursor:pointer; }
+  .anon-pick input{ width:auto; margin:0; }
+  #anonMore{ margin-top:10px; }
+  .anon-chip{ display:inline-block; margin-left:8px; padding:1px 8px; border:1px solid var(--orange); border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--orange); vertical-align:middle; }
+  .anon-banner{ margin:10px 0 0; padding:8px 12px; border-left:3px solid var(--orange); background:var(--inset-bg); font-size:13px; }
+  .plan-tools{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .ck-row{ display:grid; grid-template-columns:1fr auto auto; gap:8px 10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--glass-line); }
+  .ck-row:last-child{ border-bottom:0; }
+  .ck-row input[type=text]{ padding:6px 9px; font-size:13.5px; }
+  .ck-pri{ display:flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--text-soft); white-space:nowrap; cursor:pointer; }
+  .ck-pri input{ accent-color:var(--orange); }
+  .ck-row.high .ck-pri{ color:var(--accent-text); }
+  .ck-del{ border:0; background:none; color:var(--text-soft); font-size:16px; line-height:1; padding:4px 6px; cursor:pointer; border-radius:var(--r-pill); }
+  .ck-del:hover{ color:var(--err-t); background:var(--glass-3); }
+  .ck-keys{ grid-column:1 / -1; display:flex; gap:5px; flex-wrap:wrap; font-size:11.5px; color:var(--text-soft); margin-top:-2px; }
+  .ck-key{ padding:1px 8px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font-weight:600; }
+  .ck-key.none{ color:var(--text-soft); font-weight:500; border-style:dashed; }
+  .ck-auto{ font-size:11.5px; color:var(--text-soft); font-style:italic; }
+  .broker-picks{ display:flex; gap:6px; flex-wrap:wrap; }
+  .field-item .broker-pick{ display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border:1px solid var(--line-strong); border-radius:var(--r-pill); font-size:13px; cursor:pointer; background:var(--glass-3); text-transform:none; letter-spacing:normal; font-weight:500; color:var(--text, inherit); margin:0; }
+  .broker-pick input{ accent-color:var(--orange); }
+  .broker-pick.on{ border-color:var(--navy); box-shadow:inset 0 0 0 1px var(--navy); }
+  .people-list #planBox, .people-list #surveyBox,
   .people-list #templateCard .option[data-tmode="generic"],
   .people-list #subjectCard .option[data-mode="addresses"],
   .people-list #subjectCard .option[data-mode="city"],
@@ -743,6 +772,14 @@
   .rr-val textarea{ resize:vertical; min-height:52px; line-height:1.4; }
   .rr-sub{ font-size:12px; color:var(--text-soft); margin:3px 0 0 26px; line-height:1.45; overflow-wrap:anywhere; }
   .rr-sub.quote{ font-style:italic; }
+  .rr-sub a, .mail-links a{ color:var(--primary); text-decoration:underline; }
+  .att-open{ display:inline; padding:0; border:0; background:none; font:inherit; color:var(--primary); text-decoration:underline; cursor:pointer; overflow-wrap:anywhere; }
+  .att-open:hover{ color:var(--accent-text); }
+  details.reply-mail pre a{ color:var(--primary); text-decoration:underline; overflow-wrap:anywhere; }
+  dialog.pop.file{ width:min(1100px, calc(100vw - 24px)); }
+  .fp-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
+  .fp-frame{ width:100%; height:min(75vh, 900px); border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
+  .fp-img{ display:block; max-width:100%; max-height:75vh; margin:0 auto; border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
   .rr-sub.check{ color:var(--accent-text); font-weight:600; }
   .rr-unassigned{ border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); padding:10px 12px; margin-bottom:8px; font-size:12.5px; line-height:1.5; }
   .rr-unassigned b{ color:var(--accent-text); }
@@ -806,6 +843,38 @@
   .replace-box .was{ color:var(--text-soft); }
   .replace-box .btn-row{ margin-top:0; }
   .new-badge{ display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; background:var(--orange); color:#fff; vertical-align:middle; }
+  /* ── follow-ups: one row per landlord ── */
+  .fu-row{ padding:12px 14px; border:1px solid var(--line-strong); border-radius:var(--r); margin:0 0 10px; background:var(--glass-3); }
+  .fu-row.quiet{ opacity:.78; }
+  .fu-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+  .fu-name{ font-weight:700; color:var(--primary); }
+  .fu-email{ font-size:12.5px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .fu-badge{ display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--primary); white-space:nowrap; }
+  .fu-badge.due{ background:var(--orange); border-color:var(--orange); color:#fff; }
+  .fu-badge.you{ color:var(--accent-text); border-color:rgba(244,125,72,.55); }
+  .fu-badge.done{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
+  .fu-badge.wait{ color:var(--text-soft); }
+  .fu-props{ font-size:13px; margin-top:3px; overflow-wrap:anywhere; }
+  .fu-meta{ font-size:12px; color:var(--text-soft); margin-top:3px; }
+  .fu-missing{ font-size:13px; margin-top:6px; }
+  .fu-missing b{ font-weight:600; }
+  .fu-missing .hi{ color:var(--accent-text); font-weight:600; }
+  .fu-quote{ margin:8px 0 0; padding:6px 10px; border-left:3px solid var(--orange); background:var(--inset-bg); font-size:13px; overflow-wrap:anywhere; }
+  .fu-draft{ margin-top:10px; }
+  .fu-draft textarea{ width:100%; min-height:92px; padding:8px 10px; font:inherit; font-size:13.5px; line-height:1.45; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); resize:vertical; box-sizing:border-box; }
+  .fu-draft textarea:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .fu-sig{ font-size:12.5px; color:var(--text-soft); white-space:pre-line; margin:4px 0 0; }
+  .fu-by{ font-size:12px; color:var(--text-soft); margin-top:4px; }
+  .fu-actions{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:8px; }
+  .fu-call{ margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+  .fu-call textarea{ flex:1; min-width:220px; min-height:54px; padding:6px 9px; font:inherit; font-size:13px; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); }
+  .fu-rates{ margin:10px 0 14px; padding:12px 14px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--glass-3); font-size:13px; }
+  .fu-rates h3{ margin:0 0 6px; font-size:13.5px; color:var(--primary); }
+  .fu-rates table{ width:100%; border-collapse:collapse; margin:0 0 12px; }
+  .fu-rates th, .fu-rates td{ text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .fu-rates th{ font-size:12px; font-weight:600; color:var(--text-soft); }
+  .fu-rates td.num, .fu-rates th.num{ text-align:right; white-space:nowrap; }
+  .fu-rates .src{ display:block; font-size:12px; color:var(--text-soft); }
   .pd-files-add{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-soft); }
   .pd-extra{ font-size:12.5px; color:var(--text-soft); margin:0; line-height:1.6; overflow-wrap:anywhere; }
   .pd-extra b{ color:var(--text); font-weight:600; }
@@ -1273,6 +1342,51 @@
       <label for="projectName">Project name &mdash; saves this send to Review Emails (required)</label>
       <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
     </div>
+    <div class="plan-box anon-box" id="anonBox">
+      <label class="anon-pick"><input type="checkbox" id="anonOn"> <span><b>Anonymous outreach</b> &mdash; the client is not named in any email</span></label>
+      <div id="anonMore" hidden>
+        <p class="plan-note">Before the drafts are made, the email and the subject are checked for these names, and Generate stops if one is there. Every follow-up is checked too, before it is drafted and before it is sent. The project shows as Anonymous on Review Emails.</p>
+        <div class="field-item"><label for="anonNames">Names to keep out</label><input type="text" id="anonNames" maxlength="400" placeholder="The client&rsquo;s business name, brands, abbreviations &mdash; separated by commas"></div>
+        <div class="field-item"><label for="anonDescribe">When a landlord asks who the client is, describe them as (optional)</label><input type="text" id="anonDescribe" maxlength="160" placeholder="e.g. a national discount clothing retailer"></div>
+      </div>
+    </div>
+    <div class="plan-box" id="planBox">
+      <div class="plan-title">What to collect from each landlord</div>
+      <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each landlord for whatever is still missing. <b>Priority</b> items are always confirmed, however little a landlord says: the rate, the size of the space, the expenses, and a flyer or floor plan.</p>
+      <div id="checklistRows"></div>
+      <div class="plan-tools">
+        <button type="button" class="link-btn" id="checklistAddBtn">+ Add an item</button>
+        <button type="button" class="link-btn" id="checklistResetBtn">Read the list from the email again</button>
+      </div>
+      <div class="status" id="checklistStatus"></div>
+    </div>
+    <div class="plan-box" id="surveyBox">
+      <div class="plan-title">Survey for this outreach <span class="plan-opt">Optional</span></div>
+      <p class="plan-note" id="surveyNote">The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.</p>
+      <div class="fields-grid" id="surveyTplRow">
+        <div class="field-item">
+          <label for="surveyTplFilter">Search client templates</label>
+          <input type="text" id="surveyTplFilter" placeholder="Client or survey name&hellip;" maxlength="80">
+        </div>
+        <div class="field-item">
+          <label for="surveyTpl">Client template</label>
+          <select id="surveyTpl"><option value="">Choose it later in the Market Survey tool</option></select>
+        </div>
+      </div>
+      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
+      <div class="fields-grid">
+        <div class="field-item"><label for="surveyTitle">Survey title</label><input type="text" id="surveyTitle" maxlength="160" placeholder="e.g. Market Survey"></div>
+        <div class="field-item"><label for="surveyClient">Client</label><input type="text" id="surveyClient" maxlength="160" placeholder="e.g. Kelly Services"></div>
+        <div class="field-item"><label for="surveyMarket">Market</label><input type="text" id="surveyMarket" maxlength="160" placeholder="e.g. Dallas, TX"></div>
+        <div class="field-item"><label for="surveySize">Size requirement</label><input type="text" id="surveySize" maxlength="120" placeholder="e.g. 5,000 - 8,000 SF"></div>
+      </div>
+      <div class="field-item">
+        <label for="surveyBrokerText" id="surveyBrokersLabel">Broker</label>
+        <div class="broker-picks" id="surveyBrokers" role="group" aria-labelledby="surveyBrokersLabel"></div>
+        <input type="text" id="surveyBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
+      </div>
+      <div class="status" id="surveyStatus"></div>
+    </div>
     <button class="primary" id="generateBtn" disabled>Generate drafts</button>
     <div class="status" id="genStatus"></div>
   </div>
@@ -1315,6 +1429,13 @@
 
   <div class="status" id="projectsStatus" style="margin:-6px 0 12px;"></div>
 
+  <dialog class="pop file" id="filePreviewDialog" aria-labelledby="fpH">
+  <div class="card">
+    <div class="pop-head"><h2 id="fpH">Attachment</h2><button type="button" class="pop-x" data-close="filePreviewDialog" aria-label="Close">&times;</button></div>
+    <div class="fp-tools"><a class="link-btn" id="fpTab" target="_blank" rel="noopener">Open in a new tab</a><a class="link-btn" id="fpSave">Download</a><span class="hint" id="fpNote" style="margin:0;"></span></div>
+    <div id="fpBody"></div>
+  </div>
+  </dialog>
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
@@ -1410,6 +1531,7 @@
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
+        <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures; other files download). Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
       </dl>
     </details>
     <div class="fields-grid">
@@ -1426,6 +1548,7 @@
       <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin:0;" disabled>Check for replies</button>
     </div>
     <div class="status" id="respStatus"></div>
+    <div class="anon-banner" id="respAnon" hidden></div>
     <div id="respFound" style="display:none; margin-top:12px;">
       <div class="resp-progress" id="respProgress"></div>
       <div class="review-summary" id="respSummary"></div>
@@ -1449,6 +1572,35 @@
         <button type="button" class="link-btn" id="respNextPropsBtn">Open the Property Report</button>
       </div>
     </div>
+  </div>
+
+  <!-- Follow-ups: each landlord the project emailed, what they have not given yet, and the email that asks for it. -->
+  <div class="card" id="fuCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Follow-ups</h2>
+    <p class="hint">Each landlord this project emailed: whether they replied, what is still missing from the list the email asked for, and when to follow up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due. Nothing is sent until you press <b>Send</b>: it goes from your mailbox, in the same email thread, and shows in your Sent Items.</p>
+    <details class="how" id="fuHow">
+      <summary>How follow-ups work</summary>
+      <dl>
+        <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
+        <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
+        <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
+        <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, nothing is drafted. Their words are shown for you to answer yourself. Follow-ups start again once you have replied in the thread.</dd>
+        <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
+        <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
+        <dt>Stops</dt><dd>When everything asked for is in, every property is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you mark the landlord <b>Done</b>.</dd>
+        <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
+      </dl>
+    </details>
+    <div class="btn-row">
+      <button type="button" class="primary" id="fuRunBtn" style="width:auto; margin:0;">Run today&rsquo;s check</button>
+      <button type="button" class="link-btn" id="fuSendAllBtn" disabled>Send all drafted</button>
+      <button type="button" class="link-btn" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
+      <label class="fu-quiet-pick" style="font-size:13px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="fuHideQuiet"> Hide landlords with nothing to do</label>
+    </div>
+    <div class="fu-rates" id="fuRates" hidden></div>
+    <div class="status" id="fuStatus"></div>
+    <div class="review-summary" id="fuSummary"></div>
+    <div id="fuList"></div>
   </div>
 
 </div>
@@ -2773,6 +2925,75 @@ function tidyMailText(text){
     .replace(/\n{4,}/g, '\n\n\n');
 }
 
+// The links of an email, by the address it shows, to the Safe Links address Outlook gave it (when it
+// did): a link opened from the page still goes through Microsoft's check, as it would in Outlook.
+function safeLinkMap(text){
+  const out = {};
+  let n = 0;
+  String(text || '').replace(/https?:\/\/[a-z0-9.-]*safelinks\.protection\.outlook\.com\/?\?[^\s<>"]*/gi, function(link){
+    const m = /[?&]url=([^&\s<>"]+)/i.exec(link);
+    if (m && n < 200){ try { out[decodeURIComponent(m[1])] = link; n++; } catch (err) {} }
+    return link;
+  });
+  return out;
+}
+const MAIL_URL = /https?:\/\/[^\s<>"'\]]+/gi;
+/** Where a link of a reply goes: through Safe Links when Outlook wrapped it, otherwise as written. Only web addresses. */
+function replyHref(r, url){
+  const safe = r && r.safeLinks && r.safeLinks[url];
+  return safe || (/^https?:\/\//i.test(url) ? url : '');
+}
+/** An email's text for the page, its web addresses made into links that open in a new tab. */
+function linkedMailText(r){
+  const text = String(r.bodyText || '');
+  let out = '', at = 0;
+  text.replace(MAIL_URL, (raw, pos) => {
+    const url = raw.replace(/[.,;:!?)]+$/, '');
+    out += escapeHtml(text.slice(at, pos)) + '<a href="' + escapeHtml(replyHref(r, url)) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>';
+    at = pos + url.length;
+    return raw;
+  });
+  return out + escapeHtml(text.slice(at));
+}
+
+// ---- an attachment of a reply, shown over the page ----
+const FP_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+let fpUrl = '';
+function previewAttachment(a){
+  if (fpUrl) URL.revokeObjectURL(fpUrl);
+  const ext = fileExt(a.name);
+  const type = FP_TYPES[ext] || 'application/octet-stream';
+  const bin = atob(a.contentBytes);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  fpUrl = URL.createObjectURL(new Blob([bytes], { type }));
+  document.getElementById('fpH').textContent = a.name;
+  const tab = document.getElementById('fpTab'), save = document.getElementById('fpSave');
+  tab.href = fpUrl; save.href = fpUrl; save.download = a.name;
+  tab.hidden = !FP_TYPES[ext];
+  const body = document.getElementById('fpBody');
+  body.innerHTML = '';
+  if (ext === 'pdf'){
+    const f = document.createElement('iframe');
+    f.className = 'fp-frame'; f.src = fpUrl; f.title = a.name;
+    body.appendChild(f);
+  } else if (FP_TYPES[ext]){
+    const img = document.createElement('img');
+    img.className = 'fp-img'; img.src = fpUrl; img.alt = a.name;
+    body.appendChild(img);
+  }
+  document.getElementById('fpNote').textContent = FP_TYPES[ext] ? '' : 'This kind of file cannot be shown here: download it to open it.';
+  openPop('filePreviewDialog');
+}
+document.getElementById('filePreviewDialog').addEventListener('close', () => { document.getElementById('fpBody').innerHTML = ''; });
+document.getElementById('respList').addEventListener('click', function(e){
+  const b = e.target.closest('.att-open');
+  if (!b) return;
+  const r = respReplies[Number(b.dataset.idx)];
+  const a = r && r.attachments[Number(b.dataset.n)];
+  if (a) previewAttachment(a);
+});
+
 // The API's error pages aren't JSON, so res.json() turned a 413/timeout into an
 // unreadable "Unexpected token" error. Read the text first and explain what happened.
 async function readApiJson(res){
@@ -3087,6 +3308,8 @@ function hasPlaceholders(text){
 function checkReady(){
   const tpl = currentTemplateText().trim();
   document.getElementById('generateBtn').disabled = !(contacts.length && tpl.length);
+  syncChecklist();
+  if (contacts.length && listKind === 'property' && msalAccount && !surveyOptions) loadSurveyOptions(false);
 }
 
 // Option group behavior (scoped so template options and subject options don't fight)
@@ -3397,6 +3620,22 @@ document.getElementById('generateBtn').addEventListener('click', function(){
     setStatus('genStatus', 'Enter the subject line to use for every email.', 'error');
     return;
   }
+  // Anonymous outreach: the client is not named in the email or the subject.
+  if (document.getElementById('anonOn').checked){
+    const names = anonNames();
+    if (!names.length){
+      setStatus('genStatus', 'Anonymous outreach: add the client’s name under Names to keep out, so the email can be checked for it.', 'error');
+      document.getElementById('anonNames').focus();
+      return;
+    }
+    const subjectTyped = mode === 'custom' ? customSubject : mode === 'city' ? cityFilter : '';
+    const hit = anonFound(templateText, names)[0] || anonFound(subjectTyped, names).map(h => Object.assign(h, { where: 'subject' }))[0] ||
+      anonFound(document.getElementById('anonDescribe').value, names).map(h => Object.assign(h, { where: 'description of the client' }))[0];
+    if (hit){
+      setStatus('genStatus', 'Anonymous outreach: “' + hit.name + '” is in the ' + (hit.where || 'email') + ' (“' + hit.line + '”). Take it out, then generate again. Nothing was generated.', 'error');
+      return;
+    }
+  }
   if (people){
     if (!/\bNAME\b/.test(templateText)){
       setStatus('genStatus', 'Heads up: the template has no "NAME" placeholder, so the contact\u2019s name won\u2019t be filled in. Drafts were still generated.', 'warn');
@@ -3450,6 +3689,393 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   saveProject();
 });
 
+// ================= What to collect from each landlord, and the survey it is for =================
+// Both are saved with the project at Generate (POST/PUT /api/projects: checklist, survey).
+//
+// The checklist is read from the email itself: the list under the line that asks for it
+// ("please reply with the following information:"), or, in an email that asks in a sentence,
+// the things that sentence names. Each item is tied to the property fields that answer it, so the
+// follow-ups can tell what a landlord has and has not given. The rate, the size of the space, the
+// expenses and a flyer or floor plan are Priority: always confirmed, however little a landlord says.
+// When the email does not ask for one of them, it is added (a flyer or floor plan as one item). The list can be changed before generating; once it
+// is changed, a change to the email no longer rebuilds it (Read the list from the email again does).
+const CK_PRIORITY = ['rate', 'price', 'sf', 'expenses', 'flyer', 'floorplan'];
+// [what the item says, the fields that answer it, stop: nothing else is read from the item]
+const CK_RULES = [
+  [/\b(amenit(y|ies)|conference rooms?|deli|fitness)\b/i, ['amenities'], true],
+  [/\b(rental rate|asking rate|quoted rate|lease rate|rates?|rent|rents|rental)\b/i, ['rate']],
+  [/\b(purchase price|sale price|price|purchase)\b/i, ['price']],
+  [/\belectric(?:ity|al)? (?:estimate|cost)s?\b/i, ['eest']],
+  [/\b(nnn|cam|opex|operating expenses?|expenses?|taxes)\b/i, ['expenses']],
+  [/\b(sf|sq\.? ?ft\.?|square f(?:ee|oo)t(?:age)?|size)\b/i, ['sf']],
+  [/\b(suites?|floor(?!\s*plan)|locations?|where it is)\b/i, ['suite']],
+  [/\b(floor ?plans?|as-?built|lod)\b/i, ['floorplan']],
+  [/\b(flyers?|brochures?|marketing (?:package|flyer|materials?)|fact sheet)\b/i, ['flyer']],
+  [/\bparking\b/i, ['parking']],
+  [/\b(signage|pylon|monument)\b/i, ['signage']],
+  [/\bada\b/i, ['ada']],
+  [/\bplumbing\b/i, ['medgas']],
+  [/\b(tia|ti allowance|ti|tenant improvements?)\b/i, ['ti']],
+  [/\b(most recent use|recent use|former use|previous use|prior use|delivery condition|condition of (?:the )?space)\b/i, ['recentuse']],
+  [/\b(co-?tenan\w*|major tenants|national tenants|anchors?)\b/i, ['cotenants']],
+  [/\b(power|electrical capacity|amps?|amperage)\b/i, ['power']],
+  [/\bclear height\b/i, ['clearheight']],
+  [/\bcolumn spacing\b/i, ['columns']],
+  [/\bzoning\b/i, ['zoning']],
+  [/\b(dock-?high|docks?)\b/i, ['docks']],
+  [/\b(drive-?in|roll-?up|grade-?level)\b/i, ['drivein']],
+  [/\b(lease term|term)\b/i, ['term']],
+  [/\byear built\b/i, ['yearbuilt']],
+  [/\b(acres?|acreage)\b/i, ['acreage']],
+  [/\bAC\b/, ['acreage']],
+  [/\bwater\b/i, ['water']],
+  [/\b(sewer|septic)\b/i, ['sewer']],
+  [/\bavailable date|\bdate available\b/i, ['availdate']],
+];
+const CK_CATCH_ALL = /^(and\s+)?(anything else|any other|any additional|other relevant|additional (info|information|details)|other (info|information|details))\b/i;
+const CK_ADDED = [
+  { has: ['rate', 'price'], item: { text: 'Rental rate', keys: ['rate'] } },
+  { has: ['sf'], item: { text: 'Square footage of the space', keys: ['sf'] } },
+  { has: ['expenses'], item: { text: 'Expenses (NNN or other)', keys: ['expenses'] } },
+  { has: ['flyer', 'floorplan'], item: { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'] } },
+];
+
+// The fields an item names: read from its head (what comes before a colon, dash, bracket or
+// question mark), or from the whole item when the head names none.
+function checklistKeys(text){
+  const t = String(text || '');
+  const head = t.split(/:|\s[-–—]\s|\(|\?/)[0];
+  const read = part => {
+    const keys = [];
+    for (const [re, k, stop] of CK_RULES){
+      if (!re.test(part)) continue;
+      k.forEach(x => { if (keys.indexOf(x) === -1) keys.push(x); });
+      if (stop) break;
+    }
+    return keys;
+  };
+  const fromHead = read(head);
+  return fromHead.length ? fromHead : read(t.split(/(?<=[?.!])\s+/)[0].replace(/\([^)]*\)/g, ''));
+}
+
+function checklistFromText(text){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const BULLET = /^\s{0,3}(?:[•●▪·‣*]|-(?=\s)|\d{1,2}[.)](?=\s))\s*/;
+  const SUB = /^\s{2,}(?:[-–◦o*•▪])\s+/;
+  const ASK = /\b(send|provide|reply|include|following|please|could you|can you|would you|let me know|share|confirm)\b/i;
+  const raw = [];
+  let group = null, intro = '';
+  const close = () => {
+    if (group && ASK.test(intro) && !/\brequirements?\b/i.test(intro)) raw.push(...group);
+    group = null;
+  };
+  for (const line of lines){
+    if (SUB.test(line) && group && group.length){
+      group[group.length - 1] += ' ' + line.replace(SUB, '').trim();
+      continue;
+    }
+    if (BULLET.test(line) && line.replace(BULLET, '').trim()){
+      if (!group) group = [];
+      group.push(line.replace(BULLET, '').trim());
+      continue;
+    }
+    if (!line.trim() && group) continue;           // a blank line inside a list
+    close();
+    if (line.trim()) intro = line.trim();
+  }
+  close();
+  // No list: the things a sentence asks for ("can you confirm rate & expenses and send flyer & floorplan",
+  // "please share rates, flyers, floor plans, and any additional details").
+  if (!raw.length){
+    const prose = lines.join(' ').replace(/\s+/g, ' ');
+    const VERB = '(?:send|share|provide|include|confirm)(?: over| us| me| with)*';
+    for (const sentence of prose.split(/(?<=[?.!])\s+/)){
+      const m = new RegExp('\\b' + VERB + '\\s+(?:the following:?\\s*)?', 'i').exec(sentence);
+      if (!m) continue;
+      const parts = sentence.slice(m.index + m[0].length).replace(/[?.!]+$/, '')
+        .split(new RegExp('\\s*(?:,|;|&|\\+|\\balong with\\b|\\bas well as\\b|\\band\\b(?:\\s+' + VERB + ')?)\\s*', 'i'))
+        .map(x => x.replace(/^((and|the|any|your|also|a|an)\s+)+/i, '').trim()).filter(Boolean);
+      if (parts.length >= 2){ raw.push(...parts); break; }
+    }
+  }
+  const items = [];
+  const seen = new Set();
+  for (let t of raw){
+    if (/\bADDRESS(\(ES\))?\b|\bNAME\b/.test(t)) continue;           // the address list, not something asked
+    t = t.replace(/\s+/g, ' ').replace(/[:;,]\s*$/, '').trim().slice(0, 200);
+    if (!t || CK_CATCH_ALL.test(t) || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    const keys = checklistKeys(t);
+    items.push({ text: t, keys, high: keys.some(k => CK_PRIORITY.indexOf(k) !== -1) });
+  }
+  if (!items.length && !String(text || '').trim()) return [];
+  const asked = new Set([].concat(...items.map(i => i.keys)));
+  CK_ADDED.forEach(a => {
+    if (!a.has.some(k => asked.has(k))) items.push(Object.assign({ high: true, auto: true }, a.item, { keys: a.item.keys.slice() }));
+  });
+  return items;
+}
+
+let checklist = [];           // [{ text, keys, high, auto }]
+let checklistSource = null;   // the email text the list was read from
+let checklistEdited = false;
+
+function syncChecklist(){
+  if (listKind !== 'property') return;
+  const text = currentTemplateText();
+  if (text === checklistSource) return;
+  checklistSource = text;
+  suggestSurveySize();
+  if (checklistEdited){
+    setStatus('checklistStatus', 'The email has changed since this list was edited. Read the list from the email again to start over from it.', 'warn');
+    return;
+  }
+  checklist = checklistFromText(text);
+  renderChecklist();
+}
+
+function fieldLabel(key){
+  const f = appConfig && Array.isArray(appConfig.fields) ? appConfig.fields.find(x => x.key === key) : null;
+  return f ? f.label.replace(/\s*\(\$\/SF(\/Yr)?\)$/, '') : key;
+}
+
+function renderChecklist(){
+  const box = document.getElementById('checklistRows');
+  if (!checklist.length){
+    box.innerHTML = '<p class="plan-note" style="margin:0;">' + (currentTemplateText().trim() || checklistEdited
+      ? 'Nothing to ask for. Add the items to ask each landlord for.'
+      : 'Choose the email template first; the list is read from it.') + '</p>';
+    return;
+  }
+  box.innerHTML = checklist.map((it, i) =>
+    '<div class="ck-row' + (it.high ? ' high' : '') + '" data-ck="' + i + '">' +
+      '<input type="text" class="ck-text" value="' + escapeHtml(it.text) + '" maxlength="200" aria-label="Item ' + (i + 1) + '" placeholder="What to ask for">' +
+      '<label class="ck-pri" title="Always confirmed, however little a landlord says"><input type="checkbox" class="ck-high"' + (it.high ? ' checked' : '') + '> Priority</label>' +
+      '<button type="button" class="ck-del" aria-label="Remove ' + escapeHtml(it.text || 'this item') + '" title="Remove">&times;</button>' +
+      '<div class="ck-keys">' + (it.keys.length
+        ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('')
+        : '<span class="ck-key none">Kept in Comments</span>') +
+        (it.auto ? '<span class="ck-auto">Added: always confirmed</span>' : '') + '</div>' +
+    '</div>').join('');
+}
+
+function checklistForSave(){
+  return checklist.filter(i => i.text.trim()).map(i => ({ text: i.text.trim(), keys: i.keys.slice(), high: !!i.high }));
+}
+
+(function initChecklist(){
+  const box = document.getElementById('checklistRows');
+  const edited = () => { checklistEdited = true; setStatus('checklistStatus', '', ''); };
+  box.addEventListener('input', e => {
+    const row = e.target.closest('.ck-row');
+    if (!row || !e.target.classList.contains('ck-text')) return;
+    const it = checklist[+row.dataset.ck];
+    it.text = e.target.value;
+    it.keys = checklistKeys(it.text);
+    it.auto = false;
+    const keys = row.querySelector('.ck-keys');
+    keys.innerHTML = it.keys.length ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>';
+    edited();
+  });
+  box.addEventListener('change', e => {
+    const row = e.target.closest('.ck-row');
+    if (!row || !e.target.classList.contains('ck-high')) return;
+    checklist[+row.dataset.ck].high = e.target.checked;
+    row.classList.toggle('high', e.target.checked);
+    edited();
+  });
+  box.addEventListener('click', e => {
+    const del = e.target.closest('.ck-del');
+    if (!del) return;
+    checklist.splice(+del.closest('.ck-row').dataset.ck, 1);
+    edited();
+    renderChecklist();
+  });
+  document.getElementById('checklistAddBtn').addEventListener('click', () => {
+    checklist.push({ text: '', keys: [], high: false });
+    edited();
+    renderChecklist();
+    const rows = box.querySelectorAll('.ck-text');
+    if (rows.length) rows[rows.length - 1].focus();
+  });
+  document.getElementById('checklistResetBtn').addEventListener('click', () => {
+    checklistEdited = false;
+    checklistSource = null;
+    setStatus('checklistStatus', '', '');
+    syncChecklist();
+    setStatus('checklistStatus', checklist.length ? 'Read again from the email: ' + checklist.length + ' item' + (checklist.length === 1 ? '' : 's') + '.' : '', 'ok');
+  });
+  renderChecklist();
+  // The fields' names come with the site's settings, read once the whole page script has run.
+  setTimeout(() => loadConfig().then(cfg => { if (cfg && checklist.length) renderChecklist(); }), 0);
+})();
+
+// ---- The survey: the Market Survey tool's client templates and Team Directory (GET /api/survey/options) ----
+let surveyOptions = null;     // { connected, templates, people } once listed
+let surveyLoading = null;
+let surveyTried = false;      // listed without being asked once already: a failure is not retried on every keystroke
+
+// interactive: from the button, which may open the sign-in window and always tries again.
+// Otherwise only for someone already signed in, and only once.
+function loadSurveyOptions(interactive){
+  if (surveyOptions) return Promise.resolve(surveyOptions);
+  if (surveyLoading) return surveyLoading;
+  if (!interactive && (surveyTried || !msalAccount)) return Promise.resolve(null);
+  if (!interactive) surveyTried = true;
+  surveyLoading = (async () => {
+    const cfg = await loadConfig();
+    if (!cfg) return null;
+    if (!cfg.features || !cfg.features.surveyLink){
+      surveyOptions = { connected: false, templates: [], people: [] };
+      return surveyOptions;
+    }
+    if (!msalAccount && !(await ensureSignedIn())) return null;
+    setStatus('surveyStatus', 'Listing the client templates…', '');
+    const data = await readApiJson(await apiFetch('/api/survey/options'));
+    if (!data.ok) throw new Error(data.error || 'unknown error');
+    surveyOptions = data;
+    setStatus('surveyStatus', '', '');
+    return data;
+  })().catch(err => {
+    setStatus('surveyStatus', 'The client templates could not be listed: ' + err.message, 'error');
+    return null;
+  }).then(result => {
+    surveyLoading = null;
+    renderSurveyOptions();
+    return result;
+  });
+  return surveyLoading;
+}
+
+function renderSurveyOptions(){
+  const o = surveyOptions;
+  const notConnected = !!o && !o.connected;
+  document.getElementById('surveyTplRow').style.display = notConnected ? 'none' : '';
+  document.getElementById('surveyLoadRow').style.display = o ? 'none' : '';
+  document.getElementById('surveyNote').textContent = notConnected
+    ? 'The survey the answers go into, saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    : 'The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.';
+  renderSurveyTemplates();
+  // The Team Directory, when there is one; otherwise the names are typed.
+  const people = o && o.people ? o.people : [];
+  const picks = document.getElementById('surveyBrokers');
+  const typed = document.getElementById('surveyBrokerText');
+  if (people.length){
+    const had = Array.from(picks.querySelectorAll('input:checked')).map(i => i.value);
+    const me = msalAccount ? String(msalAccount.username || '').toLowerCase() : '';
+    picks.innerHTML = people.map((p, i) => {
+      const on = had.length ? had.indexOf(String(i)) !== -1 : !!me && p.email === me;
+      return '<label class="broker-pick' + (on ? ' on' : '') + '" title="' + escapeHtml([p.title, p.phone, p.email].filter(Boolean).join(' · ')) + '">' +
+        '<input type="checkbox" value="' + i + '"' + (on ? ' checked' : '') + '> ' + escapeHtml(p.name) + '</label>';
+    }).join('');
+    picks.style.display = '';
+    typed.style.display = 'none';
+  } else {
+    picks.innerHTML = '';
+    picks.style.display = 'none';
+    typed.style.display = '';
+  }
+}
+
+function renderSurveyTemplates(){
+  const sel = document.getElementById('surveyTpl');
+  const list = surveyOptions && surveyOptions.templates ? surveyOptions.templates : [];
+  const q = document.getElementById('surveyTplFilter').value.trim().toLowerCase();
+  const was = sel.value;
+  const shown = list.filter(t => !q || (t.name + ' ' + t.client + ' ' + t.title + ' ' + t.industry + ' ' + t.ownerName).toLowerCase().indexOf(q) !== -1);
+  const label = t => t.name + (t.industry ? ' · ' + t.industry.charAt(0).toUpperCase() + t.industry.slice(1) : '');
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : 'Sign in to list the client templates') + '</option>' +
+    shown.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
+    (q && !shown.length && list.length ? '<option value="" disabled>No template matches “' + escapeHtml(q) + '”</option>' : '');
+  if (was && shown.some(t => t.owner + '/' + t.id === was)) sel.value = was;
+}
+
+function chosenSurveyTemplate(){
+  const v = document.getElementById('surveyTpl').value;
+  if (!v || !surveyOptions) return null;
+  return (surveyOptions.templates || []).find(t => t.owner + '/' + t.id === v) || null;
+}
+
+// A detail the page filled in (from the template or the email) is replaced when that changes;
+// one the person typed is left alone.
+function setSuggested(id, value){
+  const el = document.getElementById(id);
+  if (el.value.trim() && el.dataset.suggested !== el.value) return;
+  el.value = value || '';
+  el.dataset.suggested = el.value;
+}
+function suggestSurveySize(){
+  const v = k => String(fieldValues[k] || '').trim();
+  const size = v('sf') ? v('sf') + ' SF' : (v('minsf') && v('maxsf') ? v('minsf') + ' - ' + v('maxsf') + ' SF' : '');
+  if (size || document.getElementById('surveySize').dataset.suggested) setSuggested('surveySize', size);
+}
+
+// ---- Anonymous outreach: the names the emails must not contain ----
+/** The names to keep out: those typed, the survey's client and its template's client. */
+function anonNames(){
+  const t = chosenSurveyTemplate();
+  const all = document.getElementById('anonNames').value.split(',').concat([document.getElementById('surveyClient').value, t && t.client]);
+  const seen = new Set();
+  return all.map(n => String(n || '').trim()).filter(n => n.length >= 2 && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+}
+/** Where any of the names is in a text: [{ name, line }], the line shortened around it. Whole words, any case. */
+function anonFound(text, names){
+  const out = [];
+  const lines = String(text || '').split('\n');
+  for (const name of names || []){
+    const re = new RegExp('(^|[^a-z0-9])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i');
+    const line = lines.find(l => re.test(l));
+    if (line) out.push({ name, line: line.trim().length > 90 ? line.trim().slice(0, 87) + '…' : line.trim() });
+  }
+  return out;
+}
+(function initAnonBox(){
+  const on = document.getElementById('anonOn');
+  on.addEventListener('change', function(){
+    this.dataset.touched = '1';
+    document.getElementById('anonMore').hidden = !this.checked;
+    document.getElementById('anonBox').classList.toggle('on', this.checked);
+    const names = document.getElementById('anonNames');
+    if (this.checked && !names.value.trim()) names.value = document.getElementById('surveyClient').value.trim();
+  });
+})();
+
+function surveyForSave(){
+  const val = id => document.getElementById(id).value.trim();
+  const t = chosenSurveyTemplate();
+  let brokers = [];
+  const people = surveyOptions && surveyOptions.people ? surveyOptions.people : [];
+  if (people.length){
+    brokers = Array.from(document.querySelectorAll('#surveyBrokers input:checked')).map(i => people[+i.value]).filter(Boolean)
+      .map(p => ({ name: p.name, title: p.title || '', phone: p.phone || '', email: p.email || '' }));
+  } else {
+    brokers = val('surveyBrokerText').split(',').map(n => n.trim()).filter(Boolean).map(name => ({ name }));
+  }
+  const survey = {
+    template: t ? { owner: t.owner, id: t.id, name: t.name, client: t.client, title: t.title, industry: t.industry } : null,
+    title: val('surveyTitle'), market: val('surveyMarket'), client: val('surveyClient'), size: val('surveySize'), brokers,
+  };
+  const empty = !survey.template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length;
+  return empty ? null : survey;
+}
+
+(function initSurveyBox(){
+  document.getElementById('surveyLoadBtn').addEventListener('click', () => loadSurveyOptions(true));
+  document.getElementById('surveyTplFilter').addEventListener('input', renderSurveyTemplates);
+  document.getElementById('surveyTpl').addEventListener('change', () => {
+    const t = chosenSurveyTemplate();
+    setSuggested('surveyTitle', t ? t.title : '');
+    setSuggested('surveyClient', t ? t.client : '');
+  });
+  document.getElementById('surveyBrokers').addEventListener('change', e => {
+    const pick = e.target.closest('.broker-pick');
+    if (pick) pick.classList.toggle('on', e.target.checked);
+  });
+  ['surveySize', 'surveyTitle', 'surveyClient'].forEach(id => document.getElementById(id).addEventListener('input', function(){ this.dataset.suggested = ''; }));
+  renderSurveyOptions();
+})();
+
 // ================= Projects (save at generate time) =================
 let currentProjectId = null;
 let currentProjectName = '';   // name the current project was saved under
@@ -3475,6 +4101,18 @@ async function saveProject(){
     subjects: Array.from(new Set(generatedResults.map(r => r.subject))).slice(0, 50),
     drafts: generatedResults.map(r => ({ email: r.email, name: r.name, subject: r.subject }))
   };
+  // What the email asked each landlord for, and the survey it is for. A survey left empty is not
+  // sent, so a regenerate after a reload (when the box starts empty) keeps the one saved earlier.
+  if (listKind === 'property'){
+    payload.checklist = checklistForSave();
+    const survey = surveyForSave();
+    if (survey) payload.survey = survey;
+  }
+  // Anonymous: sent when ticked, and when it was unticked in this visit (so a project that was
+  // anonymous stops being so); left out otherwise, so a regenerate keeps what was saved.
+  const anonBox = document.getElementById('anonOn');
+  if (anonBox.checked) payload.anonymous = { names: anonNames(), describe: document.getElementById('anonDescribe').value.trim() };
+  else if (anonBox.dataset.touched) payload.anonymous = null;
   const reusing = !!currentProjectId && currentProjectName === name;
 
   // Saving needs the sign-in; the drafts above are ready either way.
@@ -3625,7 +4263,7 @@ function renderProjects(){
     row.className = 'result-row proj-row';
     const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
     row.innerHTML = '<div class="result-meta">' +
-      '<div class="name">' + escapeHtml(pr.name) + '</div>' +
+      '<div class="name">' + escapeHtml(pr.name) + (pr.anonymous ? '<span class="anon-chip" title="The client is not named in any email of this outreach">Anonymous</span>' : '') + '</div>' +
       '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
       '<div class="subj">' + (pr.collected
         ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
@@ -3968,6 +4606,7 @@ function setAccount(account, quiet){
   if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   pdRefreshStatus();
   checkErrorsAccess();
+  if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) loadProjects();
@@ -4217,7 +4856,26 @@ function clearReplies(){
   respProjectDetail = null;
   respFetched = '';
   document.getElementById('respFound').style.display = 'none';
+  document.getElementById('fuCard').style.display = 'none';
+  document.getElementById('respAnon').hidden = true;
   setStatus('respStatus', '', '');
+}
+/** The names an anonymous project keeps out of every email, with the survey's client; [] when it is not anonymous. */
+function projectAnonNames(p){
+  if (!p || !p.anonymous) return [];
+  const all = (p.anonymous.names || []).concat(p.survey ? [p.survey.client, p.survey.template && p.survey.template.client] : []);
+  const seen = new Set();
+  return all.map(n => String(n || '').trim()).filter(n => n.length >= 2 && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+}
+function showRespAnon(){
+  const box = document.getElementById('respAnon');
+  const p = respProjectDetail;
+  box.hidden = !(p && p.anonymous);
+  if (box.hidden) return;
+  const names = projectAnonNames(p);
+  const describe = String(p.anonymous.describe || '').trim();
+  box.innerHTML = '<b>Anonymous outreach.</b> Don’t name the client when you write to a landlord' + (names.length ? ' (' + names.map(escapeHtml).join(', ') + ')' : '') + '. Follow-ups are checked for ' + (names.length === 1 ? 'it' : 'these names') + ' before they are sent.' +
+    (describe ? ' When a landlord asks, describe them as ' + escapeHtml(describe) + '.' : '');
 }
 // The page is drawn at once, without waiting for the browser to report the new address.
 function goTo(hash){
@@ -4870,6 +5528,7 @@ async function fetchReplies(projectId){
     const pdata = await readApiJson(pres);
     if (!pdata.ok) throw new Error(pdata.error || 'Failed to load the project.');
     respProjectDetail = pdata.project;
+    showRespAnon();
     // Collected from a mailbox: its "drafts" are the email threads that were ticked, and the
     // search starts from the date that was looked from rather than the day it was saved.
     const collect = respProjectDetail.collect || null;
@@ -4943,6 +5602,7 @@ async function fetchReplies(projectId){
     await inTurns(respReplies, 4, async r => {
       const m = await graphJson('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(r.id) + '?$select=body', token);
       r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
+      r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
     });
 
     // The project's properties on file: what "Add a property" offers, and for a collected
@@ -5009,6 +5669,7 @@ async function fetchReplies(projectId){
         : 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
       document.getElementById('respFound').style.display = 'none';
       respFetched = projectId;
+      fuAfterFetch().catch(() => {});
       return true;
     }
     respFetched = projectId;
@@ -5025,6 +5686,7 @@ async function fetchReplies(projectId){
     } catch (err) {
       respMondayUnavailable(/not (set up|configured)|MONDAY_API_TOKEN/i.test(err.message) ? 'it is not set up on this site' : 'it could not be reached');
     }
+    fuAfterFetch().catch(() => {});
     return true;
   } catch (err) {
     setStatus('respStatus', err.message, 'error');
@@ -5143,9 +5805,11 @@ async function readReply(idx){
     ai.unassigned = data.unassigned || [];
     ai.listed = data.listed !== false;
     ai.notes = notes;
+    ai.did = data.reply || null;
     ai.state = 'done';
     ai.msg = '';
     ai.read = true;
+    fuRemember(r);
   } catch (err) {
     ai.state = 'error';
     ai.msg = err.message || 'The reply could not be read.';
@@ -5437,6 +6101,14 @@ function renderReplyAi(idx){
         const by = v.storedBy;
         sub('On file: ' + v.stored.replace(/\n/g, '; ') + (v.protected ? ' — corrected by hand' + (by && by.by ? ' by ' + by.by : '') + '; tick to replace it' : by && by.src === 'reply' ? ' (from an earlier reply)' : ''));
       }
+      // A link (a flyer on a listing site): opened in a new tab, to check it quickly.
+      const link = (String(v.edited || '').trim().match(/^https?:\/\/\S+$/i) || [])[0];
+      if (link){
+        const d = sub('');
+        const a = document.createElement('a');
+        a.href = replyHref(r, link); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Open link';
+        d.appendChild(a);
+      }
       // One sentence often gives several values: it is quoted once, under the first.
       if (v.quote && v.quote !== lastQuote) sub('“' + v.quote + '”', 'quote');
       lastQuote = v.quote;
@@ -5656,6 +6328,23 @@ async function saveReplyAi(idx, btn, ind){
   }
 }
 
+/** Reads replies with AI, two at a time. A reply the reader was too busy for is tried once more after a pause. */
+async function readRepliesWithAi(todo, onEach){
+  let at = 0;
+  const worker = async () => {
+    while (at < todo.length){
+      const r = todo[at++];
+      await readReply(respReplies.indexOf(r));
+      const ai = respAi[r.key];
+      if (ai && ai.state === 'error' && /busy|too long/i.test(ai.msg || '')){
+        await sleep(15000);
+        await readReply(respReplies.indexOf(r));
+      }
+      if (onEach) onEach(r);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
 document.getElementById('respReadAllBtn').addEventListener('click', async function(){
   const todo = respReplies.filter(r => !r.completed && !(respAi[r.key] && respAi[r.key].read));
   const ind = document.getElementById('respReadStatus');
@@ -5664,23 +6353,10 @@ document.getElementById('respReadAllBtn').addEventListener('click', async functi
   try {
     // Two at a time: a long list goes faster, without crowding the reader. A reply the reader
     // was too busy for is tried once more after a pause.
-    let at = 0, done = 0;
+    let done = 0;
     const tell = () => { ind.textContent = 'Reading ' + todo.length + ' repl' + (todo.length === 1 ? 'y' : 'ies') + '… ' + done + ' done'; };
-    const worker = async () => {
-      while (at < todo.length){
-        const r = todo[at++];
-        await readReply(respReplies.indexOf(r));
-        const ai = respAi[r.key];
-        if (ai && ai.state === 'error' && /busy|too long/i.test(ai.msg || '')){
-          await sleep(15000);
-          await readReply(respReplies.indexOf(r));
-        }
-        done++;
-        tell();
-      }
-    };
     tell();
-    await Promise.all([worker(), worker()]);
+    await readRepliesWithAi(todo, () => { done++; tell(); });
     const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
     ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Open each one, set its status and add what is right to the Property Report.';
   } finally {
@@ -5855,10 +6531,14 @@ function renderRespList(){
       '<div class="result-meta">' +
       '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
-      (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
-      (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) + '</div>' : '') +
-      // The whole email, as it was received: what the cards below were read from.
-      '<details class="reply-mail" open><summary>Email message</summary><pre>' + escapeHtml(r.bodyText) + '</pre></details>' +
+      // The attachments: each opens in a preview over the page, to check what the reader found (or missed).
+      (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
+        '<button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>').join(', ') + '</div>' : '') +
+      (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) +
+        (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
+      (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open this email in Outlook</a></div>' : '') +
+      // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
+      '<details class="reply-mail" open><summary>Email message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span>' +
@@ -6284,6 +6964,538 @@ document.getElementById('respExcelBtn').addEventListener('click', function(){
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Responses');
   XLSX.writeFile(wb, 'response-report.xlsx');
+});
+
+// ================= Follow-ups =================
+// Each landlord the project emailed is a thread: the email it was sent to and its subject, keyed
+// as a reply is ("email|normalized subject"). For each one the page works out where it stands
+// from three things: the landlord's latest reply (found by Check for replies), the emails sent to
+// them (from the signed-in person's Sent Items, so a follow-up sent from Outlook counts too), and
+// the follow-up log kept with the project (what was sent from here, a call, Done, and what the
+// latest reply was found to do when it was read). What is still missing comes from the API
+// (POST /api/projects/{id}/followups), by fixed rules; the email is drafted there too.
+// Nothing is sent without the person pressing Send. It goes as a reply in the same thread.
+const FU_MAX = 2;                 // follow-up emails before the landlord is someone to call
+const FU_PLACEHOLDER = '[type of business]';   // in the confidential-client answer until the person describes the client
+const FU_KIND_LABEL = {
+  'noreply-1': 'Follow-up 1, no reply yet',
+  'noreply-2': 'Follow-up 2, no reply yet',
+  replied: 'After a reply, asking for what is missing',
+  confidential: 'Client is confidential (answer to their question)',
+};
+const FU_SENT_PAGES = 8;          // Sent Items: up to 2,000 emails since the project's date
+let fuThreads = [];
+let fuFor = '';                   // the project the list is for
+let fuSentItems = null;           // [{ id, at, subject, to, cc }] since the project's date; null when they could not be read
+let fuBusy = false;
+
+const fuYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+/** The days the office is closed in a year: New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas Day (a weekend holiday is kept on the Friday or Monday). */
+const fuHolidayCache = {};
+function fuHolidays(year){
+  if (fuHolidayCache[year]) return fuHolidayCache[year];
+  const out = new Set();
+  const fixed = (m, d) => { const t = new Date(year, m, d); if (t.getDay() === 6) t.setDate(d - 1); else if (t.getDay() === 0) t.setDate(d + 1); out.add(fuYmd(t)); };
+  const nth = (m, weekday, n) => { const t = new Date(year, m, 1); while (t.getDay() !== weekday) t.setDate(t.getDate() + 1); t.setDate(t.getDate() + 7 * (n - 1)); return t; };
+  const last = (m, weekday) => { const t = new Date(year, m + 1, 0); while (t.getDay() !== weekday) t.setDate(t.getDate() - 1); return t; };
+  fixed(0, 1); fixed(6, 4); fixed(11, 25);
+  out.add(fuYmd(last(4, 1)));
+  out.add(fuYmd(nth(8, 1, 1)));
+  const thanks = nth(10, 4, 4);
+  out.add(fuYmd(thanks));
+  out.add(fuYmd(new Date(year, 10, thanks.getDate() + 1)));
+  return (fuHolidayCache[year] = out);
+}
+function fuWorkday(d){ return d.getDay() !== 0 && d.getDay() !== 6 && !fuHolidays(d.getFullYear()).has(fuYmd(d)); }
+/** The first business day after a moment, at the start of that day. */
+function fuNextWorkday(ms){
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  do { d.setDate(d.getDate() + 1); } while (!fuWorkday(d));
+  return d.getTime();
+}
+const fuDay = ms => ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+const fuToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+/** The project's emails in the signed-in person's Sent Items, since the project was started. */
+async function fuLoadSent(token, sinceIso){
+  const out = [];
+  let url = 'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$select=id,subject,sentDateTime,toRecipients,ccRecipients' +
+    '&$orderby=sentDateTime desc&$top=250&$filter=' + encodeURIComponent('sentDateTime ge ' + sinceIso);
+  const list = rs => (Array.isArray(rs) ? rs : []).map(x => String(((x && x.emailAddress) || {}).address || '').toLowerCase()).filter(Boolean);
+  for (let page = 0; page < FU_SENT_PAGES && url; page++){
+    const data = await graphJson(url, token);
+    (data.value || []).forEach(m => {
+      if (!m.id || !m.sentDateTime) return;
+      out.push({ id: m.id, at: Date.parse(m.sentDateTime), subject: normalizeSubject(m.subject), to: list(m.toRecipients), cc: list(m.ccRecipients) });
+    });
+    url = data['@odata.nextLink'] || null;
+  }
+  return out;
+}
+
+/** The landlords of the project being worked, each with its reply, its emails sent and its properties on file. */
+function fuBuildThreads(){
+  const p = respProjectDetail;
+  const seen = new Set();
+  const onFile = (respProps.id === p.id && respProps.list) || [];
+  const out = [];
+  (p.drafts || []).forEach(d => {
+    const email = String(d.email || '').toLowerCase();
+    const subj = normalizeSubject(d.subject);
+    const key = email + '|' + subj;
+    if (!email || seen.has(key)) return;
+    seen.add(key);
+    const reply = respReplies.find(r => r.key === key) ||
+      respReplies.find(r => r.fromEmail === email && subj && normalizeSubject(r.subject).indexOf(subj) !== -1) || null;
+    let addresses = p.collect ? (reply ? reply.addresses.slice() : []) : addressesFromSubject(d.subject);
+    let props = addresses.map(a => { const rec = onFile.find(x => looseAddr(x.row.address) === looseAddr(a)); return { pid: rec ? rec.pid : '', address: a, rec: rec || null }; });
+    if (!props.length) props = onFile.filter(x => String(x.row.email || '').toLowerCase() === email).map(rec => ({ pid: rec.pid, address: rec.row.address, rec }));
+    const ours = (fuSentItems || []).filter(m => (m.to.includes(email) || m.cc.includes(email)) && subj && (m.subject === subj || m.subject.indexOf(subj) !== -1))
+      .sort((a, b) => a.at - b.at);
+    out.push({ key, email, name: d.name || (reply && reply.fromName) || '', subject: d.subject || '', reply, props, ours, check: null, draft: null, state: null });
+  });
+  return out;
+}
+
+/** What the landlord's latest reply was found to do: from reading it in this visit, or from the log when that reply was read before. */
+function fuReadOf(t){
+  if (!t.reply) return null;
+  const ai = respAi[t.reply.key];
+  if (ai && ai.read && ai.did !== undefined){
+    const d = ai.did || {};
+    const heard = {}, statuses = {};
+    (ai.entries || []).forEach(e => {
+      if (!e.pid) return;
+      const keys = (e.values || []).filter(v => v.key !== 'notes' && String(v.value || '').trim()).map(v => v.key);
+      if (keys.length) heard[e.pid] = keys;
+      if (e.status) statuses[e.pid] = e.status;
+    });
+    return { at: t.reply.receivedAt, ooo: !!d.ooo, question: d.question ? d.question.quote : '', call: d.call ? d.call.quote : '', phone: d.call ? d.call.phone || '' : '',
+      referral: d.referral ? d.referral.quote : '', refName: d.referral ? d.referral.name || '' : '', refEmail: d.referral ? d.referral.email || '' : '', heard, statuses };
+  }
+  const log = fuLog(t);
+  const read = log.read;
+  if (read && read.at && Date.parse(read.at) === Date.parse(t.reply.receivedAt)) return read;
+  // Where the AI reader is not set up, a reply cannot be read here: it counts as an answer that gave
+  // nothing new, and the person is asked to read it themselves before sending.
+  if (!replyReaderReady()) return { at: t.reply.receivedAt, ooo: false, question: '', call: '', phone: '', referral: '', refName: '', refEmail: '', heard: {}, statuses: {}, blind: true };
+  return null;
+}
+const fuLog = t => ((respProjectDetail && respProjectDetail.followups) || {})[t.key] || {};
+
+/** Where a landlord stands: { code, label, tone, due, n, ... }. */
+function fuStateOf(t){
+  const log = fuLog(t);
+  const read = fuReadOf(t);
+  const theirAt = t.reply && !(read && read.ooo) ? Date.parse(t.reply.receivedAt) || 0 : 0;
+  // Our emails: those in Sent Items, and those the log says were sent from here (the same email is counted once).
+  const times = t.ours.map(m => m.at);
+  (log.sent || []).forEach(s => { const at = Date.parse(s.at); if (at && !times.some(x => Math.abs(x - at) < 5 * 60000)) times.push(at); });
+  times.sort((a, b) => a - b);
+  const first = times[0] || Date.parse(respProjectDetail.createdAt) || 0;
+  const lastOurs = times.length ? times[times.length - 1] : first;
+  const since = theirAt || first;
+  let n = times.filter(x => x > since + 1000).length;
+  if (read && (read.question || read.call) && theirAt && n > 0) n -= 1;     // the first email after a question is the answer to it
+  const answered = theirAt && lastOurs > theirAt;
+  const phone = (read && read.phone) || t.props.map(p => p.rec && (p.rec.data.brokerphone || p.rec.data.ownerphone || p.rec.data.pmphone)).find(Boolean) || '';
+  const base = { n, theirAt, lastOurs, first, read, phone, due: false };
+  const st = (code, label, tone, more) => Object.assign(base, { code, label, tone }, more || {});
+  if (log.done) return st('done', 'Done', 'done', { quiet: true });
+  if (log.call) return st('called', 'Spoke by phone', 'done', { quiet: true, note: log.call.note || '' });
+  if (read && read.referral) return st('referral', 'Passed to ' + (read.refName || read.refEmail || 'someone else'), 'you', { quote: read.referral, quiet: !!answered });
+  if (t.reply && !read) return st('unread', 'Reply not read yet', 'wait');
+  if (read && read.question && !answered) return st('question', 'Asked a question', 'you', { quote: read.question });
+  if (read && read.call && !answered) return st('callreq', 'Asked you to call', 'you', { quote: read.call });
+  if (t.check && t.check.unavailable) return st('unavailable', 'Not available', 'done', { quiet: true });
+  if (t.check && t.check.complete) return st('complete', 'Everything is in', 'done', { quiet: true });
+  if (n >= FU_MAX) return st('call', 'Call', 'you');
+  if (!t.check) return st('wait', 'Checking…', 'wait');
+  // Due on the first business day after the last email (at once, when they replied since). Nothing is due on a weekend or holiday.
+  const workday = fuWorkday(new Date());
+  let next = theirAt && theirAt > lastOurs ? fuToday() : fuNextWorkday(lastOurs);
+  if (fuToday() >= next && workday) return st('due', 'Follow-up ' + (n + 1) + ' due', 'due', { due: true });
+  if (fuToday() >= next) next = fuNextWorkday(Date.now());
+  return st('wait', (n || theirAt ? 'Next follow-up ' : 'Follow-up 1 on ') + fuDay(next), 'wait', { next });
+}
+
+/** A thread as the check is given it: its properties, what the latest reply gave for each, and which follow-up this would be. */
+function fuThreadBody(t, draft){
+  const s = t.state || fuStateOf(t);
+  const read = s.read;
+  return {
+    key: t.key,
+    firstName: firstNameOf(t.reply && t.reply.fromName) || firstNameOf(t.name),
+    replied: !!s.theirAt && s.theirAt > s.lastOurs,
+    replyText: draft && t.reply && s.theirAt ? String(t.reply.bodyText || '').slice(0, 4000) : '',
+    n: Math.min(FU_MAX, s.n + 1),
+    draft: !!draft,
+    props: t.props.map(p => ({
+      pid: p.pid, address: p.address,
+      heard: p.pid && read && read.heard ? read.heard[p.pid] || [] : [],
+      answered: !!s.theirAt,
+      // What the reader made of the reply counts only while nothing is on file for the property.
+      status: p.pid && read && read.statuses && read.statuses[p.pid] === 'non-affirmative' ? 'non-affirmative' : '',
+    })),
+  };
+}
+
+/** What is missing for every landlord, from the API; then where each one stands. */
+async function fuCheck(){
+  fuThreads.forEach(t => { t.state = fuStateOf(t); });
+  if (!fuThreads.length) return;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/followups', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threads: fuThreads.map(t => fuThreadBody(t, false)) })
+  }));
+  if (!data.ok) throw new Error(data.error || 'What is missing could not be worked out.');
+  data.threads.forEach(c => { const t = fuThreads.find(x => x.key === c.key); if (t) t.check = c; });
+  fuThreads.forEach(t => { t.state = fuStateOf(t); if (!t.state.due && !(t.draft && t.draft.kind === 'confidential')) t.draft = null; });
+  await fuMarkReplies();
+}
+
+/**
+ * For the reply rates: a landlord's latest reply (read, and not an automatic one) answers the last
+ * email sent to them from here before it. The log is told once; a reply already marked is left alone.
+ */
+async function fuMarkReplies(){
+  const marks = {};
+  fuThreads.forEach(t => {
+    const s = t.state;
+    if (!s || !s.read || s.read.ooo || !s.theirAt) return;
+    const before = (fuLog(t).sent || []).filter(e => Date.parse(e.at) < s.theirAt);
+    const last = before[before.length - 1];
+    if (last && !last.reply) marks[t.key] = { replied: { at: new Date(s.theirAt).toISOString() } };
+  });
+  if (!Object.keys(marks).length) return;
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ followups: marks })
+    }));
+    if (data.ok) respProjectDetail.followups = data.followups || {};
+  } catch (err) { /* counted on the next visit */ }
+}
+
+/** After Check for replies: the landlords of the project, read from Sent Items and the log. */
+async function fuAfterFetch(){
+  const card = document.getElementById('fuCard');
+  const p = respProjectDetail;
+  if (!p || !(p.drafts || []).length){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  if (fuFor !== p.id){
+    fuThreads = []; fuFor = p.id;
+    document.getElementById('fuRates').hidden = true;
+    document.getElementById('fuRatesBtn').setAttribute('aria-expanded', 'false');
+  }
+  setStatus('fuStatus', 'Looking at the emails you sent for this project…', '');
+  try {
+    try { await loadMe(); } catch (err) { /* the signature is filled in when a follow-up is sent */ }
+    const token = await graphToken();
+    const since = ((p.collect && p.collect.since) || p.createdAt || '').slice(0, 19) + 'Z';
+    try { fuSentItems = await fuLoadSent(token, since); } catch (err) { fuSentItems = null; }
+    try { await loadRespProps(); } catch (err) { /* the check works from what it can */ }
+    const drafts = new Map(fuThreads.map(t => [t.key, t.draft]));
+    fuThreads = fuBuildThreads();
+    fuThreads.forEach(t => { t.draft = drafts.get(t.key) || null; });
+    await fuCheck();
+    setStatus('fuStatus', fuSentItems ? '' : 'Your Sent Items could not be read, so follow-ups sent from Outlook are not counted, and a landlord who has not replied cannot be followed up from here.', fuSentItems ? '' : 'warn');
+  } catch (err) {
+    setStatus('fuStatus', err.message, 'error');
+  }
+  fuRender();
+}
+
+/** Run today's check: read every new reply with AI, work out what is missing, and draft a follow-up for each landlord who is due. */
+async function fuRun(){
+  if (fuBusy || !respProjectDetail) return;
+  fuBusy = true;
+  const btn = document.getElementById('fuRunBtn');
+  btn.disabled = true;
+  try {
+    // 1. Replies not read yet (in this visit or before) are read, two at a time.
+    const unread = fuThreads.filter(t => t.reply && !fuLog(t).done && !fuReadOf(t)).map(t => t.reply);
+    if (unread.length && replyReaderReady()){
+      let done = 0;
+      setStatus('fuStatus', 'Reading ' + unread.length + ' new repl' + (unread.length === 1 ? 'y' : 'ies') + ' with AI… 0 done', '');
+      await readRepliesWithAi(unread, () => { done++; setStatus('fuStatus', 'Reading ' + unread.length + ' new repl' + (unread.length === 1 ? 'y' : 'ies') + ' with AI… ' + done + ' done', ''); });
+    }
+    // 2. What is still missing, and who is due.
+    setStatus('fuStatus', 'Checking what each landlord has not given yet…', '');
+    await fuCheck();
+    fuRender();
+    // 3. A draft for each landlord who is due, three at a time.
+    const due = fuThreads.filter(t => t.state.due && !t.draft);
+    let made = 0, failed = 0;
+    if (due.length) setStatus('fuStatus', 'Drafting ' + due.length + ' follow-up' + (due.length === 1 ? '' : 's') + '…', '');
+    await inTurns(due, 3, async t => {
+      try { await fuDraft(t); made++; } catch (err) { failed++; t.draftError = err.message; }
+      fuRender();
+    }).catch(() => {});
+    const dueNow = fuThreads.filter(t => t.state.due).length;
+    setStatus('fuStatus', dueNow
+      ? made + ' follow-up' + (made === 1 ? '' : 's') + ' drafted' + (failed ? ', ' + failed + ' could not be drafted' : '') + '. Read each one, change what you like, and send it.'
+      : 'No follow-ups are due today.', failed ? 'warn' : 'success');
+  } catch (err) {
+    setStatus('fuStatus', err.message, 'error');
+  } finally {
+    fuBusy = false;
+    btn.disabled = false;
+    fuRender();
+  }
+}
+/** A follow-up for a landlord who is due; or, with `confidential`, the answer to one who asked who the client is. */
+async function fuDraft(t, confidential){
+  t.draftError = '';
+  const body = fuThreadBody(t, true);
+  if (confidential) body.confidential = true;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/followups', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threads: [body] })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The follow-up could not be drafted.');
+  const c = data.threads[0];
+  t.check = Object.assign({}, c);
+  // What it was written with (kind, who wrote it, wording, and the text as drafted) goes in the log when it is sent, for the reply rates.
+  t.draft = { text: c.text || '', orig: c.text || '', by: c.by || 'rules', why: c.why || '', kind: c.kind || '', v: c.v || 0,
+    n: confidential ? 0 : Math.min(FU_MAX, t.state.n + 1) };
+}
+
+/** The email a follow-up is sent as: the text, "Thank you," and the person's signature, as the tool's other emails are signed. */
+function fuMailHtml(text, me){
+  const para = t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>';
+  return '<div style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#1d1d1d">' +
+    String(text || '').trim().split(/\n{2,}/).map(t => t.trim()).filter(Boolean).map(para).join('') +
+    '<p style="margin:0">Thank you,</p>' + signatureHtml(me || {}) + '</div>';
+}
+/** Who a landlord is: the name on their reply, else the name on file for their email, else the name the draft went to. */
+function fuWho(t){
+  if (t.reply && t.reply.fromName) return t.reply.fromName;
+  const rec = t.props.map(p => p.rec).find(r => r && String(r.row.email || '').toLowerCase() === t.email);
+  const full = rec ? [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ') : '';
+  return full || t.name || t.email;
+}
+/** Sends a follow-up as a reply in the thread: to the landlord's latest reply, or to the last email sent to them. */
+async function fuSend(t, token){
+  const text = (t.draft && t.draft.text || '').trim();
+  if (!text) throw new Error('The follow-up is empty.');
+  if (text.indexOf(FU_PLACEHOLDER) !== -1) throw new Error('Not sent: replace ' + FU_PLACEHOLDER + ' with a short description of the client, then send.');
+  const named = anonFound(text, projectAnonNames(respProjectDetail))[0];
+  if (named) throw new Error('Not sent: “' + named.name + '” is in the email, and this outreach is anonymous. Take it out, then send.');
+  let me = null;
+  try { me = await loadMe(); } catch (err) { me = { name: (msalAccount && msalAccount.name) || '', email: currentUser() }; }
+  const last = t.ours.length ? t.ours[t.ours.length - 1] : null;
+  // To their latest email; an automatic reply is not answered, the email sent to them is.
+  const read = fuReadOf(t);
+  const toTheirs = t.reply && !(read && read.ooo && last) && (!last || Date.parse(t.reply.receivedAt) >= last.at);
+  let url, payload;
+  if (toTheirs){
+    url = 'https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(t.reply.id) + '/replyAll';
+    payload = { comment: fuMailHtml(text, me) };
+  } else if (last){
+    url = 'https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(last.id) + '/reply';
+    const who = a => ({ emailAddress: { address: a } });
+    payload = { message: { toRecipients: (last.to.length ? last.to : [t.email]).map(who), ccRecipients: last.cc.map(who) }, comment: fuMailHtml(text, me) };
+  } else {
+    throw new Error('The first email to ' + t.email + ' is not in your Sent Items, so the follow-up cannot go in the same thread. Send it from the mailbox the first email went from.');
+  }
+  const res = await fetch(url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (!res.ok){
+    let why = 'HTTP ' + res.status;
+    try { why = ((await res.json()).error || {}).message || why; } catch (err) {}
+    throw new Error('Not sent: ' + why);
+  }
+  // Kept in the log (with the server's time); Sent Items shows the same email on the next visit, and it is counted once.
+  // With it, which kind and wording it was, and whether it was changed before it went, for the reply rates.
+  const d = t.draft;
+  t.draft = null;
+  t.sentNow = d.kind === 'confidential' ? 'answer' : d.n;
+  const sent = { n: d.n };
+  if (d.kind) Object.assign(sent, { kind: d.kind, src: d.by === 'ai' ? 'ai' : 'rules', edited: text !== String(d.orig || '').trim(), v: d.v });
+  await fuSaveLog(t, { sent });
+  t.state = fuStateOf(t);
+}
+async function fuSaveLog(t, change){
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ followups: { [t.key]: change } })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The follow-up log could not be saved.');
+  respProjectDetail.followups = data.followups || {};
+}
+/** A reply read with AI: what it was found to do is kept, so a later visit knows without reading it again. */
+function fuRemember(r){
+  if (!respProjectDetail) return;
+  const t = fuThreads.find(x => x.reply === r) || null;
+  const key = t ? t.key : r.key;
+  const read = fuReadOf(t || { reply: r, key });
+  if (!read) return;
+  apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ followups: { [key]: { read } } })
+  }).then(readApiJson).then(data => {
+    if (data && data.ok) respProjectDetail.followups = data.followups || {};
+    if (t){ t.state = fuStateOf(t); fuRender(); }
+  }).catch(() => { /* kept for this visit only */ });
+}
+
+const FU_ORDER = { due: 0, question: 1, callreq: 1, call: 1, referral: 2, unread: 3, wait: 4, complete: 5, unavailable: 5, called: 6, done: 6 };
+function fuMissingHtml(t){
+  if (!t.check || ['done', 'called', 'unavailable', 'complete'].includes(t.state.code)) return '';
+  const props = t.check.props.filter(p => p.missing.length);
+  if (!props.length) return '';
+  const part = p => p.missing.map(m => m.parts.map(x => m.high ? '<span class="hi">' + escapeHtml(x) + '</span>' : escapeHtml(x)).join(', ')).join(', ');
+  if (t.check.props.length === 1) return '<div class="fu-missing"><b>Still missing:</b> ' + part(props[0]) + '</div>';
+  return '<div class="fu-missing"><b>Still missing:</b>' + props.map(p => '<div>' + escapeHtml(p.address) + ': ' + part(p) + '</div>').join('') + '</div>';
+}
+function fuRender(){
+  const list = document.getElementById('fuList');
+  if (!list) return;
+  const hide = document.getElementById('fuHideQuiet').checked;
+  const counts = { due: 0, you: 0, wait: 0, done: 0 };
+  fuThreads.forEach(t => { if (!t.state) t.state = fuStateOf(t); counts[t.state.due ? 'due' : t.state.tone === 'you' ? 'you' : t.state.tone === 'done' ? 'done' : 'wait']++; });
+  document.getElementById('fuSummary').innerHTML = fuThreads.length
+    ? '<b>' + counts.due + '</b> due today · <b>' + counts.you + '</b> for you to answer or call · <b>' + counts.wait + '</b> waiting · <b>' + counts.done + '</b> complete or stopped'
+    : '';
+  const shown = fuThreads.slice().sort((a, b) => (FU_ORDER[a.state.code] - FU_ORDER[b.state.code]) || a.email.localeCompare(b.email))
+    .filter(t => !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow));
+  list.innerHTML = shown.map(t => {
+    const s = t.state;
+    const who = fuWho(t);
+    const meta = [
+      s.first ? 'First email ' + fuDay(s.first) : '',
+      s.theirAt ? 'Replied ' + fuDay(s.theirAt) : t.reply ? 'Automatic reply ' + fuDay(Date.parse(t.reply.receivedAt)) : 'No reply yet',
+      'Follow-ups ' + (s.theirAt ? 'since their reply' : 'sent') + ': ' + s.n + ' of ' + FU_MAX,
+      t.sentNow === 'answer' ? 'Answer sent just now' : t.sentNow ? 'Follow-up ' + t.sentNow + ' sent just now' : '',
+    ].filter(Boolean).join(' · ');
+    const quote = s.quote ? '<blockquote class="fu-quote">“' + escapeHtml(s.quote) + '”</blockquote>' +
+      (respProjectDetail && respProjectDetail.anonymous && ['question', 'callreq'].includes(s.code) ? '<div class="fu-meta fu-anon">Anonymous outreach: answer without naming the client.</div>' : '') : '';
+    const ooo = s.read && s.read.ooo ? '<div class="fu-meta">Their latest email is an automatic reply, so it does not count as an answer.</div>' :
+      s.read && s.read.blind ? '<div class="fu-meta">The AI reader is not set up on this site, so their reply was not read here: read it yourself before you send.</div>' : '';
+    const phone = (s.code === 'call' || s.code === 'callreq') ? '<div class="fu-missing"><b>Call ' + escapeHtml(firstNameOf(who) || who) + ':</b> ' + (s.phone ? escapeHtml(s.phone) : 'no phone number on file') + '</div>' : '';
+    const note = s.note ? '<div class="fu-meta">Call notes: ' + escapeHtml(s.note) + '</div>' : '';
+    const draft = t.draft ? '<div class="fu-draft">' +
+        '<textarea class="fu-text" data-key="' + escapeHtml(t.key) + '" aria-label="Follow-up to ' + escapeHtml(who) + '">' + escapeHtml(t.draft.text) + '</textarea>' +
+        '<p class="fu-sig">Thank you,\n' + escapeHtml([myPerson && myPerson.name, myPerson && myPerson.title].filter(Boolean).join(', ') || 'Your name') + ' (your signature, as on the tool\u2019s other emails)</p>' +
+        '<div class="fu-by">' + (t.draft.kind === 'confidential'
+          ? 'The team\u2019s answer when the client can\u2019t be named. It doesn\u2019t count as a follow-up.' + (t.draft.text.indexOf(FU_PLACEHOLDER) !== -1 ? ' Replace ' + FU_PLACEHOLDER + ' with a short description of the client (it can be saved with the project at Generate).' : '')
+          : t.draft.by === 'ai' ? 'Drafted by AI for follow-up ' + t.draft.n + '.' : 'Standard wording for follow-up ' + t.draft.n + '.') + (t.draft.why ? ' ' + escapeHtml(t.draft.why) : '') + '</div>' +
+      '</div>' : (t.draftError ? '<div class="status error" style="display:block">' + escapeHtml(t.draftError) + '</div>' : '');
+    const btn = (cls, label, title) => '<button type="button" class="' + cls + '" data-key="' + escapeHtml(t.key) + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + label + '</button>';
+    const acts = [];
+    if (t.draft) acts.push(btn('copy-btn fu-send', 'Send', 'Sends this as a reply in the same thread, from your mailbox.'), btn('link-btn fu-redraft', 'Draft again'), btn('link-btn fu-skip', 'Skip today', 'Removes the draft. Nothing is sent.'));
+    else if (s.due) acts.push(btn('copy-btn fu-make', 'Draft follow-up'));
+    // A landlord who asked a question: the team's answer when the client can't be named. The main
+    // button when the outreach is anonymous or the question is about who the client is.
+    if (!t.draft && s.code === 'question'){
+      const about = (respProjectDetail && respProjectDetail.anonymous) || /\b(who|tenant|client|company|concept|user|business|name)\b/i.test(s.quote || '');
+      acts.push(btn((about ? 'copy-btn' : 'link-btn') + ' fu-conf', 'Reply: client is confidential', 'Drafts the team\u2019s answer when the client can\u2019t be named. You read it, change what you like, and send it.'));
+    }
+    if (t.reply && t.reply.webLink && ['question', 'callreq', 'referral'].includes(s.code)) acts.push('<a class="link-btn fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
+    if (!['done', 'called'].includes(s.code)) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails go to them.'));
+    if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
+    acts.push(s.code === 'done' ? btn('link-btn fu-undone', 'Undo done') : btn('link-btn fu-done', 'Done', 'Stops the follow-ups to this landlord.'));
+    return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
+      '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
+      '<div class="fu-props">' + escapeHtml(t.props.map(p => p.address).join(' | ') || stripReplyPrefix(t.subject)) + '</div>' +
+      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + ooo + quote + phone + note + fuMissingHtml(t) + draft +
+      '<div class="fu-call" hidden><textarea class="fu-call-note" placeholder="What you learned on the call (optional)" maxlength="500"></textarea>' + btn('copy-btn fu-call-save', 'Save call') + '</div>' +
+      '<div class="fu-actions">' + acts.join('') + '<span class="note-save fu-ind"></span></div>' +
+      '</div>';
+  }).join('') || (fuThreads.length ? '<p class="hint">Nothing to do for any landlord right now.</p>' : '');
+  document.getElementById('fuSendAllBtn').disabled = !fuThreads.some(t => t.draft);
+}
+const fuThreadOf = el => fuThreads.find(t => t.key === el.closest('.fu-row').dataset.key);
+
+// ---- Reply rates: how often landlords replied to each kind and wording of email sent from here ----
+function fuRatesTable(rows){
+  if (!rows.length) return '<p class="hint">Nothing has been sent from Follow-ups yet.</p>';
+  return '<table><thead><tr><th>Email</th><th class="num">Sent</th><th class="num">Replied</th><th class="num">Reply rate</th><th class="num">Waiting</th></tr></thead><tbody>' +
+    rows.map(r => '<tr><td>' + escapeHtml(FU_KIND_LABEL[r.kind] || r.kind) +
+      '<span class="src">' + (r.src === 'ai' ? 'AI draft' : 'Standard wording') + ' \u00b7 wording v' + escapeHtml(String(r.v)) + (r.edited ? ' \u00b7 ' + r.edited + ' edited before sending' : '') + '</span></td>' +
+      '<td class="num">' + r.sent + '</td><td class="num">' + r.replied + '</td><td class="num">' + (r.rate == null ? '\u2014' : r.rate + '%') + '</td><td class="num">' + r.waiting + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+async function fuLoadRates(){
+  const box = document.getElementById('fuRates');
+  box.innerHTML = '<p class="hint" style="margin:0">Loading the reply rates…</p>';
+  try {
+    const one = respProjectDetail ? '?project=' + encodeURIComponent(respProjectDetail.id) : '';
+    const data = await readApiJson(await apiFetch('/api/followups/rates' + one));
+    if (!data.ok) throw new Error(data.error || 'The reply rates could not be loaded.');
+    box.innerHTML = (one ? '<h3>This project</h3>' + fuRatesTable(data.project || []) : '') + '<h3>All projects</h3>' + fuRatesTable(data.all || []) +
+      '<p class="hint" style="margin:0">The reply rate leaves out emails still <b>waiting</b>: no reply yet, nothing sent since, and sent less than ' + escapeHtml(String(data.settleDays)) + ' days ago. A reply counts for the last email sent before it. Only emails sent from Follow-ups are counted; those sent from Outlook are not.</p>';
+  } catch (err) {
+    box.innerHTML = '<div class="status error" style="display:block">' + escapeHtml(err.message) + '</div>';
+  }
+}
+document.getElementById('fuRatesBtn').addEventListener('click', function(){
+  const box = document.getElementById('fuRates');
+  box.hidden = !box.hidden;
+  this.setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) fuLoadRates();
+});
+document.getElementById('fuRunBtn').addEventListener('click', fuRun);
+document.getElementById('fuHideQuiet').addEventListener('change', fuRender);
+document.getElementById('fuList').addEventListener('input', function(e){
+  if (!e.target.classList.contains('fu-text')) return;
+  const t = fuThreadOf(e.target);
+  if (t && t.draft) t.draft.text = e.target.value;
+});
+document.getElementById('fuList').addEventListener('click', async function(e){
+  const b = e.target.closest('button');
+  if (!b || !b.closest('.fu-row')) return;
+  const t = fuThreadOf(b);
+  if (!t) return;
+  const row = b.closest('.fu-row');
+  const ind = row.querySelector('.fu-ind');
+  const say = (msg, cls) => { ind.textContent = msg; ind.className = 'note-save fu-ind' + (cls ? ' ' + cls : ''); };
+  b.disabled = true;
+  try {
+    if (b.classList.contains('fu-send')){
+      say('Sending…');
+      const token = await mailToken();
+      await fuSend(t, token);
+      fuRender();
+      return;
+    }
+    if (b.classList.contains('fu-make') || b.classList.contains('fu-redraft') || b.classList.contains('fu-conf')){
+      say('Drafting…');
+      await fuDraft(t, b.classList.contains('fu-conf') || (b.classList.contains('fu-redraft') && t.draft && t.draft.kind === 'confidential'));
+      fuRender();
+      return;
+    }
+    if (b.classList.contains('fu-skip')){ t.draft = null; fuRender(); return; }
+    if (b.classList.contains('fu-phone')){ row.querySelector('.fu-call').hidden = false; row.querySelector('.fu-call-note').focus(); b.disabled = false; return; }
+    if (b.classList.contains('fu-call-save')){ say('Saving…'); await fuSaveLog(t, { call: { note: row.querySelector('.fu-call-note').value } }); t.draft = null; }
+    if (b.classList.contains('fu-unphone')){ say('Saving…'); await fuSaveLog(t, { call: null }); }
+    if (b.classList.contains('fu-done')){ say('Saving…'); await fuSaveLog(t, { done: true }); t.draft = null; }
+    if (b.classList.contains('fu-undone')){ say('Saving…'); await fuSaveLog(t, { done: false }); }
+    t.state = fuStateOf(t);
+    fuRender();
+  } catch (err) {
+    say(err.message, 'error');
+    b.disabled = false;
+  }
+});
+document.getElementById('fuSendAllBtn').addEventListener('click', async function(){
+  const todo = fuThreads.filter(t => t.draft && t.draft.text.trim());
+  if (!todo.length) return;
+  this.disabled = true;
+  let sent = 0;
+  const failed = [];
+  try {
+    const token = await mailToken();
+    for (const t of todo){
+      setStatus('fuStatus', 'Sending ' + (sent + failed.length + 1) + ' of ' + todo.length + '…', '');
+      try { await fuSend(t, token); sent++; } catch (err) { failed.push(t.email + ': ' + err.message); }
+    }
+    setStatus('fuStatus', sent + ' follow-up' + (sent === 1 ? '' : 's') + ' sent' + (failed.length ? '. Not sent: ' + failed.join('; ') : '.'), failed.length ? 'warn' : 'success');
+  } catch (err) {
+    setStatus('fuStatus', 'Nothing was sent: ' + err.message, 'error');
+  } finally {
+    fuRender();
+  }
 });
 
 // ================= Property data (a project's stored records) =================
