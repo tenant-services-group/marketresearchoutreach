@@ -1483,15 +1483,17 @@ async function readDocument(file, name, token) {
     let c = await fu({ threads: [Object.assign({ replied: true }, andrew), kayla] });
     ok(c.status === 200 && c.data.ai === true, 'the check answers, and says the AI is set up', c.data);
     const [a1, k1] = c.data.threads;
-    eq([a1.key, a1.complete, a1.props[0].missing.map(m => m.parts.join('+')), a1.props[0].ask], [andrew.key, false, ['suite number', 'expenses', 'floor plan', 'square footage'], ['square footage', 'expenses', 'suite number', 'floor plan']],
-      'an NNN rate with nothing else: the expenses, the size and the rest are missing, asked for rate, size and expenses first; an item no field holds counts once they have answered');
+    eq([a1.key, a1.complete, a1.props[0].missing.map(m => m.parts.join('+')), a1.props[0].ask], [andrew.key, false, ['suite number', 'expenses', 'floor plan', 'square footage'], ['square footage', 'expenses', 'floor plan', 'suite number']],
+      'an NNN rate with nothing else: the expenses, the size and the rest are missing, asked for the priority items (rate, size, expenses, flyer or floor plan) first; an item no field holds counts once they have answered');
     eq(k1.props.map(p => [p.address, p.missing.map(m => m.parts.join('+'))]), [
       ['401 Headquarters Dr', ['suite number', 'what the MG rate includes (utilities, janitorial)', 'floor plan']],
       ['408 Headquarters Dr', ['suite number', 'floor plan', 'square footage']],
       ['1 Gone Ave', []]], 'a modified gross rate asks what it includes; a full service rate needs no expenses; a property that is not available needs nothing');
     eq([k1.complete, k1.unavailable, k1.props[2].status], [false, false, 'non-affirmative'], 'the thread is neither complete nor all unavailable');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, n: 2, props: [Object.assign({ heard: ['suite', 'bogus'] }, andrew.props[0])] })] });
-    eq(c.data.threads[0].props[0].ask, ['square footage', 'expenses'], 'the second follow-up asks only for the rate, size and expenses still missing; what a reply read in this visit gave is not asked again');
+    eq(c.data.threads[0].props[0].ask, ['square footage', 'expenses', 'floor plan'], 'once the landlord has replied, the second follow-up asks only for the priority items still missing, the floor plan among them; what a reply read in this visit gave is not asked again');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: false, n: 2 })] });
+    eq(c.data.threads[0].props[0].ask, ['square footage', 'expenses', 'floor plan', 'suite number', 'current availability'], 'a landlord who has given nothing is asked for everything again in the second follow-up, the priority items first');
     c = await fu({ threads: [Object.assign({}, andrew, { props: [Object.assign({ heard: ['sf', 'expenses', 'suite', 'floorplan'] }, andrew.props[0])], replied: true })] });
     eq([c.data.threads[0].complete, c.data.threads[0].props[0].missing], [true, []], 'everything asked for is in: complete');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: false })] });
@@ -1503,19 +1505,19 @@ async function readDocument(file, name, token) {
 
     // The email.
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Here is the rate: $28.00 NNN.' })] });
-    eq([c.data.threads[0].by, c.data.threads[0].text], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, suite number, floor plan?'], 'a reply with gaps: the AI writes it, and its sign-off is taken off (the page adds the person\'s own)');
+    eq([c.data.threads[0].by, c.data.threads[0].text], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, floor plan, suite number?'], 'a reply with gaps: the AI writes it, and its sign-off is taken off (the page adds the person\'s own)');
     eq([c.data.threads[0].kind, c.data.threads[0].v], ['replied', 1], 'a draft says its kind and the wording it was written with, for the reply rates');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true })] });
     ok(/^Hi Andrew,\n\nWe would love to include your property in our client survey/.test(c.data.threads[0].text), 'no reply yet: greeted by first name, with the reason the details are wanted', c.data.threads[0].text);
     eq(c.data.threads[0].kind, 'noreply-1', 'the first follow-up to a landlord who has not replied');
     eq((await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true, n: 2 })] })).data.threads[0].kind, 'noreply-2', 'the second');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Thanks.\nECHO: Is this still a fit for kelly services?' })] });
-    eq([c.data.threads[0].by, /names the client/.test(c.data.threads[0].why), c.data.threads[0].text], ['rules', true, 'Andrew,\n\nThank you! Do you have the square footage, expenses, suite number and floor plan here?'],
+    eq([c.data.threads[0].by, /names the client/.test(c.data.threads[0].why), c.data.threads[0].text], ['rules', true, 'Andrew,\n\nThank you! Do you have the square footage, expenses, floor plan and suite number here?'],
       'a draft that names the client is not used: the standard wording replaces it, and says why');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'ECHO: What is your client\'s budget?' })] });
     eq([c.data.threads[0].by, /budget/.test(c.data.threads[0].why)], ['rules', true], 'nor one that mentions a budget');
     c = await fu({ threads: [Object.assign({}, kayla, { draft: true, n: 2 })] });
-    eq(c.data.threads[0].text, 'Kayla,\n\nThanks! Could you send over the what the MG rate includes (utilities, janitorial) for 401 Headquarters Dr? Could you send over the square footage for 408 Headquarters Dr?',
+    eq(c.data.threads[0].text, 'Kayla,\n\nThanks! Could you send over the what the MG rate includes (utilities, janitorial), floor plan for 401 Headquarters Dr? Could you send over the square footage, floor plan for 408 Headquarters Dr?',
       'several properties in one thread: one email, each question naming its address');
     // Anonymous outreach: its names are kept out of the drafts too.
     let an = await api('PATCH', `/api/projects/${pr}`, { anonymous: { names: ['Uptown Fit', ' x ', 'uptown fit', 'UF'] } });
@@ -1541,20 +1543,22 @@ async function readDocument(file, name, token) {
       await call('PUT', `/api/projects/${p2}/properties`, { properties: [{ row: { address: '9 Elm St', email: 'a@b.example' }, data: { sf: '1,000 SF' }, source: { kind: 'layout' } }] });
       const rec = (await call('GET', `/api/projects/${p2}/properties`)).properties[0];
       const d = await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: true, draft: true, props: [{ pid: rec.pid, address: '9 Elm St' }] }] });
-      eq([d.ai, d.threads[0].by, d.threads[0].why, d.threads[0].text], [false, 'rules', '', 'Al,\n\nThank you! Do you have the rate and expenses here?'],
-        'without the AI the standard wording is used, and with no checklist the rate, size and expenses are what is asked for');
+      eq([d.ai, d.threads[0].by, d.threads[0].why, d.threads[0].text], [false, 'rules', '', 'Al,\n\nThank you! Do you have the rate, expenses and flyer/floor plan here?'],
+        'without the AI the standard wording is used, and with no checklist the rate, size, expenses and a flyer or floor plan (either one) are what is asked for');
       const quiet = async (n, more) => (await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: false, draft: true, n, props: [{ pid: rec.pid, address: '9 Elm St' }] }] })).threads[0].text;
-      eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Do you have the rate and expenses?',
+      eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Do you have the rate, expenses and flyer/floor plan?',
         'no reply yet: the standard wording says the property is wanted for the client survey, then asks; it never "checks in"');
-      eq(await quiet(2), 'Hi Al,\n\nFollowing up on this one. We\'d like to include it in our client survey. Do you have the rate and expenses?', 'the second, shorter still');
+      eq(await quiet(2), 'Hi Al,\n\nFollowing up on this one. We\'d like to include it in our client survey. Do you have the rate, expenses and flyer/floor plan?', 'the second, shorter still');
       eq([d.threads[0].kind, d.threads[0].v], ['replied', 1], 'the standard wording says its kind and wording too');
       const conf = await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: true, draft: true, confidential: true, props: [{ pid: rec.pid, address: '9 Elm St' }] }] });
-      eq([conf.threads[0].by, conf.threads[0].kind, conf.threads[0].text], ['rules', 'confidential', 'Al,\n\nThank you! I can\'t disclose the client right now, but they\'re [type of business]. Do you have the rate and expenses here?'],
+      eq([conf.threads[0].by, conf.threads[0].kind, conf.threads[0].text], ['rules', 'confidential', 'Al,\n\nThank you! I can\'t disclose the client right now, but they\'re [type of business]. Do you have the rate, expenses and flyer/floor plan here?'],
         'the confidential-client answer on a project with no description of the client: [type of business] is left for the person to fill in');
       await call('PUT', `/api/projects/${p2}`, { name: 'No AI', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'Al', subject: '9 Elm St' }],
-        checklist: [{ text: 'Rental rate', keys: ['rate'], high: true }, { text: 'Floor plan', keys: ['floorplan'], high: false }] });
-      eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Could you send over the details from my email below, mainly the rate?',
-        'with more to ask than the rate, size and expenses, the email below is pointed to for the rest');
+        checklist: [{ text: 'Rental rate', keys: ['rate'], high: true }, { text: 'Floor plan', keys: ['floorplan'], high: false }, { text: 'Suite number', keys: ['suite'], high: false }] });
+      eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Could you send over the details from my email below, mainly the rate and floor plan?',
+        'with more to ask than the priority items, the email below is pointed to for the rest; a floor plan is a priority item even on a list that did not mark it so');
+      eq(await quiet(2), 'Hi Al,\n\nFollowing up on this one. We\'d like to include it in our client survey. Could you send over the details from my email below, mainly the rate and floor plan?',
+        'a landlord who has given nothing: the second follow-up still asks for everything, not just the priority items');
     }
 
     // The follow-up log, kept with the project.
@@ -1585,11 +1589,11 @@ async function readDocument(file, name, token) {
     const before = await aiCount();
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, confidential: true, replyText: 'Who is the client?' })] });
     eq([c.data.threads[0].by, c.data.threads[0].kind, c.data.threads[0].v, c.data.threads[0].why, c.data.threads[0].text],
-      ['rules', 'confidential', 1, '', 'Andrew,\n\nThank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Do you have the square footage and expenses here?'],
-      'it says the client can\'t be disclosed, describes them as the project says, and asks only for the rate, size and expenses still missing');
+      ['rules', 'confidential', 1, '', 'Andrew,\n\nThank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Do you have the square footage, expenses and floor plan here?'],
+      'it says the client can\'t be disclosed, describes them as the project says, and asks only for the priority items still missing');
     eq(await aiCount(), before, 'the AI is not asked to write it');
     c = await fu({ threads: [Object.assign({}, kayla, { draft: true, confidential: true, firstName: '' })] });
-    eq(c.data.threads[0].text, 'Thank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Does the MG rate for 401 Headquarters Dr include utilities and janitorial? Do you have the square footage for 408 Headquarters Dr?',
+    eq(c.data.threads[0].text, 'Thank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Do you have the floor plan for 401 Headquarters Dr? Does the MG rate for 401 Headquarters Dr include utilities and janitorial? Do you have the square footage and floor plan for 408 Headquarters Dr?',
       'several properties: each question names its address (an MG rate asks what it includes); with no first name, no greeting');
     await api('PATCH', `/api/projects/${pr}`, { anonymous: { names: ['Uptown Fit'], describe: 'Uptown Fit, a gym' } });
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, confidential: true })] });

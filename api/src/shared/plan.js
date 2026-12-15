@@ -7,8 +7,8 @@
  *                 text   the item as the email asks it ("Rental Rate and estimate of any additional expenses")
  *                 keys   the property fields that answer it, under the Market Survey tool's keys
  *                        (fields.js); none for an item no field holds ("Co-tenancy concerns")
- *                 high   one of the three the team always confirms however little a landlord says:
- *                        the rate, the size of the space and the expenses
+ *                 high   a priority item, always confirmed however little a landlord says: the rate,
+ *                        the size of the space, the expenses, and a flyer or floor plan
  *   survey      the survey the outreach is for, as the Market Survey tool names one:
  *               { template, title, market, client, size, brokers }
  *                 template  the client template it starts from, { owner, id, name, client, title,

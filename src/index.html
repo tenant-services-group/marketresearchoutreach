@@ -1352,7 +1352,7 @@
     </div>
     <div class="plan-box" id="planBox">
       <div class="plan-title">What to collect from each landlord</div>
-      <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each landlord for whatever is still missing. <b>Priority</b> items are always confirmed, however little a landlord says: the rate, the size of the space and the expenses.</p>
+      <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each landlord for whatever is still missing. <b>Priority</b> items are always confirmed, however little a landlord says: the rate, the size of the space, the expenses, and a flyer or floor plan.</p>
       <div id="checklistRows"></div>
       <div class="plan-tools">
         <button type="button" class="link-btn" id="checklistAddBtn">+ Add an item</button>
@@ -1582,10 +1582,10 @@
       <summary>How follow-ups work</summary>
       <dl>
         <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
-        <dt>What it asks</dt><dd>Follow-up 1 asks for everything still missing from the list. Follow-up 2 asks only for the rate, square footage and expenses, if any of them is still missing.</dd>
+        <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
         <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
         <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, nothing is drafted. Their words are shown for you to answer yourself. Follow-ups start again once you have replied in the thread.</dd>
-        <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage and expenses if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
+        <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
         <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
         <dt>Stops</dt><dd>When everything asked for is in, every property is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you mark the landlord <b>Done</b>.</dd>
         <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
@@ -3695,11 +3695,11 @@ document.getElementById('generateBtn').addEventListener('click', function(){
 // The checklist is read from the email itself: the list under the line that asks for it
 // ("please reply with the following information:"), or, in an email that asks in a sentence,
 // the things that sentence names. Each item is tied to the property fields that answer it, so the
-// follow-ups can tell what a landlord has and has not given. The rate, the size of the space and
-// the expenses are Priority: always confirmed, however little a landlord says. When the email does
-// not ask for one of the three, it is added. The list can be changed before generating; once it
+// follow-ups can tell what a landlord has and has not given. The rate, the size of the space, the
+// expenses and a flyer or floor plan are Priority: always confirmed, however little a landlord says.
+// When the email does not ask for one of them, it is added (a flyer or floor plan as one item). The list can be changed before generating; once it
 // is changed, a change to the email no longer rebuilds it (Read the list from the email again does).
-const CK_PRIORITY = ['rate', 'price', 'sf', 'expenses'];
+const CK_PRIORITY = ['rate', 'price', 'sf', 'expenses', 'flyer', 'floorplan'];
 // [what the item says, the fields that answer it, stop: nothing else is read from the item]
 const CK_RULES = [
   [/\b(amenit(y|ies)|conference rooms?|deli|fitness)\b/i, ['amenities'], true],
@@ -3737,6 +3737,7 @@ const CK_ADDED = [
   { has: ['rate', 'price'], item: { text: 'Rental rate', keys: ['rate'] } },
   { has: ['sf'], item: { text: 'Square footage of the space', keys: ['sf'] } },
   { has: ['expenses'], item: { text: 'Expenses (NNN or other)', keys: ['expenses'] } },
+  { has: ['flyer', 'floorplan'], item: { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'] } },
 ];
 
 // The fields an item names: read from its head (what comes before a colon, dash, bracket or

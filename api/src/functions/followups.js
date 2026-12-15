@@ -19,7 +19,7 @@
  *                  at all, and 'non-affirmative' when the reply reader found the space is not
  *                  available (used only while the record on file has no status)
  *     → { ok, ai, threads: [{ key, complete, unavailable,
- *                             props: [{ pid, address, status, missing: [{ text, high, parts }], ask }],
+ *                             props: [{ pid, address, status, answered, missing: [{ text, high, parts }], ask }],
  *                             text?, by?, why?, kind?, v? }] }
  *       complete     every property has everything the checklist asks for (or is not available)
  *       unavailable  every property is marked Non-affirmative
@@ -103,6 +103,7 @@ app.http('projectFollowups', {
           pid: rec ? rec.pid : '',
           address: p.address || (rec ? rec.row.address : ''),
           status,
+          answered: !!answered,
           missing: status === 'non-affirmative' ? [] : followup.missingFor(checklist, rec, p.heard, answered),
         };
       });

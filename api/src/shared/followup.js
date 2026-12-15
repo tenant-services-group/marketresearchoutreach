@@ -12,12 +12,15 @@
  *     the rate counts when a sale price is given instead;
  *   - the expenses count when an estimate is given, or when the rate is full service or gross,
  *     which includes them. A modified gross rate (MG) asks instead what it includes;
- *   - a flyer or floor plan kept with the property (Files) answers the item for it;
+ *   - a flyer or floor plan kept with the property (Files) answers the item for it; an item that
+ *     names both ("Flyer or floor plan") is answered by either;
  *   - an item no field holds ("current availability") counts once the landlord has answered for
  *     the property at all;
  *   - a property that is not available needs nothing more.
- * A second follow-up asks only for the rate, the size and the expenses when any of them is still
- * missing (askFor).
+ * The rate, the size, the expenses and a flyer or floor plan are the priority items. A landlord who
+ * has not given anything is asked for everything the email asked, every time, the priority items
+ * named first. Once they have answered, a second follow-up asks only for the priority items still
+ * missing, when any are (askFor).
  *
  * THE EMAIL (draft) is written by the model, from the team's own way of writing: short, the
  * broker's first name, "Thanks!", one direct question. Examples of the team's follow-ups can be
@@ -35,7 +38,9 @@
  */
 const openai = require('./openai');
 
-const PRIORITY = ['rate', 'sf', 'expenses'];
+const PRIORITY = ['rate', 'sf', 'expenses'];       // each one an item names is needed
+const FILE_KEYS = ['flyer', 'floorplan'];           // priority too; either one answers an item that names both
+const FILE_PART = 'flyer/floor plan';
 // The fields that answer for one another.
 const ANSWERED_BY = {
   rate: ['rate', 'price'],
@@ -58,9 +63,11 @@ const DEFAULT_CHECKLIST = [
   { text: 'Rental rate', keys: ['rate'], high: true },
   { text: 'Square footage of the space', keys: ['sf'], high: true },
   { text: 'Expenses (NNN or other)', keys: ['expenses'], high: true },
+  { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'], high: true },
 ];
 const MG_PART = 'what the MG rate includes (utilities, janitorial)';
-const FIRST = ['rate', 'price', 'square footage', 'expenses', MG_PART];
+// The priority items as they are asked for, in the order they are asked.
+const FIRST = ['rate', 'price', 'square footage', 'expenses', MG_PART, 'flyer', 'floor plan', FILE_PART];
 const LIMITS = { draft: 700, reply: 4000, examples: 4000 };
 // Which wording a follow-up was written with, kept with each one sent so reply rates are counted
 // apart by wording. Raise it whenever the standard wording or the AI's instructions change.
@@ -116,20 +123,25 @@ function missingFor(checklist, rec, heard, answered) {
       parts.push(SHORT[k] || k);
     }
     const others = keys.filter(k => !needed.includes(k));
-    if (others.length && !others.some(has)) parts.push(SHORT[others[0]] || lowerFirst(item.text));
-    if (parts.length) out.push({ text: item.text, high: !!item.high || needed.length > 0, parts: Array.from(new Set(parts)) });
+    if (others.length && !others.some(has)) parts.push(FILE_KEYS.every(k => others.includes(k)) ? FILE_PART : SHORT[others[0]] || lowerFirst(item.text));
+    const high = !!item.high || needed.length > 0 || keys.some(k => FILE_KEYS.includes(k));
+    if (parts.length) out.push({ text: item.text, high, parts: Array.from(new Set(parts)) });
   }
   return out;
 }
 
-/** What to ask for, by property. The second follow-up and later ask only for the rate, size and expenses when any of those is missing. */
+/**
+ * What to ask for, by property. A landlord who has answered (`p.answered`) is asked, from the second
+ * follow-up on, only for the priority items still missing when any are; one who has given nothing
+ * is asked for everything still missing.
+ */
 function askFor(props, n) {
   return props.map(p => {
     const missing = p.missing || [];
     const high = missing.filter(m => m.high);
-    const use = n >= 2 && high.length ? high : missing;
+    const use = n >= 2 && p.answered && high.length ? high : missing;
     const parts = Array.from(new Set([].concat(...use.map(m => m.parts))));
-    // The rate, the size and the expenses first, in that order; the rest as the email listed them.
+    // The priority items first, in that order; the rest as the email listed them.
     const rank = part => { const i = FIRST.indexOf(part); return i === -1 ? FIRST.length : i; };
     parts.sort((a, b) => rank(a) - rank(b));
     return Object.assign({}, p, { ask: parts });
@@ -160,14 +172,14 @@ function rulesDraft({ firstName, replied, n, props }) {
   const questions = questionsFor(props, replied);
   if (!replied) {
     // No answer yet: say why the details are wanted (the client survey), then ask. With one property
-    // and more than the rate, size and expenses to ask, the email below is pointed to for the rest.
+    // and more than the priority items to ask, the email below is pointed to for the rest.
     const head = firstName ? 'Hi ' + firstName + ',\n\n' : '';
     const one = props.length === 1 && props[0].address ? 'your property at ' + props[0].address : multi ? 'your properties' : 'your property';
     const why = n >= 2
       ? 'Following up on this one. We\'d like to include ' + (multi ? 'them' : 'it') + ' in our client survey.'
       : 'We\'d like to include ' + one + ' in our client survey and need to confirm the property details.';
     let ask = questions;
-    if (!multi && asks.length === 1 && n < 2) {
+    if (!multi && asks.length === 1) {
       const p = asks[0];
       const high = p.ask.filter(a => FIRST.includes(a) && a !== MG_PART);
       const rest = p.ask.filter(a => !FIRST.includes(a));
@@ -184,7 +196,8 @@ function rulesDraft({ firstName, replied, n, props }) {
 /**
  * The answer when a landlord asks who the client is and it cannot be said, in the team's own words:
  * "I can't disclose the client right now, but they're a national discount clothing retailer." Then
- * the rate, the size and the expenses when any of them is still missing (everything else when not).
+ * the priority items still missing (rate, size, expenses, flyer or floor plan), or everything else
+ * missing when those are in.
  * Always fixed wording, never the AI's. `describe` is how the project says to describe the client;
  * without one, DESCRIBE_PLACEHOLDER stands in its place and the person fills it in.
  */
@@ -192,7 +205,7 @@ function confidentialDraft({ firstName, describe, props }) {
   const what = String(describe || '').replace(/\s+/g, ' ').trim().replace(/[.!\s]+$/, '');
   const they = what || DESCRIBE_PLACEHOLDER;
   const head = firstName ? firstName + ',\n\n' : '';
-  const questions = questionsFor(askFor(props || [], 2), true);
+  const questions = questionsFor(askFor((props || []).map(p => Object.assign({}, p, { answered: true })), 2), true);
   return head + 'Thank you! I can\'t disclose the client right now, but they\'re ' + they + '.' + (questions.length ? ' ' + questions.join(' ') : '');
 }
 
@@ -212,7 +225,7 @@ function draftPrompt({ firstName, replied, n, props, replyText }) {
     '- When the broker has not replied yet: start with "Hi <first name>," on its own line and a blank line after it. When they have replied: start with "Thanks!", "Thank you!" or "<first name>," on its own line; vary it.',
     '- Ask directly: "Do you have the rate and expenses for 123 Main St?", "What is the NNN?", "Do you know the utilities cost?". Several things: short questions back to back, or one question naming them ("the rate, expenses and a floor plan"). No bullets or numbered lists unless there are more than four things to ask.',
     '- When the thread is about more than one property, name the address each question is about. With one property, leave the address out or say "here".',
-    '- No reply yet: give the reason first. We would like to include their property (name the address when there is one property) in our client survey and need to confirm the property details. Then ask. With one property and more to ask than the rate, size and expenses, point to the first email for the rest: "Could you send over the details from my email below, mainly the rate, square footage and expenses?"',
+    '- No reply yet: give the reason first. We would like to include their property (name the address when there is one property) in our client survey and need to confirm the property details. Then ask. With one property and more to ask than the rate, size, expenses and flyer or floor plan, point to the first email for the rest: "Could you send over the details from my email below, mainly the rate, square footage, expenses and flyer?"',
     '- Second follow-up with no reply: shorter still. "Following up on this one." and the reason in a few words, then ask only for what is listed.',
     '- Never write "just checking in", "touching base", "circling back" or "see if this would work".',
     '- A rate quoted as modified gross (MG): ask what it includes (utilities, janitorial).',

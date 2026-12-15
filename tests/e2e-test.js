@@ -241,7 +241,7 @@ async function collectPlan() {
   await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
   let list = await rows(page);
   eq(list.map(r => r.text), ['Suite number/floor/location in the building', 'Rental Rate and estimate of any additional expenses', 'Floor plan', 'Flyer (if available)', 'Parking Ratio: (? /1,000 SF)', 'Surface or Covered parking?', 'Building Amenities: Include whether there is a shared conference room, deli, reserved parking, storage, fitness center, security, etc.', 'Building/Pylon/Monument signage', 'Square footage of the space'], 'the list is read from the bullets under "please reply with the following information", sub-bullet joined to its item');
-  eq(list.map(r => r.high), [false, true, false, false, false, false, false, false, true], 'the rate, expenses and size are Priority');
+  eq(list.map(r => r.high), [false, true, true, true, false, false, false, false, true], 'the rate, expenses, size, floor plan and flyer are Priority');
   eq(list[1].keys, ['Rate', 'NNN Est.'], 'an item shows the fields that answer it, by their names in the property record');
   ok(list[0].keys.length === 1 && !list[0].auto, 'the suite item is tied to one field', list[0]);
   ok(list[8].auto && list.filter(r => r.auto).length === 1, 'the size of the space, not asked for in the email, is added and marked', list[8]);
@@ -337,17 +337,19 @@ async function collectPlan() {
   await page.fill('#pasteText', 'Hi NAME,\n\nIs space available at:\nADDRESS(ES)\n\nIf so, can you confirm rate & expenses and send flyer & floorplan?\n\nThanks');
   await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
   list = await rows(page);
-  eq(list.map(r => [r.text, r.high, r.auto]), [['Rate', true, false], ['Expenses', true, false], ['Flyer', false, false], ['Floorplan', false, false], ['Square footage of the space', true, true]], 'an email that asks in a sentence: the things it names', list);
+  eq(list.map(r => [r.text, r.high, r.auto]), [['Rate', true, false], ['Expenses', true, false], ['Flyer', true, false], ['Floorplan', true, false], ['Square footage of the space', true, true]], 'an email that asks in a sentence: the things it names', list);
   await page.fill('#pasteText', 'Hi NAME,\n\nIs this one available?\nADDRESS(ES)\n\nThanks');
-  await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length === 3);
-  eq((await rows(page)).map(r => r.text), ['Rental rate', 'Square footage of the space', 'Expenses (NNN or other)'], 'an email that asks for nothing: the three always confirmed');
+  await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length === 4);
+  eq((await rows(page)).map(r => [r.text, r.high, r.auto]), [['Rental rate', true, true], ['Square footage of the space', true, true], ['Expenses (NNN or other)', true, true], ['Flyer or floor plan', true, true]],
+    'an email that asks for nothing: the priority items, always confirmed, a flyer or floor plan as one item');
   // Someone not in the Team Directory: nobody ticked.
   await page.waitForFunction(() => document.querySelectorAll('#surveyBrokers .broker-pick').length === 2);
   eq(await page.$$eval('#surveyBrokers input:checked', l => l.length), 0, 'nobody is ticked for someone not in the Team Directory');
   await generate(page, 'Plain project');
   t = await tables(4380);
   const plain = t.OutreachProjects.find(e => e.name === 'Plain project');
-  eq([parse(plain, 'checklistJson').length, plain.surveyJson || ''], [3, ''], 'a project with no survey details saves the list and no survey');
+  eq([parse(plain, 'checklistJson').length, plain.surveyJson || ''], [4, ''], 'a project with no survey details saves the list and no survey');
+  eq(parse(plain, 'checklistJson')[3], { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'], high: true }, 'the flyer-or-floor-plan item is answered by either field');
   eq(s.errors, [], 'sentence email: no script errors');
   await s.close();
 
@@ -3120,8 +3122,8 @@ async function followups() {
   await conf.click();
   await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /dee@/.test(x.textContent)); return r && r.querySelector('.fu-text'); });
   const deeDraft = await rowOf('dee@').locator('.fu-text').inputValue();
-  eq(deeDraft, 'Dee,\n\nThank you! I can\'t disclose the client right now, but they\'re a regional manufacturer. Do you have the rate, square footage and expenses here?',
-    'it drafts the team\'s answer with the description saved at Generate, then asks for the rate, size and expenses still missing');
+  eq(deeDraft, 'Dee,\n\nThank you! I can\'t disclose the client right now, but they\'re a regional manufacturer. Do you have the rate, square footage, expenses and flyer here?',
+    'it drafts the team\'s answer with the description saved at Generate, then asks for the priority items still missing (rate, size, expenses, flyer)');
   ok(/doesn’t count as a follow-up/.test(await rowOf('dee@').locator('.fu-by').innerText()), 'and says it is not a follow-up');
   if (SHOTS) await rowOf('dee@').screenshot({ path: path.join(SHOTS, 'followups-confidential.png') });
   const draftsBefore = await aiCalls('followup_draft');
@@ -3213,7 +3215,7 @@ async function followups() {
   await page3.click('#fuRunBtn');
   await page3.waitForFunction(() => !document.getElementById('fuRunBtn').disabled && /drafted/.test(document.getElementById('fuStatus').textContent), null, { timeout: 30000 });
   const plain = await row3.locator('.fu-text').inputValue();
-  ok(/^Ann,\n\nThank you! Do you have the rate, square footage and expenses here\?$/.test(plain) && /Standard wording for follow-up 1/.test(await row3.innerText()), 'the draft is the standard wording, asking for the rate, size and expenses', plain);
+  ok(/^Ann,\n\nThank you! Do you have the rate, square footage, expenses and flyer\/floor plan here\?$/.test(plain) && /Standard wording for follow-up 1/.test(await row3.innerText()), 'the draft is the standard wording, asking for the rate, size, expenses and a flyer or floor plan', plain);
   await row3.locator('.fu-send').click();
   await page3.waitForFunction(() => /sent just now/.test(document.getElementById('fuList').textContent));
   eq(sent3, [['r-ann', 'replyAll']], 'and it is sent as a reply to all on their email');
