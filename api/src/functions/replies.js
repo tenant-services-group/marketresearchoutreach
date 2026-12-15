@@ -9,8 +9,11 @@
  *     → { ok, entries: [{ pid, isNew, row, status, statusQuote, storedStatus, statusProtected,
  *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }],
  *                         notesLeftOut }],       the minute notes are the value with key "notes" (and `added`: this reply's lines)
- *         unassigned: [{ what, quote }], listed }
+ *         unassigned: [{ what, quote }], listed,
+ *         reply: { ooo, question: { quote } | null, call: { quote, phone } | null, referral: { quote, name, email } | null } }
  *     Reads; stores nothing. One entry per property, each with its own values (shared/replymap.js).
+ *     `reply` is what the landlord's newest message does besides giving information: an
+ *     out-of-office reply, a question, a request to talk, or a hand-off. The follow-ups use it.
  *
  *   POST /api/projects/{id}/replies/apply
  *     body: { source: { from, date, name? },
@@ -68,10 +71,10 @@ app.http('replyRead', {
       schemaName: 'reply_properties',
       schema: replymap.replySchema(),
     });
-    const { entries, unassigned } = replymap.cleanReply(raw, { records: all, known, text, sides });
+    const { entries, unassigned, reply: did } = replymap.cleanReply(raw, { records: all, known, text, sides });
     // `listed`: the project has a list of its own (anything that did not come from a reply).
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
-    return json(200, { ok: true, entries, unassigned, listed });
+    return json(200, { ok: true, entries, unassigned, listed, reply: did });
   }),
 });
 
