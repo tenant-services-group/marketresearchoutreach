@@ -376,7 +376,7 @@ function writeFollowup(user) {
   const echo = (/^ECHO: (.*)$/m.exec(user) || [])[1];
   if (echo) return { text: echo };
   const ask = asks.map(a => 'Could you send over the ' + a.ask.join(', ') + (asks.length > 1 ? ' for ' + a.address : '') + '?').join(' ');
-  return { text: (replied ? (name ? name + ',\n\nThanks! ' : 'Thanks! ') + ask : (name ? 'Hi ' + name + ',\n\n' : '') + 'Just checking in to see if this could work for my client.' + (/follow-up 2 of 2/.test(user) ? ' ' + ask : '')) + '\n\nThank you,\nSam Analyst' };
+  return { text: (replied ? (name ? name + ',\n\nThanks! ' : 'Thanks! ') + ask : (name ? 'Hi ' + name + ',\n\n' : '') + (/follow-up 2 of 2/.test(user) ? 'Circling back on this one for our client survey. ' : 'We would love to include your property in our client survey and need to confirm the details. ') + ask) + '\n\nThank you,\nSam Analyst' };
 }
 function mockOpenAI(req, res, body) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };

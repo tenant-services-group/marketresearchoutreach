@@ -1505,7 +1505,7 @@ async function readDocument(file, name, token) {
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Here is the rate: $28.00 NNN.' })] });
     eq([c.data.threads[0].by, c.data.threads[0].text], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, suite number, floor plan?'], 'a reply with gaps: the AI writes it, and its sign-off is taken off (the page adds the person\'s own)');
     c = await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true })] });
-    eq(c.data.threads[0].text, 'Hi Andrew,\n\nJust checking in to see if this could work for my client.', 'no reply yet: a check-in, greeted by first name');
+    ok(/^Hi Andrew,\n\nWe would love to include your property in our client survey/.test(c.data.threads[0].text), 'no reply yet: greeted by first name, with the reason the details are wanted', c.data.threads[0].text);
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Thanks.\nECHO: Is this still a fit for kelly services?' })] });
     eq([c.data.threads[0].by, /names the client/.test(c.data.threads[0].why), c.data.threads[0].text], ['rules', true, 'Andrew,\n\nThank you! Do you have the square footage, expenses, suite number and floor plan here?'],
       'a draft that names the client is not used: the standard wording replaces it, and says why');
@@ -1514,6 +1514,15 @@ async function readDocument(file, name, token) {
     c = await fu({ threads: [Object.assign({}, kayla, { draft: true, n: 2 })] });
     eq(c.data.threads[0].text, 'Kayla,\n\nThanks! Could you send over the what the MG rate includes (utilities, janitorial) for 401 Headquarters Dr? Could you send over the square footage for 408 Headquarters Dr?',
       'several properties in one thread: one email, each question naming its address');
+    // Anonymous outreach: its names are kept out of the drafts too.
+    let an = await api('PATCH', `/api/projects/${pr}`, { anonymous: { names: ['Uptown Fit', ' x ', 'uptown fit', 'UF'] } });
+    eq(an.status, 200, 'a project can be marked anonymous');
+    eq([(await api('GET', `/api/projects/${pr}`)).data.project.anonymous, (await api('GET', '/api/projects')).data.projects.find(x => x.id === pr).anonymous],
+      [{ names: ['Uptown Fit', 'UF'] }, true], 'the names to keep out are kept (a name of one letter, and the same name twice, are not); the list says it is anonymous');
+    c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'ECHO: Is UF still looking in Dallas?' })] });
+    eq([c.data.threads[0].by, /names the client/.test(c.data.threads[0].why)], ['rules', true], 'a draft with a name an anonymous outreach keeps out is replaced by the standard wording');
+    an = await api('PATCH', `/api/projects/${pr}`, { anonymous: null });
+    eq([(await api('GET', `/api/projects/${pr}`)).data.project.anonymous, (await api('GET', '/api/projects')).data.projects.find(x => x.id === pr).anonymous], [null, false], 'and marked not anonymous again');
     const ent = ((await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects || []).find(e => e.rowKey === pr) || {};
     ok(!ent.followupsJson && !JSON.stringify(ent).includes('Here is the rate'), 'checking and drafting store nothing, and the landlord\'s message is not kept');
 
@@ -1531,6 +1540,14 @@ async function readDocument(file, name, token) {
       const d = await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: true, draft: true, props: [{ pid: rec.pid, address: '9 Elm St' }] }] });
       eq([d.ai, d.threads[0].by, d.threads[0].why, d.threads[0].text], [false, 'rules', '', 'Al,\n\nThank you! Do you have the rate and expenses here?'],
         'without the AI the standard wording is used, and with no checklist the rate, size and expenses are what is asked for');
+      const quiet = async (n, more) => (await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: false, draft: true, n, props: [{ pid: rec.pid, address: '9 Elm St' }] }] })).threads[0].text;
+      eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Do you have the rate and expenses?',
+        'no reply yet: the standard wording says the property is wanted for the client survey, then asks; it never "checks in"');
+      eq(await quiet(2), 'Hi Al,\n\nFollowing up on this one. We\'d like to include it in our client survey. Do you have the rate and expenses?', 'the second, shorter still');
+      await call('PUT', `/api/projects/${p2}`, { name: 'No AI', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'Al', subject: '9 Elm St' }],
+        checklist: [{ text: 'Rental rate', keys: ['rate'], high: true }, { text: 'Floor plan', keys: ['floorplan'], high: false }] });
+      eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Could you send over the details from my email below, mainly the rate?',
+        'with more to ask than the rate, size and expenses, the email below is pointed to for the rest');
     }
 
     // The follow-up log, kept with the project.

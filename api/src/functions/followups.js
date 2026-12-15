@@ -75,8 +75,10 @@ app.http('projectFollowups', {
     const entity = await getClient().getEntity(PARTITION, project.id);
     const checklist = parseJson(entity.checklistJson, []);
     const survey = parseJson(entity.surveyJson, null);
-    // The client's name is never in a follow-up: the draft is checked for it.
-    const avoid = survey ? [survey.client, survey.template && survey.template.client].filter(Boolean) : [];
+    // The client's name is never in a follow-up: the draft is checked for it, and for every name an
+    // anonymous outreach keeps out.
+    const anonymous = parseJson(entity.anonymousJson, null);
+    const avoid = (survey ? [survey.client, survey.template && survey.template.client] : []).concat(anonymous && Array.isArray(anonymous.names) ? anonymous.names : []).filter(Boolean);
     const all = await records.list(project.id);
     const byPid = new Map(all.map(r => [r.pid, r]));
 

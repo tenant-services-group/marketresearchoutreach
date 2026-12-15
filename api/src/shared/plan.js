@@ -15,6 +15,11 @@
  *                           industry }, or null to choose there
  *                 brokers   [{ name, title, phone, email }], from the Team Directory or typed
  *
+ *   anonymous   the client is not to be named in any email of this outreach: { names }, the client's
+ *               business name and any other names to keep out (brands, abbreviations); null when the
+ *               outreach is not anonymous. The page checks the email at Generate and every follow-up
+ *               before it is sent; the follow-up drafts are checked against the names too.
+ *
  * The follow-ups ask for what is still missing from the checklist; the survey is built from the
  * template and filled from what is confirmed. Both are optional: a project saved without them
  * (and every project saved before them) works as before.
@@ -91,4 +96,20 @@ function priorities(checklist) {
   return { rate: asked.has('rate') || asked.has('price'), sf: asked.has('sf'), expenses: asked.has('expenses') };
 }
 
-module.exports = { cleanChecklist, cleanSurvey, priorities, PRIORITY_KEYS, LIMITS };
+/** Anonymous outreach as the page sent it: { names } (up to 10, each up to 80 characters), or null when it is not. */
+function cleanAnonymous(input) {
+  if (!input) return null;
+  const raw = isObj(input) && Array.isArray(input.names) ? input.names : [];
+  const names = [];
+  const seen = new Set();
+  for (const n of raw) {
+    const name = clean(n, 80);
+    if (name.length < 2 || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    names.push(name);
+    if (names.length >= 10) break;
+  }
+  return { names };
+}
+
+module.exports = { cleanChecklist, cleanSurvey, cleanAnonymous, priorities, PRIORITY_KEYS, LIMITS };

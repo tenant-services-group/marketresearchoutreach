@@ -711,6 +711,12 @@
   .plan-title{ font-size:14px; font-weight:700; color:var(--primary); margin:0 0 4px; }
   .plan-opt{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-soft); margin-left:6px; }
   .plan-note{ font-size:12.5px; color:var(--text-soft); margin:0 0 10px; line-height:1.5; }
+  .anon-box.on{ border-left-color:var(--orange); }
+  .anon-pick{ display:flex; align-items:center; gap:8px; font-size:14px; color:var(--primary); cursor:pointer; }
+  .anon-pick input{ width:auto; margin:0; }
+  #anonMore{ margin-top:10px; }
+  .anon-chip{ display:inline-block; margin-left:8px; padding:1px 8px; border:1px solid var(--orange); border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--orange); vertical-align:middle; }
+  .anon-banner{ margin:10px 0 0; padding:8px 12px; border-left:3px solid var(--orange); background:var(--inset-bg); font-size:13px; }
   .plan-tools{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
   .ck-row{ display:grid; grid-template-columns:1fr auto auto; gap:8px 10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--glass-line); }
   .ck-row:last-child{ border-bottom:0; }
@@ -766,6 +772,14 @@
   .rr-val textarea{ resize:vertical; min-height:52px; line-height:1.4; }
   .rr-sub{ font-size:12px; color:var(--text-soft); margin:3px 0 0 26px; line-height:1.45; overflow-wrap:anywhere; }
   .rr-sub.quote{ font-style:italic; }
+  .rr-sub a, .mail-links a{ color:var(--primary); text-decoration:underline; }
+  .att-open{ display:inline; padding:0; border:0; background:none; font:inherit; color:var(--primary); text-decoration:underline; cursor:pointer; overflow-wrap:anywhere; }
+  .att-open:hover{ color:var(--accent-text); }
+  details.reply-mail pre a{ color:var(--primary); text-decoration:underline; overflow-wrap:anywhere; }
+  dialog.pop.file{ width:min(1100px, calc(100vw - 24px)); }
+  .fp-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
+  .fp-frame{ width:100%; height:min(75vh, 900px); border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
+  .fp-img{ display:block; max-width:100%; max-height:75vh; margin:0 auto; border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
   .rr-sub.check{ color:var(--accent-text); font-weight:600; }
   .rr-unassigned{ border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); padding:10px 12px; margin-bottom:8px; font-size:12.5px; line-height:1.5; }
   .rr-unassigned b{ color:var(--accent-text); }
@@ -1321,6 +1335,13 @@
       <label for="projectName">Project name &mdash; saves this send to Review Emails (required)</label>
       <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
     </div>
+    <div class="plan-box anon-box" id="anonBox">
+      <label class="anon-pick"><input type="checkbox" id="anonOn"> <span><b>Anonymous outreach</b> &mdash; the client is not named in any email</span></label>
+      <div id="anonMore" hidden>
+        <p class="plan-note">Before the drafts are made, the email and the subject are checked for these names, and Generate stops if one is there. Every follow-up is checked too, before it is drafted and before it is sent. The project shows as Anonymous on Review Emails.</p>
+        <div class="field-item"><label for="anonNames">Names to keep out</label><input type="text" id="anonNames" maxlength="400" placeholder="The client&rsquo;s business name, brands, abbreviations &mdash; separated by commas"></div>
+      </div>
+    </div>
     <div class="plan-box" id="planBox">
       <div class="plan-title">What to collect from each landlord</div>
       <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each landlord for whatever is still missing. <b>Priority</b> items are always confirmed, however little a landlord says: the rate, the size of the space and the expenses.</p>
@@ -1400,6 +1421,13 @@
 
   <div class="status" id="projectsStatus" style="margin:-6px 0 12px;"></div>
 
+  <dialog class="pop file" id="filePreviewDialog" aria-labelledby="fpH">
+  <div class="card">
+    <div class="pop-head"><h2 id="fpH">Attachment</h2><button type="button" class="pop-x" data-close="filePreviewDialog" aria-label="Close">&times;</button></div>
+    <div class="fp-tools"><a class="link-btn" id="fpTab" target="_blank" rel="noopener">Open in a new tab</a><a class="link-btn" id="fpSave">Download</a><span class="hint" id="fpNote" style="margin:0;"></span></div>
+    <div id="fpBody"></div>
+  </div>
+  </dialog>
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
@@ -1495,6 +1523,7 @@
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
+        <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures; other files download). Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
       </dl>
     </details>
     <div class="fields-grid">
@@ -1511,6 +1540,7 @@
       <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin:0;" disabled>Check for replies</button>
     </div>
     <div class="status" id="respStatus"></div>
+    <div class="anon-banner" id="respAnon" hidden></div>
     <div id="respFound" style="display:none; margin-top:12px;">
       <div class="resp-progress" id="respProgress"></div>
       <div class="review-summary" id="respSummary"></div>
@@ -2883,6 +2913,75 @@ function tidyMailText(text){
     .replace(/\n{4,}/g, '\n\n\n');
 }
 
+// The links of an email, by the address it shows, to the Safe Links address Outlook gave it (when it
+// did): a link opened from the page still goes through Microsoft's check, as it would in Outlook.
+function safeLinkMap(text){
+  const out = {};
+  let n = 0;
+  String(text || '').replace(/https?:\/\/[a-z0-9.-]*safelinks\.protection\.outlook\.com\/?\?[^\s<>"]*/gi, function(link){
+    const m = /[?&]url=([^&\s<>"]+)/i.exec(link);
+    if (m && n < 200){ try { out[decodeURIComponent(m[1])] = link; n++; } catch (err) {} }
+    return link;
+  });
+  return out;
+}
+const MAIL_URL = /https?:\/\/[^\s<>"'\]]+/gi;
+/** Where a link of a reply goes: through Safe Links when Outlook wrapped it, otherwise as written. Only web addresses. */
+function replyHref(r, url){
+  const safe = r && r.safeLinks && r.safeLinks[url];
+  return safe || (/^https?:\/\//i.test(url) ? url : '');
+}
+/** An email's text for the page, its web addresses made into links that open in a new tab. */
+function linkedMailText(r){
+  const text = String(r.bodyText || '');
+  let out = '', at = 0;
+  text.replace(MAIL_URL, (raw, pos) => {
+    const url = raw.replace(/[.,;:!?)]+$/, '');
+    out += escapeHtml(text.slice(at, pos)) + '<a href="' + escapeHtml(replyHref(r, url)) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>';
+    at = pos + url.length;
+    return raw;
+  });
+  return out + escapeHtml(text.slice(at));
+}
+
+// ---- an attachment of a reply, shown over the page ----
+const FP_TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+let fpUrl = '';
+function previewAttachment(a){
+  if (fpUrl) URL.revokeObjectURL(fpUrl);
+  const ext = fileExt(a.name);
+  const type = FP_TYPES[ext] || 'application/octet-stream';
+  const bin = atob(a.contentBytes);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  fpUrl = URL.createObjectURL(new Blob([bytes], { type }));
+  document.getElementById('fpH').textContent = a.name;
+  const tab = document.getElementById('fpTab'), save = document.getElementById('fpSave');
+  tab.href = fpUrl; save.href = fpUrl; save.download = a.name;
+  tab.hidden = !FP_TYPES[ext];
+  const body = document.getElementById('fpBody');
+  body.innerHTML = '';
+  if (ext === 'pdf'){
+    const f = document.createElement('iframe');
+    f.className = 'fp-frame'; f.src = fpUrl; f.title = a.name;
+    body.appendChild(f);
+  } else if (FP_TYPES[ext]){
+    const img = document.createElement('img');
+    img.className = 'fp-img'; img.src = fpUrl; img.alt = a.name;
+    body.appendChild(img);
+  }
+  document.getElementById('fpNote').textContent = FP_TYPES[ext] ? '' : 'This kind of file cannot be shown here: download it to open it.';
+  openPop('filePreviewDialog');
+}
+document.getElementById('filePreviewDialog').addEventListener('close', () => { document.getElementById('fpBody').innerHTML = ''; });
+document.getElementById('respList').addEventListener('click', function(e){
+  const b = e.target.closest('.att-open');
+  if (!b) return;
+  const r = respReplies[Number(b.dataset.idx)];
+  const a = r && r.attachments[Number(b.dataset.n)];
+  if (a) previewAttachment(a);
+});
+
 // The API's error pages aren't JSON, so res.json() turned a 413/timeout into an
 // unreadable "Unexpected token" error. Read the text first and explain what happened.
 async function readApiJson(res){
@@ -3509,6 +3608,21 @@ document.getElementById('generateBtn').addEventListener('click', function(){
     setStatus('genStatus', 'Enter the subject line to use for every email.', 'error');
     return;
   }
+  // Anonymous outreach: the client is not named in the email or the subject.
+  if (document.getElementById('anonOn').checked){
+    const names = anonNames();
+    if (!names.length){
+      setStatus('genStatus', 'Anonymous outreach: add the client’s name under Names to keep out, so the email can be checked for it.', 'error');
+      document.getElementById('anonNames').focus();
+      return;
+    }
+    const subjectTyped = mode === 'custom' ? customSubject : mode === 'city' ? cityFilter : '';
+    const hit = anonFound(templateText, names)[0] || anonFound(subjectTyped, names).map(h => Object.assign(h, { where: 'subject' }))[0];
+    if (hit){
+      setStatus('genStatus', 'Anonymous outreach: “' + hit.name + '” is in the ' + (hit.where || 'email') + ' (“' + hit.line + '”). Take it out, then generate again. Nothing was generated.', 'error');
+      return;
+    }
+  }
   if (people){
     if (!/\bNAME\b/.test(templateText)){
       setStatus('genStatus', 'Heads up: the template has no "NAME" placeholder, so the contact\u2019s name won\u2019t be filled in. Drafts were still generated.', 'warn');
@@ -3883,6 +3997,36 @@ function suggestSurveySize(){
   if (size || document.getElementById('surveySize').dataset.suggested) setSuggested('surveySize', size);
 }
 
+// ---- Anonymous outreach: the names the emails must not contain ----
+/** The names to keep out: those typed, the survey's client and its template's client. */
+function anonNames(){
+  const t = chosenSurveyTemplate();
+  const all = document.getElementById('anonNames').value.split(',').concat([document.getElementById('surveyClient').value, t && t.client]);
+  const seen = new Set();
+  return all.map(n => String(n || '').trim()).filter(n => n.length >= 2 && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+}
+/** Where any of the names is in a text: [{ name, line }], the line shortened around it. Whole words, any case. */
+function anonFound(text, names){
+  const out = [];
+  const lines = String(text || '').split('\n');
+  for (const name of names || []){
+    const re = new RegExp('(^|[^a-z0-9])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i');
+    const line = lines.find(l => re.test(l));
+    if (line) out.push({ name, line: line.trim().length > 90 ? line.trim().slice(0, 87) + '…' : line.trim() });
+  }
+  return out;
+}
+(function initAnonBox(){
+  const on = document.getElementById('anonOn');
+  on.addEventListener('change', function(){
+    this.dataset.touched = '1';
+    document.getElementById('anonMore').hidden = !this.checked;
+    document.getElementById('anonBox').classList.toggle('on', this.checked);
+    const names = document.getElementById('anonNames');
+    if (this.checked && !names.value.trim()) names.value = document.getElementById('surveyClient').value.trim();
+  });
+})();
+
 function surveyForSave(){
   const val = id => document.getElementById(id).value.trim();
   const t = chosenSurveyTemplate();
@@ -3950,6 +4094,11 @@ async function saveProject(){
     const survey = surveyForSave();
     if (survey) payload.survey = survey;
   }
+  // Anonymous: sent when ticked, and when it was unticked in this visit (so a project that was
+  // anonymous stops being so); left out otherwise, so a regenerate keeps what was saved.
+  const anonBox = document.getElementById('anonOn');
+  if (anonBox.checked) payload.anonymous = { names: anonNames() };
+  else if (anonBox.dataset.touched) payload.anonymous = null;
   const reusing = !!currentProjectId && currentProjectName === name;
 
   // Saving needs the sign-in; the drafts above are ready either way.
@@ -4100,7 +4249,7 @@ function renderProjects(){
     row.className = 'result-row proj-row';
     const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
     row.innerHTML = '<div class="result-meta">' +
-      '<div class="name">' + escapeHtml(pr.name) + '</div>' +
+      '<div class="name">' + escapeHtml(pr.name) + (pr.anonymous ? '<span class="anon-chip" title="The client is not named in any email of this outreach">Anonymous</span>' : '') + '</div>' +
       '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
       '<div class="subj">' + (pr.collected
         ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
@@ -4694,7 +4843,23 @@ function clearReplies(){
   respFetched = '';
   document.getElementById('respFound').style.display = 'none';
   document.getElementById('fuCard').style.display = 'none';
+  document.getElementById('respAnon').hidden = true;
   setStatus('respStatus', '', '');
+}
+/** The names an anonymous project keeps out of every email, with the survey's client; [] when it is not anonymous. */
+function projectAnonNames(p){
+  if (!p || !p.anonymous) return [];
+  const all = (p.anonymous.names || []).concat(p.survey ? [p.survey.client, p.survey.template && p.survey.template.client] : []);
+  const seen = new Set();
+  return all.map(n => String(n || '').trim()).filter(n => n.length >= 2 && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+}
+function showRespAnon(){
+  const box = document.getElementById('respAnon');
+  const p = respProjectDetail;
+  box.hidden = !(p && p.anonymous);
+  if (box.hidden) return;
+  const names = projectAnonNames(p);
+  box.innerHTML = '<b>Anonymous outreach.</b> Don’t name the client when you write to a landlord' + (names.length ? ' (' + names.map(escapeHtml).join(', ') + ')' : '') + '. Follow-ups are checked for ' + (names.length === 1 ? 'it' : 'these names') + ' before they are sent.';
 }
 // The page is drawn at once, without waiting for the browser to report the new address.
 function goTo(hash){
@@ -5347,6 +5512,7 @@ async function fetchReplies(projectId){
     const pdata = await readApiJson(pres);
     if (!pdata.ok) throw new Error(pdata.error || 'Failed to load the project.');
     respProjectDetail = pdata.project;
+    showRespAnon();
     // Collected from a mailbox: its "drafts" are the email threads that were ticked, and the
     // search starts from the date that was looked from rather than the day it was saved.
     const collect = respProjectDetail.collect || null;
@@ -5420,6 +5586,7 @@ async function fetchReplies(projectId){
     await inTurns(respReplies, 4, async r => {
       const m = await graphJson('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(r.id) + '?$select=body', token);
       r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
+      r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
     });
 
     // The project's properties on file: what "Add a property" offers, and for a collected
@@ -5918,6 +6085,14 @@ function renderReplyAi(idx){
         const by = v.storedBy;
         sub('On file: ' + v.stored.replace(/\n/g, '; ') + (v.protected ? ' — corrected by hand' + (by && by.by ? ' by ' + by.by : '') + '; tick to replace it' : by && by.src === 'reply' ? ' (from an earlier reply)' : ''));
       }
+      // A link (a flyer on a listing site): opened in a new tab, to check it quickly.
+      const link = (String(v.edited || '').trim().match(/^https?:\/\/\S+$/i) || [])[0];
+      if (link){
+        const d = sub('');
+        const a = document.createElement('a');
+        a.href = replyHref(r, link); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Open link';
+        d.appendChild(a);
+      }
       // One sentence often gives several values: it is quoted once, under the first.
       if (v.quote && v.quote !== lastQuote) sub('“' + v.quote + '”', 'quote');
       lastQuote = v.quote;
@@ -6340,10 +6515,14 @@ function renderRespList(){
       '<div class="result-meta">' +
       '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
-      (r.attachments.length ? '<div class="subj">&#128206; ' + escapeHtml(r.attachments.map(a => a.name).join(', ')) + '</div>' : '') +
-      (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) + '</div>' : '') +
-      // The whole email, as it was received: what the cards below were read from.
-      '<details class="reply-mail" open><summary>Email message</summary><pre>' + escapeHtml(r.bodyText) + '</pre></details>' +
+      // The attachments: each opens in a preview over the page, to check what the reader found (or missed).
+      (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
+        '<button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>').join(', ') + '</div>' : '') +
+      (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) +
+        (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
+      (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open this email in Outlook</a></div>' : '') +
+      // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
+      '<details class="reply-mail" open><summary>Email message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span>' +
@@ -7045,6 +7224,8 @@ function fuWho(t){
 async function fuSend(t, token){
   const text = (t.draft && t.draft.text || '').trim();
   if (!text) throw new Error('The follow-up is empty.');
+  const named = anonFound(text, projectAnonNames(respProjectDetail))[0];
+  if (named) throw new Error('Not sent: “' + named.name + '” is in the email, and this outreach is anonymous. Take it out, then send.');
   let me = null;
   try { me = await loadMe(); } catch (err) { me = { name: (msalAccount && msalAccount.name) || '', email: currentUser() }; }
   const last = t.ours.length ? t.ours[t.ours.length - 1] : null;
@@ -7128,7 +7309,8 @@ function fuRender(){
       'Follow-ups ' + (s.theirAt ? 'since their reply' : 'sent') + ': ' + s.n + ' of ' + FU_MAX,
       t.sentNow ? 'Follow-up ' + t.sentNow + ' sent just now' : '',
     ].filter(Boolean).join(' · ');
-    const quote = s.quote ? '<blockquote class="fu-quote">“' + escapeHtml(s.quote) + '”</blockquote>' : '';
+    const quote = s.quote ? '<blockquote class="fu-quote">“' + escapeHtml(s.quote) + '”</blockquote>' +
+      (respProjectDetail && respProjectDetail.anonymous && ['question', 'callreq'].includes(s.code) ? '<div class="fu-meta fu-anon">Anonymous outreach: answer without naming the client.</div>' : '') : '';
     const ooo = s.read && s.read.ooo ? '<div class="fu-meta">Their latest email is an automatic reply, so it does not count as an answer.</div>' :
       s.read && s.read.blind ? '<div class="fu-meta">The AI reader is not set up on this site, so their reply was not read here: read it yourself before you send.</div>' : '';
     const phone = (s.code === 'call' || s.code === 'callreq') ? '<div class="fu-missing"><b>Call ' + escapeHtml(firstNameOf(who) || who) + ':</b> ' + (s.phone ? escapeHtml(s.phone) : 'no phone number on file') + '</div>' : '';

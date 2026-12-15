@@ -295,6 +295,28 @@ async function collectPlan() {
   await page.click('#checklistResetBtn');
   list = await rows(page);
   eq([list.length, list[2].text, await text(page, '#checklistStatus')], [9, 'Floor plan', 'Read again from the email: 9 items.'], 'Read the list from the email again starts over from the email');
+  // Anonymous outreach: the client is not named in the email.
+  ok(!(await page.locator('#anonOn').isChecked()) && !(await page.locator('#anonMore').isVisible()), 'Anonymous starts unticked, with no names asked for');
+  await page.check('#anonOn');
+  eq(await page.inputValue('#anonNames'), 'Kelly Services Inc.', 'ticking Anonymous fills in the survey\'s client as the name to keep out');
+  await page.fill('#anonNames', 'Kelly Services Inc., Kelly');
+  const email = await page.inputValue('#genericText');
+  await page.locator('#genericText').fill(email + '\nOur client Kelly is growing in Dallas.');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /Anonymous outreach/.test(document.getElementById('genStatus').textContent));
+  const stopped = await statusOf(page, 'genStatus');
+  ok(/“Kelly” is in the email \(“Our client Kelly is growing in Dallas\.”\)\. Take it out, then generate again\. Nothing was generated\./.test(stopped.text) && /error/.test(stopped.cls), 'Generate stops when a name to keep out is in the email, and says where', stopped);
+  eq(((await tables(4380)).OutreachProjects[0].anonymousJson || ''), '', 'and nothing is saved');
+  await page.locator('#genericText').fill(email);
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /updated with/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(400);
+  eq(parse((await tables(4380)).OutreachProjects[0], 'anonymousJson'), { names: ['Kelly Services Inc.', 'Kelly', 'Kelly Services'] }, 'with the name taken out, the project is saved as anonymous, with the names typed and the survey\'s clients');
+  await page.uncheck('#anonOn');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /updated with/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(600);
+  eq((await tables(4380)).OutreachProjects[0].anonymousJson || '', '', 'unticked again, the project is no longer anonymous');
   eq(s.errors, [], 'no script errors');
   await shot(page, 'collect-plan');
   await s.close();
@@ -2988,7 +3010,7 @@ async function followups() {
     { text: 'Flyer', keys: ['flyer'], high: false },
   ];
   const pr = (await call('POST', '/api/projects', { name: 'Follow-up test', subjects: people.map(x => x[2]), checklist,
-    survey: { template: null, title: 'Dallas Office Survey', market: 'Dallas', client: 'Acme Robotics', size: '5,000 SF', brokers: [] },
+    survey: { template: null, title: 'Dallas Office Survey', market: 'Dallas', client: 'Acme Robotics', size: '5,000 SF', brokers: [] }, anonymous: { names: ['Acme'] },
     drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
   await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], lastName: x[1].split(' ')[1], email: x[0], city: 'Dallas', state: 'TX', zip: '75201' },
     data: x[0].startsWith('cy@') ? { brokerphone: '(214) 555-0142' } : {}, source: { kind: 'layout', file: 'r.pdf' } })) });
@@ -3038,6 +3060,8 @@ async function followups() {
   await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 6 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
   eq(await badges(), { ann: 'Reply not read yet', bo: 'Follow-up 1 due', cy: 'Call', dee: 'Reply not read yet', eve: 'Reply not read yet', fay: 'Reply not read yet' },
     'after Check for replies, each landlord shows where they stand: the replies are not read yet, one who never replied is due, and one sent two follow-ups is someone to call');
+  ok(/Anonymous/.test(await text(s.page, '#projectsList .result-row')), 'the project is marked Anonymous in Saved projects');
+  ok(await page.locator('#respAnon').isVisible() && /Anonymous outreach\. Don’t name the client when you write to a landlord \(Acme, Acme Robotics\)/.test(await page.locator('#respAnon').innerText()), 'Review Emails says the outreach is anonymous, with the names to keep out', await page.locator('#respAnon').innerText());
   ok(/Call Cy:\s*\(214\) 555-0142/.test(await rowOf('cy@').innerText()), 'the landlord to call shows with the phone number on file', await rowOf('cy@').innerText());
   ok(/Follow-ups sent: 2 of 2/.test(await rowOf('cy@').innerText()) && /First email Dec 6/.test(await rowOf('cy@').innerText()), 'with the date of the first email and the follow-ups sent, from Sent Items', await rowOf('cy@').innerText());
   eq(await aiCalls('followup_draft'), 0, 'nothing is drafted until the check is run');
@@ -3048,6 +3072,7 @@ async function followups() {
   eq(await badges(), { ann: 'Follow-up 1 due', bo: 'Follow-up 1 due', cy: 'Call', dee: 'Asked a question', eve: 'Follow-up 1 on Dec 16', fay: 'Everything is in' },
     'once read: a reply with something missing is due today, a question waits for you, an automatic reply does not count as an answer, and a reply with everything stops the follow-ups');
   ok(/“Is the client a medical user\?”/.test(await rowOf('dee@').innerText()) && !(await rowOf('dee@').locator('.fu-text').count()), 'the question is shown in the landlord\'s words, and nothing is drafted for it', await rowOf('dee@').innerText());
+  ok(/answer without naming the client/.test(await rowOf('dee@').innerText()), 'beside a question, a reminder not to name the client');
   eq(await rowOf('dee@').locator('.fu-open').getAttribute('href'), 'https://outlook.example/r-dee', 'with a link to open the email in Outlook and answer it there');
   eq([(await rowOf('bo@').locator('.fu-name').innerText()).trim(), (await rowOf('cy@').locator('.fu-name').innerText()).trim()], ['Bo Grant', 'Cy Park'], 'a landlord who has not replied is named as on file');
   ok(/automatic reply/.test(await rowOf('eve@').innerText()), 'the automatic reply is said to be one');
@@ -3057,12 +3082,16 @@ async function followups() {
   const annDraft = await rowOf('ann@').locator('.fu-text').inputValue();
   ok(/^Ann,\n\nThanks! Could you send over the square footage, expenses/.test(annDraft) && !/Sam Analyst|Thank you,/.test(annDraft) && !/Acme/.test(annDraft), 'the draft to a landlord who replied thanks them and asks for what is missing; the sign-off is left to the signature', annDraft);
   const boDraft = await rowOf('bo@').locator('.fu-text').inputValue();
-  ok(/^Hi Bo,\n\nJust checking in/.test(boDraft), 'the draft to one who has not replied checks in', boDraft);
+  ok(/^Hi Bo,\n\nWe would love to include your property in our client survey/.test(boDraft) && !/checking in/i.test(boDraft), 'the draft to one who has not replied says the property is wanted for the client survey', boDraft);
   ok(/Drafted by AI for follow-up 1/.test(await rowOf('bo@').innerText()), 'and says who drafted it');
   ok(/2<\/b> due today/.test(await page.locator('#fuSummary').innerHTML()), 'the summary counts the landlords due', await page.locator('#fuSummary').innerText());
   if (SHOTS) await page.locator('#fuCard').screenshot({ path: path.join(SHOTS, 'followups.png') });
 
   // Send: a reply to the landlord's email, in the thread, with the person's signature.
+  await rowOf('ann@').locator('.fu-text').fill(annDraft + ' acme would love it.');
+  await rowOf('ann@').locator('.fu-send').click();
+  await page.waitForFunction(() => /Not sent: “Acme” is in the email, and this outreach is anonymous/.test(document.getElementById('fuList').textContent));
+  eq(sent.length, 0, 'a follow-up that names the client of an anonymous outreach is not sent, and says why');
   await rowOf('ann@').locator('.fu-text').fill(annDraft + ' Is it still available?');
   await rowOf('ann@').locator('.fu-send').click();
   await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /ann@/.test(x.textContent)); return r && /sent just now/.test(r.textContent); });
@@ -3154,11 +3183,101 @@ async function followups() {
   await reset(4381);
 }
 
+async function previews() {
+  console.log('Review Emails: a reply\'s attachments open in a preview, its links open in a new tab, under the site\'s own security policy');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Previews', subjects: ['42 Lake Rd'], drafts: [{ email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '42 Lake Rd', firstName: 'Omar', email: 'omar@stream.example' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  const FLYER = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const safe = url => 'https://nam11.safelinks.protection.outlook.com/?url=' + encodeURIComponent(url) + '&data=05%7C02%7Cben%40tsgtest.com&reserved=0';
+  const content = ['Hi Ben,', 'We have 4,000 SF available at $30.00/SF NNN.', 'Flyer: ' + safe('https://flyers.example/lake.pdf'), 'The listing is at https://www.loopnet.example/listing/42.', 'Omar'].join('\r\n');
+  const WEB = 'https://outlook.office365.com/owa/?ItemID=m1&exvsurl=1';
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-10T10:00:00Z', hasAttachments: true, webLink: WEB, body: { content } }];
+  const att = (name, buf) => ({ name, isInline: false, size: buf.length, contentBytes: buf.toString('base64') });
+  const files = [att('Lake Flyer.pdf', FLYER), att('Site photo.png', PNG), att('terms.docx', Buffer.from('PK\x03\x04 terms', 'latin1')), att('extra.pdf', FLYER)];
+  const s = await open(4380, { signedIn: ME, hash: '#/followup' });
+  const page = s.page.raw || s.page;
+  // The page as the site serves it: with its content security policy.
+  const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'staticwebapp.config.json'), 'utf8')).globalHeaders['Content-Security-Policy'];
+  await s.context.route(u => u.pathname === '/' || u.pathname === '/index.html', async route => {
+    const res = await route.fetch();
+    return route.fulfill({ response: res, headers: Object.assign({}, res.headers(), { 'content-security-policy': CSP }) });
+  });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: files } });
+    if (/\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('.view.active'));
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = page.locator('#respList .result-row').first();
+  if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
+  // What the policy refuses is recorded, and the file each preview is made from is kept to be read back.
+  await page.evaluate(() => {
+    window.__refused = [];
+    document.addEventListener('securitypolicyviolation', e => window.__refused.push(e.violatedDirective + ' ' + e.blockedURI));
+    window.__blobs = [];
+    const make = URL.createObjectURL;
+    URL.createObjectURL = b => { window.__blobs.push(b); return make.call(URL, b); };
+  });
+
+  // The attachments.
+  eq(await row.locator('.att-open').allInnerTexts(), ['Lake Flyer.pdf', 'Site photo.png', 'terms.docx'], 'each attachment held with the reply can be opened');
+  ok(/extra\.pdf \(only the first 3 attachments of a reply are read\)\s*Open in Outlook/.test(await row.innerText()) && await row.locator('.result-meta a', { hasText: 'Open in Outlook' }).first().getAttribute('href') === WEB,
+    'one that is not held is named, with a link to open the email in Outlook');
+  eq([await row.locator('.resp-outlook').innerText(), await row.locator('.resp-outlook').getAttribute('href'), await row.locator('.resp-outlook').getAttribute('target')], ['Open this email in Outlook', WEB, '_blank'], 'the email itself opens in Outlook, in a new tab');
+  await row.locator('.att-open', { hasText: 'Lake Flyer.pdf' }).click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelector('#fpBody iframe'));
+  await page.waitForTimeout(500);
+  const pdf = await page.evaluate(async () => {
+    const f = document.querySelector('#fpBody iframe');
+    const b = window.__blobs[window.__blobs.length - 1];
+    const head = await new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result.slice(0, 5)); r.readAsText(b.slice(0, 5)); });
+    return [document.getElementById('fpH').textContent, f.src.slice(0, 5), b.type, b.size, head, document.getElementById('fpSave').download, document.getElementById('fpTab').hidden];
+  });
+  eq(pdf, ['Lake Flyer.pdf', 'blob:', 'application/pdf', FLYER.length, '%PDF-', 'Lake Flyer.pdf', false], 'a PDF opens over the page, whole, with Open in a new tab and Download');
+  await page.keyboard.press('Escape');
+  await row.locator('.att-open', { hasText: 'Site photo.png' }).click();
+  await page.waitForFunction(() => { const i = document.querySelector('#fpBody img'); return document.getElementById('filePreviewDialog').open && i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
+  ok(true, 'a picture is shown');
+  await page.keyboard.press('Escape');
+  await row.locator('.att-open', { hasText: 'terms.docx' }).click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open);
+  eq([await page.locator('#fpNote').innerText(), await page.locator('#fpBody').innerHTML(), await page.locator('#fpTab').isVisible(), await page.locator('#fpSave').getAttribute('download')],
+    ['This kind of file cannot be shown here: download it to open it.', '', false, 'terms.docx'], 'a kind of file that cannot be shown is offered as a download');
+  await page.keyboard.press('Escape');
+
+  // The links in the email.
+  eq(await row.locator('details.reply-mail pre a').evaluateAll(as => as.map(a => [a.textContent, a.getAttribute('href'), a.target, a.rel])), [
+    ['https://flyers.example/lake.pdf', safe('https://flyers.example/lake.pdf'), '_blank', 'noopener noreferrer'],
+    ['https://www.loopnet.example/listing/42', 'https://www.loopnet.example/listing/42', '_blank', 'noopener noreferrer']],
+    'the links in the email open in a new tab: shown as written, and through Safe Links where Outlook wrapped them');
+  ok(/The listing is at https:\/\/www\.loopnet\.example\/listing\/42\./.test(await row.locator('details.reply-mail pre').innerText()), 'the text of the email is unchanged around them');
+
+  // A link the reader found: opened from its card.
+  await row.locator('.resp-read').click();
+  await row.locator('.rr-prop').first().waitFor({ timeout: 30000 });
+  const link = row.locator('.rr-prop .rr-sub a', { hasText: 'Open link' });
+  eq([await link.count(), await link.first().getAttribute('href'), await link.first().getAttribute('target')], [1, safe('https://flyers.example/lake.pdf'), '_blank'], 'a flyer link on a property card opens in a new tab, through Safe Links');
+  eq([s.errors, await page.evaluate(() => window.__refused)], [[], []], 'no page errors, and nothing refused by the site\'s security policy');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

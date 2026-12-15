@@ -138,9 +138,23 @@ function rulesDraft({ firstName, replied, n, props }) {
     return out.join(' ');
   });
   if (!replied) {
+    // No answer yet: say why the details are wanted (the client survey), then ask. With one property
+    // and more than the rate, size and expenses to ask, the email below is pointed to for the rest.
     const head = firstName ? 'Hi ' + firstName + ',\n\n' : '';
-    if (n >= 2) return head + 'Wanted to follow up and see if ' + (multi ? 'any of these' : 'this') + ' could work.' + (questions.length ? ' ' + questions.join(' ') : '');
-    return head + 'I wanted to follow up and see if ' + (multi ? 'any of these' : 'this') + ' would work for my client.';
+    const one = props.length === 1 && props[0].address ? 'your property at ' + props[0].address : multi ? 'your properties' : 'your property';
+    const why = n >= 2
+      ? 'Following up on this one. We\'d like to include ' + (multi ? 'them' : 'it') + ' in our client survey.'
+      : 'We\'d like to include ' + one + ' in our client survey and need to confirm the property details.';
+    let ask = questions;
+    if (!multi && asks.length === 1 && n < 2) {
+      const p = asks[0];
+      const high = p.ask.filter(a => FIRST.includes(a) && a !== MG_PART);
+      const rest = p.ask.filter(a => !FIRST.includes(a));
+      if (high.length && rest.length) ask = ['Could you send over the details from my email below, mainly the ' + joinAnd(high) + '?'];
+      if (p.ask.includes(MG_PART)) ask.push('Does the MG rate include utilities and janitorial?');
+    }
+    if (!ask.length) ask = ['Could you send over the details from my email below?'];
+    return head + why + ' ' + ask.join(' ');
   }
   const head = firstName ? firstName + ',\n\n' : '';
   return head + 'Thank you! ' + (questions.length ? questions.join(' ') : 'I will let you know if I have any further questions.');
@@ -162,8 +176,9 @@ function draftPrompt({ firstName, replied, n, props, replyText }) {
     '- When the broker has not replied yet: start with "Hi <first name>," on its own line and a blank line after it. When they have replied: start with "Thanks!", "Thank you!" or "<first name>," on its own line; vary it.',
     '- Ask directly: "Do you have the rate and expenses for 123 Main St?", "What is the NNN?", "Do you know the utilities cost?". Several things: short questions back to back, or one question naming them ("the rate, expenses and a floor plan"). No bullets or numbered lists unless there are more than four things to ask.',
     '- When the thread is about more than one property, name the address each question is about. With one property, leave the address out or say "here".',
-    '- First follow-up with no reply yet: check in on whether the space could work ("I wanted to follow up and see if this would work for my client."). You may add the main thing still needed.',
-    '- Second follow-up: shorter still. Ask only for what is listed.',
+    '- No reply yet: give the reason first. We would like to include their property (name the address when there is one property) in our client survey and need to confirm the property details. Then ask. With one property and more to ask than the rate, size and expenses, point to the first email for the rest: "Could you send over the details from my email below, mainly the rate, square footage and expenses?"',
+    '- Second follow-up with no reply: shorter still. "Following up on this one." and the reason in a few words, then ask only for what is listed.',
+    '- Never write "just checking in", "touching base", "circling back" or "see if this would work".',
     '- A rate quoted as modified gross (MG): ask what it includes (utilities, janitorial).',
     '- When the name is not known, leave the greeting\'s name out ("Hi," or just the question).',
     'Ask only for what is listed under "Ask for", and nothing else.',
@@ -210,7 +225,7 @@ function guard(text, { avoid }) {
   if (/\bbudget\b/i.test(clean)) problems.push('mentions a budget');
   for (const word of avoid || []) {
     const w = String(word || '').trim();
-    if (w.length >= 3 && new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i').test(clean)) { problems.push('names the client'); break; }
+    if (w.length >= 2 && new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i').test(clean)) { problems.push('names the client'); break; }
   }
   return { text: clean, problems };
 }

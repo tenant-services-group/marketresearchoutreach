@@ -6,9 +6,11 @@
  *   GET    /api/projects/{id}   → one project including its drafts
  *   POST   /api/projects        → save a project at generate time
  *                                 body: { name, subjects:[..], drafts:[{email,name,subject}],
- *                                         checklist?:[{text,keys,high}], survey?:{template,title,market,client,size,brokers} }
+ *                                         checklist?:[{text,keys,high}], survey?:{template,title,market,client,size,brokers},
+ *                                         anonymous?:{names:[..]} | null }
  *                                 checklist is what the email asked each landlord for, survey the survey the
- *                                 outreach is for (shared/plan.js). Both are optional.
+ *                                 outreach is for, anonymous the names the emails must not contain when the
+ *                                 client is not to be named (shared/plan.js). All optional.
  *                                 A project collected from a mailbox (the outreach was not sent
  *                                 from this tool) also sends collect: { since, until?, folder?, words? }.
  *                                 Its drafts are the email threads that were ticked: one per sender
@@ -16,8 +18,8 @@
  *   PUT    /api/projects/{id}   → replace an existing project's name/subjects/drafts
  *                                 (used when drafts are regenerated, so a re-generate
  *                                 updates the same project instead of duplicating it).
- *                                 Opened flags are carried forward by email address. A checklist
- *                                 or survey sent replaces the one kept; one left out is kept.
+ *                                 Opened flags are carried forward by email address. A checklist,
+ *                                 survey or anonymous sent replaces the one kept; one left out is kept.
  *   PATCH  /api/projects/{id}   → incremental updates; body may combine:
  *                                 { openedEmails:["a@b.com", ...] }      mark drafts opened
  *                                 { addCompleted:[key], removeCompleted:[key], completedAt?: {key: time} }
@@ -32,6 +34,7 @@
  *                                     for a project collected from a mailbox (only those)
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
+ *                                 { anonymous:{names:[..]} | null }   mark the outreach anonymous, or not
  *                                 { followups: { key: { sent:{n} } | { call:{note}|null } | { done:bool } | { read:{..}|null } } }
  *                                     the follow-up log by thread key (shared/followup.js applyLog);
  *                                     the answer carries the whole log as it now stands
@@ -158,6 +161,7 @@ async function listProjects(request) {
       // What the outreach is collecting for: the survey's name and market, and how many items it asks for.
       survey: surveyHead(e.surveyJson),
       checklistCount: parseJson(e.checklistJson, []).length || 0,
+      anonymous: !!e.anonymousJson,
       // Shared with a broker: 'open' while they are choosing, 'finished' once they have marked it so.
       share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '', draftAt: e.shareDraftAt || '', draftBy: e.shareDraftBy || '' } : null,
     });
@@ -190,6 +194,7 @@ async function getProject(id) {
         collect: e.collected ? parseJson(e.collectJson, {}) : null,
         checklist: parseList(e.checklistJson),
         survey: parseJson(e.surveyJson, null),
+        anonymous: parseJson(e.anonymousJson, null),
         followups: parseJson(e.followupsJson, {}),
       },
     });
@@ -232,6 +237,7 @@ async function readProjectBody(request, user) {
   const planOf = {};
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
+  if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
 
   // Collected from a mailbox: where and when the emails were found, and one draft per thread.
   let collect = null;
@@ -254,6 +260,7 @@ function planColumns(p) {
   const out = {};
   if (p && p.checklist) out.checklistJson = JSON.stringify(p.checklist);
   if (p && 'survey' in p) out.surveyJson = p.survey ? JSON.stringify(p.survey) : '';
+  if (p && 'anonymous' in p) out.anonymousJson = p.anonymous ? JSON.stringify(p.anonymous) : '';
   return out;
 }
 
@@ -377,11 +384,12 @@ async function patchProject(request, id, user) {
   const planOf = {};
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
+  if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
   const planning = Object.keys(planOf).length > 0;
   const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
 
   if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !planning && !followupPatch) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, checklist, survey or followups.' });
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, checklist, survey, anonymous or followups.' });
   }
 
   const client = getClient();
