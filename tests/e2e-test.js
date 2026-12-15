@@ -220,6 +220,151 @@ async function currentProcessUnchanged() {
   eq(xa.errors, [], 'Excel option: no script errors');
 }
 
+async function collectPlan() {
+  console.log('What to collect from each landlord, and the survey it is for (step 5)');
+  await reset(4380);
+  const rows = page => page.$$eval('#checklistRows .ck-row', rs => rs.map(r => ({
+    text: r.querySelector('.ck-text').value,
+    high: r.querySelector('.ck-high').checked,
+    keys: Array.from(r.querySelectorAll('.ck-key')).map(k => k.textContent),
+    auto: !!r.querySelector('.ck-auto'),
+  })));
+  // Signed in already, as someone in the Team Directory.
+  let s = await open(4380, { signedIn: 'dana.broker@tsgnational.com' });
+  let page = s.page;
+  await page.waitForFunction(() => document.getElementById('signInBtn').textContent.trim() !== 'Sign in');
+  ok(await page.locator('#planBox').isVisible() && await page.locator('#surveyBox').isVisible(), 'step 5 shows what to collect and the survey');
+  ok(/Choose the email template first/.test(await text(page, '#checklistRows')), 'before a template is chosen the list says where it comes from');
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await page.selectOption('#industrySelect', 'Office');
+  await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
+  let list = await rows(page);
+  eq(list.map(r => r.text), ['Suite number/floor/location in the building', 'Rental Rate and estimate of any additional expenses', 'Floor plan', 'Flyer (if available)', 'Parking Ratio: (? /1,000 SF)', 'Surface or Covered parking?', 'Building Amenities: Include whether there is a shared conference room, deli, reserved parking, storage, fitness center, security, etc.', 'Building/Pylon/Monument signage', 'Square footage of the space'], 'the list is read from the bullets under "please reply with the following information", sub-bullet joined to its item');
+  eq(list.map(r => r.high), [false, true, false, false, false, false, false, false, true], 'the rate, expenses and size are Priority');
+  eq(list[1].keys, ['Rate', 'NNN Est.'], 'an item shows the fields that answer it, by their names in the property record');
+  ok(list[0].keys.length === 1 && !list[0].auto, 'the suite item is tied to one field', list[0]);
+  ok(list[8].auto && list.filter(r => r.auto).length === 1, 'the size of the space, not asked for in the email, is added and marked', list[8]);
+  // The survey: client templates listed for someone signed in, without a click.
+  await page.waitForFunction(() => document.querySelectorAll('#surveyTpl option').length > 1);
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Choose it later in the Market Survey tool', 'Acme Labs | Market Survey', 'Café Rio | Retail Survey · Retail', 'Kelly Services | Market Survey · Office'], "the Market Survey tool's client templates are listed by name, with their industry");
+  ok(!(await page.locator('#surveyLoadBtn').isVisible()), 'no button to list them once listed');
+  eq(await page.$$eval('#surveyBrokers .broker-pick', l => l.map(x => [x.textContent.trim(), x.querySelector('input').checked])), [['Alex Lead', false], ['Dana Broker', true]], 'the Team Directory is offered as brokers, with the person signed in ticked');
+  ok(!(await page.locator('#surveyBrokerText').isVisible()), 'no typed broker names when there is a Team Directory');
+  await page.fill('#surveyTplFilter', 'kel');
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Choose it later in the Market Survey tool', 'Kelly Services | Market Survey · Office'], 'the filter narrows the list');
+  await page.selectOption('#surveyTpl', 'a1b2c3/tpl-office');
+  eq([await page.inputValue('#surveyTitle'), await page.inputValue('#surveyClient')], ['Market Survey', 'Kelly Services'], "choosing a template suggests its title and client");
+  await page.fill('#surveyClient', 'Kelly Services Inc.');
+  await page.fill('#surveyTplFilter', '');
+  await page.selectOption('#surveyTpl', 'd4e5f6/tpl-retail');
+  eq([await page.inputValue('#surveyTitle'), await page.inputValue('#surveyClient')], ['Retail Survey', 'Kelly Services Inc.'], 'another template replaces a suggestion, not what was typed');
+  await page.selectOption('#surveyTpl', 'a1b2c3/tpl-office');
+  await page.fill('#surveyMarket', 'Dallas, TX');
+  await page.locator('#surveyBrokers .broker-pick', { hasText: 'Alex Lead' }).locator('input').check();
+  // Changing the list.
+  await page.locator('#checklistRows .ck-row').nth(3).locator('.ck-del').click();
+  await page.locator('#checklistRows .ck-row').nth(2).locator('.ck-text').fill('Floor plan and photos');
+  await page.locator('#checklistRows .ck-row').nth(2).locator('.ck-high').check();
+  await page.click('#checklistAddBtn');
+  ok(await page.locator('#checklistRows .ck-row').last().locator('.ck-text').evaluate(el => el === document.activeElement), 'Add an item puts the cursor in the new row');
+  await page.keyboard.type('Year built');
+  list = await rows(page);
+  eq([list.length, list[2].text, list[2].high, list[8].text, list[8].keys], [9, 'Floor plan and photos', true, 'Year built', ['Year Built / Renov.']], 'items can be removed, changed, made Priority and added; a new item is tied to its field', list);
+  // A changed email no longer rebuilds a changed list.
+  await page.locator('#genericText').fill((await page.inputValue('#genericText')) + '\n\nP.S. One more thing.');
+  await page.waitForFunction(() => /changed since this list was edited/.test(document.getElementById('checklistStatus').textContent));
+  eq((await rows(page)).length, 9, 'after the email changes, the edited list is kept and a note says so');
+  // Generate saves both with the project (the email as it is: not the stand-in template generate() puts in).
+  await page.fill('#projectName', 'Kelly Dallas');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /saved with/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(400);
+  ok(/Project "Kelly Dallas" saved/.test(await text(page, '#genStatus')), 'generate saves the project', await text(page, '#genStatus'));
+  let t = await tables(4380);
+  const pr = t.OutreachProjects[0];
+  const savedList = parse(pr, 'checklistJson');
+  eq([savedList.length, savedList[2], savedList[8]], [9, { text: 'Floor plan and photos', keys: ['floorplan'], high: true }, { text: 'Year built', keys: ['yearbuilt'], high: false }], 'the list is saved with the project, each item with its fields', savedList);
+  eq(parse(pr, 'surveyJson'), {
+    template: { owner: 'a1b2c3', id: 'tpl-office', name: 'Kelly Services | Market Survey', client: 'Kelly Services', title: 'Market Survey', industry: 'office' },
+    title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services Inc.', size: '', brokers: [
+      { name: 'Alex Lead', title: '', phone: '214-555-0102', email: 'alex.lead@tsgnational.com' },
+      { name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }],
+  }, 'the survey is saved with the project: the client template, its details and the brokers');
+  // Read the list from the email again.
+  await page.click('#checklistResetBtn');
+  list = await rows(page);
+  eq([list.length, list[2].text, await text(page, '#checklistStatus')], [9, 'Floor plan', 'Read again from the email: 9 items.'], 'Read the list from the email again starts over from the email');
+  eq(s.errors, [], 'no script errors');
+  await shot(page, 'collect-plan');
+  await s.close();
+
+  // An email that asks in a sentence, and a size given in the template.
+  s = await open(4380, { signedIn: 'ana@tsgtest.com' });
+  page = s.page;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  await page.fill('#pasteText', 'Hi NAME,\n\nIs space available at:\nADDRESS(ES)\n\nIf so, can you confirm rate & expenses and send flyer & floorplan?\n\nThanks');
+  await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
+  list = await rows(page);
+  eq(list.map(r => [r.text, r.high, r.auto]), [['Rate', true, false], ['Expenses', true, false], ['Flyer', false, false], ['Floorplan', false, false], ['Square footage of the space', true, true]], 'an email that asks in a sentence: the things it names', list);
+  await page.fill('#pasteText', 'Hi NAME,\n\nIs this one available?\nADDRESS(ES)\n\nThanks');
+  await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length === 3);
+  eq((await rows(page)).map(r => r.text), ['Rental rate', 'Square footage of the space', 'Expenses (NNN or other)'], 'an email that asks for nothing: the three always confirmed');
+  // Someone not in the Team Directory: nobody ticked.
+  await page.waitForFunction(() => document.querySelectorAll('#surveyBrokers .broker-pick').length === 2);
+  eq(await page.$$eval('#surveyBrokers input:checked', l => l.length), 0, 'nobody is ticked for someone not in the Team Directory');
+  await generate(page, 'Plain project');
+  t = await tables(4380);
+  const plain = t.OutreachProjects.find(e => e.name === 'Plain project');
+  eq([parse(plain, 'checklistJson').length, plain.surveyJson || ''], [3, ''], 'a project with no survey details saves the list and no survey');
+  eq(s.errors, [], 'sentence email: no script errors');
+  await s.close();
+
+  // Signed out: the templates are listed only when asked, which signs in.
+  s = await open(4380, { login: 'ana@tsgtest.com' });
+  page = s.page;
+  ok(await page.locator('#surveyLoadBtn').isVisible(), 'signed out: a button lists the client templates');
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the client templates'], 'signed out: the template list says to sign in');
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  eq(await page.evaluate(() => window.__msal.logins), 0, 'signed out: getting the list ready does not open the sign-in window');
+  await page.click('#surveyLoadBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#surveyTpl option').length === 4);
+  eq(await page.evaluate(() => window.__msal.logins), 1, 'the button signs in and lists them');
+  ok(!(await page.locator('#surveyLoadBtn').isVisible()), 'the button goes once they are listed');
+  eq(s.errors, [], 'signed out: no script errors');
+  await s.close();
+
+  // The client templates cannot be read.
+  await fetch(base(4380) + '/mock/survey?broken=1');
+  s = await open(4380, { signedIn: 'ana@tsgtest.com' });
+  page = s.page;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await page.waitForFunction(() => document.getElementById('surveyStatus').classList.contains('error'));
+  ok(/could not be listed: .*SURVEY_STORAGE_CONNECTION_STRING/.test(await text(page, '#surveyStatus')), 'a store that cannot be read: said, with the setting to check', await text(page, '#surveyStatus'));
+  ok(await page.locator('#surveyLoadBtn').isVisible(), 'and the button is there to try again');
+  await fetch(base(4380) + '/mock/survey?broken=0');
+  await page.click('#surveyLoadBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#surveyTpl option').length === 4);
+  eq(await text(page, '#surveyStatus'), '', 'trying again lists them');
+  await s.close();
+
+  // The Market Survey tool not connected (4381): no template list, broker names typed.
+  s = await open(4381, { signedIn: 'ana@tsgtest.com' });
+  page = s.page;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await page.waitForFunction(() => /not connected to this site/.test(document.getElementById('surveyNote').textContent));
+  ok(!(await page.locator('#surveyTplRow').isVisible()) && !(await page.locator('#surveyLoadBtn').isVisible()), 'not connected: no template list and no button');
+  ok(await page.locator('#surveyBrokerText').isVisible(), 'not connected: broker names are typed');
+  ok(await page.locator('#planBox').isVisible(), 'not connected: what to collect is still shown');
+  eq(s.errors, [], 'not connected: no script errors');
+  await s.close();
+}
+
 async function signInAndSave() {
   console.log('Sign-in, saving a project and its property records');
   await reset(4380);
@@ -1764,6 +1909,9 @@ async function tutorial() {
 
   // 3. Sending: one draft per email address, opened in (a stand-in for) Outlook.
   await page.click('#coachNext');
+  eq(await page.$$eval('#sendPlan .ck-row', rs => rs.map(r => [r.querySelector('.ck-text').textContent, !!r.querySelector('.ck-auto')])),
+    [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 5 shows what to collect from each landlord, with the two the email does not ask for added');
+  ok(/Survey for this outreach/.test(await text(page, '#sendSurvey')), 'and the survey it is for');
   await page.click('#sendGo');
   eq(await page.locator('#sendList .result-row').count(), 3, 'one draft per unique email address');
   await page.click('#sendSubj [data-subj="city"] .option-title');
@@ -2015,6 +2163,7 @@ async function pipedrive() {
   await page.waitForFunction(() => document.querySelectorAll('#reviewBody tr').length === 6);
   eq([await page.locator('#reviewHead th').count(), await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), (await drafts(page)).length, await shown(page, '#subjectCard .option[data-mode="addresses"]')],
     [4, true, 4, false], 'after a reload the list is still a contact list, with its drafts');
+  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox'), parse(t.OutreachProjects[0], 'checklistJson'), t.OutreachProjects[0].surveyJson || ''], [false, false, {}, ''], 'a contact list has no landlord checklist or survey, on the page or saved');
   await page.click(pdOption + ' .option-title');
   await page.waitForSelector('#pdLoadBtn', { state: 'visible' });
   ok(/Dana Broker/.test(await text(page, '#pdAccount')), 'on a later visit the account is still connected: no second approval');
@@ -2023,6 +2172,7 @@ async function pipedrive() {
   await page.click('#startOverBtn');
   eq([await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#reviewCard'), /ADDRESS/.test(await text(page, '#tplHint'))],
     [false, true, true, false, true], 'Start over puts steps 3 to 5 back as they are for properties');
+  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox')], [true, true], 'Start over shows what to collect and the survey again');
   await page.click('#contactCard .option[data-smode="pdf"] .option-title');
   await layoutExtract(page, 'layout.pdf', 3);
   eq([await page.locator('#reviewHead th').count(), await text(page, '#addRowBtn'), await shown(page, '#mondayOpenBtn')], [9, 'Add a property', true], 'a property report after a Pipedrive list shows the nine property columns again');
@@ -2818,7 +2968,7 @@ async function forwardedThread() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

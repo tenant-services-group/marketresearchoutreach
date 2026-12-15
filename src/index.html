@@ -706,6 +706,29 @@
   .pd-account b{ color:var(--text); }
   .pd-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .pd-actions .primary{ width:auto; }
+  /* ---- What to collect from each landlord, and the survey it is for (step 5) ---- */
+  .plan-box{ margin:4px 0 16px; padding:14px 16px; border:1px solid var(--line-strong); border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); }
+  .plan-title{ font-size:14px; font-weight:700; color:var(--primary); margin:0 0 4px; }
+  .plan-opt{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-soft); margin-left:6px; }
+  .plan-note{ font-size:12.5px; color:var(--text-soft); margin:0 0 10px; line-height:1.5; }
+  .plan-tools{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .ck-row{ display:grid; grid-template-columns:1fr auto auto; gap:8px 10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--glass-line); }
+  .ck-row:last-child{ border-bottom:0; }
+  .ck-row input[type=text]{ padding:6px 9px; font-size:13.5px; }
+  .ck-pri{ display:flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--text-soft); white-space:nowrap; cursor:pointer; }
+  .ck-pri input{ accent-color:var(--orange); }
+  .ck-row.high .ck-pri{ color:var(--accent-text); }
+  .ck-del{ border:0; background:none; color:var(--text-soft); font-size:16px; line-height:1; padding:4px 6px; cursor:pointer; border-radius:var(--r-pill); }
+  .ck-del:hover{ color:var(--err-t); background:var(--glass-3); }
+  .ck-keys{ grid-column:1 / -1; display:flex; gap:5px; flex-wrap:wrap; font-size:11.5px; color:var(--text-soft); margin-top:-2px; }
+  .ck-key{ padding:1px 8px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font-weight:600; }
+  .ck-key.none{ color:var(--text-soft); font-weight:500; border-style:dashed; }
+  .ck-auto{ font-size:11.5px; color:var(--text-soft); font-style:italic; }
+  .broker-picks{ display:flex; gap:6px; flex-wrap:wrap; }
+  .broker-pick{ display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border:1px solid var(--line-strong); border-radius:var(--r-pill); font-size:13px; cursor:pointer; background:var(--glass-3); text-transform:none; letter-spacing:normal; font-weight:500; color:var(--text, inherit); margin:0; }
+  .broker-pick input{ accent-color:var(--orange); }
+  .broker-pick.on{ border-color:var(--navy); box-shadow:inset 0 0 0 1px var(--navy); }
+  .people-list #planBox, .people-list #surveyBox,
   .people-list #templateCard .option[data-tmode="generic"],
   .people-list #subjectCard .option[data-mode="addresses"],
   .people-list #subjectCard .option[data-mode="city"],
@@ -1272,6 +1295,43 @@
     <div class="field-item" style="margin-bottom:12px;">
       <label for="projectName">Project name &mdash; saves this send to Review Emails (required)</label>
       <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120">
+    </div>
+    <div class="plan-box" id="planBox">
+      <div class="plan-title">What to collect from each landlord</div>
+      <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each landlord for whatever is still missing. <b>Priority</b> items are always confirmed, however little a landlord says: the rate, the size of the space and the expenses.</p>
+      <div id="checklistRows"></div>
+      <div class="plan-tools">
+        <button type="button" class="link-btn" id="checklistAddBtn">+ Add an item</button>
+        <button type="button" class="link-btn" id="checklistResetBtn">Read the list from the email again</button>
+      </div>
+      <div class="status" id="checklistStatus"></div>
+    </div>
+    <div class="plan-box" id="surveyBox">
+      <div class="plan-title">Survey for this outreach <span class="plan-opt">Optional</span></div>
+      <p class="plan-note" id="surveyNote">The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.</p>
+      <div class="fields-grid" id="surveyTplRow">
+        <div class="field-item">
+          <label for="surveyTplFilter">Search client templates</label>
+          <input type="text" id="surveyTplFilter" placeholder="Client or survey name&hellip;" maxlength="80">
+        </div>
+        <div class="field-item">
+          <label for="surveyTpl">Client template</label>
+          <select id="surveyTpl"><option value="">Choose it later in the Market Survey tool</option></select>
+        </div>
+      </div>
+      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
+      <div class="fields-grid">
+        <div class="field-item"><label for="surveyTitle">Survey title</label><input type="text" id="surveyTitle" maxlength="160" placeholder="e.g. Market Survey"></div>
+        <div class="field-item"><label for="surveyClient">Client</label><input type="text" id="surveyClient" maxlength="160" placeholder="e.g. Kelly Services"></div>
+        <div class="field-item"><label for="surveyMarket">Market</label><input type="text" id="surveyMarket" maxlength="160" placeholder="e.g. Dallas, TX"></div>
+        <div class="field-item"><label for="surveySize">Size requirement</label><input type="text" id="surveySize" maxlength="120" placeholder="e.g. 5,000 - 8,000 SF"></div>
+      </div>
+      <div class="field-item">
+        <label for="surveyBrokerText" id="surveyBrokersLabel">Broker</label>
+        <div class="broker-picks" id="surveyBrokers" role="group" aria-labelledby="surveyBrokersLabel"></div>
+        <input type="text" id="surveyBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
+      </div>
+      <div class="status" id="surveyStatus"></div>
     </div>
     <button class="primary" id="generateBtn" disabled>Generate drafts</button>
     <div class="status" id="genStatus"></div>
@@ -3087,6 +3147,8 @@ function hasPlaceholders(text){
 function checkReady(){
   const tpl = currentTemplateText().trim();
   document.getElementById('generateBtn').disabled = !(contacts.length && tpl.length);
+  syncChecklist();
+  if (contacts.length && listKind === 'property' && msalAccount && !surveyOptions) loadSurveyOptions(false);
 }
 
 // Option group behavior (scoped so template options and subject options don't fight)
@@ -3450,6 +3512,362 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   saveProject();
 });
 
+// ================= What to collect from each landlord, and the survey it is for =================
+// Both are saved with the project at Generate (POST/PUT /api/projects: checklist, survey).
+//
+// The checklist is read from the email itself: the list under the line that asks for it
+// ("please reply with the following information:"), or, in an email that asks in a sentence,
+// the things that sentence names. Each item is tied to the property fields that answer it, so the
+// follow-ups can tell what a landlord has and has not given. The rate, the size of the space and
+// the expenses are Priority: always confirmed, however little a landlord says. When the email does
+// not ask for one of the three, it is added. The list can be changed before generating; once it
+// is changed, a change to the email no longer rebuilds it (Read the list from the email again does).
+const CK_PRIORITY = ['rate', 'price', 'sf', 'expenses'];
+// [what the item says, the fields that answer it, stop: nothing else is read from the item]
+const CK_RULES = [
+  [/\b(amenit(y|ies)|conference rooms?|deli|fitness)\b/i, ['amenities'], true],
+  [/\b(rental rate|asking rate|quoted rate|lease rate|rates?|rent|rents|rental)\b/i, ['rate']],
+  [/\b(purchase price|sale price|price|purchase)\b/i, ['price']],
+  [/\belectric(?:ity|al)? (?:estimate|cost)s?\b/i, ['eest']],
+  [/\b(nnn|cam|opex|operating expenses?|expenses?|taxes)\b/i, ['expenses']],
+  [/\b(sf|sq\.? ?ft\.?|square f(?:ee|oo)t(?:age)?|size)\b/i, ['sf']],
+  [/\b(suites?|floor(?!\s*plan)|locations?|where it is)\b/i, ['suite']],
+  [/\b(floor ?plans?|as-?built|lod)\b/i, ['floorplan']],
+  [/\b(flyers?|brochures?|marketing (?:package|flyer|materials?)|fact sheet)\b/i, ['flyer']],
+  [/\bparking\b/i, ['parking']],
+  [/\b(signage|pylon|monument)\b/i, ['signage']],
+  [/\bada\b/i, ['ada']],
+  [/\bplumbing\b/i, ['medgas']],
+  [/\b(tia|ti allowance|ti|tenant improvements?)\b/i, ['ti']],
+  [/\b(most recent use|recent use|former use|previous use|prior use|delivery condition|condition of (?:the )?space)\b/i, ['recentuse']],
+  [/\b(co-?tenan\w*|major tenants|national tenants|anchors?)\b/i, ['cotenants']],
+  [/\b(power|electrical capacity|amps?|amperage)\b/i, ['power']],
+  [/\bclear height\b/i, ['clearheight']],
+  [/\bcolumn spacing\b/i, ['columns']],
+  [/\bzoning\b/i, ['zoning']],
+  [/\b(dock-?high|docks?)\b/i, ['docks']],
+  [/\b(drive-?in|roll-?up|grade-?level)\b/i, ['drivein']],
+  [/\b(lease term|term)\b/i, ['term']],
+  [/\byear built\b/i, ['yearbuilt']],
+  [/\b(acres?|acreage)\b/i, ['acreage']],
+  [/\bAC\b/, ['acreage']],
+  [/\bwater\b/i, ['water']],
+  [/\b(sewer|septic)\b/i, ['sewer']],
+  [/\bavailable date|\bdate available\b/i, ['availdate']],
+];
+const CK_CATCH_ALL = /^(and\s+)?(anything else|any other|any additional|other relevant|additional (info|information|details)|other (info|information|details))\b/i;
+const CK_ADDED = [
+  { has: ['rate', 'price'], item: { text: 'Rental rate', keys: ['rate'] } },
+  { has: ['sf'], item: { text: 'Square footage of the space', keys: ['sf'] } },
+  { has: ['expenses'], item: { text: 'Expenses (NNN or other)', keys: ['expenses'] } },
+];
+
+// The fields an item names: read from its head (what comes before a colon, dash, bracket or
+// question mark), or from the whole item when the head names none.
+function checklistKeys(text){
+  const t = String(text || '');
+  const head = t.split(/:|\s[-–—]\s|\(|\?/)[0];
+  const read = part => {
+    const keys = [];
+    for (const [re, k, stop] of CK_RULES){
+      if (!re.test(part)) continue;
+      k.forEach(x => { if (keys.indexOf(x) === -1) keys.push(x); });
+      if (stop) break;
+    }
+    return keys;
+  };
+  const fromHead = read(head);
+  return fromHead.length ? fromHead : read(t.split(/(?<=[?.!])\s+/)[0].replace(/\([^)]*\)/g, ''));
+}
+
+function checklistFromText(text){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const BULLET = /^\s{0,3}(?:[•●▪·‣*]|-(?=\s)|\d{1,2}[.)](?=\s))\s*/;
+  const SUB = /^\s{2,}(?:[-–◦o*•▪])\s+/;
+  const ASK = /\b(send|provide|reply|include|following|please|could you|can you|would you|let me know|share|confirm)\b/i;
+  const raw = [];
+  let group = null, intro = '';
+  const close = () => {
+    if (group && ASK.test(intro) && !/\brequirements?\b/i.test(intro)) raw.push(...group);
+    group = null;
+  };
+  for (const line of lines){
+    if (SUB.test(line) && group && group.length){
+      group[group.length - 1] += ' ' + line.replace(SUB, '').trim();
+      continue;
+    }
+    if (BULLET.test(line) && line.replace(BULLET, '').trim()){
+      if (!group) group = [];
+      group.push(line.replace(BULLET, '').trim());
+      continue;
+    }
+    if (!line.trim() && group) continue;           // a blank line inside a list
+    close();
+    if (line.trim()) intro = line.trim();
+  }
+  close();
+  // No list: the things a sentence asks for ("can you confirm rate & expenses and send flyer & floorplan",
+  // "please share rates, flyers, floor plans, and any additional details").
+  if (!raw.length){
+    const prose = lines.join(' ').replace(/\s+/g, ' ');
+    const VERB = '(?:send|share|provide|include|confirm)(?: over| us| me| with)*';
+    for (const sentence of prose.split(/(?<=[?.!])\s+/)){
+      const m = new RegExp('\\b' + VERB + '\\s+(?:the following:?\\s*)?', 'i').exec(sentence);
+      if (!m) continue;
+      const parts = sentence.slice(m.index + m[0].length).replace(/[?.!]+$/, '')
+        .split(new RegExp('\\s*(?:,|;|&|\\+|\\balong with\\b|\\bas well as\\b|\\band\\b(?:\\s+' + VERB + ')?)\\s*', 'i'))
+        .map(x => x.replace(/^((and|the|any|your|also|a|an)\s+)+/i, '').trim()).filter(Boolean);
+      if (parts.length >= 2){ raw.push(...parts); break; }
+    }
+  }
+  const items = [];
+  const seen = new Set();
+  for (let t of raw){
+    if (/\bADDRESS(\(ES\))?\b|\bNAME\b/.test(t)) continue;           // the address list, not something asked
+    t = t.replace(/\s+/g, ' ').replace(/[:;,]\s*$/, '').trim().slice(0, 200);
+    if (!t || CK_CATCH_ALL.test(t) || seen.has(t.toLowerCase())) continue;
+    seen.add(t.toLowerCase());
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    const keys = checklistKeys(t);
+    items.push({ text: t, keys, high: keys.some(k => CK_PRIORITY.indexOf(k) !== -1) });
+  }
+  if (!items.length && !String(text || '').trim()) return [];
+  const asked = new Set([].concat(...items.map(i => i.keys)));
+  CK_ADDED.forEach(a => {
+    if (!a.has.some(k => asked.has(k))) items.push(Object.assign({ high: true, auto: true }, a.item, { keys: a.item.keys.slice() }));
+  });
+  return items;
+}
+
+let checklist = [];           // [{ text, keys, high, auto }]
+let checklistSource = null;   // the email text the list was read from
+let checklistEdited = false;
+
+function syncChecklist(){
+  if (listKind !== 'property') return;
+  const text = currentTemplateText();
+  if (text === checklistSource) return;
+  checklistSource = text;
+  suggestSurveySize();
+  if (checklistEdited){
+    setStatus('checklistStatus', 'The email has changed since this list was edited. Read the list from the email again to start over from it.', 'warn');
+    return;
+  }
+  checklist = checklistFromText(text);
+  renderChecklist();
+}
+
+function fieldLabel(key){
+  const f = appConfig && Array.isArray(appConfig.fields) ? appConfig.fields.find(x => x.key === key) : null;
+  return f ? f.label.replace(/\s*\(\$\/SF(\/Yr)?\)$/, '') : key;
+}
+
+function renderChecklist(){
+  const box = document.getElementById('checklistRows');
+  if (!checklist.length){
+    box.innerHTML = '<p class="plan-note" style="margin:0;">' + (currentTemplateText().trim() || checklistEdited
+      ? 'Nothing to ask for. Add the items to ask each landlord for.'
+      : 'Choose the email template first; the list is read from it.') + '</p>';
+    return;
+  }
+  box.innerHTML = checklist.map((it, i) =>
+    '<div class="ck-row' + (it.high ? ' high' : '') + '" data-ck="' + i + '">' +
+      '<input type="text" class="ck-text" value="' + escapeHtml(it.text) + '" maxlength="200" aria-label="Item ' + (i + 1) + '" placeholder="What to ask for">' +
+      '<label class="ck-pri" title="Always confirmed, however little a landlord says"><input type="checkbox" class="ck-high"' + (it.high ? ' checked' : '') + '> Priority</label>' +
+      '<button type="button" class="ck-del" aria-label="Remove ' + escapeHtml(it.text || 'this item') + '" title="Remove">&times;</button>' +
+      '<div class="ck-keys">' + (it.keys.length
+        ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('')
+        : '<span class="ck-key none">Kept in Comments</span>') +
+        (it.auto ? '<span class="ck-auto">Added: always confirmed</span>' : '') + '</div>' +
+    '</div>').join('');
+}
+
+function checklistForSave(){
+  return checklist.filter(i => i.text.trim()).map(i => ({ text: i.text.trim(), keys: i.keys.slice(), high: !!i.high }));
+}
+
+(function initChecklist(){
+  const box = document.getElementById('checklistRows');
+  const edited = () => { checklistEdited = true; setStatus('checklistStatus', '', ''); };
+  box.addEventListener('input', e => {
+    const row = e.target.closest('.ck-row');
+    if (!row || !e.target.classList.contains('ck-text')) return;
+    const it = checklist[+row.dataset.ck];
+    it.text = e.target.value;
+    it.keys = checklistKeys(it.text);
+    it.auto = false;
+    const keys = row.querySelector('.ck-keys');
+    keys.innerHTML = it.keys.length ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>';
+    edited();
+  });
+  box.addEventListener('change', e => {
+    const row = e.target.closest('.ck-row');
+    if (!row || !e.target.classList.contains('ck-high')) return;
+    checklist[+row.dataset.ck].high = e.target.checked;
+    row.classList.toggle('high', e.target.checked);
+    edited();
+  });
+  box.addEventListener('click', e => {
+    const del = e.target.closest('.ck-del');
+    if (!del) return;
+    checklist.splice(+del.closest('.ck-row').dataset.ck, 1);
+    edited();
+    renderChecklist();
+  });
+  document.getElementById('checklistAddBtn').addEventListener('click', () => {
+    checklist.push({ text: '', keys: [], high: false });
+    edited();
+    renderChecklist();
+    const rows = box.querySelectorAll('.ck-text');
+    if (rows.length) rows[rows.length - 1].focus();
+  });
+  document.getElementById('checklistResetBtn').addEventListener('click', () => {
+    checklistEdited = false;
+    checklistSource = null;
+    setStatus('checklistStatus', '', '');
+    syncChecklist();
+    setStatus('checklistStatus', checklist.length ? 'Read again from the email: ' + checklist.length + ' item' + (checklist.length === 1 ? '' : 's') + '.' : '', 'ok');
+  });
+  renderChecklist();
+  // The fields' names come with the site's settings, read once the whole page script has run.
+  setTimeout(() => loadConfig().then(cfg => { if (cfg && checklist.length) renderChecklist(); }), 0);
+})();
+
+// ---- The survey: the Market Survey tool's client templates and Team Directory (GET /api/survey/options) ----
+let surveyOptions = null;     // { connected, templates, people } once listed
+let surveyLoading = null;
+let surveyTried = false;      // listed without being asked once already: a failure is not retried on every keystroke
+
+// interactive: from the button, which may open the sign-in window and always tries again.
+// Otherwise only for someone already signed in, and only once.
+function loadSurveyOptions(interactive){
+  if (surveyOptions) return Promise.resolve(surveyOptions);
+  if (surveyLoading) return surveyLoading;
+  if (!interactive && (surveyTried || !msalAccount)) return Promise.resolve(null);
+  if (!interactive) surveyTried = true;
+  surveyLoading = (async () => {
+    const cfg = await loadConfig();
+    if (!cfg) return null;
+    if (!cfg.features || !cfg.features.surveyLink){
+      surveyOptions = { connected: false, templates: [], people: [] };
+      return surveyOptions;
+    }
+    if (!msalAccount && !(await ensureSignedIn())) return null;
+    setStatus('surveyStatus', 'Listing the client templates…', '');
+    const data = await readApiJson(await apiFetch('/api/survey/options'));
+    if (!data.ok) throw new Error(data.error || 'unknown error');
+    surveyOptions = data;
+    setStatus('surveyStatus', '', '');
+    return data;
+  })().catch(err => {
+    setStatus('surveyStatus', 'The client templates could not be listed: ' + err.message, 'error');
+    return null;
+  }).then(result => {
+    surveyLoading = null;
+    renderSurveyOptions();
+    return result;
+  });
+  return surveyLoading;
+}
+
+function renderSurveyOptions(){
+  const o = surveyOptions;
+  const notConnected = !!o && !o.connected;
+  document.getElementById('surveyTplRow').style.display = notConnected ? 'none' : '';
+  document.getElementById('surveyLoadRow').style.display = o ? 'none' : '';
+  document.getElementById('surveyNote').textContent = notConnected
+    ? 'The survey the answers go into, saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    : 'The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.';
+  renderSurveyTemplates();
+  // The Team Directory, when there is one; otherwise the names are typed.
+  const people = o && o.people ? o.people : [];
+  const picks = document.getElementById('surveyBrokers');
+  const typed = document.getElementById('surveyBrokerText');
+  if (people.length){
+    const had = Array.from(picks.querySelectorAll('input:checked')).map(i => i.value);
+    const me = msalAccount ? String(msalAccount.username || '').toLowerCase() : '';
+    picks.innerHTML = people.map((p, i) => {
+      const on = had.length ? had.indexOf(String(i)) !== -1 : !!me && p.email === me;
+      return '<label class="broker-pick' + (on ? ' on' : '') + '" title="' + escapeHtml([p.title, p.phone, p.email].filter(Boolean).join(' · ')) + '">' +
+        '<input type="checkbox" value="' + i + '"' + (on ? ' checked' : '') + '> ' + escapeHtml(p.name) + '</label>';
+    }).join('');
+    picks.style.display = '';
+    typed.style.display = 'none';
+  } else {
+    picks.innerHTML = '';
+    picks.style.display = 'none';
+    typed.style.display = '';
+  }
+}
+
+function renderSurveyTemplates(){
+  const sel = document.getElementById('surveyTpl');
+  const list = surveyOptions && surveyOptions.templates ? surveyOptions.templates : [];
+  const q = document.getElementById('surveyTplFilter').value.trim().toLowerCase();
+  const was = sel.value;
+  const shown = list.filter(t => !q || (t.name + ' ' + t.client + ' ' + t.title + ' ' + t.industry + ' ' + t.ownerName).toLowerCase().indexOf(q) !== -1);
+  const label = t => t.name + (t.industry ? ' · ' + t.industry.charAt(0).toUpperCase() + t.industry.slice(1) : '');
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : 'Sign in to list the client templates') + '</option>' +
+    shown.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
+    (q && !shown.length && list.length ? '<option value="" disabled>No template matches “' + escapeHtml(q) + '”</option>' : '');
+  if (was && shown.some(t => t.owner + '/' + t.id === was)) sel.value = was;
+}
+
+function chosenSurveyTemplate(){
+  const v = document.getElementById('surveyTpl').value;
+  if (!v || !surveyOptions) return null;
+  return (surveyOptions.templates || []).find(t => t.owner + '/' + t.id === v) || null;
+}
+
+// A detail the page filled in (from the template or the email) is replaced when that changes;
+// one the person typed is left alone.
+function setSuggested(id, value){
+  const el = document.getElementById(id);
+  if (el.value.trim() && el.dataset.suggested !== el.value) return;
+  el.value = value || '';
+  el.dataset.suggested = el.value;
+}
+function suggestSurveySize(){
+  const v = k => String(fieldValues[k] || '').trim();
+  const size = v('sf') ? v('sf') + ' SF' : (v('minsf') && v('maxsf') ? v('minsf') + ' - ' + v('maxsf') + ' SF' : '');
+  if (size || document.getElementById('surveySize').dataset.suggested) setSuggested('surveySize', size);
+}
+
+function surveyForSave(){
+  const val = id => document.getElementById(id).value.trim();
+  const t = chosenSurveyTemplate();
+  let brokers = [];
+  const people = surveyOptions && surveyOptions.people ? surveyOptions.people : [];
+  if (people.length){
+    brokers = Array.from(document.querySelectorAll('#surveyBrokers input:checked')).map(i => people[+i.value]).filter(Boolean)
+      .map(p => ({ name: p.name, title: p.title || '', phone: p.phone || '', email: p.email || '' }));
+  } else {
+    brokers = val('surveyBrokerText').split(',').map(n => n.trim()).filter(Boolean).map(name => ({ name }));
+  }
+  const survey = {
+    template: t ? { owner: t.owner, id: t.id, name: t.name, client: t.client, title: t.title, industry: t.industry } : null,
+    title: val('surveyTitle'), market: val('surveyMarket'), client: val('surveyClient'), size: val('surveySize'), brokers,
+  };
+  const empty = !survey.template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length;
+  return empty ? null : survey;
+}
+
+(function initSurveyBox(){
+  document.getElementById('surveyLoadBtn').addEventListener('click', () => loadSurveyOptions(true));
+  document.getElementById('surveyTplFilter').addEventListener('input', renderSurveyTemplates);
+  document.getElementById('surveyTpl').addEventListener('change', () => {
+    const t = chosenSurveyTemplate();
+    setSuggested('surveyTitle', t ? t.title : '');
+    setSuggested('surveyClient', t ? t.client : '');
+  });
+  document.getElementById('surveyBrokers').addEventListener('change', e => {
+    const pick = e.target.closest('.broker-pick');
+    if (pick) pick.classList.toggle('on', e.target.checked);
+  });
+  ['surveySize', 'surveyTitle', 'surveyClient'].forEach(id => document.getElementById(id).addEventListener('input', function(){ this.dataset.suggested = ''; }));
+  renderSurveyOptions();
+})();
+
 // ================= Projects (save at generate time) =================
 let currentProjectId = null;
 let currentProjectName = '';   // name the current project was saved under
@@ -3475,6 +3893,13 @@ async function saveProject(){
     subjects: Array.from(new Set(generatedResults.map(r => r.subject))).slice(0, 50),
     drafts: generatedResults.map(r => ({ email: r.email, name: r.name, subject: r.subject }))
   };
+  // What the email asked each landlord for, and the survey it is for. A survey left empty is not
+  // sent, so a regenerate after a reload (when the box starts empty) keeps the one saved earlier.
+  if (listKind === 'property'){
+    payload.checklist = checklistForSave();
+    const survey = surveyForSave();
+    if (survey) payload.survey = survey;
+  }
   const reusing = !!currentProjectId && currentProjectName === name;
 
   // Saving needs the sign-in; the drafts above are ready either way.
@@ -3968,6 +4393,7 @@ function setAccount(account, quiet){
   if (document.getElementById('collectCard').style.display !== 'none') loadCollectFolders();
   pdRefreshStatus();
   checkErrorsAccess();
+  if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) loadProjects();

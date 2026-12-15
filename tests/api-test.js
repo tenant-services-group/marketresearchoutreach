@@ -122,6 +122,83 @@ async function readDocument(file, name, token) {
     eq([marks.completed, marks.completedAt], [[], {}], 'a mark taken off takes its time with it');
   }
 
+  console.log('what an outreach collects, and the survey it is for');
+  {
+    // The Market Survey tool's client templates and Team Directory, read from its storage.
+    ok((await api('GET', '/api/survey/options', null, { token: null })).status === 401, 'the survey options need sign-in');
+    let o = await api('GET', '/api/survey/options');
+    eq(o.data.templates.map(t => [t.owner, t.id, t.name, t.client, t.title, t.industry, t.ownerName]), [
+      ['d4e5f6', 'tpl-odd', 'Acme Labs | Market Survey', 'Acme Labs', 'Market Survey', '', 'Second User'],
+      ['d4e5f6', 'tpl-retail', 'Café Rio | Retail Survey', 'Café Rio', 'Retail Survey', 'retail', 'Second User'],
+      ['a1b2c3', 'tpl-office', 'Kelly Services | Market Survey', 'Kelly Services', 'Market Survey', 'office', 'Dev User'],
+    ], 'client templates are listed A to Z, their names read as that tool writes them; other files, surveys and odd names are left out');
+    ok(o.data.connected === true && o.data.templates[2].updatedAt === 1764000000000, 'each with when it was last saved', o.data.templates[2]);
+    eq(o.data.people, [
+      { name: 'Alex Lead', title: '', phone: '214-555-0102', email: 'alex.lead@tsgnational.com' },
+      { name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' },
+    ], 'the Team Directory, A to Z; a person with no name is left out');
+    ok((await api('GET', '/api/config', null, { token: null })).data.features.surveyLink === true, '/api/config says the templates can be read');
+    await fetch(BASE + '/mock/survey?broken=1');
+    o = await api('GET', '/api/survey/options');
+    ok(o.status === 502 && /client templates could not be read/.test(o.data.error) && /SURVEY_STORAGE_CONNECTION_STRING/.test(o.data.error), 'storage that refuses says which setting to check', o);
+    await fetch(BASE + '/mock/survey?broken=0&empty=1');
+    o = await api('GET', '/api/survey/options');
+    eq([o.status, o.data.connected, o.data.templates, o.data.people], [200, true, [], []], 'an empty container: no templates and nobody in the directory');
+    await fetch(BASE + '/mock/survey?fresh=1');
+    const off = `http://127.0.0.1:${process.env.PORT_NOAI || 4381}`;
+    const offMe = (await (await fetch(off + '/mock/token')).json()).token;
+    const offOpts = await (await fetch(off + '/api/survey/options', { headers: { 'X-TSG-Auth': offMe } })).json();
+    const offCfg = await (await fetch(off + '/api/config')).json();
+    eq([offOpts.ok, offOpts.connected, offOpts.templates, offCfg.features.surveyLink], [true, false, [], false], 'where the Market Survey tool is not connected, the options say so and list nothing');
+
+    // What the email asked for, and the survey, kept with the project.
+    const drafts = [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }];
+    const checklist = [
+      { text: 'Rental Rate and estimate of any additional expenses', keys: ['rate', 'expenses', 'madeup', 'rate'], high: true },
+      { text: '  Parking Ratio:\n(? /1,000 SF) ', keys: ['parking'] },
+      { text: 'parking ratio: (? /1,000 SF)', keys: [] },
+      { text: 'Co-tenancy concerns', keys: [], high: 'yes' },
+      { text: '', keys: ['sf'] },
+      'not an item',
+    ];
+    const template = { owner: 'a1b2c3', id: 'tpl-office', name: 'Kelly Services | Market Survey', client: 'Kelly Services', title: 'Market Survey', industry: 'office' };
+    const survey = { template: Object.assign({ logo: 'dropped' }, template), title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF',
+      brokers: [{ name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'Dana.Broker@tsgnational.com' }, { name: 'dana broker' }, { name: '' }, 'x'], extra: 'dropped' };
+    const c = await api('POST', '/api/projects', { name: 'Collecting', subjects: ['5700 Granite Pkwy'], drafts, checklist, survey });
+    ok(c.data.ok, 'a project saves with what it collects and its survey', c);
+    let p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+    eq(p.checklist, [
+      { text: 'Rental Rate and estimate of any additional expenses', keys: ['rate', 'expenses'], high: true },
+      { text: 'Parking Ratio: (? /1,000 SF)', keys: ['parking'], high: false },
+      { text: 'Co-tenancy concerns', keys: [], high: false },
+    ], 'the checklist is kept tidied: unknown fields dropped, an item asked twice kept once, an empty one left out');
+    eq(p.survey, { template, title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF',
+      brokers: [{ name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }] }, 'the survey is kept: its template, details and brokers, each broker once');
+    let listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === c.data.id);
+    eq([listed.survey, listed.checklistCount], [{ title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', template: 'Kelly Services | Market Survey' }, 3], 'the project list shows the survey and how many items are asked for');
+
+    await api('PUT', '/api/projects/' + c.data.id, { name: 'Collecting', subjects: ['x'], drafts });
+    p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+    ok(p.checklist.length === 3 && p.survey.market === 'Dallas, TX', 'a regenerate that does not send them keeps them', p);
+    await api('PUT', '/api/projects/' + c.data.id, { name: 'Collecting', subjects: ['x'], drafts, checklist: [{ text: 'Rate', keys: ['rate'], high: true }], survey: { market: 'Austin, TX' } });
+    p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+    eq([p.checklist.length, p.survey.market, p.survey.template, p.survey.brokers], [1, 'Austin, TX', null, []], 'a regenerate that sends them replaces them');
+    let r = await api('PATCH', '/api/projects/' + c.data.id, { survey: null });
+    p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+    eq([r.data.ok, p.survey, p.checklist.length], [true, null, 1], 'the survey can be cleared on its own');
+    r = await api('PATCH', '/api/projects/' + c.data.id, { checklist: Array.from({ length: 45 }, (_, i) => ({ text: 'Item ' + i, keys: [] })) });
+    p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+    eq([r.data.ok, p.checklist.length, p.checklist[39].text], [true, 40, 'Item 39'], 'a checklist holds up to 40 items');
+
+    const odd = (await api('POST', '/api/projects', { name: 'Odd', subjects: ['s'], drafts, survey: { template: { owner: '../x', id: 'y' } } })).data.id;
+    eq((await api('GET', '/api/projects/' + odd)).data.project.survey, null, 'a survey with nothing usable in it is not kept');
+    const plain = (await api('POST', '/api/projects', { name: 'Plain', subjects: ['s'], drafts })).data.id;
+    p = (await api('GET', '/api/projects/' + plain)).data.project;
+    listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === plain);
+    eq([p.checklist, p.survey, listed.survey, listed.checklistCount], [[], null, null, 0], 'a project saved without them, as every earlier one was, has none');
+    for (const id of [c.data.id, odd, plain]) await api('DELETE', '/api/projects/' + id);   // the checks below expect the first project alone
+  }
+
   console.log('property records');
   {
     const base = `/api/projects/${pid1}/properties`;

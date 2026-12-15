@@ -65,6 +65,7 @@ const docintel = require('../shared/docintel');
 const openai = require('../shared/openai');
 const store = require('../shared/store');
 const pipedrive = require('../shared/pipedrive');
+const surveylink = require('../shared/surveylink');
 const config = require('../shared/config');
 const { FIELDS, CATEGORIES } = require('../shared/fields');
 
@@ -103,6 +104,7 @@ app.http('config', {
       files: store.isConfigured(),                                 // flyers and other files kept with a property
       pipedrive: pipedrive.isConfigured() && store.isConfigured(), // "Connect to Pipedrive" in step 1
       monday: !!process.env.MONDAY_API_TOKEN,                      // boards to sync to, and to keep a broker's choices on
+      surveyLink: surveylink.isConfigured(),                       // the Market Survey tool's client templates and Team Directory, for the Survey box at Generate
     },
     // What the page needs to send a person to Pipedrive's approval page. The id is public; the secret never leaves the API.
     pipedrive: pipedrive.isConfigured()

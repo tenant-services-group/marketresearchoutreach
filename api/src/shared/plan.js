@@ -1,0 +1,94 @@
+'use strict';
+/**
+ * What an outreach is collecting, saved with its project at Generate:
+ *
+ *   checklist   what the initial email asked each landlord for, one item per line of its list:
+ *               [{ text, keys, high }]
+ *                 text   the item as the email asks it ("Rental Rate and estimate of any additional expenses")
+ *                 keys   the property fields that answer it, under the Market Survey tool's keys
+ *                        (fields.js); none for an item no field holds ("Co-tenancy concerns")
+ *                 high   one of the three the team always confirms however little a landlord says:
+ *                        the rate, the size of the space and the expenses
+ *   survey      the survey the outreach is for, as the Market Survey tool names one:
+ *               { template, title, market, client, size, brokers }
+ *                 template  the client template it starts from, { owner, id, name, client, title,
+ *                           industry }, or null to choose there
+ *                 brokers   [{ name, title, phone, email }], from the Team Directory or typed
+ *
+ * The follow-ups ask for what is still missing from the checklist; the survey is built from the
+ * template and filled from what is confirmed. Both are optional: a project saved without them
+ * (and every project saved before them) works as before.
+ */
+const { FIELDS } = require('./fields');
+
+const LIMITS = { items: 40, itemText: 200, keysPerItem: 6, text: 160, size: 120, brokers: 6 };
+const FIELD_KEYS = new Set(FIELDS.map(f => f.key));
+const PRIORITY_KEYS = ['rate', 'price', 'sf', 'expenses'];
+const INDUSTRIES = ['office', 'retail', 'industrial', 'healthcare', 'land'];
+const TOKEN_RE = /^[A-Za-z0-9_-]{1,80}$/;
+
+const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A checklist as the page sent it, made safe to keep. Unknown keys are dropped; the same text twice is kept once. */
+function cleanChecklist(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of input) {
+    if (!isObj(raw)) continue;
+    const text = clean(raw.text, LIMITS.itemText);
+    if (!text || seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    const keys = Array.from(new Set((Array.isArray(raw.keys) ? raw.keys : []).map(k => String(k || '')).filter(k => FIELD_KEYS.has(k)))).slice(0, LIMITS.keysPerItem);
+    out.push({ text, keys, high: raw.high === true });
+    if (out.length >= LIMITS.items) break;
+  }
+  return out;
+}
+
+function cleanBroker(raw) {
+  if (!isObj(raw)) return null;
+  const name = clean(raw.name, 120);
+  if (!name) return null;
+  return { name, title: clean(raw.title, 120), phone: clean(raw.phone, 40), email: clean(raw.email, 254).toLowerCase() };
+}
+
+/** Survey details as the page sent them; null when nothing was given. */
+function cleanSurvey(input) {
+  if (!isObj(input)) return null;
+  let template = null;
+  if (isObj(input.template) && TOKEN_RE.test(String(input.template.owner || '')) && TOKEN_RE.test(String(input.template.id || ''))) {
+    const industry = String(input.template.industry || '').toLowerCase();
+    template = {
+      owner: String(input.template.owner),
+      id: String(input.template.id),
+      name: clean(input.template.name, 240),
+      client: clean(input.template.client, LIMITS.text),
+      title: clean(input.template.title, LIMITS.text),
+      industry: INDUSTRIES.includes(industry) ? industry : '',
+    };
+  }
+  const brokers = (Array.isArray(input.brokers) ? input.brokers : []).map(cleanBroker).filter(Boolean)
+    .filter((b, i, all) => all.findIndex(o => o.name.toLowerCase() === b.name.toLowerCase()) === i)
+    .slice(0, LIMITS.brokers);
+  const survey = {
+    template,
+    title: clean(input.title, LIMITS.text),
+    market: clean(input.market, LIMITS.text),
+    client: clean(input.client, LIMITS.text),
+    size: clean(input.size, LIMITS.size),
+    brokers,
+  };
+  const empty = !template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length;
+  return empty ? null : survey;
+}
+
+/** Whether the checklist asks for each of the three the team always confirms. */
+function priorities(checklist) {
+  const asked = new Set();
+  for (const item of checklist || []) for (const k of item.keys || []) asked.add(k);
+  return { rate: asked.has('rate') || asked.has('price'), sf: asked.has('sf'), expenses: asked.has('expenses') };
+}
+
+module.exports = { cleanChecklist, cleanSurvey, priorities, PRIORITY_KEYS, LIMITS };

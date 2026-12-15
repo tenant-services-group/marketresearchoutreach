@@ -5,7 +5,10 @@
  *   GET    /api/projects        → list projects (newest first, summary fields)
  *   GET    /api/projects/{id}   → one project including its drafts
  *   POST   /api/projects        → save a project at generate time
- *                                 body: { name, subjects:[..], drafts:[{email,name,subject}] }
+ *                                 body: { name, subjects:[..], drafts:[{email,name,subject}],
+ *                                         checklist?:[{text,keys,high}], survey?:{template,title,market,client,size,brokers} }
+ *                                 checklist is what the email asked each landlord for, survey the survey the
+ *                                 outreach is for (shared/plan.js). Both are optional.
  *                                 A project collected from a mailbox (the outreach was not sent
  *                                 from this tool) also sends collect: { since, until?, folder?, words? }.
  *                                 Its drafts are the email threads that were ticked: one per sender
@@ -13,7 +16,8 @@
  *   PUT    /api/projects/{id}   → replace an existing project's name/subjects/drafts
  *                                 (used when drafts are regenerated, so a re-generate
  *                                 updates the same project instead of duplicating it).
- *                                 Opened flags are carried forward by email address.
+ *                                 Opened flags are carried forward by email address. A checklist
+ *                                 or survey sent replaces the one kept; one left out is kept.
  *   PATCH  /api/projects/{id}   → incremental updates; body may combine:
  *                                 { openedEmails:["a@b.com", ...] }      mark drafts opened
  *                                 { addCompleted:[key], removeCompleted:[key], completedAt?: {key: time} }
@@ -26,6 +30,8 @@
  *                                     merged in, an empty string removes the note
  *                                 { addThreads:[{email,name,subject}], since? }   more email threads
  *                                     for a project collected from a mailbox (only those)
+ *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
+ *                                     is collecting, or the survey it is for (null clears the survey)
  *   DELETE /api/projects/{id}   → delete a project
  *
  * Every route needs a signed-in TSG user (shared/auth.js). A project is saved under the
@@ -43,6 +49,7 @@ const files = require('../shared/files');
 const shares = require('../shared/shares');
 const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
+const plan = require('../shared/plan');
 
 const LIMITS = {
   name: 120,
@@ -71,6 +78,13 @@ const isoDate = v => { const t = Date.parse(String(v || '')); return Number.isFi
 const parseJson = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (err) { return fallback; } };
 // A reply key can be a long list of addresses; the time a thread was completed at is kept under a short form of it.
 const keyHash = key => require('crypto').createHash('sha1').update(String(key)).digest('hex').slice(0, 14);
+// The survey as the list shows it: its title, market and client, and the template's name.
+const surveyHead = text => {
+  const s = parseJson(text, null);
+  if (!s) return null;
+  return { title: s.title || '', market: s.market || '', client: s.client || '', template: s.template ? s.template.name || '' : '' };
+};
+const parseList = text => { const v = parseJson(text, []); return Array.isArray(v) ? v : []; };
 
 const TOO_MUCH_SUBJECT = 'The subjects of these emails are too long to keep together — untick some.';
 
@@ -137,6 +151,9 @@ async function listProjects(request) {
       openedCount: opened,
       propertyCount: e.propertyCount || 0,
       collected: !!e.collected,
+      // What the outreach is collecting for: the survey's name and market, and how many items it asks for.
+      survey: surveyHead(e.surveyJson),
+      checklistCount: parseJson(e.checklistJson, []).length || 0,
       // Shared with a broker: 'open' while they are choosing, 'finished' once they have marked it so.
       share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '', draftAt: e.shareDraftAt || '', draftBy: e.shareDraftBy || '' } : null,
     });
@@ -167,6 +184,8 @@ async function getProject(id) {
       project: {
         id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts, completed, completedAt, notes,
         collect: e.collected ? parseJson(e.collectJson, {}) : null,
+        checklist: parseList(e.checklistJson),
+        survey: parseJson(e.surveyJson, null),
       },
     });
   } catch (err) {
@@ -204,6 +223,11 @@ async function readProjectBody(request, user) {
   // Whose project it is comes from the sign-in, never from the request.
   const owner = user.email;
 
+  // What the outreach is collecting, and the survey it is for. Left out → not sent (kept as it is on a PUT).
+  const planOf = {};
+  if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
+  if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
+
   // Collected from a mailbox: where and when the emails were found, and one draft per thread.
   let collect = null;
   if (body.collect && typeof body.collect === 'object' && !Array.isArray(body.collect)) {
@@ -214,10 +238,18 @@ async function readProjectBody(request, user) {
     const threads = drafts.filter(d => !seen.has(threadKey(d)) && seen.add(threadKey(d)));
     if (threads.length > LIMITS.maxThreads) return { error: `A project holds up to ${LIMITS.maxThreads} email threads — untick some.` };
     if (JSON.stringify(threads).length > LIMITS.threadsBudget) return { error: TOO_MUCH_SUBJECT };
-    return { name, drafts: threads, subjects, owner, collect };
+    return { name, drafts: threads, subjects, owner, collect, plan: planOf };
   }
 
-  return { name, drafts, subjects, owner };
+  return { name, drafts, subjects, owner, plan: planOf };
+}
+
+// The checklist and survey columns of a project row, for what was sent.
+function planColumns(p) {
+  const out = {};
+  if (p && p.checklist) out.checklistJson = JSON.stringify(p.checklist);
+  if (p && 'survey' in p) out.surveyJson = p.survey ? JSON.stringify(p.survey) : '';
+  return out;
 }
 
 async function createProject(request, user) {
@@ -235,6 +267,7 @@ async function createProject(request, user) {
     draftsJson: JSON.stringify(parsed.drafts),
     subjectsJson: JSON.stringify(parsed.subjects),
   };
+  Object.assign(entity, planColumns(parsed.plan));
   if (parsed.collect) {
     entity.collected = true;
     entity.collectJson = JSON.stringify(parsed.collect);
@@ -281,6 +314,7 @@ async function replaceProject(request, id, user) {
     draftsJson: JSON.stringify(drafts),
     subjectsJson: JSON.stringify(parsed.subjects),
   };
+  Object.assign(update, planColumns(parsed.plan));
   if (!entity.owner) update.owner = parsed.owner; // a project saved before sign-in was required takes the first person to update it
   await client.updateEntity(update, 'Merge');
   return json(200, { ok: true, id });
@@ -335,8 +369,13 @@ async function patchProject(request, id) {
     }))
     .filter(d => d.email);
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, or addThreads.' });
+  const planOf = {};
+  if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
+  if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
+  const planning = Object.keys(planOf).length > 0;
+
+  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !planning) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, checklist or survey.' });
   }
 
   const client = getClient();
@@ -348,7 +387,7 @@ async function patchProject(request, id) {
     throw err;
   }
 
-  const update = { partitionKey: PARTITION, rowKey: id };
+  const update = Object.assign({ partitionKey: PARTITION, rowKey: id }, planColumns(planOf));
 
   if (openedEmails.length) {
     let drafts = [];

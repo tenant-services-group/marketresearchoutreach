@@ -365,6 +365,20 @@
   .olk-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--glass-line);}
   .olk-foot small{color:var(--text-soft);font-size:12px;flex:1 1 220px;}
   .tpl-view .ph{background:var(--hl);color:var(--accent-text);font-weight:700;border-radius:3px;padding:0 3px;}
+  .plan-box{margin:4px 0 16px;padding:14px 16px;border:1px solid var(--line-strong);border-left:3px solid var(--primary);border-radius:0 var(--r) var(--r) 0;background:var(--inset-bg);}
+  .plan-title{font-size:14px;font-weight:700;color:var(--primary);margin:0 0 4px;}
+  .plan-opt{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-soft);margin-left:6px;}
+  .plan-note{font-size:12.5px;color:var(--text-soft);margin:0 0 10px;line-height:1.5;}
+  .ck-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--glass-line);font-size:13.5px;}
+  .ck-row:last-child{border-bottom:0;}
+  .ck-pri{font-size:12px;font-weight:700;color:var(--accent-text);white-space:nowrap;}
+  .ck-keys{grid-column:1 / -1;display:flex;gap:5px;flex-wrap:wrap;font-size:11.5px;color:var(--text-soft);}
+  .ck-key{padding:1px 8px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--glass-3);color:var(--primary);font-weight:600;}
+  .ck-key.none{color:var(--text-soft);font-weight:500;border-style:dashed;}
+  .ck-auto{font-style:italic;}
+  .plan-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;margin:0;font-size:13px;}
+  .plan-facts dt{font-size:12px;font-weight:600;color:var(--text-soft);}
+  .plan-facts dd{margin:0;}
 
   .facts{display:grid;grid-template-columns:1fr;gap:12px;margin:0;}
   @media (min-width:760px){.facts{grid-template-columns:repeat(3,1fr);}}
@@ -943,6 +957,14 @@ function renderReview(stage){
 /* ───────────────────────── chapter 3: send from Outlook ───────────────────────── */
 function renderSend(stage){
   const st = S.send;
+  // What the Generate step reads from the email above (index.html, checklistFromText) and the survey saved with it.
+  const CHECK = [
+    ['Current availability', [], false, false],
+    ['Asking rates', ['Rate'], true, false],
+    ['Flyer', ['Flyer'], false, false],
+    ['Square footage of the space', ['SF Available'], true, true],
+    ['Expenses (NNN or other)', ['NNN Est.'], true, true],
+  ];
   const SUBJ = [
     ['addresses', 'Use the property address(es) for that email', 'Subject will read, e.g. “Address 1, Address 2, Address 3”'],
     ['city', 'Use property address(es) in a specific city', 'Text you type (usually a city) is placed in front of that contact’s addresses.'],
@@ -960,6 +982,14 @@ function renderSend(stage){
     '<div class="status" id="sendSubjPreview"></div></div>' +
     '<div class="card"><h2><span class="step-num">5</span> Generate</h2><p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>' +
     '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name — saves this send to Review Emails (required)</label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly></div>' +
+    '<div class="plan-box" id="sendPlan"><div class="plan-title">What to collect from each landlord</div>' +
+    '<p class="plan-note">Read from the list in your email and saved with the project. <b>Priority</b> items are always confirmed, however little a landlord says; the two the email does not ask for are added.</p>' +
+    CHECK.map(c => '<div class="ck-row' + (c[2] ? ' high' : '') + '"><span class="ck-text">' + esc(c[0]) + '</span><span class="ck-pri">' + (c[2] ? 'Priority' : '') + '</span>' +
+      '<div class="ck-keys">' + (c[1].length ? c[1].map(k => '<span class="ck-key">' + esc(k) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>') +
+      (c[3] ? '<span class="ck-auto">Added: always confirmed</span>' : '') + '</div></div>').join('') + '</div>' +
+    '<div class="plan-box" id="sendSurvey"><div class="plan-title">Survey for this outreach<span class="plan-opt">Optional</span></div>' +
+    '<p class="plan-note">The client template from the Market Survey tool, and the survey’s details. Saved with the project.</p>' +
+    '<dl class="plan-facts"><div><dt>Client template</dt><dd>Choose it later in the Market Survey tool</dd></div><div><dt>Market</dt><dd>Plano, TX</dd></div><div><dt>Size requirement</dt><dd>8,000 - 12,000 SF</dd></div></dl></div>' +
     '<button type="button" class="primary" id="sendGo">Generate drafts</button><div class="status" id="sendStatus"></div></div>' +
     '<div class="card" id="sendResults" hidden><h2 style="margin-bottom:14px;">Draft emails</h2><div class="review-summary" id="sendCount"></div><div id="sendList"></div><div class="status" id="sendMailStatus"></div></div>';
 
@@ -1457,17 +1487,17 @@ const CONNS = [
     note: 'Best effort: when it is not set up, the run still completes and those two columns stay blank. It never writes the Notes column; that is your own note, or the broker’s message when you typed none.' },
   { id: 'storage', name: 'TSG storage', sub: 'Projects, property records, kept files', dir: '⇄',
     what: 'TSG’s own Azure storage holds what the tool remembers between visits.',
-    out: ['Each project: the contact emails, subject lines, date, your notes and completed marks.',
+    out: ['Each project: the contact emails, subject lines, date, your notes and completed marks, what to collect from each landlord and the survey it is for.',
           'One record per property: the nine columns, the details read from the report and the replies, and who changed what.',
           'Flyers you chose to keep with a property.',
           'Each share with the team, the team’s choices and comments, and the title and phone of your signature.',
           'Your Pipedrive connection, encrypted, until you disconnect.'],
     inn: ['The same, when a project is opened again, by you or a colleague.'],
     note: 'The records are the team’s: any signed-in TSG user can read and correct them. Kept files sit in a private container and are handed out only through the tool, as downloads.' },
-  { id: 'survey', name: 'Market Survey tool', sub: 'Reads the outreach board', dir: '→',
-    what: 'In the Market Survey tool, Sync from Outreach Board brings the outreach results into a survey.',
+  { id: 'survey', name: 'Market Survey tool', sub: 'Reads the outreach board; lends its client templates', dir: '⇄',
+    what: 'In the Market Survey tool, Sync from Outreach Board brings the outreach results into a survey. At Generate, this tool lists the survey tool’s client templates, so the survey can be chosen with the send.',
     out: ['From each board row: the address with City, State and Zip, Property Name, Leasing Company Name, the contact’s name and email, the Affirmatives status and the Elimination Reason.'],
-    inn: ['Nothing. The survey tool only reads the board.'],
+    inn: ['The names of the client templates (client, survey title, industry) and the Team Directory (name, title, phone, email), read only. Nothing is written to the survey tool.'],
     note: 'This is why Affirmatives matters: Affirmative and Possible Affirmative properties go to the survey’s comparison. Property records here are stored under the survey tool’s own field names.' },
 ];
 function renderConn(stage){
@@ -1603,6 +1633,7 @@ const CH = [
     ],
     learn: [
       'There is <b>one draft per unique email address</b>. Jane covers two of the properties, so she gets a single email that lists both.',
+      'Step 5 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space and the expenses are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
       'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
       'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
