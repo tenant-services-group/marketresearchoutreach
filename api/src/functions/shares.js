@@ -10,6 +10,9 @@
  *                                                  the shares of a project, and the columns that hold something
  *   POST  /api/projects/{id}/shares              body: { to: [email], subject, message, columns: [key] | 'all', boardId?, boardName? }
  *                                                → { ok, share }     recipients must be TSG addresses
+ *                                                body: { view: true, columns: 'all' } → { ok, share }
+ *                                                the Team View without sharing it: it goes to no one and
+ *                                                no email is sent; asked for again, the same one is given
  *   GET   /api/projects/{id}/shares/{sid}        → what the Team View shows: { ok, project, share, sharedBy,
  *                                                  columns, choices, board, properties }
  *                                                  a property with a reply email kept has `email` (who, when);
@@ -148,6 +151,7 @@ async function viewOf(project, share) {
 
 /** Keep on the project what the Saved projects list says about its shares. */
 async function markProject(projectId, share) {
+  if (!share.to.length) return;      // a Team View opened without sharing is not a share with the team
   try {
     await getClient().updateEntity({
       partitionKey: PARTITION, rowKey: projectId, shareState: share.state, shareAt: share.finishedAt || share.createdAt, shareBy: share.finishedByName || share.finishedBy || '',

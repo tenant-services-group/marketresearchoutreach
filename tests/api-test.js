@@ -1633,6 +1633,87 @@ async function readDocument(file, name, token) {
     eq([replyRates([old], '2026-11-09T15:00:00.000Z')[0].waiting, replyRates([old], '2026-11-09T15:00:00.000Z')[0].rate], [0, 0], 'eight days on, it counts as unanswered');
   }
 
+  console.log('facts only: a parking ratio, a type of sign, no opinions, and every suite');
+  {
+    const mapping = require('../api/src/shared/mapping');
+    eq(['4/1,000 SF', 'Parking ratio of 3.5 per 1,000 SF', '4:1,000', 'Ample parking', 'Lots of onsite parking', '120 surface spaces', 'Free surface parking; 3.5/1,000 SF ratio'].map(v => mapping.factValue('parking', v)),
+      ['4/1,000 SF', '3.5 per 1,000 SF', '4:1,000', '', '', '', '3.5/1,000 SF'], 'Parking Ratio keeps a ratio and nothing else');
+    eq([mapping.parkingCount('120 surface spaces'), mapping.parkingCount('Ample parking')], ['120 spaces', ''], 'a count of spaces is a count, not a ratio');
+    eq(['Good signage', 'Great visibility', 'Signage available', 'Building and monument signage available on Preston Rd', 'Pylon, monument & fascia', 'Top-of-building signage'].map(v => mapping.factValue('signage', v)),
+      ['', '', '', 'Building, Monument', 'Pylon, Monument, Building', 'Building top'], 'Signage keeps the types of sign and nothing else');
+    eq(['Excellent visibility', 'Lots of natural light', 'Great location!', 'Best Buy', 'High Street Retail', 'Great access from I-35'].map(v => mapping.opinionOnly(v)), [true, true, true, false, false, false], 'praise with no fact in it is told from a fact');
+    eq([mapping.factValue('amenities', 'Great location!'), mapping.factValue('anchors', 'Best Buy')], ['', 'Best Buy'], 'an opinion is no value in any field');
+    ok(mapping.FACT_RULES.length === 3 && /ratio/i.test(mapping.FACT_RULES.join(' ')) && /monument/i.test(mapping.FACT_RULES.join(' ')), 'the readers are told the same rules');
+
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Facts', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', firstName: 'Jane', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '1 Main St', firstName: 'Jane', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+    ] });
+    const read = async (key, bodyText) => (await api('POST', base + '/replies/read', { reply: { key, fromEmail: 'jane@cw.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z', subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText, addresses: ['5700 Granite Pkwy', '1 Main St'], attachments: [] } })).data;
+    const val = (r, address, key) => ((r.entries.find(e => e.row.address === address) || { values: [] }).values.find(v => v.key === key) || {}).value || '';
+
+    const loose = await read('x|loose', '5700 Granite Pkwy: we have 6,167 SF available at $38.00/SF NNN with ample parking and good signage. Great visibility.\n1 Main St: we have 2,000 SF available, parking ratio of 4/1,000 SF, monument and building signage available.');
+    eq([val(loose, '5700 Granite Pkwy', 'parking'), val(loose, '5700 Granite Pkwy', 'signage'), val(loose, '5700 Granite Pkwy', 'notes'), val(loose, '5700 Granite Pkwy', 'sf')], ['', '', '', '6,167 SF'],
+      '"ample parking", "good signage" and "great visibility" are left out of the reading; what the reply does give is kept');
+    eq([val(loose, '1 Main St', 'parking'), val(loose, '1 Main St', 'signage')], ['4/1,000 SF', 'Monument, Building'], 'a ratio is kept as the ratio alone, and signage as its types');
+    const count = await read('x|count', '5700 Granite Pkwy: we have 6,167 SF available with 120 surface spaces.');
+    eq([val(count, '5700 Granite Pkwy', 'parking'), val(count, '5700 Granite Pkwy', 'parkingspaces')], ['', '120 spaces'], 'a count of spaces given as the ratio goes to Parking Spaces');
+
+    const split = await read('x|split', '5700 Granite Pkwy: SPLITSUITES we have Suite 100 at 2,000 SF for $32.00/SF NNN; Suite 250 at 3,500 SF for $30.00/SF NNN.');
+    eq([val(split, '5700 Granite Pkwy', 'sf'), val(split, '5700 Granite Pkwy', 'rate')], ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'],
+      'suites handed over one item each are put together: a line a suite for the size, and for the rate');
+    const twice = await read('x|twice', '5700 Granite Pkwy: we have Suite 100 at 2,000 SF available at $32.00/SF NNN.\nALSO 5700 Granite Pkwy: we have Suite 250 at 3,500 SF available at $30.00/SF NNN.');
+    eq([twice.entries.filter(e => e.row.address === '5700 Granite Pkwy').length, val(twice, '5700 Granite Pkwy', 'sf'), val(twice, '5700 Granite Pkwy', 'rate')],
+      [1, 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a property given twice, a suite each time, is one card holding both suites');
+    const same = await read('x|same', '5700 Granite Pkwy: we have Suite 100 at 2,000 SF available at $32.00/SF NNN.\nALSO 5700 Granite Pkwy: we have Suite 250 at 3,500 SF available at $32.00/SF NNN.');
+    eq(val(same, '5700 Granite Pkwy', 'rate'), '$32.00 + NNN', 'one rate for every suite is said once');
+  }
+
+  console.log('the Team View without sharing, and more outreach for a saved project');
+  {
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Grow', subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '1 Main St', firstName: 'Jane', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, data: { sf: '2,000 SF' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+
+    // The Team View without sharing: it goes to no one, and is the same one each time it is asked for.
+    eq((await api('POST', base + '/shares', { columns: 'all' })).status, 400, 'a share still needs someone to go to');
+    const v1 = (await api('POST', base + '/shares', { view: true, columns: 'all' })).data;
+    const v2 = (await api('POST', base + '/shares', { view: true, columns: 'all' })).data;
+    eq([v1.ok, v1.share.to, v1.share.state, v2.share.id === v1.share.id, (await api('GET', base + '/shares')).data.shares.length], [true, [], 'open', true, 1], 'the Team View opens without sharing: a view sent to no one, made once');
+    const view = (await api('GET', `${base}/shares/${v1.share.id}`)).data;
+    eq([view.ok, view.properties.length, view.share.to], [true, 1, []], 'it shows the project\'s properties like any Team View');
+    const listed = (await api('GET', '/api/projects')).data.projects.find(p => p.id === pr);
+    eq(listed.share, null, 'a project only looked at is not listed as shared with the team');
+    const sh = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], subject: 's', message: '', columns: 'all' })).data;
+    eq([sh.ok, sh.share.message, (await api('GET', '/api/projects')).data.projects.find(p => p.id === pr).share.state], [true, '', 'open'], 'a share needs no message, and a real share is listed');
+
+    // More outreach for the project: added to it, nothing replaced.
+    let r = (await api('PATCH', base, { addDrafts: [{ email: 'Omar@Stream.example', name: 'Omar', subject: '42 Lake Rd' }, { email: 'jane@cw.example', name: 'Jane', subject: 'RE: 1 Main St' }], subjects: ['42 Lake Rd', '1 Main St'] })).data;
+    eq([r.ok, r.draftsAdded, r.addedKeys, r.draftCount], [true, 1, ['omar@stream.example|42 lake rd'], 2], 'new drafts are added to a saved project; one it already has is not added twice');
+    let p = (await api('GET', base)).data.project;
+    eq([p.name, p.drafts.map(d => d.email + '|' + d.subject), p.subjects], ['Grow', ['jane@cw.example|1 Main St', 'omar@stream.example|42 Lake Rd'], ['1 Main St', '42 Lake Rd']], 'the project keeps its name and its own drafts, and lists the new subject');
+    // Generated again in the same sitting with another subject: what was added and not opened is replaced.
+    r = (await api('PATCH', base, { addDrafts: [{ email: 'omar@stream.example', name: 'Omar', subject: 'Plano - 42 Lake Rd' }], dropDrafts: r.addedKeys })).data;
+    p = (await api('GET', base)).data.project;
+    eq([r.draftsAdded, p.drafts.map(d => d.subject)], [1, ['1 Main St', 'Plano - 42 Lake Rd']], 'generated again, the drafts added before are replaced, not doubled');
+    await api('PATCH', base, { openedEmails: ['omar@stream.example'] });
+    r = (await api('PATCH', base, { addDrafts: [{ email: 'omar@stream.example', name: 'Omar', subject: 'Third try' }], dropDrafts: r.addedKeys })).data;
+    p = (await api('GET', base)).data.project;
+    eq(p.drafts.map(d => [d.subject, d.opened]), [['1 Main St', false], ['Plano - 42 Lake Rd', true], ['Third try', false]], 'a draft that was opened was sent, so it stays');
+    const props = (await api('POST', base + '/properties', { properties: [
+      { row: { address: '42 Lake Rd', firstName: 'Omar', email: 'omar@stream.example', city: 'Plano', state: 'TX', zip: '75024' }, data: { sf: '9,000 SF', rate: '$30.00 + NNN' }, extra: { 'Year Built': '2019' }, source: { kind: 'layout', file: 'b.pdf' } },
+      { row: { address: '1 Main St', firstName: 'Jane', email: 'jane@cw.example' }, data: { sf: '1 SF' } },
+    ] })).data;
+    const recs = (await api('GET', base + '/properties')).data.properties;
+    eq([props.added, props.already, recs.map(x => [x.row.address, x.data.sf]), recs.find(x => x.row.address === '42 Lake Rd').data.rate], [1, 1, [['1 Main St', '2,000 SF'], ['42 Lake Rd', '9,000 SF']], '$30.00 + NNN'],
+      'their properties go on file with what the report gave for them; a property the project has is left as it is');
+    eq((await api('PATCH', base, { addDrafts: [{ name: 'no email' }] })).status, 400, 'an add with no draft in it is refused');
+  }
+
   console.log('a reading kept for the team, and the reason a property is out');
   {
     await fetch(BASE + '/mock/reset');

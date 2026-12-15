@@ -164,6 +164,7 @@
   button.primary:hover{background:var(--navy-dark);box-shadow:0 0 0 1px rgba(7,74,117,.28),0 10px 26px rgba(7,74,117,.28);}
   button.primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none;}
   :root[data-theme="dark"] button.primary{background:#123A53;border-color:rgba(156,201,234,.25);}
+  button.primary.finish, :root[data-theme="dark"] button.primary.finish{background:var(--accent);border-color:var(--accent);color:#fff;}
   :root[data-theme="dark"] button.primary:hover{background:#16405A;}
   .link-btn,.copy-btn{display:inline-flex;align-items:center;gap:6px;background:var(--glass-3);border:1px solid var(--line-strong);color:var(--primary);padding:7px 15px;border-radius:var(--r-pill);font-size:12.5px;cursor:pointer;font-weight:600;white-space:nowrap;box-shadow:var(--sh-1);transition:box-shadow var(--dur) ease-out,border-color var(--dur) ease-out;}
   .link-btn:hover,.copy-btn:hover{border-color:rgba(244,125,72,.45);box-shadow:var(--glow);}
@@ -1362,7 +1363,7 @@ function renderShare(stage){
     '<p class="hint">Email what was collected for this project to the team. They open it in the Team View instead of on the Monday.com board, make their selections, and mark them finished.</p>' +
     '<div class="shr-grid"><div>' +
       '<div class="field-item"><label for="shrTo">To — TSG email addresses</label><input type="text" id="shrTo" value="' + SHR_BROKER + '" readonly></div>' +
-      '<div class="field-item" style="margin-top:12px;"><label for="shrMsg">Message</label><textarea class="shr-msg" id="shrMsg">Here is what we have collected for ' + esc(PROJECT) + '.\n\nPlease review the properties, set your choices and add any comments.</textarea></div>' +
+      '<div class="field-item" style="margin-top:12px;"><label for="shrMsg">Message (optional)</label><textarea class="shr-msg" id="shrMsg" placeholder="Anything the team should know. Left blank, the email carries the button alone."></textarea></div>' +
     '</div><div>' +
       '<div class="field-item"><label>Your signature, as it closes the email</label>' +
       '<div class="shr-sig"><img src="/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP"><div><b>Alex Morgan</b><br>Market Research Analyst<br>M: (214) 555-0100<br>E: amorgan@tsg.example</div></div></div>' +
@@ -1390,7 +1391,7 @@ function renderShare(stage){
     const mailOf = r => REPLIES.find(rp => rp.addresses.includes(r.address));
     const fromReply = r => { const e = Object.keys(S.read.by).reduce((all, k) => all.concat(S.read.by[k].entries), []).find(x => !x.isNew && x.address === r.address); return e ? FROM_STATUS[e.pick] || '' : ''; };
     box.innerHTML = '<h2 style="margin-bottom:4px;">Team View <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
-      '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Each change saves as it is made, so the review can be done in more than one sitting: <b>Save Draft</b>, then the same link again.</p>' +
+      '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Every change saves automatically. Press <b>Finished Making Selections</b> when you are done.</p>' +
       '<div class="board shr-view"><div class="board-h"><b>Properties</b><span class="sim-tag">Outreach · Team View · simulated</span></div><div class="board-wrap"><table><thead><tr><th>Property</th>' +
       SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Team Comments</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
       S.rows.map((r, i) => '<tr><td>' + esc(r.address) + (named && r.propertyName ? '<br><span class="hint" style="margin:0;">' + esc(r.propertyName) + '</span>' : '') +
@@ -1407,8 +1408,8 @@ function renderShare(stage){
       '</tbody></table></div></div>' +
       '<div class="shr-mail" id="shrMail" hidden></div>' +
       '<div class="shr-bar"><button type="button" class="link-btn" id="shrExcel">Download Excel report</button>' +
-      (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="link-btn" id="shrDraft">Save Draft</button><button type="button" class="primary" id="shrFinish">Finished Making Selections</button>') + '</div>' +
-      '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'Marked finished. You are emailed from their mailbox with the counts and their note, and the project shows “Team finished making selections” under Saved projects. The choices are locked until they are reopened.' : '') + '</div>' +
+      (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="link-btn" id="shrDraft">Save Draft</button><button type="button" class="primary finish" id="shrFinish">Finished Making Selections</button>') + '</div>' +
+      '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'The selections are saved and marked finished. You are emailed from their mailbox with the counts and their note, and the project shows “Team finished making selections” under Saved projects. The choices are locked until they are reopened.' : '') + '</div>' +
       boardHtml([['Item', r => esc(r.address)]].concat(SHR_CHOICES.map(c => [c[0] === 'brokerChoice' ? 'Broker Choice' : c[1], r => { const v = (st.picks[S.rows.indexOf(r)] || {})[c[0]]; return v ? '<span class="pill" style="background:' + colorOf(c[0], v) + '">' + esc(v) + '</span>' : ''; }, 'from the Team View'])), S.rows, st.flash);
     st.flash = null;
   }
@@ -1639,6 +1640,7 @@ const CH = [
       'Step 5 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
       '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Tick it, list the names to keep out and, if you like, how to describe the client when a landlord asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
       'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
+      'To add more properties to a project that is already saved, choose it under <b>Save to</b> in step 5 instead of typing a name. The new drafts and properties are added to that project, so its replies, Property Report and Team View stay in one place. Nothing already in it is changed.',
       'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
     ] },
@@ -1668,6 +1670,8 @@ const CH = [
     ],
     learn: [
       'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you tick it.',
+      'A property with more than one suite shows a <b>Suites</b> table on its card: a line a suite, each with its own size and rate. A reply or flyer that gives several opens it filled in; <b>+ Add a suite</b> and <b>+ Another suite</b> add one by hand. No special wording is needed: the tool writes SF Available and Rate from the table.',
+      'Only facts are taken. <b>Parking Ratio</b> holds a ratio (4/1,000 SF) and nothing else: “ample parking” is left out, and a count of spaces goes to Parking Spaces. <b>Signage</b> holds the type of sign (monument, building, pylon). Praise such as “good signage” or “great visibility” is not put in any field or note.',
       '“Parking runs $75 per space” does not say which building it is for, so it is not put on any of them. It is listed as <b>Not assigned to a property</b> for you to place by hand.',
       'The flyer says 4.00/1,000 SF parking, but a colleague corrected that value by hand. It is left unticked: a hand correction is only replaced when you tick it.',
       'The status starts at <b>No status</b>. The reader suggests one, with the words behind it, and it is only set when you press <b>Use</b> or choose it yourself. The share of replies with a status is the completion rate shown over the report.',
@@ -1709,8 +1713,10 @@ const CH = [
       '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the team’s own, and goes to the board, once they change it.',
       'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Team Choice and Elimination Reason are also written to the item of that address (Team Choice to the board’s Broker Choice column), and the choices offered are that board’s own labels. Comments stay in Outreach.',
       '<b>Download Excel report</b> gives the same table as a formatted workbook, for the team or for you.',
-      '<b>Save Draft</b> is for a review done in more than one sitting: the same link opens it again to carry on, and Saved projects shows that a draft was saved.',
-      'Finished selections are locked, and you are told by email. <b>Reopen to make changes</b> unlocks them.',
+      'Sharing is not needed to see the Team View yourself. On the Share page, and on the Property Report, <b>Open Team View</b> opens it for a project without emailing anyone; it is listed as “Not shared”.',
+      'No message is suggested. One goes with the share, and shows at the top of the Team View, only when you type it.',
+      'Every change in the Team View saves automatically, and the page says so beside the buttons. <b>Save Draft</b> only records that the review was left part-way, so Saved projects shows it; the same link opens it again to carry on.',
+      'The orange <b>Finished Making Selections</b> button asks once, then says at the top of the page that the selections are saved and finished. They are locked, and whoever shared the project is told by email. <b>Reopen to make changes</b> unlocks them.',
     ] },
   { id: 'connections', key: 'conn', nav: 'Connections', title: 'What the tool is connected to',
     lead: 'Outlook, your mailbox, Monday.com, Pipedrive, the AI reader and TSG’s storage each do their own job.',

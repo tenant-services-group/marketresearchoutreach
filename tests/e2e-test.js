@@ -2048,7 +2048,7 @@ async function tutorial() {
   const shrBoard = await page.locator('#shrView .board:not(.shr-view) tbody tr').evaluateAll(trs => trs.map(tr => Array.from(tr.cells).map(c => c.innerText.trim())));
   eq([shrBoard[0], shrBoard[1].slice(1)], [['4100 Meridian Pkwy', '—', 'Yes', '—'], ['—', '—', '—']], 'a choice made in the Team View lands on that address\'s row of the board, and nowhere else');
   await page.click('#shrFinish');
-  ok(/Marked finished\. You are emailed from their mailbox/.test(await text(page, '#shrViewStatus')) && await page.locator('#shrView select[data-row="0"][data-key="brokerChoice"]').isDisabled(), 'Finished Making Selections says who is told, and locks the choices');
+  ok(/The selections are saved and marked finished\. You are emailed from their mailbox/.test(await text(page, '#shrViewStatus')) && await page.locator('#shrView select[data-row="0"][data-key="brokerChoice"]').isDisabled(), 'Finished Making Selections says who is told, and locks the choices');
   await allDone('chapter 7 can be completed');
   await page.click('#shrReopen');
   ok(!(await page.locator('#shrView select[data-row="0"][data-key="brokerChoice"]').isDisabled()) && await page.locator('#shrFinish').isVisible(), 'Reopen unlocks them');
@@ -2312,7 +2312,10 @@ async function shareWithBroker() {
   await page.waitForFunction(() => !document.getElementById('shareSendBtn').disabled);
   ok(/North Dallas/.test(await text(page, '#shareProjectName')), 'the form opens for the project');
   eq(await page.inputValue('#shareSubject'), 'North Dallas: Properties For Your Review', 'a subject is suggested, each word with a capital');
-  ok(/Finished Making Selections/.test(await page.inputValue('#shareMessage')), 'a message is suggested and can be typed over');
+  eq([await page.inputValue('#shareMessage'), (await page.locator('label[for="shareMessage"]').textContent()).trim()], ['', 'Message (optional)'], 'no message is suggested: one goes with the share only when it is typed');
+  eq(await page.raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-view-btn').textContent, g.querySelector('.share-view-status').textContent])),
+    [['Open Team View', 'Not shared yet. Opening it emails no one.']], 'a project that has not been shared offers its Team View all the same');
+  ok(!/share it to your own address/.test(await text(page, '#shareSendCard')) && /Sharing is not needed to see the Team View yourself/.test(await text(page, '#shareSendCard')), 'the form no longer says to share it to yourself to see it');
   const sig = async () => ({ text: (await text(page, '#shareSig')).replace(/\s+/g, ' ').trim(), logo: await page.locator('#shareSig img').getAttribute('src') });
   let sg = await sig();
   ok(/Ana Lopez/.test(sg.text) && /E: ana\.lopez@tsgtest\.com/.test(sg.text) && /\/assets\/tsg-logo-color\.png$/.test(sg.logo), 'the signature shows the name and email of the sign-in beside the TSG logo', sg);
@@ -2418,7 +2421,7 @@ async function shareWithBroker() {
       return [list.querySelector('h2').textContent.trim(), /^Share it with the Team/.test(form.querySelector('h2').textContent.trim()), list.contains(form) || form.contains(list), !!(list.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
         !!form.querySelector('#shareTo') && !!form.querySelector('#shareSendBtn') && !list.querySelector('#shareTo'), /Views shared so far/i.test(list.textContent + form.textContent),
         Array.from(list.querySelectorAll('.share-group .share-h')).map(h => h.textContent)]; }),
-    ['Shared with Team', true, false, true, true, false, ['North Dallas']], 'what was shared is a card of its own, named Shared with Team and listing the project; the email is a second card under it, and the old subtitle is gone');
+    ['Team View', true, false, true, true, false, ['North Dallas']], 'the Team View of each project is a card of its own, listing the project; the email is a second card under it, and the old subtitle is gone');
   // A later email in the thread: "Update the reply emails" replaces the copies, and emails nobody.
   inbox.unshift(replyMail('r2', '2026-12-06T09:00:00Z', replyText));
   await page.click('#shareList .share-mail-btn');
@@ -2500,7 +2503,10 @@ async function shareWithBroker() {
   eq([await row('900 Oak Ave').locator('.bv-suggest').count(), (await monday()).items.find(i => i.name === '900 Oak Ave').values], [0, { aff: '* Non-Affirmative' }], 'once the broker sets Affirmatives it is theirs, and goes to the board');
 
   // Save Draft: for a review done in more than one sitting.
-  ok(/press Save Draft, come back to this page from the same link/.test((await page.locator('#viewShare').textContent()).replace(/\s+/g, ' ')), 'the page says the review can be done in parts');
+  ok(/Every change saves automatically\. Press Finished Making Selections when you are done\./.test((await page.locator('#bvCard .hint').textContent()).replace(/\s+/g, ' ')), 'the page says in one line that changes save automatically');
+  ok(/^All changes saved ✓ /.test(await text(page, '#bvAuto')), 'beside the buttons it says the changes are saved, and when', await text(page, '#bvAuto'));
+  eq(await page.locator('#bvFinishBtn').evaluate(b => getComputedStyle(b).backgroundColor), 'rgb(244, 125, 72)', 'Finished Making Selections is the orange button');
+  ok(!(await page.locator('#bvMessage').isVisible()) || !/I will take it from there/.test(await text(page, '#bvMessage')), 'the Team View carries no standing note');
   ok(await page.locator('#bvDraftBtn').isVisible() && (await text(page, '#bvDraft')) === '', 'Save Draft sits beside Finished Making Selections');
   await page.click('#bvDraftBtn');
   await page.waitForFunction(() => /^Draft saved at /.test(document.getElementById('bvSaveStatus').textContent));
@@ -2553,8 +2559,10 @@ async function shareWithBroker() {
   await page.click('#bvFinishBtn');
   await page.fill('#bvFinishNote', 'Granite is the one. Lakeside is too small.');
   await page.click('#bvFinishGo');
-  await page.waitForFunction(() => /has been emailed from your mailbox/.test(document.getElementById('bvSaveStatus').textContent));
-  ok(/Marked finished\. Ana has been emailed from your mailbox\./.test(await text(page, '#bvSaveStatus')), 'it says the sharer has been told');
+  await page.waitForFunction(() => /has been emailed from your mailbox/.test(document.getElementById('bvStatus').textContent));
+  eq([await text(page, '#bvStatus'), await text(page, '#bvSaveStatus'), await text(page, '#bvAuto')], ['Your selections are saved and marked finished. Ana has been emailed from your mailbox.', '', ''], 'it says, at the top of the page, that the selections are saved and finished and that the sharer has been told');
+  await page.waitForFunction(() => { const r = document.getElementById('bvIntro').getBoundingClientRect(); return r.top >= -4 && r.top < window.innerHeight / 2; });
+  ok(true, 'and the page goes to the top, where the banner says so');
   ok(/Finished making selections — Ben Cho, /.test(await text(page, '#bvBannerText')) && /“Granite is the one\. Lakeside is too small\.”/.test(await text(page, '#bvBannerText')), 'a banner says they are finished, by whom, with the note', await text(page, '#bvBannerText'));
   ok(await pick('1 Main St', 'brokerChoice').isDisabled() && await row('1 Main St').locator('textarea').isDisabled() && !(await page.locator('#bvFinishBtn').isVisible()), 'finished selections are locked');
   eq(sent.length, 2, 'one notice went out');
@@ -2573,8 +2581,8 @@ async function shareWithBroker() {
   await page.click('#bvFinishBtn');
   await page.click('#bvFinishGo');
   await page.waitForFunction(() => document.getElementById('bvBanner').classList.contains('visible'));
-  await page.waitForFunction(() => /could not be sent/.test(document.getElementById('bvSaveStatus').textContent));
-  ok(/Marked finished\. The email to Ana could not be sent from your mailbox \(consent_required.*\); they will see it under Review Emails\./.test(await text(page, '#bvSaveStatus')) && sent.length === 2, 'without permission to send, the selections are still marked finished and it says the notice did not go', await text(page, '#bvSaveStatus'));
+  await page.waitForFunction(() => /could not be sent/.test(document.getElementById('bvStatus').textContent));
+  ok(/Your selections are saved and marked finished\. The email to Ana could not be sent from your mailbox \(consent_required.*\); they will see it under Review Emails\./.test(await text(page, '#bvStatus')) && sent.length === 2, 'without permission to send, the selections are still marked finished and it says the notice did not go', await text(page, '#bvStatus'));
   await shot(page, 'broker-view-finished');
 
   // The first share carries every column. On a wide screen it is laid out to be read without scrolling sideways.
@@ -2630,7 +2638,7 @@ async function shareWithBroker() {
   const sharedCard = await page.evaluate(() => { const c = document.getElementById('propsSharedCard'), a = c.querySelector('.result-row a');
     return [c.getClientRects().length > 0, c.querySelector('h2').textContent.replace(/\s+/g, ' ').trim(), a.textContent, a.getAttribute('href'), !!c.querySelector('.result-row .share-copy'),
       !!(c.compareDocumentPosition(document.getElementById('propsCard')) & Node.DOCUMENT_POSITION_FOLLOWING)]; });
-  eq(sharedCard, [true, 'Shared with Team — North Dallas', 'Open Team View', link, true, true], 'Property Reports shows the shares of the project chosen over its report, each with the link to its Team View');
+  eq(sharedCard, [true, 'Team View — North Dallas', 'Open Team View', link, true, true], 'Property Reports shows the Team Views of the project chosen over its report, each with the link to its Team View');
   ok(/ben\.cho@tsgtest\.com/.test(await text(page, '#propsSharedList .result-row >> nth=0')) && /Finished making selections/.test(await text(page, '#propsSharedList .result-row >> nth=0')), 'with who it went to and where they are with it', await text(page, '#propsSharedList .result-row >> nth=0'));
   eq(s.errors, [], 'no page errors afterwards');
   await s.close();
@@ -2660,9 +2668,9 @@ async function shareWithBroker() {
   eq(tiles, [[true, true, true], [true, true, true], [true]], 'the two options are small square cards filled light orange, not stretched across the page', tiles);
   await raw.click('#shareOptBroker');
   await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 2 && document.querySelectorAll('#shareList .result-row').length === 2 && document.querySelector('#shareList .share-none') && !/Loading/.test(document.getElementById('shareList').textContent));
-  eq(await raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-h').textContent, g.querySelectorAll('.result-row').length, g.querySelector('.share-none') ? g.querySelector('.share-none').textContent.slice(0, 15) : ''])),
-    [['North Dallas', 2, ''], ['Plano Office', 0, 'Not shared yet.']], 'Shared with Team lists each project chosen: the shares of one, and that the other has not been shared yet');
-  eq([await raw.locator('#shareProjectName').innerText(), await raw.inputValue('#shareSubject'), /North Dallas and Plano Office/.test(await raw.inputValue('#shareMessage'))], ['— 2 projects', 'North Dallas, Plano Office: Properties For Your Review', true], 'the email is written for both projects');
+  eq(await raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-h').textContent, g.querySelectorAll('.result-row').length, g.querySelector('.share-view-btn') ? g.querySelector('.share-view-btn').textContent : ''])),
+    [['North Dallas', 2, ''], ['Plano Office', 0, 'Open Team View']], 'the card lists each project chosen: the shares of one, and the Team View of the other, which has not been shared');
+  eq([await raw.locator('#shareProjectName').innerText(), await raw.inputValue('#shareSubject'), await raw.inputValue('#shareMessage')], ['— 2 projects', 'North Dallas, Plano Office: Properties For Your Review', ''], 'the subject is written for both projects, and no message is suggested');
   const sentBefore = sent.length, sharesBefore = (await tables(4380)).OutreachShares.map(e => e.rowKey);
   await raw.fill('#shareTo', BEN);
   await raw.click('#shareSendBtn');
@@ -2671,6 +2679,8 @@ async function shareWithBroker() {
   const buttons = Array.from(both.body.content.matchAll(/<a href="([^"]*#\/share\/[^"]+)"[^>]*>\s*<span[^>]*>([^<]+)<\/span>/g)).map(m => [m[2], m[1].split('/share/')[1].split('/')[0]]);
   eq([sent.length - sentBefore, both.subject, both.toRecipients.map(r => r.emailAddress.address), buttons], [1, 'North Dallas, Plano Office: Properties For Your Review', [BEN], [['Open North Dallas', firstId], ['Open Plano Office', second]]],
     'one email goes out for the two projects, with a button for each that opens that project’s Team View', buttons);
+  ok(/Hi Benjamin, The properties for North Dallas and Plano Office are ready for your review\. /.test(bodyText(both.body.content)) && !/I will take it from there/.test(bodyText(both.body.content)), 'with no message typed, the email says in one line what the buttons open', bodyText(both.body.content).slice(0, 200));
+  eq((await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey)).map(e => e.message), ['', ''], 'and no note is kept with the share for the Team View to show');
   const newShares = (await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey)).map(e => e.partitionKey).sort();
   eq(newShares, [firstId, second].sort(), 'and each project has a share of its own');
   ok(/Shared with ben\.cho@tsgtest\.com\. One email went from your mailbox, with a button for each project/.test(await raw.locator('#shareResult').innerText()) && await raw.locator('#shareResult .share-copy').count() === 2, 'the page says one email went, and gives both links to copy', await raw.locator('#shareResult').innerText());
@@ -3347,6 +3357,40 @@ async function previews() {
     return [document.getElementById('fpH').textContent, document.querySelectorAll('#fpBody iframe').length, c.getAttribute('aria-label'), ink, b.size, head, document.getElementById('fpSave').download, document.getElementById('fpTab').hidden, document.getElementById('fpNote').textContent];
   });
   eq(pdf, ['Lake Flyer.pdf', 0, 'Page 1 of 1', true, FLYER.length, '%PDF-', 'Lake Flyer.pdf', false, '1 page'], 'a PDF opens over the page with its pages drawn, and Open in a new tab and Download beside them');
+  // Open in a new tab: the site's own viewer page, which draws the file itself. Nothing is downloaded.
+  {
+    const raw = page.raw || page;
+    let downloads = 0;
+    const count = () => { downloads++; };
+    raw.on('download', count);
+    const [tab] = await Promise.all([raw.context().waitForEvent('page'), raw.click('#fpTab')]);
+    tab.on('download', count);
+    await tab.waitForFunction(() => document.querySelectorAll('#pages canvas').length > 0 && /^\d+ page/.test(document.getElementById('note').textContent), null, { timeout: 20000 });
+    const seen = await tab.evaluate(() => {
+      const c = document.querySelector('#pages canvas');
+      const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let ink = false;
+      for (let i = 0; i < px.length && !ink; i += 4) if (px[i + 3] && (px[i] < 200 || px[i + 1] < 200 || px[i + 2] < 200)) ink = true;
+      const logo = document.querySelector('.topbar img'), tag = document.querySelector('.tagline');
+      return [location.pathname, document.title, document.getElementById('name').textContent, ink, document.getElementById('note').textContent, document.getElementById('save').download, document.getElementById('save').hidden,
+        logo.getBoundingClientRect().left < window.innerWidth / 2, tag.textContent, tag.getBoundingClientRect().right > window.innerWidth / 2, document.getElementById('said').hidden];
+    });
+    eq([seen, downloads], [['/viewer.html', 'Lake Flyer.pdf — TSG Outreach', 'Lake Flyer.pdf', true, '1 page', 'Lake Flyer.pdf', false, true, 'Built for the Tenant.', true, true], 0],
+      'Open in a new tab opens the file in a tab of its own, drawn by the site, under the TSG logo and tagline; nothing is downloaded');
+    // Reloaded while the tool still holds the file, the tab shows it again.
+    await tab.reload();
+    await tab.waitForFunction(() => document.querySelectorAll('#pages canvas').length > 0, null, { timeout: 20000 });
+    ok(true, 'the tab can be reloaded while the tool is open');
+    if (SHOTS) await tab.screenshot({ path: path.join(SHOTS, 'viewer-tab.png') });
+    await tab.close();
+    // Opened on its own, with no tool behind it, it says what to do.
+    const lone = await raw.context().newPage();
+    await lone.goto(base(4380) + '/viewer.html#nothing');
+    await lone.waitForFunction(() => !document.getElementById('said').hidden);
+    ok(/no longer open\. Go back to the Outreach tool and press Open in a new tab again/.test(await lone.locator('#saidText').innerText()), 'the viewer opened without a file says how to get one');
+    await lone.close();
+    raw.off('download', count);
+  }
   await page.keyboard.press('Escape');
   await row.locator('.att-open', { hasText: 'Site photo.png' }).click();
   await page.waitForFunction(() => { const i = document.querySelector('#fpBody img'); return document.getElementById('filePreviewDialog').open && i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 });
@@ -3478,6 +3522,156 @@ async function sharedMailboxes() {
   eq(s2.errors, [], 'no script errors');
   await s2.close();
   await reset(4380);
+}
+
+async function suitesAndTeamView() {
+  console.log('Every suite of a property, facts only, the Team View without sharing, and more outreach for a saved project');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Suites', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const BODY = ['Hi,', '5700 Granite Pkwy: we have Suite 100 at 2,000 SF available at $32.00/SF NNN with ample parking and good signage. Great visibility.',
+    'ALSO 5700 Granite Pkwy: we have Suite 250 at 3,500 SF available at $30.00/SF NNN.',
+    '1 Main St: we have 4,200 SF available at $28.00/SF NNN, parking ratio of 4/1,000 SF, monument and building signage available.', 'Jane'].join('\r\n');
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: BODY } }];
+  const sent = [];
+  const graph = s => s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/sendMail$/.test(u)) { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 202, body: '' }); }
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+
+  // ---- Read with AI: both suites, and nothing that is not a fact. ----
+  let s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await graph(s);
+  let page = s.page.raw || s.page;
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = page.locator('#respList .result-row').first();
+  if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
+  await row.locator('.resp-read').click();
+  await row.locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
+  const granite = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), main = row.locator('.rr-prop', { hasText: '1 Main St' });
+  const field = (card, key) => card.locator('.rr-val [data-detail="' + key + '"]');
+  const suites = card => card.locator('.rr-suite-grid input').evaluateAll(is => { const out = []; for (let i = 0; i < is.length; i += 3) out.push(is.slice(i, i + 3).map(x => x.value)); return out; });
+  eq([await row.locator('.rr-prop').count(), await suites(granite)], [2, [['Suite 100', '2,000 SF', '$32.00 + NNN'], ['Suite 250', '3,500 SF', '$30.00 + NNN']]],
+    'a property the reply gives two suites for is one card, its suites listed a line each with their own size and rate');
+  eq([await field(granite, 'sf').inputValue(), await field(granite, 'rate').inputValue()], ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'SF Available and Rate hold both suites');
+  eq([await field(granite, 'parking').count(), await field(granite, 'signage').count(), await field(granite, 'notes').count()], [0, 0, 0], '"ample parking", "good signage" and "great visibility" are not put in any field');
+  eq([await field(main, 'parking').inputValue(), await field(main, 'signage').inputValue(), await main.locator('.rr-suites').count()], ['4/1,000 SF', 'Monument, Building', 0],
+    'a parking ratio is kept as the ratio, and signage as its types; a property with one space shows no suites table');
+
+  // Another suite, typed: no wording to learn.
+  await granite.locator('.rr-suite-more').click();
+  const typed = granite.locator('.rr-suite-grid input');
+  await typed.nth(6).fill('Suite 400');
+  await typed.nth(7).fill('5100');
+  await typed.nth(8).fill('29.50 NNN');
+  eq([await field(granite, 'sf').inputValue(), await field(granite, 'rate').inputValue()], ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | $29.50 NNN'],
+    '“+ Another suite” adds a line: a size typed as a number is written as SF, a rate as dollars, each under its suite');
+  // A property with one space: "+ Add a suite" opens the table on what the card holds.
+  eq(await main.locator('.rr-add-suite').innerText(), '+ Add a suite', 'a card with one space offers “+ Add a suite”');
+  await main.locator('.rr-add-suite').click();
+  eq(await suites(main), [['', '4,200 SF', '$28.00 + NNN'], ['', '', '']], 'it opens on the size and rate the card holds, with an empty line for the next suite');
+  const mt = main.locator('.rr-suite-grid input');
+  await mt.nth(0).fill('Suite A');
+  await mt.nth(3).fill('Suite B');
+  await mt.nth(4).fill('1,800 SF');
+  await mt.nth(5).fill('$28.00 + NNN');
+  eq([await field(main, 'sf').inputValue(), await field(main, 'rate').inputValue()], ['Suite A | 4,200 SF\nSuite B | 1,800 SF', '$28.00 + NNN'], 'two suites at one rate: a line each for the size, the rate said once');
+  if (SHOTS) await row.screenshot({ path: path.join(SHOTS, 'reply-suites.png') });
+  await row.locator('.rr-save').click();
+  const dataOf = (recs, addr) => parse(recs.find(e => e.address === addr), 'dataJson');
+  let recs = [];
+  for (let i = 0; i < 80; i++) { recs = (await tables(4380)).OutreachProperties; if (dataOf(recs, '1 Main St').sf) break; await page.waitForTimeout(250); }
+  eq([dataOf(recs, '5700 Granite Pkwy').sf, dataOf(recs, '5700 Granite Pkwy').rate, dataOf(recs, '1 Main St').sf, dataOf(recs, '1 Main St').parking, dataOf(recs, '1 Main St').signage, dataOf(recs, '5700 Granite Pkwy').parking || ''],
+    ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | $29.50 + NNN', 'Suite A | 4,200 SF\nSuite B | 1,800 SF', '4/1,000 SF', 'Monument, Building', ''],
+    'Add to Property Report saves every suite, in the form the Market Survey tool reads');
+
+  // ---- The Team View without sharing: from the Share page, no email, no one to share with. ----
+  const toShare = async () => {
+    await page.goto(base(4380) + '/#/share');
+    await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+    if (await page.locator('#shareOptBroker').isDisabled()) await page.selectOption('#sharingProject', pr);      // the project in hand is chosen already
+    await page.waitForFunction(() => !document.getElementById('shareOptBroker').disabled);
+    await page.click('#shareOptBroker');
+  };
+  await toShare();
+  await page.locator('#shareList .share-view-btn').waitFor({ timeout: 20000 });
+  eq([(await page.locator('#shareCard h2').textContent()).trim(), await page.inputValue('#shareTo'), await page.inputValue('#shareMessage')], ['Team View', '', ''], 'the Team View card offers the view before anything is shared');
+  await page.click('#shareList .share-view-btn');
+  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
+  let shares = (await tables(4380)).OutreachShares;
+  eq([shares.length, shares[0].toJson, shares[0].message, sent.length, (await tables(4380)).OutreachProjects[0].shareState || ''], [1, '[]', '', 0, ''], 'the Team View opens without sharing: no one is emailed, and the project is not marked as shared');
+  ok(/^Opened by .* — not shared: no one was emailed$/.test(await page.locator('#bvMeta').innerText()) && !(await page.locator('#bvMessage').isVisible()), 'the page says it was opened, not shared, and carries no note', await page.locator('#bvMeta').innerText());
+  eq([await page.locator('#bvAuto').innerText(), await page.locator('#bvFinishBtn').evaluate(b => getComputedStyle(b).backgroundColor), (await page.locator('#bvCard .hint').innerText()).trim()],
+    ['Changes save automatically', 'rgb(244, 125, 72)', 'Every change saves automatically. Press Finished Making Selections when you are done.'], 'it says changes save automatically, and Finished Making Selections is orange');
+  ok(await page.locator('#bvTable .bv-mail-btn').count() >= 1, 'the reply emails were kept for it, so View Email is there');
+  await page.locator('#bvTable tr[data-pid] select.bv-pick[data-key="brokerChoice"]').first().selectOption({ index: 1 });
+  await page.waitForFunction(() => /^All changes saved ✓ /.test(document.getElementById('bvAuto').textContent));
+  ok((await tables(4380)).OutreachProperties.some(e => /"brokerChoice":"[^"]+"/.test(e.brokerJson || JSON.stringify(e))), 'a choice saves the moment it is made, and the page says so');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'team-view-alone.png') });
+  await page.click('#bvFinishBtn');
+  eq(await page.locator('#bvFinishGo').evaluate(b => getComputedStyle(b).backgroundColor), 'rgb(244, 125, 72)', 'the confirm button is orange too');
+  await page.click('#bvFinishGo');
+  await page.waitForFunction(() => /marked finished/.test(document.getElementById('bvStatus').textContent));
+  eq([await page.locator('#bvStatus').innerText(), sent.length, await page.locator('#bvBanner').evaluate(b => b.classList.contains('visible'))], ['Your selections are saved and marked finished.', 0, true], 'finishing a view of your own says the selections are saved and finished, and emails no one');
+
+  // Opened again, it is the same view; and the list shows it as not shared.
+  await toShare();
+  await page.locator('#shareList .result-row').waitFor({ timeout: 20000 });
+  const listed = await page.locator('#shareList .result-row').first().innerText();
+  ok(/Not shared/.test(listed) && /no one was emailed/.test(listed) && /Open Team View/.test(listed), 'the list shows the view as not shared, with its button', listed);
+  // The Property Report opens the same Team View.
+  await page.goto(base(4380) + '/#/reports');
+  await page.waitForFunction(() => document.getElementById('viewReports').classList.contains('active') && document.querySelectorAll('#reportsProject option').length > 1);
+  await page.selectOption('#reportsProject', pr);
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 2, null, { timeout: 20000 });
+  await page.click('#propsTeamBtn');
+  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none', null, { timeout: 30000 });
+  shares = (await tables(4380)).OutreachShares;
+  eq([shares.length, sent.length], [1, 0], 'Open Team View on the Property Report opens the same view: none is made twice, and no one is emailed');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- More outreach for the project: Generate saves to the project that is already there. ----
+  s = await open(4380, { signedIn: BEN });
+  page = s.page.raw || s.page;
+  await s.page.click('#contactCard .option[data-smode="xlsx"] .option-title');
+  await s.page.setInputFiles('#excelInput', sheetFile('more.xlsx', [
+    ['Email', 'First Name', 'Property Address', 'City'],
+    ['omar@stream.example', 'Omar', '42 Lake Rd', 'Plano'],
+    ['jane@cw.example', 'Jane', '1 Main St', 'Dallas'],
+  ]));
+  await s.page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
+  await ensureTemplate(s.page);
+  await page.locator('#projectTarget').focus();
+  await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
+  eq(await page.locator('#projectTarget option').allInnerTexts(), ['A new project', 'Add to: Suites (1 draft)'], 'step 5 offers a new project or one that is already saved');
+  await page.selectOption('#projectTarget', pr);
+  eq([await page.locator('#projectNameField').isVisible(), /added to this project\. Nothing already in it is changed/.test(await page.locator('#projectTargetNote').innerText())], [false, true], 'with a saved project chosen no name is asked for, and it says nothing in it is changed');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /propert/.test(document.getElementById('genStatus').textContent) || /warn|error/.test(document.getElementById('genStatus').className), null, { timeout: 20000 });
+  eq(await page.locator('#genStatus').innerText(), '2 drafts added to project "Suites" and 1 property (1 was already on file).', 'the drafts and their properties are added to the project');
+  let t = await tables(4380);
+  eq([t.OutreachProjects.length, t.OutreachProjects[0].name, JSON.parse(t.OutreachProjects[0].draftsJson).map(d => d.email + '|' + d.subject), t.OutreachProperties.map(e => e.address).sort(), dataOf(t.OutreachProperties, '1 Main St').sf],
+    [1, 'Suites', ['jane@cw.example|5700 Granite Pkwy, 1 Main St', 'omar@stream.example|42 Lake Rd', 'jane@cw.example|1 Main St'], ['1 Main St', '42 Lake Rd', '5700 Granite Pkwy'], 'Suite A | 4,200 SF\nSuite B | 1,800 SF'],
+    'no second project is made: the saved one holds the old and the new drafts and properties, and what was on file is untouched');
+  // Generated again: what was just added is not doubled.
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /already on file/.test(document.getElementById('genStatus').textContent) && /2 were already on file|\(2 /.test(document.getElementById('genStatus').textContent), null, { timeout: 20000 });
+  t = await tables(4380);
+  eq([JSON.parse(t.OutreachProjects[0].draftsJson).length, t.OutreachProperties.length], [3, 3], 'generating again adds nothing twice');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
 }
 
 async function teamHandoff() {
@@ -3680,7 +3874,7 @@ async function teamHandoff() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

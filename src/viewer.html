@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>File — TSG Outreach</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#074A75">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  /* A file of the Outreach tool, in a tab of its own. The tool hands it over when "Open in a new
+     tab" is pressed: the page draws a PDF itself, page by page, so it shows whatever the browser
+     is set to do with PDFs (some are set to download them). Nothing is fetched from a server. */
+  :root{ --navy:#074A75; --orange:#F47D48; --orange-dark:#DA6631; --gray:#bab3ad; --text:#1d1d1d; --soft:#5f5953; --bg:#f4f2f0; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--text); font-family:"Segoe UI",system-ui,Arial,sans-serif; font-size:15px; line-height:1.5; }
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px clamp(14px,3vw,28px); background:var(--navy); border-bottom:3px solid var(--orange); }
+  .topbar img{ display:block; height:40px; width:auto; }
+  .tagline{ color:#fff; font-size:14px; font-weight:600; letter-spacing:.02em; white-space:nowrap; }
+  .bar{ position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:10px clamp(14px,3vw,28px); background:#fff; border-bottom:1px solid var(--gray); }
+  .bar h1{ flex:1; min-width:0; margin:0; font-size:16px; font-weight:600; color:var(--navy); overflow-wrap:anywhere; }
+  .bar .note{ font-size:13px; color:var(--soft); }
+  .btn{ display:inline-flex; align-items:center; min-height:36px; padding:0 18px; border-radius:999px; border:1px solid var(--navy); background:var(--navy); color:#fff; font:inherit; font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; }
+  .btn:hover{ background:var(--orange); border-color:var(--orange); }
+  .btn[hidden]{ display:none; }
+  main{ padding:18px clamp(10px,3vw,28px) 48px; }
+  #pages{ display:flex; flex-direction:column; align-items:center; gap:14px; }
+  #pages canvas, #pages img{ display:block; max-width:100%; height:auto; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+  .said{ max-width:560px; margin:48px auto; padding:22px 24px; background:#fff; border:1px solid var(--gray); border-left:3px solid var(--orange); }
+  .said p{ margin:0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <img src="/assets/tsg-logo-white.png" alt="TENANT SERVICES GROUP">
+  <span class="tagline">Built for the Tenant.</span>
+</header>
+<div class="bar">
+  <h1 id="name">Opening the file&hellip;</h1>
+  <span class="note" id="note" role="status"></span>
+  <a class="btn" id="save" hidden>Download</a>
+</div>
+<main>
+  <div id="pages"></div>
+  <div class="said" id="said" hidden><p id="saidText"></p></div>
+</main>
+<script>
+(function(){
+  'use strict';
+  var id = location.hash.slice(1);
+  var got = false;
+  function say(text){
+    document.getElementById('saidText').textContent = text;
+    document.getElementById('said').hidden = false;
+  }
+  function gone(){
+    document.getElementById('name').textContent = 'File';
+    say('This file is no longer open. Go back to the Outreach tool and press Open in a new tab again.');
+  }
+  async function drawPdf(bytes, box){
+    if (!window.pdfjsLib) throw new Error('no reader');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    var doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+    var note = document.getElementById('note');
+    var wide = Math.max(320, Math.min(1100, box.clientWidth || 900));
+    var ratio = Math.min(2, window.devicePixelRatio || 1);
+    for (var n = 1; n <= doc.numPages; n++){
+      var page = await doc.getPage(n);
+      var view = page.getViewport({ scale: (wide / page.getViewport({ scale: 1 }).width) * ratio });
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.floor(view.width); canvas.height = Math.floor(view.height);
+      canvas.style.width = Math.floor(view.width / ratio) + 'px';
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', 'Page ' + n + ' of ' + doc.numPages);
+      box.appendChild(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+      note.textContent = n < doc.numPages ? 'Page ' + n + ' of ' + doc.numPages + '…' : doc.numPages + ' page' + (doc.numPages === 1 ? '' : 's');
+    }
+  }
+  function show(file){
+    got = true;
+    var name = String(file.name || 'File');
+    var bytes = file.bytes;
+    var type = String(file.type || 'application/octet-stream');
+    document.title = name + ' — TSG Outreach';
+    document.getElementById('name').textContent = name;
+    var url = URL.createObjectURL(new Blob([bytes], { type: type }));
+    var save = document.getElementById('save');
+    save.href = url; save.download = name; save.hidden = false;
+    var box = document.getElementById('pages');
+    if (type === 'application/pdf'){
+      drawPdf(bytes, box).catch(function(){
+        box.innerHTML = '';
+        say('This PDF could not be shown here (it may be protected or damaged). Use Download to open it.');
+      });
+    } else if (/^image\//.test(type)){
+      var img = document.createElement('img');
+      img.src = url; img.alt = name;
+      box.appendChild(img);
+    } else {
+      say('This kind of file cannot be shown here. Use Download to open it.');
+    }
+  }
+  // The tool that opened this tab holds the file: it is asked for it, and answers once.
+  window.addEventListener('message', function(e){
+    if (e.origin !== location.origin || got) return;
+    var d = e.data;
+    if (!d || d.tsgViewer !== 'file' || d.id !== id || !(d.bytes instanceof Uint8Array)) return;
+    show(d);
+  });
+  var from = null;
+  try { from = window.opener && !window.opener.closed ? window.opener : null; } catch (err) { from = null; }
+  if (!id || !from){ gone(); return; }
+  try { from.postMessage({ tsgViewer: 'ready', id: id }, location.origin); } catch (err) { gone(); return; }
+  setTimeout(function(){ if (!got) gone(); }, 4000);
+})();
+</script>
+</body>
+</html>

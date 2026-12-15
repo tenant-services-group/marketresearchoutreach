@@ -9,7 +9,7 @@
  *                                                → { ok, saved, kept, removed }
  *   POST  /api/projects/{id}/properties          add properties that are not on file yet; nothing
  *                                                on file is replaced or removed
- *                                                body: { properties: [{ row, source? }] }
+ *                                                body: { properties: [{ row, data?, extra?, source? }] }
  *                                                → { ok, added, already, propertyCount }
  *   PATCH /api/projects/{id}/properties/{pid}    correct one record
  *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination? }

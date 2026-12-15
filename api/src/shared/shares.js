@@ -74,12 +74,18 @@ function columnsFor(share, recs) {
 const columnsWithData = recs => COLUMNS.filter(c => recs.some(r => cellOf(r, c))).map(c => ({ key: c.key, label: c.label, group: c.group }));
 
 /* ── who a share may go to ────────────────────────────────────────────────── */
-/** A share goes to TSG people: an address must be on a permitted domain, or the sender's own. */
-function cleanRecipients(raw, user) {
+/**
+ * A share goes to TSG people: an address must be on a permitted domain, or the sender's own.
+ * A Team View opened without sharing (`viewOnly`) goes to no one, and no email is sent for it.
+ */
+function cleanRecipients(raw, user, viewOnly) {
   const list = (Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/))
     .map(a => sanitizeText(a, 254).toLowerCase()).filter(Boolean);
   const to = Array.from(new Set(list));
-  if (!to.length) throw new HttpError(400, 'Add at least one person to share with.');
+  if (!to.length) {
+    if (viewOnly) return [];
+    throw new HttpError(400, 'Add at least one person to share with.');
+  }
   if (to.length > LIMITS.to) throw new HttpError(400, `A share goes to up to ${LIMITS.to} people.`);
   const own = user.email.split('@')[1] || '';
   const allowed = config.entra.allowedEmailDomains.length ? config.entra.allowedEmailDomains : [own];
@@ -115,8 +121,14 @@ function toShare(e) {
 }
 
 async function create(projectId, body, user) {
+  const viewOnly = body.view === true;
+  if (viewOnly && !cleanRecipients(body.to, user, true).length) {
+    // opened without sharing before: the same Team View is opened again, not another one made
+    const mine = (await list(projectId)).find(s => !s.to.length && s.createdBy === user.email && s.columns === 'all' && !s.boardId);
+    if (mine) return mine;
+  }
   const share = {
-    to: cleanRecipients(body.to, user),
+    to: cleanRecipients(body.to, user, viewOnly),
     subject: sanitizeText(body.subject, LIMITS.subject),
     message: sanitizeText(body.message, LIMITS.message),
     columns: cleanColumns(body.columns),
