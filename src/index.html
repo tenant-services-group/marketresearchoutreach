@@ -636,6 +636,9 @@
   .rn-subj{ display:block; font-size:12.5px; font-weight:600; color:var(--primary); line-height:1.3; overflow-wrap:anywhere; }
   .rn-from{ display:block; font-size:11.5px; color:var(--text-soft); margin-top:2px; }
   .rn-item.done .rn-subj{ color:var(--text-soft); font-weight:400; }
+  .rn-sub{ display:block; width:100%; text-align:left; border:0; border-left:1px solid var(--line-strong); background:transparent; color:var(--text-soft); font:inherit; font-size:11.5px; line-height:1.3; padding:4px 8px 4px 10px; margin-left:14px; width:calc(100% - 14px); cursor:pointer; overflow-wrap:anywhere; }
+  .rn-sub:hover{ background:var(--inset-bg); color:var(--primary); }
+  .rn-sub.done{ opacity:.7; }
   .rn-mark{ float:right; margin-left:6px; font-size:11px; font-weight:700; color:var(--ok-t); }
   .rn-mark.none{ color:var(--accent-text); }
   #respList .result-row{ display:block; padding:0; overflow:hidden; scroll-margin-top:12px; }
@@ -796,7 +799,16 @@
   .rr-suites{ margin-top:10px; padding:10px 12px; border-radius:var(--r); background:var(--inset-bg); }
   .rr-suites-h{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-bottom:8px; }
   .rr-suites .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
-  .rr-suite-grid{ display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.1fr) auto; gap:6px 8px; align-items:center; }
+  .rr-suite-grid{ display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; gap:6px 8px; align-items:center; }
+  .rr-suite-tag{ grid-column:1 / -1; margin:-3px 0 4px 2px; font-size:11.5px; font-weight:600; color:var(--text-soft); }
+  .rr-suite-tag:empty{ display:none; }
+  .rr-suite-tag.file{ color:var(--ok-t); }
+  .rr-suite-tag.new, .rr-suite-tag.changed{ color:var(--accent-text); }
+  .rr-suite-close{ margin-left:auto; padding:2px 12px; font-size:12px; }
+  .rr-val[hidden]{ display:none; }
+  .rr-sub.onfile{ color:var(--ok-t); font-weight:600; }
+  .rr-sub.reviewed .link-btn{ font-size:12px; padding:0; }
+  .rr-sub.fresh{ color:var(--accent-text); font-weight:600; }
   .rr-suite-th{ font-size:11.5px; font-weight:600; color:var(--text-soft); }
   .rr-suite-grid input{ width:100%; min-width:0; padding:6px 9px; font-size:13px; }
   .rr-suite-del{ padding:2px 9px; font-size:14px; line-height:1.2; }
@@ -804,7 +816,9 @@
   select.rr-add-detail{ width:auto; max-width:100%; margin-top:10px; padding:5px 9px; font-size:12.5px; font-weight:600; color:var(--primary); border-style:dashed; cursor:pointer; }
   .rr-foot .rr-add-prop{ padding:6px 12px; font-size:12.5px; }
   @media (max-width:640px){ .rr-hand{ grid-template-columns:1fr 1fr; } .rr-hand input.wide{ grid-column:1 / -1; } }
-  .rr-new{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--accent-text); font-weight:600; margin-top:6px; cursor:pointer; }
+  .rr-new{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--accent-text); font-weight:600; margin-top:6px; cursor:pointer; padding:6px 8px; border:1px dashed rgba(244,125,72,.7); border-radius:var(--r); }
+  .rr-place{ display:flex; align-items:flex-start; gap:6px; font-size:12.5px; color:var(--text); margin-top:6px; cursor:pointer; }
+  .rr-place input{ accent-color:var(--orange); margin-top:2px; }
   .rr-keep{ display:flex; align-items:center; gap:6px; font-size:12.5px; margin-top:6px; cursor:pointer; overflow-wrap:anywhere; }
   .rr-new input, .rr-keep input, .rr-val input[type=checkbox]{ accent-color:var(--orange); }
   .rr-val{ display:grid; grid-template-columns:auto minmax(110px, 180px) 1fr; gap:8px; align-items:center; margin-top:8px; }
@@ -1606,7 +1620,8 @@
         <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox; attachments stay in your mailbox unless you keep them with a property. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
-        <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed.</dd>
+        <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
+        <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
         <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures), or <b>Download</b> beside it to save the file. Files kept with a property open the same way from the Property Report and the Team View. Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
@@ -6236,10 +6251,13 @@ async function fetchReplies(projectId){
     if (respReplies.length){
       try {
         const onFile = await loadRespProps();
-        if (collect){
-          const streets = onFile.map(p => p.row.address).filter(Boolean);
-          respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
-        }
+        const streets = onFile.map(p => p.row.address).filter(Boolean);
+        if (collect) respReplies.forEach(r => { r.addresses = addressesInText(streets, r.subject + '\n' + r.bodyText); });
+        // A reply no draft's subject places: the project's streets named in its subject, or else in its text.
+        else respReplies.forEach(r => {
+          if (!r.addresses.length) r.addresses = addressesInText(streets, r.subject);
+          if (!r.addresses.length) r.addresses = addressesInText(streets, r.bodyText);
+        });
       } catch (err) { /* the replies still list; Read with AI finds the properties */ }
     }
 
@@ -6280,7 +6298,7 @@ async function fetchReplies(projectId){
       // A reply that came in after its thread was marked completed is new information: it is
       // pending again, so it can be sent to the board and its files kept.
       const doneAt = (respProjectDetail.completedAt || {})[r.key];
-      r.newSince = !!(r.completed && doneAt && r.receivedAt && Date.parse(r.receivedAt) > Date.parse(doneAt));
+      r.newSince = !!(r.completed && doneAt && r.receivedAt && Date.parse(r.receivedAt) - Date.parse(doneAt) > SAME_EMAIL_MS);
       if (r.newSince) r.completed = false;
       r.note = savedNotes[r.key] || '';
       const ai = respAi[r.key];
@@ -6290,11 +6308,11 @@ async function fetchReplies(projectId){
     // this visit, or a later email has come in on the thread since (that one is read afresh).
     keptReads.forEach(k => {
       const r = respReplies.find(x => x.key === k.key);
-      if (!r || (!r.kept && Date.parse(r.receivedAt) !== Date.parse(k.receivedAt))) return;
+      if (!r || (!r.kept && Math.abs(Date.parse(r.receivedAt) - Date.parse(k.receivedAt)) > SAME_EMAIL_MS)) return;
       r.readBy = k.readBy || ''; r.readByName = k.readByName || ''; r.readAt = k.readAt || '';
       const have = respAi[r.key];
       if (have && (have.read || have.state === 'reading' || (have.entries || []).length)) return;
-      respAi[r.key] = { state: 'done', msg: '', entries: readingEntries(r, k, []), unassigned: k.unassigned || [], listed: k.listed !== false,
+      respAi[r.key] = { state: 'done', msg: '', entries: coverReply(r, readingEntries(r, k, []), k.unassigned), unassigned: k.unassigned || [], listed: k.listed !== false,
         notes: k.notes || [], did: k.reply || null, read: true };
     });
     const teamNote = fromTeam ? ' ' + fromTeam + ' repl' + (fromTeam === 1 ? 'y is' : 'ies are') + ' not in your mailbox: ' + (fromTeam === 1 ? 'it was' : 'they were') + ' read by a colleague and ' + (fromTeam === 1 ? 'is' : 'are') + ' shown from the copy kept with the project.' : '';
@@ -6351,6 +6369,50 @@ const ADDR_WORDS = { street:'st', avenue:'ave', boulevard:'blvd', road:'rd', dri
 function looseAddr(a){
   return (a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => ADDR_WORDS[w] || w).join(' ');
 }
+/**
+ * The city, the state and the zip written after a street in a text, as in "5700 Granite Pkwy,
+ * Plano, TX 75024" or "5700 Granite Parkway | Plano, Texas". Nothing is guessed: what is not
+ * written after the street is left empty. → { city, state, zip } or null
+ */
+const STATE_CODES = new Set(Object.keys(STATE_MAP).map(n => STATE_MAP[n]));
+const PLACE_RE = new RegExp('^[\\s,|·•–—-]*(?:(?:suite|ste\\.?|unit|bldg\\.?|building|#)\\s*[\\w-]+[\\s,|·•–—-]*)?([A-Za-z][A-Za-z .\'-]{1,38}?)([\\s,]+)(' +
+  STATE_NAMES.map(n => n.replace(/ /g, '\\s+')).join('|') + '|[A-Za-z]{2})\\b\\.?(?:[\\s,]+(\\d{5})(?:-\\d{4})?(?!\\d))?', 'i');
+function placeAfterStreet(street, text){
+  const want = looseAddr(String(street || '').replace(SUITE_RE, '')).split(' ').filter(Boolean);
+  if (want.length < 2) return null;
+  const words = [];
+  String(text || '').replace(/[A-Za-z0-9]+/g, (w, at) => { const k = w.toLowerCase(); words.push({ w: ADDR_WORDS[k] || k, end: at + w.length }); return w; });
+  for (let i = 0; i + want.length <= words.length; i++){
+    if (!want.every((w, n) => words[i + n].w === w)) continue;
+    const m = PLACE_RE.exec(String(text).slice(words[i + want.length - 1].end, words[i + want.length - 1].end + 110).replace(/\s+/g, ' '));
+    if (!m) continue;
+    const name = STATE_NAMES.find(n => n.toLowerCase() === m[3].replace(/\s+/g, ' ').toLowerCase());
+    const state = name ? STATE_MAP[name] : (m[3] === m[3].toUpperCase() && STATE_CODES.has(m[3]) ? m[3] : '');
+    const city = m[1].replace(/\s+/g, ' ').trim();
+    if (!state || /\d/.test(city) || city.split(' ').length > 4) continue;
+    // Two capital letters alone can be a word ("We are OK"): a code counts with a comma before it or a zip after it.
+    if (!name && !m[4] && m[2].indexOf(',') === -1) continue;
+    return { city, state, zip: m[4] || '' };
+  }
+  return null;
+}
+/** Everything a reply says: its subject, its text, and the flyers read in this visit. */
+function replyTexts(r){
+  return [r.subject || '', r.bodyText || ''].concat(Object.keys(r.docText || {}).map(k => r.docText[k] || '')).join('\n');
+}
+/** The parts of a property's place that are empty and that the reply gives: { city?, state?, zip? }, or null. */
+function placeToFill(r, row){
+  if (!row || !(row.address || '').trim() || (row.city && row.state && row.zip)) return null;
+  const found = placeAfterStreet(row.address, replyTexts(r));
+  if (!found) return null;
+  // A city or a state already there has to agree: another city's street of the same name is not this one.
+  if (row.city && row.city.trim().toLowerCase() !== found.city.toLowerCase()) return null;
+  if (row.state && row.state.trim().toUpperCase() !== found.state) return null;
+  const out = {};
+  ['city', 'state', 'zip'].forEach(k => { if (!(row[k] || '').trim() && found[k]) out[k] = found[k]; });
+  return Object.keys(out).length ? out : null;
+}
+const placeLine = p => [p.city, [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 function addressOnReply(r, address){
   const want = looseAddr(address);
   return r.addresses.find(a => looseAddr(a) === want) || '';
@@ -6378,8 +6440,10 @@ function base64Blob(b64){
 function readingEntries(r, data, texts){
   const entries = (data.entries || []).map(e => {
     // Ticked from the start: a value that is new or changed, was found word for word in the
-    // email, and would not replace something a person corrected by hand.
-    e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected; v.edited = v.value; });
+    // email, and would not replace something a person corrected by hand. A value someone has
+    // dealt with before (left unticked, or saved in their own wording) is marked `reviewed` by
+    // the server: it is not ticked, and the card leaves it out.
+    e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected && !v.reviewed; v.edited = v.value; });
     // A property the broker added waits for a tick. Where the project has no list at all
     // (collected from a mailbox), every property found is a candidate and starts ticked.
     e.include = !e.isNew || data.listed === false;
@@ -6406,7 +6470,9 @@ function readingEntries(r, data, texts){
       // A file already kept with the property (in an earlier visit) is not offered a second time.
       const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === 'reply');
       if (have) return { name: a.name, tick: false, saved: true, label: have.label || '' };
-      return { name: a.name, tick: about || entries.length === 1 || fileNames(a.name, e.row.address), saved: false, label };
+      // A file left unticked before is not ticked again.
+      const leftOut = (e.reviewedFiles || []).indexOf(a.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
+      return { name: a.name, tick: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
     });
   });
   return entries;
@@ -6460,6 +6526,8 @@ async function readReply(idx, show){
       })
     });
     ai.entries = readingEntries(r, data, attachments);
+    try { await loadRespProps(); } catch (err) { /* the cards the reader gave are shown all the same */ }
+    coverReply(r, ai.entries, data.unassigned);
     r.readBy = currentUser(); r.readByName = ''; r.readAt = new Date().toISOString();
     // A property added by hand that the reader also found is one card: the reader's.
     byHand.forEach(e => { if (!e.pid || !ai.entries.some(x => x.pid === e.pid)) ai.entries.push(e); });
@@ -6508,6 +6576,28 @@ function handEntry(r){
     values: [], keep: storable.map(a => ({ name: a.name, tick: false, saved: false, label: guessFileLabel(a.name) }))
   };
 }
+/**
+ * A reply the reader gave no card for (a referral to a colleague, "I am not the listing broker")
+ * still has to take a status. It gets a card for each property on file it is about: those its
+ * subject or the reader's unplaced items name, or else those this landlord was asked about.
+ * The cards hold nothing to add: the status is set on them, and a detail can be added by hand.
+ */
+function coverReply(r, entries, unassigned){
+  if (entries.length) return entries;
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  if (!list.length) return entries;
+  const streets = list.map(p => p.row.address).filter(Boolean);
+  const named = r.addresses.concat(addressesInText(streets, [r.subject].concat((unassigned || []).map(u => (u.what || '') + ' ' + (u.quote || ''))).join('\n'))).map(looseAddr);
+  let recs = list.filter(p => named.indexOf(looseAddr(p.row.address)) !== -1);
+  if (!recs.length) recs = list.filter(p => (p.row.email || '').toLowerCase() === r.fromEmail);
+  recs.slice(0, 12).forEach(rec => {
+    const e = handEntry(r);
+    e.manual = false; e.bare = true;
+    handEntryOnFile(e, rec);
+    entries.push(e);
+  });
+  return entries;
+}
 async function addHandProperty(idx){
   const r = respReplies[idx];
   if (!r || !respProjectDetail) return;
@@ -6533,13 +6623,54 @@ async function addHandProperty(idx){
   const ind = said && said.parentNode.querySelector('.note-save');
   if (ind){ ind.textContent = 'A blank property card was added below.'; ind.className = 'note-save ra-ind ok'; }
 }
-// The status of a property that is on file is saved as soon as it is chosen: it is the person's
-// own decision, like a value corrected in the Property Report. A property that is not on file
-// yet takes its status when it is added to the report.
-async function saveStatusNow(e, ind){
+// The status of a property is saved as soon as it is chosen: it is the person's own decision,
+// like a value corrected in the Property Report. A property that is not on file yet (added by
+// hand, or named by the reply) is added to the report with the status chosen for it.
+async function saveStatusNow(e, ind, r){
   const say = (text, cls) => { if (ind){ ind.textContent = text; ind.className = 'note-save' + (cls ? ' ' + cls : ''); } };
   if (!respProjectDetail) return;
-  if (!e.pid){ say(e.pick ? 'Saved when you add this property to the Property Report.' : '', ''); return; }
+  if (!e.pid){
+    // Not on file yet (added by hand, or named by the reply and not on the list): choosing its
+    // status adds it to the Property Report with that status, so the choice is not lost.
+    if (!e.pick){ say('', ''); return; }
+    if (!r){ say('Saved when you add this property to the Property Report.', ''); return; }
+    if (!(e.row.address || '').trim() && !(e.row.propertyName || '').trim()){ say('Type the street address: the status is saved with it.', 'error'); return; }
+    if (e.adding) return;
+    e.adding = true;
+    say('Saving…', '');
+    const ai = respAi[r.key] || {}, projectId = respProjectDetail.id;
+    try {
+      ['address', 'city', 'state', 'zip'].forEach(k => { e.row[k] = (e.row[k] || '').trim(); });
+      const fill = placeToFill(r, e.row);
+      if (fill) Object.assign(e.row, fill);
+      const item = { create: { row: e.row }, likePid: ((ai.entries || []).find(x => x.pid) || {}).pid || '', status: e.pick };
+      if (e.pick === 'non-affirmative' && e.elimPick){ item.elimination = e.elimPick; item.force = ['elimination']; }
+      const data = await aiJson('/api/projects/' + encodeURIComponent(projectId) + '/replies/apply', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt, name: r.fromName }, items: [item] })
+      });
+      const res = (data.results || [])[0] || {};
+      if (res.error || !res.property) throw new Error(res.error || 'The property was not saved.');
+      const rec = res.property;
+      e.pid = rec.pid; e.isNew = false; e.include = true; e.manual = false; e.row = rec.row;
+      e.storedStatus = rec.status || ''; e.storedElimination = rec.elimination || '';
+      if (respProps.list && respProps.id === projectId){
+        const at = respProps.list.findIndex(x => x.pid === rec.pid);
+        if (at === -1) respProps.list.push(rec); else respProps.list[at] = rec;
+      }
+      if (rec.row.address) mergeAddresses(r, [rec.row.address]);
+      if (data.propertyCount !== undefined){ const p = allProjects.find(x => x.id === projectId); if (p){ p.propertyCount = data.propertyCount; renderProjects(); } }
+      if (propsProject && propsProject.id === projectId) loadProps();
+      e.flash = res.created ? 'Added to the Property Report with its status ✓' : 'Status saved ✓';
+      renderReplyAi(respReplies.indexOf(r));
+      renderRespMeta();
+      fuStatusChanged();
+    } catch (err) {
+      say('Not saved — ' + (err.message || 'the site did not answer') + '. Choose the status again.', 'error');
+    }
+    e.adding = false;
+    return;
+  }
   // The reason belongs to Non-affirmative: with any other status there is none to save.
   const wantElim = e.pick === 'non-affirmative' ? e.elimPick || '' : '';
   if (e.pick === e.storedStatus && wantElim === (e.storedElimination || '')) return;
@@ -6578,9 +6709,42 @@ function handEntryOnFile(e, rec){
   if (!e.elimByHand) e.elimPick = e.storedElimination;
   e.values.forEach(v => { v.stored = (rec.data || {})[v.key] || ''; v.state = !v.stored ? 'new' : v.stored === v.edited ? 'same' : 'changed'; });
 }
+/** Said after a save that left out properties the reply names: they are not on the project's list, and not ticked. */
+function notAddedText(list){
+  const names = list.map(e => e.row.address || e.row.propertyName).filter(Boolean);
+  return (list.length === 1 ? '1 property in this reply is' : list.length + ' properties in this reply are') + ' not on the project’s list and ' + (list.length === 1 ? 'was' : 'were') +
+    ' not added to the Property Report: ' + names.slice(0, 4).join('; ') + (names.length > 4 ? '; and ' + (names.length - 4) + ' more' : '') +
+    '. Tick “Tick to add it to the Property Report” on ' + (list.length === 1 ? 'its card' : 'their cards') + ' and press Add to Property Report again.';
+}
+// A value someone dealt with before, in an earlier reading of this property: left unticked, or
+// saved in their own wording. The card leaves it out unless it is asked for ("Show").
+const setAside = v => !!(v && v.reviewed && !v.shown);
+/**
+ * What of a card the person is dealing with by pressing Add to Property Report without taking it
+ * as read: a value left unticked, or one whose wording they changed. → { key: [text] }, a line an
+ * entry for the suites and the notes, '#files' for the attachments left unticked. The server
+ * notes it with the property, and a later reading does not offer it again.
+ */
+function dealtWith(e){
+  const out = {};
+  const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+  e.values.forEach(v => {
+    if (v.byHand || v.state === 'same' || setAside(v)) return;
+    const byLine = v.key === 'notes' || SUITE_KEYS.indexOf(v.key) !== -1;
+    // A suite's line is noted under its suite, so the same rate of another suite is still offered.
+    const offered = v.key === 'notes' ? (v.added || []) : byLine ? lines(v.read || v.value).map(l => l.indexOf('|') === -1 && v.space ? v.space + ' | ' + l : l) : [String(v.value || '').trim()].filter(Boolean);
+    const taken = v.tick ? lines(v.edited).map(x => x.toLowerCase()) : [];
+    const tail = t => t.slice(t.lastIndexOf('|') + 1).trim();
+    const left = offered.filter(l => { const t = l.trim().toLowerCase(); return !taken.some(k => k === t || (byLine && (tail(k) === t || k === tail(t)))); });
+    if (left.length) out[v.key] = left;
+  });
+  const files = (e.keep || []).filter(k => !k.tick && !k.saved).map(k => k.name);
+  if (files.length) out['#files'] = files;
+  return out;
+}
 // The fields a card does not show yet, for "Add a detail".
 function fieldsToAdd(e){
-  const have = new Set(e.values.filter(v => v.state !== 'same' || v.byHand).map(v => v.key));
+  const have = new Set(e.values.filter(v => (v.state !== 'same' || v.byHand) && !setAside(v)).map(v => v.key));
   return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key));
 }
 function addHandDetail(e, key){
@@ -6590,9 +6754,10 @@ function addHandDetail(e, key){
   let v = e.values.find(x => x.key === key);
   const stored = v ? v.stored : (rec && rec.data ? rec.data[key] || '' : '');
   if (!v){ v = { key, label: key === 'notes' ? 'Notes' : f.label, quote: '', verified: true, protected: false, storedBy: null }; e.values.push(v); }
+  v.reviewed = false; v.shown = false;
   // Notes are added under the ones on file; any other value typed here takes the place of what is on file.
   Object.assign(v, { value: '', edited: key === 'notes' && stored ? stored + '\n' : '', stored, state: stored ? 'changed' : 'new', tick: true, byHand: true,
-    wide: f.type === 'textarea' || key === 'sf' || key === 'rate' });      // several suites sit on separate lines
+    wide: f.type === 'textarea' || SUITE_KEYS.indexOf(key) !== -1 });      // several suites sit on separate lines
   return v;
 }
 
@@ -6600,66 +6765,99 @@ function addHandDetail(e, key){
 // A property's size and rate are kept a line per suite ("Suite 100 | 2,000 SF", "Suite 100 | $32.00 + NNN"),
 // the form the Market Survey tool reads. Nobody should have to know that form: the suites are typed
 // in a small table on the card, and the two values are written from it.
-function suiteRows(sfText, rateText){
+const SUITE_KEYS = ['sf', 'rate', 'expenses'];      // what a suite has of its own: size, rate, NNN estimate
+function suiteRows(sfText, rateText, nnnText){
   const split = t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.lastIndexOf('|'); return k < 0 ? { name: '', value: l } : { name: l.slice(0, k).trim(), value: l.slice(k + 1).trim() }; });
-  const sizes = split(sfText), rates = split(rateText);
-  const rows = sizes.map(x => ({ name: x.name, sf: x.value, rate: '' }));
-  // One rate with no suite named is the rate of every suite.
-  if (rates.length === 1 && !rates[0].name){
-    if (!rows.length) rows.push({ name: '', sf: '', rate: '' });
-    rows.forEach(x => { x.rate = rates[0].value; });
-    return rows;
-  }
-  rates.forEach((r, i) => {
-    let row = r.name ? rows.find(x => x.name.toLowerCase() === r.name.toLowerCase()) : rows[i];
-    if (!row){ row = { name: r.name, sf: '', rate: '' }; rows.push(row); }
-    row.rate = r.value;
-  });
+  const rows = split(sfText).map(x => ({ name: x.name, sf: x.value, rate: '', nnn: '' }));
+  // One figure with no suite named is the figure of every suite; named ones go to their suite.
+  const place = (lines, col) => {
+    if (lines.length === 1 && !lines[0].name){
+      if (!rows.length) rows.push({ name: '', sf: '', rate: '', nnn: '' });
+      rows.forEach(x => { x[col] = lines[0].value; });
+      return;
+    }
+    lines.forEach((r, i) => {
+      let row = r.name ? rows.find(x => x.name.toLowerCase() === r.name.toLowerCase()) : rows[i];
+      if (!row){ row = { name: r.name, sf: '', rate: '', nnn: '' }; rows.push(row); }
+      row[col] = r.value;
+    });
+  };
+  place(split(rateText), 'rate');
+  place(split(nnnText), 'nnn');
   return rows;
 }
+const suiteSize = t => { const v = String(t || '').trim(); return /^\d[\d,]*$/.test(v) ? Number(v.replace(/,/g, '')).toLocaleString('en-US') + ' SF' : v; };
+const suiteMoney = t => { const v = String(t || '').trim(); return /^\d[\d,]*(\.\d+)?(\s|$)/.test(v) ? '$' + v : v; };
 function suiteValues(rows){
-  const used = rows.filter(x => x.name.trim() || x.sf.trim() || x.rate.trim());
+  const used = rows.filter(x => x.name.trim() || x.sf.trim() || x.rate.trim() || x.nnn.trim());
   const many = used.length > 1;
-  const size = t => { const v = t.trim(); return /^\d[\d,]*$/.test(v) ? Number(v.replace(/,/g, '')).toLocaleString('en-US') + ' SF' : v; };
-  const money = t => { const v = t.trim(); return /^\d[\d,]*(\.\d+)?(\s|$)/.test(v) ? '$' + v : v; };
   const nameOf = x => x.name.trim() || (many ? 'Space ' + (used.indexOf(x) + 1) : '');
-  const sf = used.filter(x => x.sf.trim()).map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + size(x.sf)).join('\n');
-  const rated = used.filter(x => x.rate.trim());
-  // The same rate for every suite is said once; different rates are a line each, under the suite's name.
-  const shared = rated.length === used.length && rated.every(x => money(x.rate) === money(rated[0].rate));
-  const rate = !rated.length ? '' : shared ? money(rated[0].rate) : rated.map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + money(x.rate)).join('\n');
-  return { sf, rate };
+  const sf = used.filter(x => x.sf.trim()).map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + suiteSize(x.sf)).join('\n');
+  // The same figure for every suite is said once; different figures are a line each, under the suite's name.
+  const money = col => {
+    const given = used.filter(x => x[col].trim());
+    const shared = given.length === used.length && given.every(x => suiteMoney(x[col]) === suiteMoney(given[0][col]));
+    return !given.length ? '' : shared ? suiteMoney(given[0][col]) : given.map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + suiteMoney(x[col])).join('\n');
+  };
+  return { sf, rate: money('rate'), expenses: money('nnn') };
 }
 /** What a card holds for a field now: what is typed on it, or else what is on file. */
 function cardText(e, key){
   const v = e.values.find(x => x.key === key);
-  if (v && (v.state !== 'same' || v.byHand)) return v.edited || '';
+  if (v && !setAside(v) && (v.state !== 'same' || v.byHand)) return v.edited || '';
+  return cardStored(e, key);
+}
+/** What is on file for a field of a card's property. */
+function cardStored(e, key){
+  const v = e.values.find(x => x.key === key);
   const rec = e.pid && respProps.list ? respProps.list.find(x => x.pid === e.pid) : null;
   return (v && v.stored) || (rec && rec.data ? rec.data[key] || '' : '');
 }
-/** Opens the suites of a card, with an empty line for the one being added. */
-function openSuites(e, adding){
-  e.suites = suiteRows(cardText(e, 'sf'), cardText(e, 'rate'));
-  if (!e.suites.length) e.suites.push({ name: '', sf: '', rate: '' });
-  if (adding !== false && e.suites.some(x => x.sf.trim() || x.rate.trim())) e.suites.push({ name: '', sf: '', rate: '' });
-  // The two values are on the card while the suites are open, as boxes that take a line a suite.
-  ['sf', 'rate'].forEach(key => {
+/** Opens the suites of a card (asked for with "+ Add a suite"), with an empty line for the one being added. */
+function openSuites(e){
+  e.suites = suiteRows(cardText(e, 'sf'), cardText(e, 'rate'), cardText(e, 'expenses'));
+  if (!e.suites.length || e.suites.some(x => x.sf.trim() || x.rate.trim() || x.nnn.trim())) e.suites.push({ name: '', sf: '', rate: '', nnn: '' });
+  // The values are on the card while the suites are open: the table writes them.
+  SUITE_KEYS.forEach(key => {
     const text = cardText(e, key);
     let v = e.values.find(x => x.key === key);
-    if (!v || (v.state === 'same' && !v.byHand)){ v = addHandDetail(e, key); if (v) v.edited = text; }
+    if (!v || setAside(v) || (v.state === 'same' && !v.byHand)){ v = addHandDetail(e, key); if (v){ v.edited = text; v.forSuites = true; v.tick = false; } }
     if (v) v.wide = true;
   });
 }
-/** Writes the size and the rate of a card from its suites. → { sf, rate } as written */
+/** Closes the suites table. What it wrote stays on the card; a value it added and left empty goes. */
+function closeSuites(e){
+  delete e.suites;
+  e.values = e.values.filter(v => !(v.forSuites && !String(v.edited || '').trim()));
+}
+/** Writes the size, the rate and the NNN estimate of a card from its suites. → the three as written */
 function applySuites(e){
   const out = suiteValues(e.suites || []);
-  ['sf', 'rate'].forEach(key => {
+  SUITE_KEYS.forEach(key => {
     const v = e.values.find(x => x.key === key);
     if (!v) return;
     v.edited = out[key];
-    v.tick = !!out[key];
+    v.tick = !!out[key] && out[key] !== (v.stored || '');
   });
   return out;
+}
+/** Where a suite of the table stands against the record: 'file' (as on file), 'changed', 'new' or '' (an empty line). */
+function suiteStanding(e, row){
+  if (!(row.name.trim() || row.sf.trim() || row.rate.trim() || row.nnn.trim())) return '';
+  const loose = t => String(t || '').toLowerCase().replace(/[\s$+,]/g, '');
+  const had = suiteRows(cardStored(e, 'sf'), cardStored(e, 'rate'), cardStored(e, 'expenses'));
+  const was = had.find(h => loose(h.name) === loose(row.name)) || (had.length === 1 && !had[0].name && loose(had[0].sf) === loose(suiteSize(row.sf)) ? had[0] : null);
+  if (!was) return 'new';
+  return loose(was.sf) === loose(suiteSize(row.sf)) && loose(was.rate) === loose(suiteMoney(row.rate)) && loose(was.nnn) === loose(suiteMoney(row.nnn)) ? 'file' : 'changed';
+}
+const SUITE_STANDING = { file: 'On file', changed: 'Changed — not saved yet', 'new': 'New — not saved yet', '': '' };
+/** A suite value against what is on file, line by line: { had, added, gone }. */
+function suiteDiff(stored, now, suite){
+  const lines = t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const loose = l => l.toLowerCase().replace(/\s+/g, '');
+  // One figure on file with no suite named is the figure of the suite on file ("$32.00 + NNN" of Suite 100).
+  const had = lines(stored).map((l, n, all) => (all.length === 1 && l.indexOf('|') === -1 && suite ? suite + ' | ' + l : l)), cur = lines(now);
+  return { had, added: cur.filter(l => !had.some(h => loose(h) === loose(l))), gone: had.filter(h => !cur.some(l => loose(h) === loose(l))) };
 }
 
 function renderReplyAi(idx){
@@ -6668,6 +6866,7 @@ function renderReplyAi(idx){
   const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
   const cols = slot && slot.closest('.reply-cols');
   if (cols) cols.classList.toggle('read', !!slot.querySelector('.rr > *'));
+  renderRespNav();      // the bookmarks list the properties of the cards
 }
 function drawReplyAi(idx){
   const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
@@ -6694,12 +6893,14 @@ function drawReplyAi(idx){
   if (ai.state === 'error'){ msg(ai.msg, 'error'); if (!entries.length){ slot.appendChild(box); return; } }
 
   const redraw = () => renderReplyAi(respReplies.indexOf(r));
-  const open = e => e.values.filter(v => v.state !== 'same');
+  const open = e => e.values.filter(v => v.state !== 'same' && !setAside(v));
   const anything = entries.some(e => open(e).length || e.isNew || (e.pick && e.pick !== e.storedStatus)) || (ai.unassigned || []).length;
+  const reviewedBefore = entries.some(e => e.values.some(setAside) || (e.notesReviewed || []).length);
   if (ai.state === 'saved' && ai.msg) msg(ai.msg, 'ok');
   if (ai.read && ai.state !== 'error'){
     if (!entries.length && !(ai.unassigned || []).length) msg('Nothing about a property was found in this reply. If it is about one, add it by hand below.');
-    else if (!anything && ai.state !== 'saved') msg('Nothing new — what this reply says is already on file.');
+    else if (entries.length && entries.every(e => e.bare && !e.values.length) && ai.state !== 'saved') msg('The reader found nothing to add to the Property Report. Set the status of each property below; it is saved as you choose it.');
+    else if (!anything && ai.state !== 'saved' && !entries.every(e => e.bare)) msg(reviewedBefore ? 'Nothing new — what this reply says is on file, or was reviewed before.' : 'Nothing new — what this reply says is already on file.');
   }
 
   entries.forEach(e => {
@@ -6725,8 +6926,9 @@ function drawReplyAi(idx){
       sel.classList.toggle('set', !!value);
       showElim();
       renderRespMeta();
-      saveStatusNow(e, stInd);
+      saveStatusNow(e, stInd, r);
     };
+    if (e.flash){ stInd.textContent = e.flash; stInd.className = 'note-save ok'; delete e.flash; }
     sel.addEventListener('change', function(){ choose(this.value); });
     head.appendChild(addr);
     const tools = document.createElement('span');
@@ -6751,7 +6953,9 @@ function drawReplyAi(idx){
     }
     head.appendChild(tools);
     card.appendChild(head);
-    const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; card.appendChild(d); return d; };
+    let hush = false;      // a value the suites table stands for: its notes are not drawn
+    const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; if (!hush) card.appendChild(d); return d; };
+    if (e.bare && !e.values.length) sub('The reader found nothing to add for this property. Set its status here: it is saved as you choose it. Add a detail puts a value on it by hand.').style.marginLeft = '0';
     if (typing){
       // Which property this is: one on file, or a new one typed here.
       const hand = document.createElement('div');
@@ -6782,9 +6986,37 @@ function drawReplyAi(idx){
           e.row[x[0]] = this.value;
           addr.textContent = e.row.address.trim() ? rowLine(e.row) : 'Property added by hand';
         });
+        // The street is typed: the city, the state and the zip are filled in where the reply gives
+        // them. The fields are written in place, so the cursor stays where the person moved it.
+        if (x[0] === 'address') input.addEventListener('change', function(){
+          const fill = placeToFill(r, e.row);
+          if (fill){
+            Object.assign(e.row, fill); e.placeFound = placeLine(fill);
+            Object.keys(fill).forEach(k => { const f = hand.querySelector('input[data-row="' + k + '"]'); if (f) f.value = fill[k]; });
+            addr.textContent = rowLine(e.row);
+          }
+          sayPlace();
+          renderRespNav();
+        });
         hand.appendChild(input);
       });
+      // A status chosen before the address was typed is saved once the address fields are left.
+      hand.addEventListener('focusout', function(ev){
+        if (ev.relatedTarget && hand.contains(ev.relatedTarget)) return;
+        if (e.pick && !e.pid && (e.row.address || '').trim()) saveStatusNow(e, stInd, r);
+      });
       card.appendChild(hand);
+      const placeNote = sub('');
+      placeNote.style.marginLeft = '0';
+      const sayPlace = () => {
+        const street = (e.row.address || '').trim();
+        placeNote.className = 'rr-sub' + (e.placeFound ? ' onfile' : '');
+        placeNote.textContent = e.placeFound ? e.placeFound + ' was found in this reply for that street — check it.'
+          : street && !(e.row.city && e.row.state && e.row.zip) ? 'The reply does not give the city, state or zip after this street. Type them here; nothing is guessed.'
+          : !street ? 'Type the address, then choose the status: the property is added to the Property Report with it.' : '';
+        placeNote.style.display = placeNote.textContent ? '' : 'none';
+      };
+      sayPlace();
     }
     if (e.status){
       // What the reader suggests is offered, never chosen: one press takes it.
@@ -6835,7 +7067,7 @@ function drawReplyAi(idx){
         e.elimPick = value; e.elimByHand = true;
         pick.value = value;
         if (use) use.style.display = e.elimPick === e.elimination ? 'none' : '';
-        saveStatusNow(e, ind);
+        saveStatusNow(e, ind, r);
       };
       pick.addEventListener('change', function(){ take(this.value); });
       if (e.elimination){
@@ -6858,23 +7090,45 @@ function drawReplyAi(idx){
       showElim();
       card.appendChild(line);
     }
+    if (e.pid && !e.isNew){
+      const rec = respProps.list ? respProps.list.find(x => x.pid === e.pid) : null;
+      const fill = placeToFill(r, e.row);
+      const line = fill ? placeLine(fill) : '';
+      const leftOut = !!(fill && rec && rec.reviewed && (rec.reviewed['#place'] || []).indexOf(line.toLowerCase()) !== -1);
+      e.place = fill && !leftOut ? fill : null;
+      if (e.place){
+        if (e.placeTick === undefined) e.placeTick = true;
+        const lab = document.createElement('label');
+        lab.className = 'rr-place';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!e.placeTick;
+        cb.addEventListener('change', function(){ e.placeTick = this.checked; });
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode('Add ' + line + ' to the address — found in this reply; the record has no ' + Object.keys(fill).join(', ').replace(/, ([^,]*)$/, ' or $1') + '.'));
+        card.appendChild(lab);
+      }
+    }
     if (e.isNew && !e.manual){
       const lab = document.createElement('label');
       lab.className = 'rr-new';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!e.include;
-      cb.addEventListener('change', function(){ e.include = this.checked; });
+      cb.addEventListener('change', function(){ e.include = this.checked; renderRespNav(); });
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode(ai.listed === false
         ? 'Not on file yet — untick to leave it out'
-        : 'Not on this project’s list — tick to add it as a property'));
+        : 'Not on this project’s list. Tick to add it to the Property Report'));
       card.appendChild(lab);
     }
     let lastQuote = e.status ? e.statusQuote : '';
     open(e).forEach(v => {
+      // While the suites table is open it stands for these three: they are written from it.
+      hush = !!e.suites && SUITE_KEYS.indexOf(v.key) !== -1;
       const line = document.createElement('label');
       line.className = 'rr-val';
+      if (hush) line.hidden = true;
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!v.tick;
@@ -6886,6 +7140,7 @@ function drawReplyAi(idx){
       const input = document.createElement(multi ? 'textarea' : 'input');
       if (!multi) input.type = 'text';
       input.value = v.edited;
+      if (multi) input.rows = Math.min(8, Math.max(2, v.edited.split('\n').length));      // every suite's line shows
       input.maxLength = 2000;
       input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
       input.dataset.detail = v.key;
@@ -6902,6 +7157,15 @@ function drawReplyAi(idx){
           const had = v.stored.split('\n').filter(Boolean).length, more = (v.added || []).length;
           sub(had + ' note' + (had === 1 ? '' : 's') + ' on file; this reply adds ' + more + '.' + (v.protected ? ' The notes were edited by hand — tick to replace them with this list.' : ''));
         }
+      } else if (v.state === 'changed' && SUITE_KEYS.indexOf(v.key) !== -1 && !v.protected && (v.stored + v.edited).indexOf('|') !== -1){
+        // Suites: what is on file already, and what this reply adds to it, said apart.
+        const sizeOnFile = cardStored(e, 'sf');
+        const d = suiteDiff(v.stored, v.edited, sizeOnFile.indexOf('\n') === -1 && sizeOnFile.indexOf('|') !== -1 ? sizeOnFile.split('|')[0].trim() : '');
+        sub('Already on file: ' + d.had.join('; '), 'onfile');
+        if (d.added.length) sub('New in this reply: ' + d.added.join('; ') + '. Not saved until you press Add to Property Report.', 'fresh');
+        if (d.gone.length) sub('Adding this takes off: ' + d.gone.join('; ') + '.', 'check');
+      } else if (v.reviewed){
+        sub('Reviewed before' + (v.stored ? ' — on file: ' + v.stored.replace(/\n/g, '; ') : '') + '. Tick it to use it after all.');
       } else if (v.state === 'changed'){
         const by = v.storedBy;
         sub('On file: ' + v.stored.replace(/\n/g, '; ') + (v.protected ? ' — corrected by hand' + (by && by.by ? ' by ' + by.by : '') + '; tick to replace it' : by && by.src === 'reply' ? ' (from an earlier reply)' : ''));
@@ -6951,7 +7215,39 @@ function drawReplyAi(idx){
       line.appendChild(as);
       card.appendChild(line);
     });
-    const same = e.values.length - open(e).length;
+    hush = false;
+    // What was dealt with before is not offered again: it is named in one line, and comes back with Show.
+    {
+      const past = e.values.filter(setAside), heldNotes = e.notesReviewed || [];
+      if (past.length || heldNotes.length){
+        const names = past.map(v => v.label).concat(heldNotes.length ? [heldNotes.length + ' note' + (heldNotes.length === 1 ? '' : 's')] : []);
+        const d = sub('Reviewed before, not offered again: ' + names.join(', ') + '. ', 'reviewed');
+        d.style.marginLeft = '0';
+        const show = document.createElement('button');
+        show.type = 'button';
+        show.className = 'link-btn rr-show-reviewed';
+        show.textContent = 'Show';
+        show.title = 'Brings these back on the card, unticked.';
+        show.addEventListener('click', function(){
+          past.forEach(v => { v.shown = true; v.tick = false; });
+          if (heldNotes.length){
+            let nv = e.values.find(v => v.key === 'notes');
+            const stored = cardStored(e, 'notes');
+            if (!nv){ nv = { key: 'notes', label: 'Notes', value: '', added: [], quote: '', verified: true, protected: false, storedBy: null, stored }; e.values.push(nv); }
+            if (nv.state === 'same' || !nv.edited) nv.edited = stored;
+            nv.added = (nv.added || []).concat(heldNotes);
+            nv.edited = (nv.edited ? nv.edited + '\n' : '') + heldNotes.join('\n');
+            nv.value = nv.edited;
+            nv.state = stored ? 'changed' : 'new';
+            nv.tick = false; nv.reviewed = true; nv.shown = true;
+            e.notesReviewed = [];
+          }
+          redraw();
+        });
+        d.appendChild(show);
+      }
+    }
+    const same = e.values.filter(v => v.state === 'same').length;
     if (same){
       sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already on file.').style.marginLeft = '0';
       // What is on file is shown, not only counted: whoever opens the reply next (a colleague
@@ -6968,35 +7264,50 @@ function drawReplyAi(idx){
       });
       card.appendChild(list);
     }
-    // The suites of the property, each with its own size and rate. A reply (or its flyer) that
-    // gave more than one opens them without being asked.
-    if (e.suites === undefined && e.values.some(v => (v.key === 'sf' || v.key === 'rate') && (v.state !== 'same' || v.byHand) && String(v.edited || '').indexOf('\n') !== -1)) openSuites(e, false);
+    // The suites of the property, each with its own size, rate and NNN estimate. The table is
+    // shown only when it is asked for with "+ Add a suite": until then the card shows the values
+    // as the reply gave them. Each line says whether that suite is on file already.
     if (e.suites){
       const wrap = document.createElement('div');
       wrap.className = 'rr-suites';
       const cardAt = () => document.querySelectorAll('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop')[entries.indexOf(e)];
       const head = document.createElement('div');
       head.className = 'rr-suites-h';
-      head.innerHTML = '<span class="st-l">Suites</span><span class="rr-sub" style="margin:0;">One line a suite, each with its own size and rate. SF Available and Rate above are written from this.</span>';
+      head.innerHTML = '<span class="st-l">Suites</span><span class="rr-sub" style="margin:0;">One line a suite. A new or changed suite is saved when you press Add to Property Report.</span>';
+      const shut = document.createElement('button');
+      shut.type = 'button';
+      shut.className = 'link-btn rr-suite-close';
+      shut.textContent = 'Close';
+      shut.title = 'Folds the table away. What you typed stays on the card.';
+      shut.addEventListener('click', function(){ closeSuites(e); redraw(); });
+      head.appendChild(shut);
       wrap.appendChild(head);
       const grid = document.createElement('div');
       grid.className = 'rr-suite-grid';
-      grid.innerHTML = '<span class="rr-suite-th">Suite or floor</span><span class="rr-suite-th">SF</span><span class="rr-suite-th">Rate ($/SF/Yr)</span><span></span>';
+      grid.innerHTML = '<span class="rr-suite-th">Suite or floor</span><span class="rr-suite-th">SF</span><span class="rr-suite-th">Rate ($/SF/Yr)</span><span class="rr-suite-th">NNN Est. ($/SF/Yr)</span><span></span>';
+      const tags = [];
+      const stand = () => e.suites.forEach((row, n) => {
+        const st = suiteStanding(e, row);
+        tags[n].textContent = SUITE_STANDING[st];
+        tags[n].className = 'rr-suite-tag' + (st ? ' ' + st : '');
+      });
       const write = () => {
         const out = applySuites(e);
-        // The two boxes above follow as the suites are typed.
+        // The card's own boxes (folded away while the table is open) follow as the suites are typed.
         const c = cardAt();
-        ['sf', 'rate'].forEach(key => {
+        SUITE_KEYS.forEach(key => {
           const field = c && c.querySelector('.rr-val [data-detail="' + key + '"]');
           if (!field) return;
           field.value = out[key];
+          const v = e.values.find(x => x.key === key);
           const cb = field.closest('.rr-val').querySelector('input[type=checkbox]');
-          if (cb) cb.checked = !!out[key];
+          if (cb) cb.checked = !!(v && v.tick);
         });
+        stand();
         if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
       };
       e.suites.forEach((row, n) => {
-        [['name', 'Suite 100', 'Suite or floor'], ['sf', '2,000 SF', 'SF'], ['rate', '$32.00 NNN', 'Rate']].forEach(col => {
+        [['name', 'Suite 100', 'Suite or floor'], ['sf', '2,000 SF', 'SF'], ['rate', '$32.00 NNN', 'Rate'], ['nnn', '$7.55', 'NNN estimate']].forEach(col => {
           const input = document.createElement('input');
           input.type = 'text';
           input.maxLength = 80;
@@ -7015,19 +7326,25 @@ function drawReplyAi(idx){
         del.setAttribute('aria-label', 'Remove suite ' + (n + 1));
         del.addEventListener('click', function(){
           e.suites.splice(n, 1);
-          if (!e.suites.length) e.suites.push({ name: '', sf: '', rate: '' });
-          write();
+          if (!e.suites.length) e.suites.push({ name: '', sf: '', rate: '', nnn: '' });
+          applySuites(e);
+          if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
           redraw();
         });
         grid.appendChild(del);
+        const tag = document.createElement('span');
+        tag.setAttribute('role', 'status');
+        tags.push(tag);
+        grid.appendChild(tag);
       });
+      stand();
       wrap.appendChild(grid);
       const moreBtn = document.createElement('button');
       moreBtn.type = 'button';
       moreBtn.className = 'link-btn rr-suite-more';
       moreBtn.textContent = '+ Another suite';
       moreBtn.addEventListener('click', function(){
-        e.suites.push({ name: '', sf: '', rate: '' });
+        e.suites.push({ name: '', sf: '', rate: '', nnn: '' });
         redraw();
         const c = cardAt();
         const fields = c ? c.querySelectorAll('.rr-suite-grid [data-suite="name"]') : [];
@@ -7043,7 +7360,7 @@ function drawReplyAi(idx){
       suiteBtn.type = 'button';
       suiteBtn.className = 'link-btn rr-add-suite';
       suiteBtn.textContent = '+ Add a suite';
-      suiteBtn.title = 'For a property with more than one suite: each suite gets its own size and rate';
+      suiteBtn.title = 'For a property with more than one suite: each suite gets its own size, rate and NNN estimate';
       suiteBtn.addEventListener('click', function(){
         openSuites(e);
         if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
@@ -7086,7 +7403,8 @@ function drawReplyAi(idx){
   if ((ai.unassigned || []).length){
     const u = document.createElement('div');
     u.className = 'rr-unassigned';
-    u.innerHTML = '<b>Not assigned to a property</b> — the reply does not say which one these belong to. Check the email, then use <b>Add a detail</b> on the property they belong to, or <b>Add a property</b> if it is not listed:' +
+    u.innerHTML = '<b>Not assigned to a property</b> — the reader could not put these under one property. Check the email, then use <b>Add a detail</b> on the property they belong to' +
+      (entries.length ? '' : ', or <b>Add a property</b> (the button above) to give this reply a property and a status') + ':' +
       '<ul>' + ai.unassigned.map(x => '<li>' + escapeHtml(x.what) + (x.quote && x.quote !== x.what ? ' — <i>“' + escapeHtml(x.quote) + '”</i>' : '') + '</li>').join('') + '</ul>';
     box.appendChild(u);
   }
@@ -7109,6 +7427,8 @@ async function saveReplyAi(idx, btn, ind){
     ind.className = 'note-save error';
     return;
   }
+  // A property the reply names that is not on the project's list is added only when it is ticked.
+  const notAdded = ai.entries.filter(e => e.isNew && !e.include && !e.manual);
   ai.entries.forEach(e => {
     if (e.isNew && !e.include) return;
     const data = {}, force = [];
@@ -7118,21 +7438,31 @@ async function saveReplyAi(idx, btn, ind){
       // What a person types here is their own correction: it is not held back by an earlier one.
       if (v.protected || v.byHand) force.push(v.key);
     });
-    if (e.manual && !e.pid) ['address', 'city', 'state', 'zip'].forEach(k => { e.row[k] = (e.row[k] || '').trim(); });
+    if (e.manual && !e.pid){
+      ['address', 'city', 'state', 'zip'].forEach(k => { e.row[k] = (e.row[k] || '').trim(); });
+      const fill = placeToFill(r, e.row);
+      if (fill) Object.assign(e.row, fill);
+    }
     const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
     if (Object.keys(data).length) item.data = data;
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
     if (e.pick === 'non-affirmative' && e.elimPick && e.elimPick !== (e.storedElimination || '')){ item.elimination = e.elimPick; force.push('elimination'); }
     if (force.length) item.force = force;
-    if (!item.create && !item.data && !item.status && !item.elimination) return;
+    // What was left unticked, or reworded: noted with the property, and not offered again.
+    const dealt = dealtWith(e);
+    // The city, state and zip the reply gives for a property that has none: added when ticked, noted when left out.
+    if (e.pid && e.place){ if (e.placeTick) item.row = e.place; else dealt['#place'] = [placeLine(e.place)]; }
+    if (Object.keys(dealt).length) item.reviewed = dealt;
+    if (!item.create && !item.data && !item.row && !item.status && !item.elimination && !(item.reviewed && e.pid)) return;
     items.push(item);
     sent.push(e);
+    e.dealt = item.reviewed || null;
   });
   // Attachments ticked to be kept: on a property already on file, or on one being added now.
   const withFiles = ai.entries.filter(e => !(e.isNew && !e.include) && (e.keep || []).some(k => k.tick && !k.saved));
   if (!items.length && !withFiles.length){
-    ind.textContent = 'Nothing is ticked to add.';
-    ind.className = 'note-save';
+    ind.textContent = 'Nothing is ticked to add.' + (notAdded.length ? ' ' + notAddedText(notAdded) : '');
+    ind.className = 'note-save' + (notAdded.length ? ' error' : '');
     return;
   }
   btn.disabled = true;
@@ -7144,7 +7474,7 @@ async function saveReplyAi(idx, btn, ind){
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: { from: r.fromEmail, date: r.receivedAt, name: r.fromName }, items })
     });
-    let values = 0, added = 0, kept = 0;
+    let values = 0, added = 0, kept = 0, leftOut = 0, changes = 0;
     const problems = [];
     const minuted = [];     // this reply's notes as saved, by property
     (data.results || []).forEach((res, i) => {
@@ -7159,6 +7489,7 @@ async function saveReplyAi(idx, btn, ind){
         if (lines.length) minuted.push({ where: e.row.address || e.row.propertyName || '', lines });
       }
       values += res.applied.filter(k => k !== 'status' && k !== 'elimination').length;
+      changes += res.applied.length + (res.created ? 1 : 0);
       kept += res.kept.length;
       // What was saved is now what is on file: the entry shows only what is still open.
       const rec = res.property;
@@ -7169,11 +7500,14 @@ async function saveReplyAi(idx, btn, ind){
       }
       e.storedStatus = rec.status || ''; e.pick = e.storedStatus || e.pick;
       e.storedElimination = rec.elimination || ''; e.elimPick = e.storedElimination || e.elimPick;
-      delete e.suites;      // saved: the suites are on file, and open again from what is on file
+      closeSuites(e);       // saved: the suites are on file, and the table opens again from what is on file
       e.values.forEach(v => {
         const now = (rec.data || {})[v.key] || '';
         if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; v.byHand = false; }
+        // Left unticked: it is noted as reviewed, and leaves the card.
+        else if (e.dealt && e.dealt[v.key] && !v.byHand){ v.reviewed = true; v.shown = false; v.tick = false; v.stored = now; }
       });
+      if (e.dealt) leftOut++;
     });
     // The ticked attachments, each to its property's record (a property that was not saved has no record).
     let filesKept = 0;
@@ -7220,8 +7554,10 @@ async function saveReplyAi(idx, btn, ind){
     if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the Property Report');
     if (added) what.push(added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added');
     if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' kept');
-    ai.msg = 'Added ✓ ' + what.join(', ') +
+    ai.msg = (!changes && !filesKept && leftOut ? 'Nothing was added' : 'Added ✓ ' + what.join(', ')) +
       (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
+      (leftOut ? ' What you left unticked or reworded will not be offered again.' : '') +
+      (notAdded.length ? ' ' + notAddedText(notAdded) : '') +
       (noteFilled ? ' The notes were copied to your note below.' : '') +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
     // An added property shows in the saved-projects count and the Property Report.
@@ -7312,6 +7648,10 @@ async function flushNoteSave(idx){
   }
 }
 
+// One email reaches two mailboxes (yours and a colleague's, or a shared one) a little apart, and
+// each copy carries its own time of arrival. Within this long, two times are one email: a reply
+// marked completed, or read with AI, from one copy is not taken for a new reply in the other.
+const SAME_EMAIL_MS = 2 * 60 * 1000;
 // What marks replies completed: their keys, and for each the time its reply was received, so a
 // later reply in the same thread is pending again instead of hidden behind the mark.
 function completedBody(replies){
@@ -7358,7 +7698,38 @@ function renderRespMeta(){
       'A reply counts once every property on it has a status.</div>' +
     '<div class="rp-chips">' + statusChips(all) + '</div>';
 
+  renderRespNav();
+  document.querySelectorAll('#respList .result-row').forEach(row => {
+    const r = respReplies[Number(row.dataset.idx)];
+    const chips = row.querySelector('.rh-chips');
+    if (r && chips) chips.innerHTML = statusChips(replyStatuses(r));
+  });
+  if (document.getElementById('mondayCard').style.display !== 'none') renderMondayPanel();
+}
+/**
+ * The properties a reply is about that its subject line does not name: one the landlord brought
+ * up, one added by hand, one found in a flyer. Each is listed under its reply in the bookmarks.
+ * → [{ address, status, card }] where `card` is its place among the reply's cards, or -1.
+ */
+function replyExtras(r){
+  const subject = ' ' + looseAddr(stripReplyPrefix(r.subject)) + ' ';
+  const named = a => !!looseAddr(a) && subject.indexOf(' ' + looseAddr(a) + ' ') !== -1;
+  const ai = respAi[r.key];
+  const cards = ai && ai.entries ? ai.entries : [];
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  const out = [];
+  const add = (address, status, card) => {
+    if (!address || named(address) || out.some(x => looseAddr(x.address) === looseAddr(address))) return;
+    out.push({ address, status, card });
+  };
+  cards.forEach((e, n) => { if (!e.isNew || e.include || e.manual) add((e.row.address || '').trim(), e.pick || '', n); });
+  r.addresses.forEach(a => { const rec = list.find(p => looseAddr(p.row.address) === looseAddr(a)); add(a, rec ? rec.status || '' : '', -1); });
+  return out;
+}
+// The bookmarks of Review Emails: a reply a line, and under it the properties its subject does not name.
+function renderRespNav(){
   const nav = document.getElementById('respNav');
+  if (!nav) return;
   nav.innerHTML = '<div class="rn-h">Replies</div>';
   respReplies.forEach((r, idx) => {
     if (respHideDone && r.completed) return;
@@ -7374,13 +7745,25 @@ function renderRespMeta(){
     b.title = (r.completed ? 'Completed. ' : '') + (set ? 'Status set.' : 'No status yet.');
     b.addEventListener('click', function(){ openReply(idx, true); });
     nav.appendChild(b);
+    replyExtras(r).forEach(x => {
+      const sb = document.createElement('button');
+      sb.type = 'button';
+      sb.className = 'rn-sub' + (r.completed ? ' done' : '');
+      sb.dataset.idx = idx;
+      sb.innerHTML = (x.status ? '' : '<span class="rn-mark none" title="No status yet">●</span>') + '<span class="rn-addr">' + escapeHtml(x.address) + '</span>';
+      sb.title = x.address + ' — ' + (x.status ? STATUS_LABELS[x.status] : 'no status yet') + '. Not named in the subject line of this reply.';
+      sb.addEventListener('click', function(){
+        openReply(idx, true);
+        // Its card, when the reply has been read: the page moves to it once the reply is open.
+        if (x.card < 0) return;
+        setTimeout(() => {
+          const card = document.querySelectorAll('.rr-slot[data-idx="' + idx + '"] .rr-prop')[x.card];
+          if (card){ card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
+        }, 350);
+      });
+      nav.appendChild(sb);
+    });
   });
-  document.querySelectorAll('#respList .result-row').forEach(row => {
-    const r = respReplies[Number(row.dataset.idx)];
-    const chips = row.querySelector('.rh-chips');
-    if (r && chips) chips.innerHTML = statusChips(replyStatuses(r));
-  });
-  if (document.getElementById('mondayCard').style.display !== 'none') renderMondayPanel();
 }
 // Which replies are open: the classes follow the list, without drawing it again.
 function syncOpen(){
@@ -7506,12 +7889,27 @@ function renderRespList(){
       if (marking) r.open = false;          // a completed reply folds away
       renderRespList();
       try {
-        await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+        const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(marking ? completedBody([r]) : { removeCompleted: [r.key] })
-        });
-      } catch (err) { /* state already reflected locally; saved next time */ }
+        }));
+        if (!data.ok) throw new Error(data.error || 'The project could not be saved.');
+        // The page's own copy of the project follows, so the mark holds when the replies are checked again.
+        const set = new Set(respProjectDetail.completed || []);
+        if (marking) set.add(r.key); else set.delete(r.key);
+        respProjectDetail.completed = Array.from(set);
+        respProjectDetail.completedAt = respProjectDetail.completedAt || {};
+        if (marking && r.receivedAt) respProjectDetail.completedAt[r.key] = r.receivedAt; else delete respProjectDetail.completedAt[r.key];
+        if (document.getElementById('respStatus').dataset.unsaved){ delete document.getElementById('respStatus').dataset.unsaved; setStatus('respStatus', '', ''); }
+      } catch (err) {
+        // Not saved: the reply goes back to where it was, and it is said, so the mark is not lost unnoticed.
+        r.completed = !marking;
+        if (marking) r.open = true;
+        renderRespList();
+        setStatus('respStatus', (marking ? 'That reply could not be marked completed' : 'That reply could not be marked pending') + ' — it was not saved (' + (err.message || 'the site did not answer') + '). Press the button again.', 'error');
+        document.getElementById('respStatus').dataset.unsaved = '1';
+      }
     });
   });
   list.querySelectorAll('.resp-note').forEach(ta => {

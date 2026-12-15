@@ -1672,6 +1672,64 @@ async function readDocument(file, name, token) {
     eq(val(same, '5700 Granite Pkwy', 'rate'), '$32.00 + NNN', 'one rate for every suite is said once');
   }
 
+  console.log('a later reading: another suite is added to those on file, and what was dealt with is not offered again');
+  {
+    const mapping = require('../api/src/shared/mapping');
+    const { BY_KEY } = require('../api/src/shared/fields');
+    eq([mapping.normalizeValue(BY_KEY.get('expenses'), 'Suite 100 | 7.55 psf NNN\nSuite 250 | $8.10'), mapping.normalizeValue(BY_KEY.get('expenses'), '$7.55/SF in OPEX'), mapping.normalizeValue(BY_KEY.get('expenses'), 'Suite A | n/a')],
+      ['Suite 100 | $7.55\nSuite 250 | $8.10', '$7.55', ''], 'the NNN estimate is kept a line a suite when the suites have their own');
+
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Again', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', firstName: 'Jane', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+      { row: { address: '1 Main St', firstName: 'Jane', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+    ] });
+    const read = async (key, bodyText) => (await api('POST', base + '/replies/read', { reply: { key, fromEmail: 'jane@cw.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z', subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText, addresses: ['5700 Granite Pkwy', '1 Main St'], attachments: [] } })).data;
+    const entry = (r, address) => r.entries.find(e => e.row.address === address) || { values: [] };
+    const of = (r, address, key) => entry(r, address).values.find(v => v.key === key) || {};
+    const apply = items => api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', date: '2026-12-01T15:00:00Z', name: 'Jane Smith' }, items });
+    const FIRST = '5700 Granite Pkwy: we have Suite 100 at 2,000 SF available at $32.00/SF NNN plus $7.55/SF in OPEX.\n1 Main St: we have 4,200 SF available at $28.00/SF NNN, parking ratio of 4/1,000 SF, monument and building signage available.';
+    const one = await read('x|one', FIRST);
+    const granite = entry(one, '5700 Granite Pkwy').pid, main = entry(one, '1 Main St').pid;
+    eq([of(one, '5700 Granite Pkwy', 'sf').value, of(one, '5700 Granite Pkwy', 'rate').value, of(one, '5700 Granite Pkwy', 'expenses').value], ['Suite 100 | 2,000 SF', '$32.00 + NNN', '$7.55'], 'the first reading: one suite, its rate and its NNN estimate');
+
+    // The first suite is saved as read. At 1 Main St the rate is reworded, the parking ratio saved, and the signage left unticked.
+    const saved = await apply([
+      { pid: granite, data: { sf: 'Suite 100 | 2,000 SF', rate: '$32.00 + NNN', expenses: '$7.55' } },
+      { pid: main, data: { sf: '4,200 SF', rate: '$27.00 + NNN', parking: '4/1,000 SF' }, reviewed: { rate: ['$28.00 + NNN'], signage: 'Monument, Building', '#files': ['Flyer.pdf'] } },
+    ]);
+    eq([saved.status, saved.data.results[1].applied.sort(), saved.data.results[1].property.reviewed], [200, ['parking', 'rate', 'sf'], { rate: ['$28.00 + nnn'], signage: ['monument, building'], '#files': ['flyer.pdf'] }],
+      'what was left unticked or reworded is noted with the property');
+
+    const again = await read('x|one', FIRST);
+    eq([of(again, '1 Main St', 'rate').reviewed, of(again, '1 Main St', 'rate').stored, of(again, '1 Main St', 'signage').reviewed, of(again, '1 Main St', 'parking').state, of(again, '1 Main St', 'sf').state, entry(again, '1 Main St').reviewedFiles],
+      [true, '$27.00 + NNN', true, 'same', 'same', ['flyer.pdf']], 'read again: the reworded rate and the signage left out are marked as reviewed, not offered; what was saved is on file');
+    eq([of(again, '5700 Granite Pkwy', 'sf').state, of(again, '5700 Granite Pkwy', 'rate').state, of(again, '5700 Granite Pkwy', 'expenses').state], ['same', 'same', 'same'], 'and the suite saved as read is on file');
+    const kept = (await api('GET', base + '/replies')).data.replies.find(k => k.key === 'x|one');
+    const keptMain = kept.entries.find(e => e.row.address === '1 Main St');
+    eq([keptMain.values.find(v => v.key === 'rate').reviewed, keptMain.values.find(v => v.key === 'signage').reviewed, keptMain.reviewedFiles], [true, true, ['flyer.pdf']], 'a colleague opening the kept reading sees the same: nothing dealt with is offered again');
+
+    // A later reply gives a second suite: it joins the first, which stays.
+    const two = await read('x|one', '5700 Granite Pkwy: we have Suite 250 at 3,500 SF available at $30.00/SF NNN plus $8.10/SF in OPEX.');
+    eq([of(two, '5700 Granite Pkwy', 'sf').value, of(two, '5700 Granite Pkwy', 'sf').read, of(two, '5700 Granite Pkwy', 'sf').state, of(two, '5700 Granite Pkwy', 'rate').value, of(two, '5700 Granite Pkwy', 'expenses').value],
+      ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 250 | 3,500 SF', 'changed', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'Suite 100 | $7.55\nSuite 250 | $8.10'],
+      'a second suite read later is added under the suite on file, with its own rate and NNN estimate; the first is not replaced');
+    // That suite is left out: a later reading does not bring it back.
+    const left = await apply([{ pid: granite, reviewed: { sf: ['Suite 250 | 3,500 SF'], rate: ['Suite 250 | $30.00 + NNN'], expenses: ['Suite 250 | $8.10'] } }]);
+    eq([left.status, left.data.results[0].applied, Object.keys(left.data.results[0].property.reviewed).sort()], [200, [], ['expenses', 'rate', 'sf']], 'a card saved with everything unticked adds nothing, and notes what was left out');
+    const three = await read('x|one', '5700 Granite Pkwy: we have Suite 250 at 3,500 SF available at $30.00/SF NNN plus $8.10/SF in OPEX.');
+    eq([of(three, '5700 Granite Pkwy', 'sf').reviewed, of(three, '5700 Granite Pkwy', 'rate').reviewed, of(three, '5700 Granite Pkwy', 'expenses').reviewed], [true, true, true], 'the suite left out is not offered again');
+    const four = await read('x|one', '5700 Granite Pkwy: SPLITSUITES we have Suite 250 at 3,500 SF for $30.00/SF NNN; Suite 400 at 5,100 SF for $29.50/SF NNN.');
+    eq([of(four, '5700 Granite Pkwy', 'sf').value, of(four, '5700 Granite Pkwy', 'sf').reviewed || false], ['Suite 100 | 2,000 SF\nSuite 400 | 5,100 SF', false], 'of two suites read later, only the one not dealt with is offered');
+    const list = (await api('GET', base + '/properties')).data.properties;
+    eq(list.find(p => p.pid === granite).data.sf, 'Suite 100 | 2,000 SF', 'nothing on file was changed by reading');
+    // The list sent again (a new report) keeps what was noted.
+    await api('PUT', base + '/properties', { properties: list.map(p => ({ pid: p.pid, row: p.row, source: { kind: 'layout', file: 'r.pdf' } })) });
+    eq(Object.keys((await api('GET', base + '/properties')).data.properties.find(p => p.pid === main).reviewed).sort(), ['#files', 'rate', 'signage'], 'what was noted stays when the property list is saved again');
+  }
+
   console.log('the Team View without sharing, and more outreach for a saved project');
   {
     await fetch(BASE + '/mock/reset');

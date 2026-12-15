@@ -1159,7 +1159,7 @@ function renderRead(stage){
       html += '<div class="rr-prop"><div class="rr-head"><span class="rr-addr">' + esc(e.line) + '</span><select class="rr-status" data-e="' + ei + '" aria-label="Status of ' + esc(e.line) + '"><option value="">No status</option>' +
         Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '"' + (e.pick === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>').join('') + '</select></div>' +
         '<div class="rr-sub quote flush" data-q="' + e.sq + '" tabindex="0">Suggested ' + STATUS_LABELS[e.status] + ': “' + esc(e.statusQuote) + '”' + (e.pick === e.status ? '' : ' <button type="button" class="link-btn rr-use" data-use="' + ei + '">Use ' + STATUS_LABELS[e.status] + '</button>') + '</div>';
-      if (e.isNew) html += '<label class="rr-new"><input type="checkbox" data-inc="' + ei + '"' + (e.include ? ' checked' : '') + '>Not on this project’s list — tick to add it as a property</label>';
+      if (e.isNew) html += '<label class="rr-new"><input type="checkbox" data-inc="' + ei + '"' + (e.include ? ' checked' : '') + '>Not on this project’s list. Tick to add it to the Property Report</label>';
       let last = e.statusQuote;
       e.values.forEach((v, vi) => {
         const multi = v.value.indexOf('\n') !== -1;
@@ -1670,7 +1670,12 @@ const CH = [
     ],
     learn: [
       'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you tick it.',
-      'A property with more than one suite shows a <b>Suites</b> table on its card: a line a suite, each with its own size and rate. A reply or flyer that gives several opens it filled in; <b>+ Add a suite</b> and <b>+ Another suite</b> add one by hand. No special wording is needed: the tool writes SF Available and Rate from the table.',
+      'A reply or flyer that lists several suites gives a line a suite in <b>SF Available</b>, <b>Rate</b> and <b>NNN Est.</b>, each with its own figures. No special wording is needed. To add or correct a suite by hand, press <b>+ Add a suite</b>: a <b>Suites</b> table opens with a line a suite (suite, size, rate, NNN estimate), and each line says whether it is <b>On file</b> or <b>New — not saved yet</b>. The table is shown only when you ask for it.',
+      'A later reply that gives another suite adds it under the suites on file; nothing on file is replaced. The card says which suites are <b>Already on file</b> and which are <b>New in this reply</b>.',
+      'What you leave unticked, or reword before saving, is remembered with the property when you press <b>Add to Property Report</b>. Read the reply again and it is not offered again: it is named in one line, <b>Reviewed before, not offered again</b>, and <b>Show</b> brings it back.',
+      'A <b>status</b> is saved as you choose it. On a property that is not on file yet (added by hand, or named by the reply), choosing a status adds it to the Property Report with that status.',
+      'When the reader finds nothing to add (a broker who refers you to a colleague), the reply still gets a card for each property it is about, so its status can be set.',
+      'A property with no city, state or zip gets them where the reply or its flyer writes them after the street. Nothing is guessed: what is not written stays empty.',
       'Only facts are taken. <b>Parking Ratio</b> holds a ratio (4/1,000 SF) and nothing else: “ample parking” is left out, and a count of spaces goes to Parking Spaces. <b>Signage</b> holds the type of sign (monument, building, pylon). Praise such as “good signage” or “great visibility” is not put in any field or note.',
       '“Parking runs $75 per space” does not say which building it is for, so it is not put on any of them. It is listed as <b>Not assigned to a property</b> for you to place by hand.',
       'The flyer says 4.00/1,000 SF parking, but a colleague corrected that value by hand. It is left unticked: a hand correction is only replaced when you tick it.',
