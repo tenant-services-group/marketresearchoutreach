@@ -1459,7 +1459,7 @@
   <dialog class="pop" id="collectDialog" aria-labelledby="collectH">
   <div class="card" id="collectCard" style="display:none;">
     <div class="pop-head"><h2 id="collectH">New project from my mailbox</h2><button type="button" class="pop-x" data-close="collectDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox, and every shared mailbox you can open in Outlook, is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="collectTarget">Save to</label>
@@ -1482,7 +1482,7 @@
     <div class="collect-more">Narrow the search (optional)</div>
     <div class="fields-grid">
       <div class="field-item">
-        <label for="collectFolder">Outlook folder</label>
+        <label for="collectFolder">Mailbox and folder</label>
         <select id="collectFolder"><option value="">All folders</option></select>
       </div>
       <div class="field-item">
@@ -1498,9 +1498,18 @@
         <input type="date" id="collectTo">
       </div>
     </div>
-    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed.</p>
+    <div class="collect-list-row" style="margin-top:0;">
+      <span class="note-save" id="collectMbxNote" role="status"></span>
+      <button type="button" class="link-btn" id="collectMbxAddBtn" title="A shared mailbox you can open in Outlook that is not listed yet">Add a shared mailbox</button>
+    </div>
+    <div class="collect-list-row" id="collectMbxAdd" style="display:none;">
+      <input type="text" id="collectMbxInput" inputmode="email" autocomplete="off" placeholder="The mailbox&rsquo;s email address" maxlength="254" style="width:auto; flex:1; min-width:220px; max-width:360px;">
+      <button type="button" class="link-btn" id="collectMbxGo">Add</button>
+    </div>
+    <div class="status" id="collectMbxStatus"></div>
+    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed. Your own mailbox and every shared mailbox you can open are searched, all folders, unless a mailbox or folder is chosen.</p>
     <div class="btn-row">
-      <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailbox</button>
+      <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailboxes</button>
       <button type="button" class="link-btn" id="collectCloseBtn">Close</button>
     </div>
     <div class="status" id="collectStatus"></div>
@@ -1524,7 +1533,7 @@
     <details class="how" id="respHow">
       <summary>What each button does</summary>
       <dl>
-        <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
+        <dt>Check for replies</dt><dd>Looks in your mailbox, and every shared mailbox you can open, for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
         <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. Nothing is saved yet. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
@@ -4946,6 +4955,167 @@ async function graphToken(){
   }
 }
 
+// ---- the mailboxes searched: your own, and every shared mailbox your sign-in can open ----
+// Outlook shows a shared mailbox (a colleague's, or that of someone who has left) beside your
+// own once you have access to it. Microsoft Graph offers no list of those, so the tool finds
+// them: the mailboxes of the people who saved projects, and any address added under "Add a
+// shared mailbox", are each asked once whether you can read them. Those that answer are
+// searched with your own, every folder. Reading them takes the delegated Mail.Read.Shared
+// permission (README: Shared mailboxes); without it only your own mailbox is searched.
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+const MBX_KEY = 'tsg_outreach_mailboxes';      // addresses added by hand, per person signed in
+const MBX_ADDR = /^[^\s@<>"'|]{1,64}@[^\s@<>"'|]{1,190}\.[a-z]{2,}$/i;
+const mbxState = { who: '', list: null, promise: null, why: '', asked: false, tried: new Map() };
+
+function mbxBase(mbx){ return GRAPH + (mbx.own ? '/me' : '/users/' + encodeURIComponent(mbx.address)); }
+async function sharedToken(){
+  const req = { scopes: ['Mail.Read.Shared'], account: msalAccount };
+  try { return (await msalApp.acquireTokenSilent(req)).accessToken; }
+  catch (err) {
+    // Asked once per visit: a sign-in that is refused (no consent yet) is not asked again and again.
+    if (mbxState.asked) throw err;
+    mbxState.asked = true;
+    return (await msalApp.acquireTokenPopup(req)).accessToken;
+  }
+}
+function tokenFor(mbx){ return mbx.own ? graphToken() : sharedToken(); }
+
+function savedMailboxes(){
+  try {
+    const all = JSON.parse(localStorage.getItem(MBX_KEY) || '{}') || {};
+    const list = all[currentUser()];
+    return Array.isArray(list) ? list.filter(a => MBX_ADDR.test(a)) : [];
+  } catch (err) { return []; }
+}
+function saveMailbox(address){
+  try {
+    const all = JSON.parse(localStorage.getItem(MBX_KEY) || '{}') || {};
+    const me = currentUser();
+    const list = Array.isArray(all[me]) ? all[me] : [];
+    if (list.indexOf(address) === -1) list.push(address);
+    all[me] = list.slice(-20);
+    localStorage.setItem(MBX_KEY, JSON.stringify(all));
+  } catch (err) { /* searched in this visit all the same */ }
+}
+/** Whether the signed-in person can read this mailbox's mail. Asked once per visit. */
+async function canReadMailbox(address, token){
+  if (mbxState.tried.has(address)) return mbxState.tried.get(address);
+  let ok = false;
+  try {
+    const res = await fetch(GRAPH + '/users/' + encodeURIComponent(address) + '/messages?$top=1&$select=id', { headers: { 'Authorization': 'Bearer ' + token } });
+    ok = res.ok;
+  } catch (err) { ok = false; }
+  mbxState.tried.set(address, ok);
+  return ok;
+}
+/** The mailboxes searched: [{ address, own }], your own first. Worked out once per visit. */
+function mailboxes(){
+  const me = currentUser();
+  if (!me) return Promise.resolve([]);
+  if (mbxState.who !== me){ Object.assign(mbxState, { who: me, list: null, promise: null, why: '', asked: false, tried: new Map() }); }
+  if (mbxState.list) return Promise.resolve(mbxState.list);
+  if (!mbxState.promise){
+    mbxState.promise = findMailboxes(me).then(
+      list => { mbxState.promise = null; if (mbxState.who === me) mbxState.list = list; renderMailboxNotes(); return list; },
+      err => { mbxState.promise = null; throw err; });
+  }
+  return mbxState.promise;
+}
+async function findMailboxes(me){
+  const list = [{ address: me, own: true }];
+  const candidates = new Set(savedMailboxes());
+  allProjects.forEach(p => { if (p.owner) candidates.add(String(p.owner).toLowerCase()); });
+  try {
+    // every project's owner, not only those of the list on screen (which may be narrowed to yours)
+    const data = await readApiJson(await apiFetch('/api/projects'));
+    ((data && data.projects) || []).forEach(p => { if (p.owner) candidates.add(String(p.owner).toLowerCase()); });
+  } catch (err) { /* the addresses known already are still tried */ }
+  candidates.delete(me);
+  const addresses = Array.from(candidates).filter(a => MBX_ADDR.test(a));
+  mbxState.why = '';
+  if (!addresses.length) return list;
+  let token;
+  try { token = await sharedToken(); }
+  catch (err) {
+    mbxState.why = 'Shared mailboxes are not searched: Microsoft did not allow this site to read them (' + String((err && (err.errorCode || err.message)) || 'no consent').slice(0, 120) + '). The Mail.Read.Shared permission has to be granted to the site (README: Shared mailboxes).';
+    return list;
+  }
+  const found = [];
+  await inTurns(addresses, 4, async address => { if (await canReadMailbox(address, token)) found.push(address); });
+  found.sort().forEach(address => list.push({ address, own: false }));
+  return list;
+}
+/** A mailbox searched for one project (its owner's), when the person can read it. */
+async function includeMailbox(address){
+  address = String(address || '').trim().toLowerCase();
+  const list = await mailboxes();
+  if (!MBX_ADDR.test(address) || list.some(m => m.address === address)) return list;
+  if (mbxState.tried.has(address) && !mbxState.tried.get(address)) return list;
+  let token;
+  try { token = await sharedToken(); } catch (err) { return list; }
+  if (await canReadMailbox(address, token)){
+    list.push({ address, own: false });
+    renderMailboxNotes();
+    collectState.foldersLoaded = false;
+  }
+  return list;
+}
+function mailboxSummary(list){
+  const shared = (list || []).filter(m => !m.own).map(m => m.address);
+  if (!shared.length) return 'your mailbox';
+  return 'your mailbox and ' + (shared.length === 1 ? 'the shared mailbox ' + shared[0] : shared.length + ' shared mailboxes (' + shared.join(', ') + ')');
+}
+function renderMailboxNotes(){
+  const list = mbxState.who === currentUser() ? mbxState.list : null;
+  if (msalAccount){
+    document.getElementById('respSignInHint').textContent = 'Signed in as ' + (msalAccount.username || '') + '.' +
+      (list ? ' Replies are looked for in ' + mailboxSummary(list) + ', every folder.' : '');
+  }
+  const note = document.getElementById('collectMbxNote');
+  note.textContent = list ? 'Searches ' + mailboxSummary(list) + '.' + (mbxState.why ? ' ' + mbxState.why : '') : '';
+  note.className = 'note-save' + (mbxState.why ? ' warn' : '');
+}
+document.getElementById('collectMbxAddBtn').addEventListener('click', function(){
+  const box = document.getElementById('collectMbxAdd');
+  box.style.display = box.style.display === 'none' ? '' : 'none';
+  if (box.style.display === '') document.getElementById('collectMbxInput').focus();
+});
+async function addSharedMailbox(){
+  const input = document.getElementById('collectMbxInput');
+  const say = (text, cls) => setStatus('collectMbxStatus', text, cls || '');
+  const address = input.value.trim().toLowerCase();
+  if (!MBX_ADDR.test(address)){ say('Enter the mailbox\u2019s email address, as Outlook shows it.', 'error'); return; }
+  if (!(await ensureSignedIn())){ say('Sign in (top of the page) first.', 'warn'); return; }
+  if (address === currentUser()){ say('That is your own mailbox. It is always searched.', 'warn'); return; }
+  const btn = document.getElementById('collectMbxGo');
+  btn.disabled = true;
+  say('Opening ' + address + '\u2026');
+  try {
+    const list = await mailboxes();
+    if (list.some(m => m.address === address)){ say(address + ' is already searched.', 'ok'); return; }
+    let token;
+    try { token = await sharedToken(); }
+    catch (err) { say('Microsoft did not allow this site to read shared mailboxes. The Mail.Read.Shared permission has to be granted to the site (README: Shared mailboxes).', 'error'); return; }
+    mbxState.tried.delete(address);
+    if (!(await canReadMailbox(address, token))){
+      say(address + ' could not be opened with your sign-in. Check the address, and that you have Full Access to the mailbox.', 'error');
+      return;
+    }
+    saveMailbox(address);
+    list.push({ address, own: false });
+    input.value = '';
+    document.getElementById('collectMbxAdd').style.display = 'none';
+    say(address + ' is searched from now on, with your own mailbox.', 'ok');
+    renderMailboxNotes();
+    collectState.foldersLoaded = false;
+    loadCollectFolders();
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('collectMbxGo').addEventListener('click', addSharedMailbox);
+document.getElementById('collectMbxInput').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); addSharedMailbox(); } });
+
 function normalizeSubject(s){
   return (s || '').replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, '').trim().toLowerCase();
 }
@@ -5164,33 +5334,51 @@ function collectTargetChanged(){
 }
 document.getElementById('collectTarget').addEventListener('change', collectTargetChanged);
 
-// The folder list is the person's own, read once they are signed in. Without it the search
-// still runs over all folders.
+// The folders of one mailbox: the top level and one level under it.
+async function mailFolders(mbx, token){
+  const get = async url => {
+    const d = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } })).json();
+    if (d.error) throw new Error(d.error.message);
+    return d.value || [];
+  };
+  const root = mbxBase(mbx) + '/mailFolders';
+  const opts = [];
+  for (const f of await get(root + '?$top=100&$select=id,displayName,childFolderCount')){
+    opts.push({ id: f.id, name: f.displayName || '' });
+    if (!f.childFolderCount || opts.length > 150) continue;
+    try {
+      (await get(root + '/' + encodeURIComponent(f.id) + '/childFolders?$top=100&$select=id,displayName'))
+        .forEach(c => opts.push({ id: c.id, name: (f.displayName || '') + ' / ' + (c.displayName || '') }));
+    } catch (err) { /* the folder itself is still offered */ }
+  }
+  return opts.filter(o => o.id && o.name);
+}
+// The folder list: every mailbox searched, each under its own heading, read once the person is
+// signed in. A choice is a folder id of your own mailbox, as before, or "mailbox|folder id" for a
+// shared one ("mailbox|" for all of one mailbox's folders); the first choice searches every folder
+// of every mailbox. Without the list the search still runs.
 async function loadCollectFolders(){
   if (collectState.foldersLoaded || !msalAccount) return;
   collectState.foldersLoaded = true;
   try {
-    const token = await graphToken();
-    const get = async url => {
-      const d = await (await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } })).json();
-      if (d.error) throw new Error(d.error.message);
-      return d.value || [];
-    };
-    const root = 'https://graph.microsoft.com/v1.0/me/mailFolders';
-    const opts = [];
-    for (const f of await get(root + '?$top=100&$select=id,displayName,childFolderCount')){
-      opts.push({ id: f.id, name: f.displayName || '' });
-      if (!f.childFolderCount || opts.length > 150) continue;
-      try {
-        (await get(root + '/' + encodeURIComponent(f.id) + '/childFolders?$top=100&$select=id,displayName'))
-          .forEach(c => opts.push({ id: c.id, name: (f.displayName || '') + ' / ' + (c.displayName || '') }));
-      } catch (err) { /* the folder itself is still offered */ }
-    }
+    const boxes = await mailboxes();
+    const groups = await Promise.all(boxes.map(async mbx => {
+      try { return { mbx, folders: await mailFolders(mbx, await tokenFor(mbx)) }; }
+      catch (err) {
+        if (mbx.own) throw err;
+        return { mbx, folders: [] };      // a shared mailbox is still searched under "All folders"
+      }
+    }));
+    const many = groups.length > 1;
+    const option = (value, text) => '<option value="' + escapeHtml(value) + '">' + escapeHtml(text) + '</option>';
     const sel = document.getElementById('collectFolder');
     const keep = sel.value;
-    sel.innerHTML = '<option value="">All folders</option>' +
-      opts.filter(o => o.id && o.name).map(o => '<option value="' + escapeHtml(o.id) + '">' + escapeHtml(o.name) + '</option>').join('');
-    if (keep) sel.value = keep;
+    sel.innerHTML = option('', many ? 'All folders, every mailbox' : 'All folders') + groups.map(g => {
+      const opts = (many ? option(g.mbx.address + '|', 'All folders') : '') + g.folders.map(f => option(g.mbx.own ? f.id : g.mbx.address + '|' + f.id, f.name)).join('');
+      return many ? '<optgroup label="' + escapeHtml(g.mbx.own ? 'Your mailbox (' + g.mbx.address + ')' : g.mbx.address + ' (shared)') + '">' + opts + '</optgroup>' : opts;
+    }).join('');
+    if (keep && Array.from(sel.options).some(o => o.value === keep)) sel.value = keep;
+    renderMailboxNotes();
   } catch (err) {
     collectState.foldersLoaded = false;   // tried again the next time the card is used
   }
@@ -5295,69 +5483,90 @@ document.getElementById('collectSearchBtn').addEventListener('click', async func
     const since = from ? new Date(from + 'T00:00:00') : null, until = to ? new Date(to + 'T23:59:59') : null;
     const stamp = d => d.toISOString().slice(0, 19) + 'Z';
     const folderSel = document.getElementById('collectFolder');
-    const folder = folderSel.value;
-    const token = await graphToken();
-    const base = 'https://graph.microsoft.com/v1.0/me/' + (folder ? 'mailFolders/' + encodeURIComponent(folder) + '/' : '') +
+    // The choice is a folder of your own mailbox, "mailbox|folder id" for a shared one, "mailbox|"
+    // for every folder of one mailbox, or empty for every folder of every mailbox searched.
+    const picked = folderSel.value;
+    const boxes = await mailboxes();
+    const cut = picked.indexOf('|');
+    const pickedBox = cut !== -1 ? picked.slice(0, cut) : picked ? currentUser() : '';
+    const folder = cut === -1 ? picked : picked.slice(cut + 1);
+    const targets = [];
+    for (const mbx of (pickedBox ? boxes.filter(m => m.address === pickedBox) : boxes)){
+      try { targets.push({ mbx, token: await tokenFor(mbx) }); }
+      catch (err) { if (mbx.own || pickedBox) throw err; }   // a shared mailbox that cannot be opened now is left out
+    }
+    if (!targets.length) throw new Error('That mailbox can no longer be opened with your sign-in. Choose another, or All folders.');
+    const where = targets.length > 1 ? targets.length + ' mailboxes' : targets[0].mbx.own ? 'your mailbox' : targets[0].mbx.address;
+    setStatus('collectStatus', 'Searching ' + where + '…', '');
+    const baseOf = mbx => mbxBase(mbx) + '/' + (folder ? 'mailFolders/' + encodeURIComponent(folder) + '/' : '') +
       'messages?$select=id,from,subject,receivedDateTime,body,hasAttachments,isDraft&$top=50';
 
+    // An email is known by its mailbox and its id: the same id means nothing in another mailbox.
     const byId = new Map();          // every email found, once
-    const hits = new Map();          // email id → the listed addresses whose search found it
+    const hits = new Map();          // email → the listed addresses whose search found it
     let cutShort = false;
     const cutTerms = [];
     if (streets.length || words.length){
-      // The mailbox is asked for each address and each word, whenever the email was received.
+      // Each mailbox is asked for each address and each word, whenever the email was received.
       const terms = streets.map(s => ({ street: s, phrases: searchPhrases(s) }))
         .concat(words.map(w => ({ word: w, phrases: [w.replace(/["\\]/g, ' ')] })))
         .filter(t => t.phrases.length && t.phrases[0].trim());
+      const jobs = [];
+      targets.forEach(target => terms.forEach(t => jobs.push({ target, t })));
       let next = 0, done = 0;
       const worker = async () => {
         for (;;){
-          const t = terms[next++];
-          if (!t) return;
-          let url = base + '&$search=' + encodeURIComponent('"' + searchQuery(t.phrases).replace(/"/g, '\\"') + '"');
+          const job = jobs[next++];
+          if (!job) return;
+          const t = job.t, mbx = job.target.mbx;
+          let url = baseOf(mbx) + '&$search=' + encodeURIComponent('"' + searchQuery(t.phrases).replace(/"/g, '\\"') + '"');
           for (let page = 0; page < COLLECT_TERM_PAGES && url; page++){
-            const gdata = await collectPage(url, token);
+            const gdata = await collectPage(url, job.target.token);
             (gdata.value || []).forEach(m => {
               if (!m || !m.id) return;
-              if (!byId.has(m.id)) byId.set(m.id, m);
-              if (t.street){ if (!hits.has(m.id)) hits.set(m.id, []); hits.get(m.id).push(t.street); }
+              const k = mbx.address + '|' + m.id;
+              if (!byId.has(k)) byId.set(k, m);
+              if (t.street){ if (!hits.has(k)) hits.set(k, []); hits.get(k).push(t.street); }
             });
             url = gdata['@odata.nextLink'] || null;
           }
-          if (url) cutTerms.push(t.street || t.word);
+          const name = t.street || t.word;
+          if (url && cutTerms.indexOf(name) === -1) cutTerms.push(name);
           done++;
-          setStatus('collectStatus', 'Searching your mailbox… ' + done + ' of ' + terms.length + ' looked up, ' + byId.size.toLocaleString() + ' emails so far', '');
+          setStatus('collectStatus', 'Searching ' + where + '… ' + done + ' of ' + jobs.length + ' looked up, ' + byId.size.toLocaleString() + ' emails so far', '');
         }
       };
-      await Promise.all(Array.from({ length: Math.min(COLLECT_AT_ONCE, terms.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(COLLECT_AT_ONCE, jobs.length) }, worker));
     } else {
       // No list and no words: every email received in the date range.
-      let url = base + '&$orderby=receivedDateTime desc&$filter=' +
-        encodeURIComponent('receivedDateTime ge ' + stamp(since) + ' and receivedDateTime le ' + stamp(until || new Date()));
-      for (let page = 0; page < COLLECT_PAGES && url; page++){
-        const gdata = await collectPage(url, token);
-        (gdata.value || []).forEach(m => { if (m && m.id) byId.set(m.id, m); });
-        url = gdata['@odata.nextLink'] || null;
-        setStatus('collectStatus', 'Searching your mailbox… ' + byId.size.toLocaleString() + ' emails so far', '');
+      for (const target of targets){
+        let url = baseOf(target.mbx) + '&$orderby=receivedDateTime desc&$filter=' +
+          encodeURIComponent('receivedDateTime ge ' + stamp(since) + ' and receivedDateTime le ' + stamp(until || new Date()));
+        for (let page = 0; page < COLLECT_PAGES && url; page++){
+          const gdata = await collectPage(url, target.token);
+          (gdata.value || []).forEach(m => { if (m && m.id) byId.set(target.mbx.address + '|' + m.id, m); });
+          url = gdata['@odata.nextLink'] || null;
+          setStatus('collectStatus', 'Searching ' + where + '… ' + byId.size.toLocaleString() + ' emails so far', '');
+        }
+        if (url) cutShort = true;
       }
-      cutShort = !!url;
     }
     // Newest first, and inside the dates when dates were given.
-    const messages = Array.from(byId.values())
+    const messages = Array.from(byId, ([k, m]) => Object.assign(m, { key: k }))
       .filter(m => { const at = new Date(m.receivedDateTime || 0); return (!since || at >= since) && (!until || at <= until); })
       .sort((a, b) => String(b.receivedDateTime || '').localeCompare(String(a.receivedDateTime || '')));
 
-    // One row per sender and subject: the first email seen of a thread is its latest. The
-    // person's own sent mail and drafts are left out.
-    const me = currentUser();
+    // One row per sender and subject: the first email seen of a thread is its latest. Mail sent
+    // from any of the mailboxes searched (the outreach itself) and drafts are left out.
+    const own = new Set(boxes.map(m => m.address));
     const byKey = new Map();
     messages.forEach(m => {
       const fromAddr = (m.from && m.from.emailAddress) || {};
       const sender = (fromAddr.address || '').toLowerCase();
-      if (m.isDraft || !sender || sender === me) return;
+      if (m.isDraft || !sender || own.has(sender)) return;
       const body = ((m.body && m.body.content) || '').slice(0, 16000);
       const mentions = addressesInText(streets, (m.subject || '') + '\n' + body);
-      (hits.get(m.id) || []).forEach(a => { if (mentions.indexOf(a) === -1) mentions.push(a); });
+      (hits.get(m.key) || []).forEach(a => { if (mentions.indexOf(a) === -1) mentions.push(a); });
       const key = sender + '|' + normalizeSubject(m.subject);
       const have = byKey.get(key);
       if (have){
@@ -5374,15 +5583,19 @@ document.getElementById('collectSearchBtn').addEventListener('click', async func
     });
     const rows = Array.from(byKey.values()).slice(0, COLLECT_SHOWN);
     if (rows.length > COLLECT_MAX) rows.forEach(x => { x.tick = false; });
+    // What was searched, kept with the project: "Inbox", or "name@… / Inbox" for a shared mailbox.
+    const boxName = pickedBox && !(targets[0].mbx.own) ? pickedBox : '';
+    const folderText = folder ? folderSel.options[folderSel.selectedIndex].text : '';
     Object.assign(collectState, {
       rows, looked: byId.size, cutShort, cutTerms, since: since ? since.toISOString() : '', until: until ? until.toISOString() : '',
-      folderName: folder ? folderSel.options[folderSel.selectedIndex].text : '', words: wordsText
+      folderName: [boxName, folderText].filter(Boolean).join(' / '), words: wordsText
     });
+    const narrowed = folder ? 'in that folder ' : pickedBox ? 'in that mailbox ' : '';
     if (!rows.length){
       setStatus('collectStatus', streets.length || words.length
-        ? 'No email ' + (folder ? 'in that folder ' : '') + 'mentions ' + (streets.length ? 'an address on the list' : 'those words') + (streets.length && words.length ? ' or has those words' : '') +
-          (since || until ? ' in that date range' : '') + '. Check how the addresses are written' + (since || until || folder ? ', or widen the dates or the folder' : '') + '.'
-        : 'No emails were received in that range' + (folder ? ' in that folder' : '') + '.', 'warn');
+        ? 'No email ' + narrowed + 'mentions ' + (streets.length ? 'an address on the list' : 'those words') + (streets.length && words.length ? ' or has those words' : '') +
+          (since || until ? ' in that date range' : '') + '. Check how the addresses are written' + (since || until || picked ? ', or widen the dates or the folder' : '') + '.'
+        : 'No emails were received in that range' + (narrowed ? ' ' + narrowed.trim() : '') + '.', 'warn');
       return;
     }
     renderCollect();
@@ -5490,11 +5703,11 @@ async function inTurns(list, n, work){
   await Promise.all(Array.from({ length: Math.min(n, list.length) }, worker));
   if (failed) throw failed;
 }
-/** Every email since a date from these senders, each asked for by address. */
-async function mailFromSenders(token, senders, since){
+/** Every email in one mailbox since a date from these senders, each asked for by address. */
+async function mailFromSenders(mbx, token, senders, since){
   const out = [];
   await inTurns(senders, 4, async sender => {
-    let url = 'https://graph.microsoft.com/v1.0/me/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=50&$filter=' +
+    let url = mbxBase(mbx) + '/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=50&$filter=' +
       encodeURIComponent("receivedDateTime ge " + since + " and from/emailAddress/address eq '" + sender.replace(/'/g, "''") + "'");
     for (let page = 0; page < 2 && url; page++){
       const gdata = await graphJson(url, token);
@@ -5503,6 +5716,33 @@ async function mailFromSenders(token, senders, since){
     }
   });
   return out;
+}
+/**
+ * The emails in one mailbox since a date, listed without their text (light pages, so far more of
+ * them are looked through). More mail than was looked through: the project's senders are asked
+ * for by address, so an older reply is not missed. Only if that fails is the person told.
+ */
+async function mailSince(mbx, token, since, senders){
+  let url = mbxBase(mbx) + '/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=' + RESP_PAGE +
+    '&$filter=receivedDateTime ge ' + encodeURIComponent(since);
+  const messages = [];
+  for (let page = 0; page < RESP_PAGES && url; page++){
+    const gdata = await graphJson(url, token);
+    (gdata.value || []).forEach(m => messages.push(m));
+    url = gdata['@odata.nextLink'] || null;
+  }
+  let cutShort = !!url;
+  const looked = messages.length;
+  if (cutShort && senders.size <= RESP_SENDERS){
+    try {
+      const have = new Set(messages.map(m => m.id));
+      (await mailFromSenders(mbx, token, Array.from(senders), since)).forEach(m => { if (!have.has(m.id)){ have.add(m.id); messages.push(m); } });
+      messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
+      cutShort = false;
+    } catch (err) { /* the warning says what was looked through */ }
+  }
+  messages.forEach(m => { m.mbx = mbx; });
+  return { messages, looked, cutShort };
 }
 /** The properties on file of the project in the response report, read once per check. */
 async function loadRespProps(){
@@ -5517,7 +5757,7 @@ async function loadRespProps(){
 
 let respFetched = '';         // the project whose replies were looked for in this visit
 document.getElementById('respFetchBtn').addEventListener('click', function(){ fetchReplies(document.getElementById('respProject').value); });
-/** Looks in the signed-in mailbox for a project's replies and lists them. True when the mailbox was read. */
+/** Looks in the mailboxes searched (your own and the shared ones) for a project's replies and lists them. True when they were read. */
 async function fetchReplies(projectId){
   if (!projectId || !msalAccount) return false;
   const btn = document.getElementById('respFetchBtn');
@@ -5537,30 +5777,32 @@ async function fetchReplies(projectId){
     const subjectMap = {};
     respProjectDetail.drafts.forEach(d => { subjectMap[normalizeSubject(d.subject)] = d; });
 
-    const token = await graphToken();
     const since = ((collect && collect.since) || respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
-    // The mailbox is listed without the text of the emails (light pages, so far more of them are
-    // looked through); the text is then fetched for the project's own replies only.
-    let url = 'https://graph.microsoft.com/v1.0/me/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=' + RESP_PAGE +
-      '&$filter=receivedDateTime ge ' + encodeURIComponent(since);
-    const messages = [];
-    for (let page = 0; page < RESP_PAGES && url; page++){
-      const gdata = await graphJson(url, token);
-      (gdata.value || []).forEach(m => messages.push(m));
-      url = gdata['@odata.nextLink'] || null;
-    }
-    // More mail since that date than was looked through: the project's senders are asked for
-    // by address, so an older reply is not missed. Only if that fails is the person told.
-    let cutShort = !!url;
-    const looked = messages.length;
-    if (cutShort && senderSet.size <= RESP_SENDERS){
+    // Every mailbox searched, the project owner's among them when it can be opened (the replies
+    // to a colleague's outreach are in their mailbox). The text is then fetched for the
+    // project's own replies only. A shared mailbox that cannot be read now is left out and named.
+    const boxes = await includeMailbox(respProjectDetail.owner);
+    const tokens = new Map();
+    const missed = [];
+    const found = await Promise.all(boxes.map(async mbx => {
       try {
-        const have = new Set(messages.map(m => m.id));
-        (await mailFromSenders(token, Array.from(senderSet), since)).forEach(m => { if (!have.has(m.id)){ have.add(m.id); messages.push(m); } });
-        messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
-        cutShort = false;
-      } catch (err) { /* the warning below says what was looked through */ }
-    }
+        const token = await tokenFor(mbx);
+        tokens.set(mbx.address, token);
+        return await mailSince(mbx, token, since, senderSet);
+      } catch (err) {
+        if (mbx.own) throw err;
+        missed.push(mbx.address);
+        return { messages: [], looked: 0, cutShort: false };
+      }
+    }));
+    // Each mailbox lists newest first; the mailboxes together are put in that order again.
+    const messages = [].concat.apply([], found.map(f => f.messages));
+    if (found.length > 1) messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
+    const looked = found.reduce((n, f) => n + f.looked, 0);
+    const cutShort = found.some(f => f.cutShort);
+    const searched = boxes.filter(m => missed.indexOf(m.address) === -1);
+    const missedNote = (missed.length ? ' ' + missed.join(', ') + ' could not be opened this time, so ' + (missed.length === 1 ? 'it was' : 'they were') + ' not searched.' : '') +
+      (mbxState.why ? ' ' + mbxState.why : '');
 
     respReplies = [];
     messages.forEach(m => {
@@ -5584,12 +5826,13 @@ async function fetchReplies(projectId){
         addresses: collect ? [] : (draft ? addressesFromSubject(draft.subject) : []),
         hasAttachments: !!m.hasAttachments,
         webLink: m.webLink || '',
+        mbx: m.mbx,
         attachments: [],
         skippedAttachments: [],
         skippedWhy: {}
       });
     });
-    // keep only the latest reply per sender+subject
+    // keep only the latest reply per sender+subject (a reply sent to two of the mailboxes is listed once)
     const seen = new Set();
     respReplies = respReplies.filter(r => {
       const k = r.fromEmail + '|' + normalizeSubject(r.subject);
@@ -5600,7 +5843,7 @@ async function fetchReplies(projectId){
 
     // The text of each reply, a few at a time.
     await inTurns(respReplies, 4, async r => {
-      const m = await graphJson('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(r.id) + '?$select=body', token);
+      const m = await graphJson(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) + '?$select=body', tokens.get(r.mbx.address));
       r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
       r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
     });
@@ -5624,8 +5867,8 @@ async function fetchReplies(projectId){
     for (const r of respReplies){
       if (!r.hasAttachments || !r.id) continue;
       try {
-        const ares = await fetch('https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(r.id) +
-          '/attachments', { headers: { 'Authorization': 'Bearer ' + token } });
+        const ares = await fetch(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) +
+          '/attachments', { headers: { 'Authorization': 'Bearer ' + tokens.get(r.mbx.address) } });
         const adata = await ares.json();
         let b64Used = 0;
         (adata.value || []).forEach(a => {
@@ -5664,9 +5907,9 @@ async function fetchReplies(projectId){
     });
 
     if (!respReplies.length){
-      setStatus('respStatus', collect
-        ? 'None of this project\u2019s emails were found in your mailbox since ' + shortDate(since) + '. They are searched for in the mailbox of whoever is signed in.'
-        : 'No replies found from this project\u2019s contacts since it was sent.', 'warn');
+      setStatus('respStatus', (collect
+        ? 'None of this project\u2019s emails were found since ' + shortDate(since) + ' in ' + mailboxSummary(searched) + '.'
+        : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote, 'warn');
       document.getElementById('respFound').style.display = 'none';
       respFetched = projectId;
       fuAfterFetch().catch(() => {});
@@ -5675,9 +5918,9 @@ async function fetchReplies(projectId){
     respFetched = projectId;
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
-    setStatus('respStatus', cutShort
+    setStatus('respStatus', (cutShort
       ? 'Only the ' + looked.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older ' + (collect ? 'thread' : 'reply') + ' of this project may be missing.'
-      : '', cutShort ? 'warn' : '');
+      : '') + missedNote, cutShort || missedNote ? 'warn' : '');
     // The board lists, for whoever sends the replies to a board. A board is optional, so a
     // Monday.com that is not set up or not answering does not stand in the way of the replies.
     try {
@@ -7017,20 +7260,33 @@ function fuNextWorkday(ms){
 const fuDay = ms => ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 const fuToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
-/** The project's emails in the signed-in person's Sent Items, since the project was started. */
-async function fuLoadSent(token, sinceIso){
+/**
+ * The project's emails in the Sent Items of the mailboxes searched (your own, and the shared ones
+ * you can open), since the project was started. Each is marked with its mailbox: a follow-up is
+ * sent from your own mailbox, so only an email of your own can be replied to. A shared mailbox
+ * that cannot be read now is left out.
+ */
+async function fuLoadSent(sinceIso){
   const out = [];
-  let url = 'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages?$select=id,subject,sentDateTime,toRecipients,ccRecipients' +
-    '&$orderby=sentDateTime desc&$top=250&$filter=' + encodeURIComponent('sentDateTime ge ' + sinceIso);
   const list = rs => (Array.isArray(rs) ? rs : []).map(x => String(((x && x.emailAddress) || {}).address || '').toLowerCase()).filter(Boolean);
-  for (let page = 0; page < FU_SENT_PAGES && url; page++){
-    const data = await graphJson(url, token);
-    (data.value || []).forEach(m => {
-      if (!m.id || !m.sentDateTime) return;
-      out.push({ id: m.id, at: Date.parse(m.sentDateTime), subject: normalizeSubject(m.subject), to: list(m.toRecipients), cc: list(m.ccRecipients) });
-    });
-    url = data['@odata.nextLink'] || null;
-  }
+  await Promise.all((await mailboxes()).map(async mbx => {
+    try {
+      const token = await tokenFor(mbx);
+      let url = mbxBase(mbx) + '/mailFolders/sentitems/messages?$select=id,subject,sentDateTime,toRecipients,ccRecipients' +
+        '&$orderby=sentDateTime desc&$top=250&$filter=' + encodeURIComponent('sentDateTime ge ' + sinceIso);
+      for (let page = 0; page < FU_SENT_PAGES && url; page++){
+        const data = await graphJson(url, token);
+        (data.value || []).forEach(m => {
+          if (!m.id || !m.sentDateTime) return;
+          out.push({ id: m.id, at: Date.parse(m.sentDateTime), subject: normalizeSubject(m.subject), to: list(m.toRecipients), cc: list(m.ccRecipients),
+            own: !!mbx.own, mbx: mbx.address });
+        });
+        url = data['@odata.nextLink'] || null;
+      }
+    } catch (err) {
+      if (mbx.own) throw err;
+    }
+  }));
   return out;
 }
 
@@ -7191,9 +7447,8 @@ async function fuAfterFetch(){
   setStatus('fuStatus', 'Looking at the emails you sent for this project…', '');
   try {
     try { await loadMe(); } catch (err) { /* the signature is filled in when a follow-up is sent */ }
-    const token = await graphToken();
     const since = ((p.collect && p.collect.since) || p.createdAt || '').slice(0, 19) + 'Z';
-    try { fuSentItems = await fuLoadSent(token, since); } catch (err) { fuSentItems = null; }
+    try { fuSentItems = await fuLoadSent(since); } catch (err) { fuSentItems = null; }
     try { await loadRespProps(); } catch (err) { /* the check works from what it can */ }
     const drafts = new Map(fuThreads.map(t => [t.key, t.draft]));
     fuThreads = fuBuildThreads();
@@ -7284,10 +7539,14 @@ async function fuSend(t, token){
   if (named) throw new Error('Not sent: “' + named.name + '” is in the email, and this outreach is anonymous. Take it out, then send.');
   let me = null;
   try { me = await loadMe(); } catch (err) { me = { name: (msalAccount && msalAccount.name) || '', email: currentUser() }; }
-  const last = t.ours.length ? t.ours[t.ours.length - 1] : null;
+  // The follow-up goes from your own mailbox, so only an email in it can be replied to: not one in
+  // a shared mailbox (a colleague's, or that of someone who has left).
+  const mine = t.ours.filter(m => m.own !== false);
+  const last = mine.length ? mine[mine.length - 1] : null;
+  const replyMine = !!t.reply && !(t.reply.mbx && !t.reply.mbx.own);
   // To their latest email; an automatic reply is not answered, the email sent to them is.
   const read = fuReadOf(t);
-  const toTheirs = t.reply && !(read && read.ooo && last) && (!last || Date.parse(t.reply.receivedAt) >= last.at);
+  const toTheirs = replyMine && !(read && read.ooo && last) && (!last || Date.parse(t.reply.receivedAt) >= last.at);
   let url, payload;
   if (toTheirs){
     url = 'https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(t.reply.id) + '/replyAll';
@@ -7297,7 +7556,10 @@ async function fuSend(t, token){
     const who = a => ({ emailAddress: { address: a } });
     payload = { message: { toRecipients: (last.to.length ? last.to : [t.email]).map(who), ccRecipients: last.cc.map(who) }, comment: fuMailHtml(text, me) };
   } else {
-    throw new Error('The first email to ' + t.email + ' is not in your Sent Items, so the follow-up cannot go in the same thread. Send it from the mailbox the first email went from.');
+    const shared = (t.reply && t.reply.mbx && !t.reply.mbx.own && t.reply.mbx.address) || (t.ours.find(m => m.own === false) || {}).mbx || '';
+    throw new Error(shared
+      ? 'This thread with ' + t.email + ' is in the shared mailbox ' + shared + ', not in yours. A follow-up goes from your own mailbox in the same thread, so send this one from Outlook.'
+      : 'The first email to ' + t.email + ' is not in your Sent Items, so the follow-up cannot go in the same thread. Send it from the mailbox the first email went from.');
   }
   const res = await fetch(url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   if (!res.ok){

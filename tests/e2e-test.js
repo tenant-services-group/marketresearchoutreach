@@ -44,6 +44,7 @@ window.msal = { PublicClientApplication: function(cfg){
     window.__msal.silent++;
     window.__msal.asked = (window.__msal.asked || []).concat(req.scopes || []);
     if (window.__mockNoSend && (req.scopes || []).indexOf('Mail.Send') !== -1) throw new Error('consent_required: permission to send mail has not been granted');
+    if (window.__mockNoShared && (req.scopes || []).indexOf('Mail.Read.Shared') !== -1) throw new Error('consent_required: permission to read shared mail has not been granted');
     if (req.forceRefresh) window.__msal.forced++;
     var q = 'email=' + encodeURIComponent(req.account.username);
     if (window.__mockExp && !req.forceRefresh) q += '&exp=' + window.__mockExp;
@@ -3330,11 +3331,116 @@ async function previews() {
   await reset(4380);
 }
 
+async function sharedMailboxes() {
+  console.log('Shared mailboxes: every folder of each mailbox the person can open');
+  await reset(4380);
+  const tokFor = async email => (await (await fetch(base(4380) + '/mock/token?email=' + encodeURIComponent(email))).json()).token;
+  const callAs = async (email, method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': await tokFor(email) }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // A project of someone who has left (their mailbox is now shared with Ben), and one of a colleague whose mailbox Ben cannot open.
+  const left = 'former@tsgtest.com', bob = 'bob@tsgtest.com';
+  const pr = (await callAs(left, 'POST', '/api/projects', { name: 'Plano Office', subjects: ['5700 Granite Pkwy'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }] })).id;
+  await callAs(bob, 'POST', '/api/projects', { name: 'Frisco Retail', subjects: ['42 Lake Rd'], drafts: [{ email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const msg = (id, from, subject, at, body, more) => Object.assign({ id, from, subject, receivedDateTime: at, hasAttachments: false, isDraft: false, webLink: '', body: { content: body } }, more || {});
+  const boxes = {
+    me: [msg('b1', person('stranger@else.example', 'X'), 'Lunch', '2026-12-03T12:00:00Z', 'hi')],
+    [left]: [
+      msg('f1', person('jane@cw.example', 'Jane Smith'), 'RE: 5700 Granite Pkwy', '2026-12-04T15:00:00Z', 'Suite 300 at 5700 Granite Pkwy is available, 6,167 SF.', { folder: 'shared-inbox' }),
+      msg('f2', person(left, 'Former Broker'), '5700 Granite Pkwy', '2026-12-01T09:00:00Z', 'Is anything available at 5700 Granite Pkwy?', { folder: 'shared-sent' }),
+    ],
+  };
+  const asked = [];
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const { page } = s;
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = decodeURIComponent(route.request().url());
+    asked.push(u);
+    const who = (/\/v1\.0\/(?:me|users\/([^/]+))\//.exec(u) || [])[1];
+    if (who === bob) return route.fulfill({ status: 403, json: { error: { code: 'ErrorAccessDenied', message: 'Access is denied. Check credentials and try again.' } } });
+    if (who && who !== left) return route.fulfill({ status: 404, json: { error: { code: 'ErrorInvalidUser', message: 'The requested user is invalid.' } } });
+    const mailbox = boxes[who || 'me'];
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    if (/\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    if (/\/mailFolders\?/.test(u)) return route.fulfill({ json: { value: who ? [{ id: 'shared-inbox', displayName: 'Inbox', childFolderCount: 0 }, { id: 'shared-sent', displayName: 'Sent Items', childFolderCount: 0 }] : [{ id: 'inbox-id', displayName: 'Inbox', childFolderCount: 0 }] } });
+    const folder = (/\/mailFolders\/([^/]+)\/messages/.exec(u) || [])[1];
+    const find = (/[?&]\$search="(.*)"(?:&|$)/.exec(u) || [])[1];
+    const list = mailbox.filter(m => (!folder || m.folder === folder) && (find === undefined || find.replace(/\\"/g, '"').split(/"\s+OR\s+"/).map(x => x.replace(/^"|"$/g, '').toLowerCase()).some(x => (m.subject + '\n' + m.body.content).toLowerCase().includes(x))));
+    return route.fulfill({ json: mailAnswer(u, list) });
+  });
+  await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [] } }));
+
+  // Their project, from everyone's projects: Check replies finds the reply in the shared mailbox.
+  await page.click('#projectsOpenBtn');
+  await page.check('#showAllProjects');
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
+  await page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 15000 });
+  ok(asked.some(u => u.includes('/users/' + left + '/messages?')) && asked.some(u => u.includes('/me/messages?')), 'the shared mailbox is searched, and Ben\'s own too');
+  ok(asked.some(u => u.includes('/users/' + left + '/messages/f1?$select=body')) && !asked.some(u => u.includes('/me/messages/f1')), 'the reply is read from the mailbox it was found in');
+  ok(/Suite 300 at 5700 Granite Pkwy/.test(await page.locator('#respList .result-row').first().innerText()), 'the reply is listed with its text', await page.locator('#respList .result-row').first().innerText());
+  ok((await page.evaluate(() => window.__msal.asked)).includes('Mail.Read.Shared'), 'shared mailboxes are read with Mail.Read.Shared');
+  const hint = await text(page, '#respSignInHint');
+  ok(hint.includes(left) && !hint.includes(bob), 'the page names the mailboxes searched: the shared one, not the one Ben cannot open', hint);
+  eq(await statusOf(page, 'respStatus').then(x => x.text), '', 'nothing to warn about');
+
+  // A follow-up goes from Ben's own mailbox: a thread that is only in the shared one is sent from Outlook.
+  const why = await page.evaluate(async () => { try { await fuSend({ key: respReplies[0].key, email: 'jane@cw.example', draft: { text: 'Following up.' }, reply: respReplies[0], ours: [], props: [] }, 'graph-token'); return 'sent'; } catch (err) { return err.message; } });
+  ok(/in the shared mailbox former@tsgtest\.com, not in yours/.test(why) && !asked.some(u => /\/replyAll|\/reply\b/.test(u)), 'a follow-up is not tried from a mailbox that is not the person\'s own', why);
+
+  // New project from my mailbox: every mailbox's folders, and the outreach sent from it left out.
+  await page.click('#collectOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 2);
+  eq(await page.$$eval('#collectFolder optgroup', gs => gs.map(g => g.label)), ['Your mailbox (ben@tsgtest.com)', left + ' (shared)'], 'the folders of each mailbox are offered under its name');
+  eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders, every mailbox', 'All folders', 'Inbox', 'All folders', 'Inbox', 'Sent Items'], 'with a choice of all of them, or all of one mailbox');
+  ok(/Searches your mailbox and the shared mailbox former@tsgtest\.com\./.test(await text(page, '#collectMbxNote')), 'the card says which mailboxes are searched');
+  await page.fill('#collectProps', '5700 Granite Pkwy, Plano, TX 75024');
+  await page.click('#collectSearchBtn');
+  await page.waitForFunction(() => document.getElementById('collectFound').style.display === 'block', null, { timeout: 15000 });
+  eq(await page.$$eval('#collectList .result-meta .name', es => es.map(e => e.textContent)), ['Jane Smith'], 'the reply in the shared mailbox is found; the outreach sent from it is left out');
+  const before = asked.length;
+  await page.selectOption('#collectFolder', left + '|shared-inbox');
+  await page.click('#collectSearchBtn');
+  await page.waitForFunction(() => !document.getElementById('collectSearchBtn').disabled);
+  const searched = asked.slice(before).filter(u => /\$search=/.test(u));
+  ok(searched.length && searched.every(u => u.includes('/users/' + left + '/mailFolders/shared-inbox/messages?')), 'a folder of the shared mailbox is the only one searched', searched);
+
+  // Adding a mailbox by hand: one Ben cannot open is refused and says why.
+  await page.click('#collectMbxAddBtn');
+  await page.fill('#collectMbxInput', bob);
+  await page.click('#collectMbxGo');
+  await page.waitForFunction(() => /could not be opened/.test(document.getElementById('collectMbxStatus').textContent));
+  eq((await statusOf(page, 'collectMbxStatus')).cls, 'status error', 'a mailbox Ben cannot open is not added');
+  await page.fill('#collectMbxInput', left);
+  await page.click('#collectMbxGo');
+  await page.waitForFunction(() => /already searched/.test(document.getElementById('collectMbxStatus').textContent));
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Without Mail.Read.Shared granted: only Ben's own mailbox is searched, and the page says why.
+  const s2 = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  await s2.context.addInitScript(() => { window.__mockNoShared = true; });
+  const asked2 = [];
+  await s2.context.route('https://graph.microsoft.com/**', route => { const u = decodeURIComponent(route.request().url()); asked2.push(u); return route.fulfill({ json: mailAnswer(u, u.includes('/users/') ? boxes[left] : boxes.me) }); });
+  await s2.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [] } }));
+  await s2.page.reload();
+  await s2.page.waitForFunction(() => document.querySelector('.view.active'));
+  await s2.page.click('#projectsOpenBtn');
+  await s2.page.check('#showAllProjects');
+  await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
+  await s2.page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  await s2.page.waitForFunction(() => /Mail\.Read\.Shared/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
+  ok(!asked2.some(u => u.includes('/users/')), 'no shared mailbox is asked for anything');
+  ok(/in your mailbox\. Shared mailboxes are not searched/.test(await text(s2.page, '#respStatus')), 'the page says only Ben\'s own mailbox was searched, and why', await text(s2.page, '#respStatus'));
+  eq(s2.errors, [], 'no script errors');
+  await s2.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
