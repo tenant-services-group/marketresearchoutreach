@@ -3715,6 +3715,116 @@ async function replyWithNoCards() {
   await s.close();
 }
 
+/* Taking something back out: an email ticked by mistake when a project was collected from a
+   mailbox, and a property added by hand that should not be on the Property Report. */
+async function removals() {
+  console.log('Removing: an email from a project collected from a mailbox, and a property added by hand from the Property Report');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // A project sent from the tool: its list came from a report, with one row typed in by hand.
+  const sent = (await call('POST', '/api/projects', { name: 'Sent list', subjects: ['1 Main St'], drafts: [{ email: 'lee@cw.example', name: 'Lee', subject: '1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${sent}/properties`, { properties: [{ row: { address: '1 Main St', city: 'Dallas' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  // A project collected from the mailbox: three threads (one ticked by mistake, one no mailbox holds now),
+  // and the same building on file twice: typed into the list, and added again from a reply.
+  const pr = (await call('POST', '/api/projects', { name: 'Plano search', collect: { since: '2026-11-01T06:00:00Z' }, drafts: [
+    { email: 'jane@cw.example', name: 'Jane Smith', subject: 'Tenant requirement' },
+    { email: 'news@lists.example', name: 'Market News', subject: 'Plano office report' },
+    { email: 'gone@old.example', name: 'Gone Sender', subject: 'An email no mailbox holds now' }] })).id;
+  await call('POST', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '5700 Granite Pkwy', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'manual' } }] });
+  await call('POST', `/api/projects/${pr}/replies/apply`, { source: { from: 'jane@cw.example', date: '2026-12-02T15:00:00Z', name: 'Jane Smith' }, items: [{ create: { row: { address: '5700 Granite Parkway', city: 'Plano' } }, status: 'possible' }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const messages = [
+    { id: 'm2', from: person('news@lists.example', 'Market News'), subject: 'Plano office report', receivedDateTime: '2026-12-03T09:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Our quarterly report on the Plano office market.' } },
+    { id: 'm1', from: person('jane@cw.example', 'Jane Smith'), subject: 'RE: Tenant requirement', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Hi,\n5700 Granite Pkwy: Suite 300, 6,167 SF.\nJane' } },
+  ];
+  const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  const nav = async name => { await page.click('#menuBar [data-nav="' + name + '"]'); await page.waitForFunction(v => document.getElementById(v).classList.contains('active'), name === 'reports' ? 'viewReports' : 'viewFollowup'); };
+  const project = async () => { const t = await tables(4380); return t.OutreachProjects.find(e => e.rowKey === pr); };
+  const props = async id => ((await tables(4380)).OutreachProperties || []).filter(e => e.partitionKey === id).map(e => e.address);
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 2);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 3, null, { timeout: 30000 });
+
+  // An email ticked by mistake: taken out of the project from its reply.
+  const reply = name => page.locator('#respList .result-row', { hasText: name });
+  await reply('Market News').locator('.reply-head').click();
+  await reply('Market News').locator('.resp-note').fill('not ours');
+  for (let i = 0; i < 40 && !/not ours/.test((await project()).notesJson || ''); i++) await page.waitForTimeout(100);
+  ok(/not ours/.test((await project()).notesJson || ''), 'a note typed on the email is saved with the project');
+  const out = reply('Market News').locator('.resp-remove');
+  eq([await out.innerText(), await page.locator('#respList .resp-remove').count(), /stays in your mailbox, and the Property Report is not changed/.test(await reply('Market News').locator('.reply-out').innerText())],
+    ['Remove from project', 2, true], 'every email of a collected project can be taken out again, and the reply says what that does');
+  ok(/Remove from project/.test(await page.locator('#respHow').innerHTML()), '"What each button does" explains it');
+  await shot(page, 'removals-reply');
+  await out.click();
+  eq([await out.innerText(), (await project()).draftCount], ['Confirm remove?', 3], 'the first click only asks; nothing is removed yet');
+  await out.click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1);
+  let pe = await project();
+  eq([pe.draftCount, JSON.parse(pe.draftsJson).map(d => d.email), pe.notesJson], [2, ['jane@cw.example', 'gone@old.example'], '{}'], 'confirmed, the thread leaves the project with its note');
+  ok(!/Market News/.test(await text(page, '#respList')) && /Jane Smith/.test(await text(page, '#respList')) && !/Market News/.test(await text(page, '#respNav')), 'the reply leaves the list and the subjects; the others stay');
+  eq(await statusOf(page, 'respStatus'), { text: 'The email was taken out of the project. It is still in your mailbox, and the Property Report was not changed.', cls: 'status ok' }, 'the page says what happened');
+  ok(/^1 repl/.test(await text(page, '#respSummary')), 'the summary counts what is left', await text(page, '#respSummary'));
+  eq(await props(pr), ['5700 Granite Pkwy', '5700 Granite Parkway'], 'the Property Report is left as it was');
+
+  // A thread no mailbox holds now is listed under Follow-ups only: it is taken out from there.
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 2);
+  const gone = page.locator('#fuList .fu-row', { hasText: 'gone@old.example' });
+  await gone.locator('.fu-remove').click();
+  eq(await gone.locator('.fu-remove').innerText(), 'Confirm remove?', 'the landlord\'s row asks once more too');
+  await shot(page, 'removals-followup');
+  await gone.locator('.fu-remove').click();
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 1);
+  pe = await project();
+  eq([pe.draftCount, JSON.parse(pe.draftsJson).map(d => d.email), await page.locator('#respList .result-row').count()], [1, ['jane@cw.example'], 1], 'an email that was never found is taken out the same way');
+  await page.waitForFunction(() => /1 email thread collected from the mailbox/.test(document.getElementById('projectsList').textContent));
+  ok(true, 'Saved projects counts the threads left');
+
+  // The same building is on the Property Report twice: the one added by mistake is removed.
+  await nav('reports');
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 2);
+  ok(/open it and press Remove this property/.test(await text(page, '#propsCard .hint')), 'the Property Report says a property added by hand can be removed');
+  const item = name => page.locator('#propsList .pd-item', { hasText: name });
+  await item('5700 Granite Pkwy').locator('summary').click();           // left open, to see that it stays as it is
+  await item('5700 Granite Parkway').locator('summary').click();
+  const del = item('5700 Granite Parkway').locator('.pd-remove');
+  eq([await del.innerText(), await page.locator('#propsList .pd-remove').count()], ['Remove this property', 2], 'a property added by hand or from a reply has Remove this property');
+  await del.click();
+  eq([await del.innerText(), /takes 5700 Granite Parkway, Plano off the report with its details and its status\. It cannot be undone\./.test(await item('5700 Granite Parkway').locator('.pd-foot .note-save').innerText()), (await props(pr)).length],
+    ['Confirm remove?', true, 2], 'the first click says what goes with it and removes nothing', await item('5700 Granite Parkway').locator('.pd-foot').innerText());
+  await shot(page, 'removals-property');
+  await del.click();
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 1);
+  eq([await props(pr), (await project()).propertyCount], [['5700 Granite Pkwy'], 1], 'confirmed, the duplicate is off the report and the project counts one property');
+  eq([await text(page, '#propsCount'), await statusOf(page, 'propsStatus')], ['1 property on file. Open one to see or correct its details.', { text: 'Removed 5700 Granite Parkway, Plano from the Property Report.', cls: 'status ok' }], 'the report says so');
+  ok(await item('5700 Granite Pkwy').locator('.pd-body input').first().isVisible(), 'the property left open stays open');
+  await page.waitForFunction(() => /1 property on file/.test(document.getElementById('projectsList').textContent));
+
+  // A property that came with the list a project was sent to has no such button.
+  await page.selectOption('#reportsProject', sent);
+  await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 1 && /1 Main St/.test(document.getElementById('propsList').textContent));
+  await item('1 Main St').locator('summary').click();
+  await item('1 Main St').locator('.pd-foot').waitFor();
+  eq(await page.locator('#propsList .pd-remove').count(), 0, 'a property read from the project\'s report is not offered for removal');
+
+  // Back on Review Emails, the reply of the first project is as it was left.
+  await page.selectOption('#reportsProject', pr);
+  await nav('followup');
+  ok(/Jane Smith/.test(await text(page, '#respList')) && (await page.locator('#respList .result-row').count()) === 1, 'the replies of the project are still listed');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 async function suitesAndTeamView() {
   console.log('Every suite of a property, facts only, the Team View without sharing, and more outreach for a saved project');
   await reset(4380);
@@ -4272,7 +4382,7 @@ async function generateWizard() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, generateWizard];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, generateWizard];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {

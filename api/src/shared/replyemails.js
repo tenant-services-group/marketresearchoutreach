@@ -15,7 +15,7 @@
  *   keptAt, keptBy, keptByName                  who shared, and when
  *
  * Nothing else is kept: no attachments, and no email that is not matched to a property on file.
- * The rows go when the project is deleted.
+ * A row goes when its property is removed, and all of them when the project is deleted.
  */
 const store = require('./store');
 const { sanitizeText } = require('./validate');
@@ -86,6 +86,12 @@ async function get(projectId, pid) {
   }
 }
 
+/** Remove the email kept for one property (when the property is removed). */
+async function remove(projectId, pid) {
+  const client = await store.table(TABLE);
+  try { await client.deleteEntity(projectId, pid); return true; } catch (err) { if (err.statusCode === 404) return false; throw err; }
+}
+
 /** Remove every email kept for a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -96,4 +102,4 @@ async function removeAll(projectId) {
   return n;
 }
 
-module.exports = { keep, heads, get, removeAll, TABLE, MAX_TEXT, MAX_EMAILS };
+module.exports = { keep, heads, get, remove, removeAll, TABLE, MAX_TEXT, MAX_EMAILS };

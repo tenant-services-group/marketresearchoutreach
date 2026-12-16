@@ -637,6 +637,39 @@ async function setBroker(projectId, pid, change, user) {
   }
 }
 
+/* ── removing one record ──────────────────────────────────────────────────── */
+// A property a person added (typed in by hand, in New project from my mailbox or as a row of the
+// contact list; added by hand on a reply; or taken from a reply) can be taken off the Property
+// Report again: a duplicate, or one that does not belong. A property read from the report the
+// project was sent to stays: it is part of that list, and sending the list again would bring it back.
+const REMOVABLE = new Set(['manual', 'reply']);
+const removable = rec => !!(rec && rec.source && REMOVABLE.has(rec.source.kind));
+
+/**
+ * Remove one record. → the record as it was, so that what was kept with it (its files, the reply
+ * email kept for the Team View) can be removed as well. A 404 when it is not there, a 400 when it
+ * came with the project's list.
+ */
+async function remove(projectId, pid) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  let entity;
+  try {
+    entity = await client.getEntity(projectId, pid);
+  } catch (err) {
+    if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+    throw err;
+  }
+  const rec = toRecord(entity);
+  if (!removable(rec)) throw new HttpError(400, 'This property came with the list the project was sent to, so it stays on the Property Report. Only a property added by hand or from a reply can be removed.');
+  try {
+    await client.deleteEntity(projectId, pid);
+  } catch (err) {
+    if (err.statusCode !== 404) throw err;       // removed by someone else a moment ago
+  }
+  return rec;
+}
+
 /** Remove every record of a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -648,4 +681,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
