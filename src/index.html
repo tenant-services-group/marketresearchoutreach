@@ -8889,10 +8889,12 @@ async function savePropSpace(rec, item){
     const data = await readApiJson(res);
     if (!data.ok) throw new Error(data.error || 'The change was not saved.');
     Object.assign(rec, data.property);
-    // Show the values as they were stored (a rate is tidied on the way in), unless one is being typed.
-    const typing = Object.keys(st.fields).some(k => st.fields[k].wrap.contains(document.activeElement));
-    if (!typing) st.rows.splice(0, st.rows.length, ...suiteModel((rec.data || {}).sf, (rec.data || {}).rate));
-    Object.keys(st.fields).forEach(k => { if (!typing) st.fields[k].draw(); setPropMark(rec, k, st.fields[k].mark); });
+    // Show the values as they were stored (a rate is tidied on the way in), unless one is being
+    // typed, or was changed again while this was being saved (that change is saved next).
+    const now = suiteValues(st.rows);
+    const settled = now.sf === out.sf && now.rate === out.rate && !Object.keys(st.fields).some(k => st.fields[k].wrap.contains(document.activeElement));
+    if (settled) st.rows.splice(0, st.rows.length, ...suiteModel((rec.data || {}).sf, (rec.data || {}).rate));
+    Object.keys(st.fields).forEach(k => { if (settled) st.fields[k].draw(); setPropMark(rec, k, st.fields[k].mark); });
     fillPropSummary(rec, item.querySelector('summary'));
     item.querySelector('.pd-source').textContent = propFootText(rec);
     ind.textContent = 'Saved ✓';

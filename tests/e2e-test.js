@@ -969,10 +969,13 @@ async function propertyData() {
   ok(/Report read with AI — blocks\.pdf, page 1\..*by ben@tsgtest\.com/.test(await first.locator('.pd-source').innerText()), 'the source line says where and who', await first.locator('.pd-source').innerText());
   await shot(page, 'followup-property-data');
 
-  await field('rate').fill('41.25');
-  await field('rate').blur();
-  await page.waitForFunction(() => /Saved/.test(document.querySelector('#propsList .pd-item .note-save').textContent));
-  ok(/^\$?41\.25/.test(await field('rate').inputValue()), 'a corrected value is saved and shown as stored', await field('rate').inputValue());
+  // The property has two suites at one rate: Rate has a box for each, and the correction is typed in both, one straight after the other.
+  const rateBox = () => first.locator('input[data-key="rate"], [data-key="rate"] .sr-rate');
+  eq([await rateBox().count(), await first.locator('[data-key="rate"] .sr-name').allInnerTexts()], [2, ['Suite 300', 'Suite 450']], 'a property with two suites has a rate box for each');
+  for (let i = 0; i < 2; i++) await rateBox().nth(i).fill('41.25');
+  await rateBox().last().blur();
+  await page.waitForFunction(() => { const b = document.querySelectorAll('#propsList .pd-item [data-key="rate"] .sr-rate'); return b.length === 2 && Array.from(b).every(x => /^\$41\.25/.test(x.value)) && /Saved/.test(document.querySelector('#propsList .pd-item .note-save').textContent); });
+  ok(/^\$?41\.25/.test(await rateBox().first().inputValue()), 'a corrected value is saved and shown as stored', await rateBox().first().inputValue());
   ok(/edited/.test(await first.locator('.pd-field', { has: page.locator('[data-key="rate"]') }).locator('.pd-mark').innerText()), 'the corrected value is marked as edited');
 
   // Two quick edits in a row both land.
@@ -1014,7 +1017,7 @@ async function propertyData() {
   await page.click('#propsReloadBtn');
   await page.waitForFunction(() => document.querySelectorAll('#propsList .pd-item').length === 4);
   await page.locator('#propsList .pd-item').first().locator('summary').click();
-  ok(/41\.25/.test(await page.locator('#propsList .pd-item').first().locator('[data-key="rate"]').inputValue()), 'after Refresh the corrected value is shown');
+  ok(/41\.25/.test(await page.locator('#propsList .pd-item').first().locator('input[data-key="rate"], [data-key="rate"] .sr-rate').first().inputValue()), 'after Refresh the corrected value is shown');
   await page.click('#propsCloseBtn');
   ok(!(await page.locator('#propsCard').isVisible()), 'Close hides the card');
 
