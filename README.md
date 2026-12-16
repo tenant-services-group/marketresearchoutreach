@@ -93,6 +93,15 @@ Every error a person runs into is kept and emailed, so problems are seen without
 - **Limits**: a report is a few thousand characters at most, and one person (or one address, when signed out) is taken 40 times an hour (`ERROR_REPORTS_PER_HOUR`). `POST /api/errors` is the one route besides `/api/config` that needs no sign-in, because a failed sign-in is one of the errors.
 - **Where**: the `OutreachErrors` table in the same storage account. Without storage nothing is kept; without the mail settings errors are kept and listed, and nobody is emailed (the list says so).
 
+### When the server does not answer
+
+A change that saves on its own has no button to press again, so the page keeps it and sends it when the server is back (`saveLater`, `checkServer`, `serverDown` in the page).
+
+- **What waits**: the status and elimination reason on a reply card, a reply's note, a reply marked completed, a value or a suite in a Property Report, and a choice or comment in the Team View. Each says "Not saved yet — the server is not answering. It will be saved automatically when it is back."
+- **What counts as not answering**: no answer at all, or an answer that is not the API's own (a 502/503/504 page, a timeout). An error the API reports in its own words is shown as before and is not sent again.
+- **The notice** at the foot of the window counts the changes that wait and has **Try now**. The page asks `/api/config` after 4 seconds, then at longer intervals up to 30, and sends the changes oldest first when it answers. The browser asks before the page is closed with a change still waiting.
+- **Limits**: a change the server refuses six times running is given up and said beside it. Nothing started with a button (Add to Property Report, Generate, Share, Update Monday.com) is sent again by itself, because some of those send email or write to a board; the notice says when the server is back so the button can be pressed again. Waiting changes live in the open page only: closing or reloading it loses them.
+
 API routes: `POST /api/errors` (the page's report), `GET /api/errors/access` (may this person open the list), and for `ADMIN_EMAILS` only: `GET /api/errors`, `GET /api/errors/{id}`, `DELETE /api/errors/{id}`, `DELETE /api/errors`. Code: `api/src/shared/errorlog.js`, `api/src/shared/mail.js`, `api/src/functions/errors.js`, and `track` in `api/src/shared/http.js`; on the page, the "Error tracking" block at the top of the script.
 
 ## Reading any report with AI

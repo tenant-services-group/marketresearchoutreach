@@ -3719,6 +3719,152 @@ async function suitesAndTeamView() {
   await s.close();
 }
 
+async function savesWaitForServer() {
+  console.log('Changes that wait for the server: a status, a note, a report value and a team choice are sent when it answers again');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Outage', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const BODY = ['Hi,', '5700 Granite Pkwy: we have Suite 100 at 2,000 SF available at $32.00/SF NNN.', '1 Main St: nothing available, the building is fully leased.', 'Jane'].join('\r\n');
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { contentType: 'text', content: BODY }, conversationId: 'c1' }];
+  const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw || s.page;
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = page.locator('#respList .result-row').first();
+  if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
+  await row.locator('.resp-read').click();
+  await row.locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
+  const granite = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), main = row.locator('.rr-prop', { hasText: '1 Main St' });
+
+  // The server as it was on the day: every address of the API answers 503 with a page that is not the API's own.
+  const down = route => route.fulfill({ status: 503, contentType: 'text/html', body: 'The service is unavailable.' });
+  const outage = { on: () => page.route('**/api/**', down), off: () => page.unroute('**/api/**', down) };
+  const WAIT = 'Not saved yet — the server is not answering. It will be saved automatically when it is back.';
+  const notice = async () => (await page.locator('#saveWait').isVisible()) ? (await page.locator('#saveWaitText').innerText()).trim() : '';
+  const noticeIs = re => page.waitForFunction(src => { const b = document.getElementById('saveWait'); return getComputedStyle(b).display !== 'none' && new RegExp(src).test(document.getElementById('saveWaitText').textContent); }, re.source, { timeout: 20000 });
+  const leaving = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  const onFile = async () => { const t = await tables(4380); return [t.OutreachProperties.map(e => [e.address, e.status || '', e.elimination || '']).sort(), JSON.parse(t.OutreachProjects[0].notesJson || '{}')]; };
+  eq([await notice(), await leaving()], ['', false], 'with the server answering there is no notice, and the page closes without asking');
+
+  // ---- Review Emails: a status, a reason and a note, chosen while the server is down. ----
+  await outage.on();
+  await granite.locator('.rr-status').selectOption('affirmative');
+  await page.waitForFunction(t => Array.from(document.querySelectorAll('#respList .rr-prop .note-save')).some(n => n.textContent === t), WAIT);
+  await noticeIs(/1 change on this page is not saved yet/);
+  eq(await notice(), 'The server is not answering. 1 change on this page is not saved yet and will be saved automatically when it is back. Keep this page open.', 'a status chosen while the server is down is kept: the page says it will be saved, at the status and at the foot of the window');
+  await main.locator('.rr-status').selectOption('non-affirmative');
+  await main.locator('.rr-elim-sel').selectOption({ index: 1 });
+  const reason = await main.locator('.rr-elim-sel').inputValue();
+  await row.locator('.resp-note').fill('Call back Friday.');
+  await noticeIs(/3 changes on this page are not saved yet/);
+  eq([await row.locator('.note-head .note-save').innerText(), await page.locator('#saveWaitNow').innerText(), await leaving(), (await onFile())[0].map(x => x[1])],
+    [WAIT, 'Try now', true, ['', '']], 'a second property and the note wait with it; nothing is on file yet, and the page asks before it is closed');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'saves-waiting.png') });
+  // The notice does not get in the way of the page under it.
+  eq(await page.locator('#saveWait').evaluate(b => [getComputedStyle(b).pointerEvents, getComputedStyle(b).position]), ['none', 'fixed'], 'the notice sits at the foot of the window and lets clicks through to the page');
+  // A card drawn again while it waits still says so.
+  await row.locator('.resp-add').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3);
+  ok((await granite.locator('.note-save.wait').first().innerText()) === WAIT, 'a card drawn again while its status waits still says that it waits');
+
+  // The server answers again: nothing is pressed.
+  await outage.off();
+  await noticeIs(/^The server is back\. 3 changes saved ✓$/);
+  const saved = await onFile();
+  eq([saved[0], Object.values(saved[1])], [[['1 Main St', 'non-affirmative', reason], ['5700 Granite Pkwy', 'affirmative', '']], ['Call back Friday.']],
+    'when the server answers again the status of both properties, the reason and the note are saved, with nothing pressed');
+  eq([await row.locator('.note-head .note-save').innerText(), await row.locator('.rr-prop .note-save.wait').count(), await leaving()], ['Saved ✓', 0, false],
+    'each says it is saved where it was made, nothing still says that it waits, and the page closes without asking');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'saves-back.png') });
+
+  // "Try now" asks the server at once.
+  await page.evaluate(() => { saveWait.first = 60000; });
+  await outage.on();
+  await granite.locator('.rr-status').selectOption('possible');
+  await noticeIs(/1 change on this page is not saved yet/);
+  await outage.off();
+  await page.click('#saveWaitNow');
+  await noticeIs(/^The server is back\. 1 change saved ✓$/);
+  eq((await onFile())[0][1], ['5700 Granite Pkwy', 'possible', ''], 'Try now asks the server at once, and the change is saved');
+
+  // A status put back to what is on file while it waits leaves nothing to save.
+  await outage.on();
+  await granite.locator('.rr-status').selectOption('affirmative');
+  await noticeIs(/1 change on this page is not saved yet/);
+  await granite.locator('.rr-status').selectOption('possible');
+  await noticeIs(/^The server is not answering\. This notice goes away when it is back\.$/);
+  await outage.off();
+  await page.click('#saveWaitNow');
+  await noticeIs(/^The server is back\. If something did not go through, press its button again\.$/);
+  eq((await onFile())[0][1], ['5700 Granite Pkwy', 'possible', ''], 'a status put back to what is on file is not sent; the notice says only that the server is back');
+
+  // The server is there but refuses one change every time: it is tried a few times, then said plainly.
+  await page.evaluate(() => { saveWait.first = 40; saveWait.most = 80; });
+  const refuse = route => route.request().method() === 'PATCH' ? route.fulfill({ status: 503, contentType: 'text/html', body: 'The service is unavailable.' }) : route.continue();
+  await page.route('**/api/projects/*/properties/*', refuse);
+  await granite.locator('.rr-status').selectOption('affirmative');
+  await noticeIs(/^The server is back\. 1 change could not be saved: see the note beside it\.$/);
+  ok(/^Status not saved — The server returned an unexpected response \(HTTP 503\)/.test(await granite.locator('.note-save.error').first().innerText()) && !(await leaving()),
+    'a change the server keeps refusing is given up after a few tries and said beside it, not sent for ever');
+  await page.unroute('**/api/projects/*/properties/*', refuse);
+  await granite.locator('.rr-status').selectOption('possible');        // what is on file: nothing to send
+  await granite.locator('.rr-status').selectOption('affirmative');
+  for (let i = 0; i < 60 && (await onFile())[0][1][1] !== 'affirmative'; i++) await page.waitForTimeout(150);
+  eq([(await onFile())[0][1], await granite.locator('.note-save.error').count()], [['5700 Granite Pkwy', 'affirmative', ''], 0], 'and it saves as usual once the server takes it');
+
+  // ---- Property Reports: a value and a suite's size typed while the server is down. ----
+  await page.goto(base(4380) + '/#/reports');
+  await page.waitForFunction(() => document.getElementById('viewReports').classList.contains('active') && document.querySelectorAll('#reportsProject option').length > 1);
+  await page.selectOption('#reportsProject', pr);
+  const item = page.locator('#propsList .pd-item', { hasText: '5700 Granite Pkwy' });
+  await item.locator('summary').click();
+  const pf = key => item.locator('.pd-field [data-key="' + key + '"]');
+  await pf('propertyName').waitFor();
+  await outage.on();
+  await pf('propertyName').fill('Granite Park');
+  await pf('propertyName').blur();
+  await noticeIs(/1 change on this page is not saved yet/);
+  eq(await item.locator('.pd-foot .note-save').innerText(), WAIT, 'a value typed in a Property Report while the server is down waits for it too');
+  await outage.off();
+  await noticeIs(/^The server is back\. 1 change saved ✓$/);
+  const rec = (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy');
+  eq([rec.propertyName || JSON.parse(rec.rowJson || '{}').propertyName, await item.locator('.pd-foot .note-save').innerText()], ['Granite Park', 'Saved ✓'], 'and is saved when the server answers, with nothing pressed');
+
+  // ---- The Team View: a choice made while the server is down. ----
+  await page.goto(base(4380) + '/#/share');
+  await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+  if (await page.locator('#shareOptBroker').isDisabled()) await page.selectOption('#sharingProject', pr);
+  await page.waitForFunction(() => !document.getElementById('shareOptBroker').disabled);
+  await page.click('#shareOptBroker');
+  await page.locator('#shareList .share-view-btn').waitFor({ timeout: 20000 });
+  await page.click('#shareList .share-view-btn');
+  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
+  await outage.on();
+  await page.locator('#bvTable tr[data-pid] select.bv-pick[data-key="brokerChoice"]').first().selectOption({ index: 1 });
+  await noticeIs(/1 change on this page is not saved yet/);
+  eq([await page.locator('#bvTable .note-save.wait').innerText(), await page.locator('#bvAuto').innerText()], [WAIT, 'Waiting for the server: your changes are saved when it is back'],
+    'a choice made in the Team View while the server is down waits, and the page says so beside its buttons');
+  await outage.off();
+  await noticeIs(/^The server is back\. 1 change saved ✓$/);
+  await page.waitForFunction(() => /^All changes saved ✓ /.test(document.getElementById('bvAuto').textContent));
+  ok((await tables(4380)).OutreachProperties.some(e => /"brokerChoice":"[^"]+"/.test(e.brokerJson || JSON.stringify(e))) && !(await page.locator('#bvTable .note-save.wait').count()), 'and is saved when the server answers');
+  eq(s.errors.filter(e => !/503|Failed to load resource/.test(e)), [], 'no script errors');
+  await s.close();
+}
+
 async function teamHandoff() {
   console.log('The team: a reading kept with the project, the reason a property is out, notes on the report, and a sign-in that says what it is');
   await reset(4380);
@@ -4152,7 +4298,7 @@ async function generateClarity() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, generateClarity];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, savesWaitForServer, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
