@@ -849,7 +849,7 @@ function renderImport(stage){
     const s = $('#impStatus');
     s.className = 'status' + (done || (st.mode === 'pd' && st.pdConn) ? ' ok' : '');
     s.innerHTML = st.mode === 'pd'
-      ? (done ? '<b>Done — 2 contacts loaded from Pipedrive.</b> 1 without an email address was left out. 1 who unsubscribed in Pipedrive was left out. 1 repeated email address was listed once. Review the list, then finalize it in step 2.'
+      ? (done ? '<b>Done — 2 contacts loaded from Pipedrive.</b> 1 without an email address was left out. 1 who unsubscribed in Pipedrive was left out. 1 repeated email address was listed once. Review the list, then finalize it in step 1.'
           : st.pdConn ? '<b>Connected.</b> The approval is asked once; on later visits the option shows the connected account straight away. Disconnect removes it.' : '')
       : !done ? '' : st.mode === 'pdf'
       ? '<b>4 properties found.</b> That matches the expected count of 4. Review the table, fill in anything missing, and finalize.'

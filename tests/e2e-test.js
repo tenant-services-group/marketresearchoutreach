@@ -2176,7 +2176,7 @@ async function pipedrive() {
   eq(await text(page, '#pdResultTitle'), 'Done — 4 contacts loaded from Pipedrive.', 'the people the person owns are loaded');
   const detail = await text(page, '#pdResultDetail');
   ok(/1 without an email address was left out\./.test(detail) && /1 who unsubscribed in Pipedrive was left out\./.test(detail) && /1 repeated email address was listed once\./.test(detail), 'what was left out is said, with counts', detail);
-  eq(await page.locator('#reviewHead th').allTextContents(), ['First Name', 'Last Name', 'Company', 'Contact Email'], 'step 2 shows a contact list: no property columns');
+  eq(await page.locator('#reviewHead th').allTextContents(), ['First Name', 'Last Name', 'Company', 'Contact Email'], 'the review table shows a contact list: no property columns');
   eq(await reviewRows(page), [
     ['Ana', 'Lopez', 'Acme Logistics', 'ana.lopez@acme.example'],
     ['Ben', 'Okafor', 'Borealis Health', 'ben.okafor@borealis.example'],
@@ -2251,7 +2251,7 @@ async function pipedrive() {
   await page.click('#pdLoadBtn');
   await page.waitForFunction(() => document.getElementById('pdStatus').classList.contains('error'));
   eq([/needs to be connected again/.test(await text(page, '#pdStatus')), await shown(page, '#pdConnectBtn'), await shown(page, '#pdLoadBtn')], [true, true, false], 'an approval withdrawn in Pipedrive asks to connect again');
-  eq(await page.locator('#reviewHead th').count(), 9, 'and the list in step 2 is left as it was');
+  eq(await page.locator('#reviewHead th').count(), 9, 'and the list in the review table is left as it was');
   await connect(s, isConnected);
   await page.click('#pdDisconnectBtn');
   await page.waitForSelector('#pdConnectBtn', { state: 'visible' });
@@ -4096,8 +4096,8 @@ async function generateWizard() {
     'the PDF extraction functions are byte for byte what they were');
   ok(/mammoth\.convertToHtml\(/.test(html) && /docxHtmlToText\(result\.value\)/.test(html) && !/extractRawText/.test(html), 'a Word template is converted with convertToHtml and docxHtmlToText, never extractRawText');
   ok(html.includes('<div class="option-title">Connect to Pipedrive</div>') &&
-    html.includes('<div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 2. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>') &&
-    html.includes('<button type="button" class="primary" id="pdConnectBtn">Connect to Pipedrive</button>'), 'Connect to Pipedrive is worded as it was');
+    html.includes('<div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 1. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>') &&
+    html.includes('<button type="button" class="primary" id="pdConnectBtn">Connect to Pipedrive</button>'), 'Connect to Pipedrive is worded as it was, with the review in step 1');
 
   let s = await open(4380);
   let raw = s.page.raw;

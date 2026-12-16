@@ -1330,7 +1330,7 @@
       <div class="status" id="excelStatus"></div>
     </div>
     <div class="src-panel" data-for="pipedrive">
-      <div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 2. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>
+      <div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 1. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>
       <p class="setup-note" id="pdSetupNote">Pipedrive isn't set up on this site yet.</p>
       <div id="pdConnectBox" style="display:none;">
         <button type="button" class="primary" id="pdConnectBtn">Connect to Pipedrive</button>
@@ -2727,7 +2727,7 @@ document.getElementById('pdfAiOfferBtn').addEventListener('click', function(e){
 // Pipedrive account. Connecting is Pipedrive's approval window; it comes back to
 // /pipedrive-callback.html, which hands the answer to this page, and the API finishes the
 // connection and keeps the tokens (the browser never holds them). The people land in the
-// step 2 table as a list of contacts, without property columns.
+// review table in step 1 as a list of contacts, without property columns.
 const PD_MAX = 5000;          // contacts loaded into one list
 const PD_MAX_PAGES = 40;
 const pdState = { status: null, flow: null, busy: false };
@@ -2887,7 +2887,7 @@ async function pdLoad(){
     if (repeats) notes.push(repeats + ' repeated email address' + (repeats === 1 ? ' was' : 'es were') + ' listed once.');
     if (missing) notes.push('Company names could not be read for some contacts \u2014 fill them in below, or load again.');
     if (capped) notes.push('Only the first ' + PD_MAX.toLocaleString() + ' contacts are loaded.');
-    notes.push('Review the list, then finalize it in step 2.');
+    notes.push('Review the list, then finalize it in step 1.');
     document.getElementById('pdResultTitle').textContent = 'Done \u2014 ' + n + ' contact' + (n === 1 ? '' : 's') + ' loaded from Pipedrive.';
     document.getElementById('pdResultDetail').textContent = notes.join(' ');
     document.getElementById('pdResult').className = 'extract-result visible' + (missing || capped ? ' warn' : '');
@@ -2911,7 +2911,7 @@ async function pdDisconnect(){
   setStatus('pdStatus', '', '');
   try {
     pdState.status = await pdJson('/api/pipedrive/disconnect', { method: 'POST' });
-    setStatus('pdStatus', 'Disconnected from Pipedrive. A list already loaded stays in step 2.', 'ok');
+    setStatus('pdStatus', 'Disconnected from Pipedrive. A list already loaded stays in step 1.', 'ok');
   } catch (err) {
     setStatus('pdStatus', err.message, 'error');
   }
