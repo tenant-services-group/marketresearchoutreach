@@ -28,6 +28,7 @@
  * and records.applyReply() stores what was confirmed.
  */
 const mapping = require('./mapping');
+const suites = require('./suites');
 const { sanitizeText } = require('./validate');
 const { FIELDS, BY_KEY } = require('./fields');
 const { makeRow } = require('./extractmap');
@@ -683,6 +684,25 @@ function cleanReply(raw, { records, known, text, sides }) {
   for (const entry of entries) {
     const rec = entry.rec;
     delete entry.rec;
+    // The size and the rate in the form both tools read: a rate that came on a size line is the
+    // rate, and the rates are a line per suite in the suites' order (suites.js).
+    const sizeV = entry.values.find(v => v.key === 'sf');
+    let rateV = entry.values.find(v => v.key === 'rate');
+    if (sizeV || rateV) {
+      const out = suites.alignSuites({ sf: sizeV ? sizeV.value : (rec && rec.data.sf) || '', rate: rateV ? rateV.value : '' });
+      if (sizeV && out.rate && !rateV) {
+        const f = BY_KEY.get('rate');
+        const meta = rec && rec.meta ? rec.meta.rate : null;
+        rateV = { key: 'rate', label: f.label, value: '', space: '', quote: sizeV.quote, verified: sizeV.verified, calc: null, stored: rec ? rec.data.rate || '' : '',
+          protected: !!(meta && meta.src === 'edit'), storedBy: meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null };
+        entry.values.splice(entry.values.indexOf(sizeV) + 1, 0, rateV);
+      }
+      for (const [v, value] of [[sizeV, out.sf], [rateV, out.rate]]) {
+        if (!v || !value || (v.value === value && v.state)) continue;
+        v.value = value;
+        v.state = !v.stored ? 'new' : v.stored === v.value ? 'same' : 'changed';
+      }
+    }
     // What a figure was worked out from is noted with the property, so the monthly amount the
     // broker gave is not lost behind the yearly one.
     const fresh = entry.notes.filter(line => !restatesAField(line, entry.said)).concat(entry.worked);
