@@ -732,6 +732,10 @@
   .reply-actions .ra button{ width:100%; white-space:normal; height:auto; min-height:34px; line-height:1.25; padding-left:8px; padding-right:8px; overflow:visible; }
   .reply-actions .ra small{ font-size:11.5px; line-height:1.35; color:var(--text-soft); }
   .reply-actions .ra .note-save{ min-height:0; }
+  /* An email ticked by mistake when the project was collected: taken out of the project again. Under the four actions, and quieter. */
+  .reply-out{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 12px; font-size:12px; color:var(--text-soft); }
+  .reply-out .link-btn, .fu-actions .fu-remove, .pd-foot .pd-remove{ padding:4px 11px; font-size:12px; }
+  .reply-out .note-save{ min-height:0; }
   .rr-save{ background:var(--navy); color:#fff; border-color:var(--navy); }
   .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
   details.reply-mail{ margin-top:8px; }
@@ -1023,6 +1027,7 @@
   .pd-extra b{ color:var(--text); font-weight:600; }
   .pd-foot{ display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:14px; font-size:12px; color:var(--text-soft); }
   .pd-foot .note-save{ font-size:12px; }
+  .pd-foot .pd-foot-end{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-left:auto; }
 
   /* ── phone menu ── */
   .menu-scrim{position:fixed;inset:0;z-index:40;background:rgba(19,78,74,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
@@ -1776,6 +1781,7 @@
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
+        <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
         <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures), or <b>Download</b> beside it to save the file. Files kept with a property open the same way from the Property Report and the Team View. Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
       </dl>
@@ -1874,7 +1880,7 @@
 
   <div class="card" id="propsCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Property Report <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report and from the replies. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
+    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report and from the replies. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A property that was added by hand or from a reply (a duplicate, or one that does not belong) can be taken off the report: open it and press <b>Remove this property</b>. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
@@ -6413,6 +6419,7 @@ async function fetchReplies(projectId){
     let fromTeam = 0;
     keptReads.forEach(k => {
       if (!k.key || respReplies.some(r => keyOf(r) === k.key)) return;
+      if (threads && !threads.has(k.key)) return;      // its email was taken out of the project
       fromTeam++;
       respReplies.push({
         id: '', kept: true, fromEmail: k.fromEmail, fromName: k.fromName, receivedAt: k.receivedAt, subject: k.subject,
@@ -8013,6 +8020,9 @@ function renderRespList(){
         ra('<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button>',
           r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing.') +
       '</div>' +
+      // Collected from a mailbox: an email ticked by mistake can be taken out of the project again.
+      (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" class="link-btn resp-remove" data-idx="' + idx + '" title="Takes this email out of the project. Asks once more first.">Remove from project</button>' +
+        '<span>Ticked by mistake? Takes this email out of the project. It stays in your mailbox, and the Property Report is not changed.</span><span class="note-save"></span></div>' : '') +
       keptNote +
       '<div class="reply-cols">' +
       '<div class="reply-mailcol result-meta">' +
@@ -8093,6 +8103,12 @@ function renderRespList(){
       }
     });
   });
+  list.querySelectorAll('.resp-remove').forEach(btn => {
+    btn.addEventListener('click', function(){
+      const r = respReplies[Number(this.dataset.idx)];
+      if (r) confirmRemoveThread(this, r.key, this.parentNode.querySelector('.note-save'));
+    });
+  });
   list.querySelectorAll('.resp-note').forEach(ta => {
     const idx = Number(ta.dataset.idx);
     ta.addEventListener('input', function(){
@@ -8105,6 +8121,66 @@ function renderRespList(){
   });
   renderRespMeta();
   syncOpen();
+}
+
+// ---- an email taken out of a project that was collected from a mailbox ----
+// Ticked by mistake in New project from my mailbox. The thread leaves the project with what the
+// project keeps for it (its completed mark, note, follow-up log and kept reading); the email stays
+// in the mailbox and the Property Report is left as it is.
+async function removeThread(key){
+  const p = respProjectDetail;
+  if (!p || !p.collect) throw new Error('This project was not collected from a mailbox.');
+  // Work in hand on the email would be kept for a thread that is gone: it finishes first.
+  if (respAi[key] && respAi[key].state === 'reading') throw new Error('this email is being read. Try again when the reading is done.');
+  if (fuBusy) throw new Error('today\u2019s check is running. Try again when it is done.');
+  // Notes still on their way are saved first, so a note is not written for a reply after the list has moved up.
+  const waiting = [];
+  Object.keys(noteSaveTimers).forEach(i => {
+    const r = respReplies[Number(i)];
+    if (r && r.key === key){ clearTimeout(noteSaveTimers[i]); delete noteSaveTimers[i]; }
+    else waiting.push(flushNoteSave(Number(i)));
+  });
+  await Promise.all(waiting);
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(p.id), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ removeThreads: [key] })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The project could not be saved.');
+  loadProjects();                             // the thread counts in the project lists follow
+  if (respProjectDetail !== p) return;        // another project was opened meanwhile
+  // The page's own copy of the project follows.
+  p.drafts = (p.drafts || []).filter(d => String(d.email || '').toLowerCase() + '|' + normalizeSubject(d.subject) !== key);
+  p.completed = (p.completed || []).filter(k => k !== key);
+  [p.completedAt, p.notes, p.followups].forEach(o => { if (o) delete o[key]; });
+  delete respAi[key];
+  respReplies = respReplies.filter(r => r.key !== key);
+  fuThreads = fuThreads.filter(t => t.key !== key);
+  if (respReplies.length) renderRespList();
+  else document.getElementById('respFound').style.display = 'none';
+  if (!p.drafts.length) document.getElementById('fuCard').style.display = 'none';
+  fuRender();
+}
+// The button asks once more, like every removal here; `ind` is where a failure is said.
+function confirmRemoveThread(btn, key, ind){
+  if (btn.dataset.confirm !== '1'){
+    btn.dataset.confirm = '1';
+    btn.dataset.label = btn.textContent;
+    btn.textContent = 'Confirm remove?';
+    setTimeout(() => { if (!btn.disabled){ btn.dataset.confirm = ''; btn.textContent = btn.dataset.label; } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Removing\u2026';
+  removeThread(key).then(() => {
+    const left = respProjectDetail && !(respProjectDetail.drafts || []).length ? ' This project has no emails left: more can be added with New project from my mailbox.' : '';
+    setStatus('respStatus', 'The email was taken out of the project. It is still in your mailbox, and the Property Report was not changed.' + left, 'ok');
+  }).catch(err => {
+    btn.disabled = false;
+    btn.dataset.confirm = '';
+    btn.textContent = btn.dataset.label;
+    if (ind){ ind.textContent = 'Not removed \u2014 ' + (err.message || 'the site did not answer'); ind.className = 'note-save error'; }
+  });
 }
 
 document.getElementById('respAllDoneBtn').addEventListener('click', async function(){
@@ -8948,6 +9024,8 @@ function fuRender(){
     if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
     if (s.code === 'done') acts.push(btn('link-btn fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this landlord again when one is due. Nothing is sent until you press Send.'));
     else if (!stopped) acts.push(btn('link-btn fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this landlord.'));
+    // Collected from a mailbox: an email ticked by mistake is taken out of the project here too (one no mailbox holds now is listed only here).
+    if (respProjectDetail && respProjectDetail.collect) acts.push(btn('link-btn fu-remove', 'Remove from project', 'Ticked by mistake? Takes this email out of the project. Asks once more first. The Property Report is not changed.'));
     const halt = FU_STOPPED[s.code] ? '<div class="fu-meta fu-stopped">' + FU_STOPPED[s.code] + '</div>' : '';
     return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
       '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
@@ -9004,6 +9082,7 @@ document.getElementById('fuList').addEventListener('click', async function(e){
   const row = b.closest('.fu-row');
   const ind = row.querySelector('.fu-ind');
   const say = (msg, cls) => { ind.textContent = msg; ind.className = 'note-save fu-ind' + (cls ? ' ' + cls : ''); };
+  if (b.classList.contains('fu-remove')){ confirmRemoveThread(b, t.key, ind); return; }
   b.disabled = true;
   try {
     if (b.classList.contains('fu-send')){
@@ -9347,9 +9426,95 @@ function buildPropBody(rec, item){
 
   const foot = document.createElement('div');
   foot.className = 'pd-foot';
-  foot.innerHTML = '<span class="pd-source"></span><span class="note-save"></span>';
+  foot.innerHTML = '<span class="pd-source"></span><span class="pd-foot-end"><span class="note-save"></span></span>';
   foot.querySelector('.pd-source').textContent = propFootText(rec);
+  // A property a person added can be taken off the report again: a duplicate, or one that does not belong.
+  if (propRemovable(rec)){
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'copy-btn pd-remove';
+    del.textContent = 'Remove this property';
+    del.title = 'Takes this property off the Property Report, with its details and files. Asks once more first.';
+    del.addEventListener('click', function(){ removeProp(rec, item, this); });
+    foot.querySelector('.pd-foot-end').appendChild(del);
+  }
   body.appendChild(foot);
+}
+
+// ---- a property taken off the report ----
+// Only a property a person added: typed in by hand (into New project from my mailbox, or as a
+// row of the contact list), added by hand on a reply, or taken from a reply. The API holds the
+// same line. One read from the report the project was sent to belongs to that list, and sending
+// the list again would bring it back.
+function propRemovable(rec){
+  const kind = (rec.source || {}).kind;
+  return kind === 'manual' || kind === 'reply';
+}
+async function removeProp(rec, item, btn){
+  const say = (text, cls) => {
+    const el = item.querySelector('.pd-foot .note-save');
+    if (el){ el.textContent = text; el.className = 'note-save' + (cls ? ' ' + cls : ''); }
+  };
+  if (btn.dataset.confirm !== '1'){
+    btn.dataset.confirm = '1';
+    btn.textContent = 'Confirm remove?';
+    // What goes with it is said before the second click.
+    const n = (rec.files || []).length;
+    const goes = ['its details', n ? n + ' file' + (n === 1 ? '' : 's') : '', rec.status ? 'its status' : '', rec.broker && (rec.broker.affirmatives || rec.broker.brokerChoice || rec.broker.eliminationReason || rec.broker.comment) ? 'the team\u2019s selections' : ''].filter(Boolean);
+    say('This takes ' + propAddress(rec) + ' off the report with ' + (goes.length > 1 ? goes.slice(0, -1).join(', ') + ' and ' + goes[goes.length - 1] : goes[0]) + '. It cannot be undone.', 'warn');
+    setTimeout(() => { if (!btn.disabled && btn.isConnected){ btn.dataset.confirm = ''; btn.textContent = 'Remove this property'; say(''); } }, 6000);
+    return;
+  }
+  const project = propsProject;
+  btn.disabled = true;
+  btn.textContent = 'Removing\u2026';
+  try {
+    await (rec._queue || Promise.resolve());       // a value still being saved is saved first
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/properties/' + encodeURIComponent(rec.pid), { method: 'DELETE' });
+    const data = await readApiJson(res);
+    // Already gone (removed by a colleague a moment ago) counts as removed.
+    if (!data.ok && res.status !== 404) throw new Error(data.error || 'The property was not removed.');
+    propGone(project.id, rec.pid, data.propertyCount);
+    if (propsProject === project) setStatus('propsStatus', 'Removed ' + propAddress(rec) + ' from the Property Report.', 'ok');
+  } catch (err) {
+    say('Not removed \u2014 ' + err.message, 'error');
+    btn.disabled = false;
+    btn.dataset.confirm = '';
+    btn.textContent = 'Remove this property';
+  }
+}
+// The page's own copies follow a removal: the report, the project lists, and the replies of the same project.
+function propGone(projectId, pid, propertyCount){
+  if (propsProject && propsProject.id === projectId){
+    // Its line leaves the list; the properties left open stay as they are.
+    propsRecords = propsRecords.filter(x => x.pid !== pid);
+    document.querySelectorAll('#propsList .pd-item').forEach(el => { if (el.dataset.pid === pid) el.remove(); });
+    propsMatching();
+  }
+  const pr = allProjects.find(x => x.id === projectId);
+  if (pr){ pr.propertyCount = propertyCount !== undefined ? propertyCount : Math.max(0, (pr.propertyCount || 0) - 1); renderProjects(); }
+  const was = respProps.id === projectId && respProps.list ? respProps.list.find(x => x.pid === pid) : null;
+  if (respProps.id === projectId && respProps.list) respProps.list = respProps.list.filter(x => x.pid !== pid);
+  if (!respProjectDetail || respProjectDetail.id !== projectId) return;
+  // No reply is about it any more, unless another property on file has the same street.
+  const street = was ? looseAddr(was.row.address) : '';
+  if (street && !respProps.list.some(x => looseAddr(x.row.address) === street)) respReplies.forEach(r => { r.addresses = r.addresses.filter(a => looseAddr(a) !== street); });
+  fuThreads.forEach(t => { t.props = t.props.filter(x => x.pid !== pid); });
+  // A card of a reply that was about it is a property not on file again: nothing is added back unless it is ticked.
+  // A card that only stood for the property (nothing read for it) goes with it.
+  Object.keys(respAi).forEach(k => {
+    if (!respAi[k].entries) return;
+    respAi[k].entries = respAi[k].entries.filter(e => !(e.pid === pid && e.bare));
+    respAi[k].entries.forEach(e => {
+      if (e.pid !== pid) return;
+      e.pid = ''; e.isNew = true; e.include = false; e.manual = false;
+      e.storedStatus = ''; e.storedElimination = ''; e.pick = ''; e.elimPick = ''; e.statusProtected = false;
+      (e.values || []).forEach(v => { v.stored = ''; v.state = 'new'; v.tick = false; });
+      (e.keep || []).forEach(f => { f.saved = false; f.tick = false; });
+    });
+  });
+  if (respReplies.length && document.getElementById('respFound').style.display !== 'none') renderRespList();
+  fuStatusChanged();
 }
 
 // ---- the files kept with a property: a broker's flyer from a reply, or a file attached here ----
@@ -9560,8 +9725,8 @@ function buildPropFiles(rec, item, box){
   box.appendChild(add);
 }
 
-function renderProps(){
-  const list = document.getElementById('propsList');
+// The records the search box leaves, and the line over the list that counts them.
+function propsMatching(){
   const q = document.getElementById('propsSearch').value.trim().toLowerCase();
   const matches = q ? propsRecords.filter(rec => propSearchText(rec).indexOf(q) !== -1) : propsRecords;
   const countEl = document.getElementById('propsCount');
@@ -9570,10 +9735,16 @@ function renderProps(){
     ? 'No properties match "' + q + '".'
     : (q ? matches.length + ' of ' + propsRecords.length + ' properties match.' :
        propsRecords.length + ' propert' + (propsRecords.length === 1 ? 'y' : 'ies') + ' on file. Open one to see or correct its details.');
+  return matches;
+}
+function renderProps(){
+  const list = document.getElementById('propsList');
+  const matches = propsMatching();
   list.innerHTML = '';
   matches.forEach(rec => {
     const item = document.createElement('details');
     item.className = 'pd-item';
+    item.dataset.pid = rec.pid;
     const summary = document.createElement('summary');
     fillPropSummary(rec, summary);
     const body = document.createElement('div');

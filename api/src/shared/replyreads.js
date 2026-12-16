@@ -21,7 +21,8 @@
  *   readAt, readBy, readByName                  who read it, and when
  *
  * Reading the same reply again replaces the row. A reading is shown against the records as they
- * are when it is opened (replymap.refreshEntries). The rows go when the project is deleted.
+ * are when it is opened (replymap.refreshEntries). A row goes when its email is taken out of the
+ * project, and all of them when the project is deleted.
  */
 const crypto = require('crypto');
 const store = require('./store');
@@ -93,6 +94,12 @@ async function list(projectId) {
   return out.sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : a.receivedAt > b.receivedAt ? -1 : 0));
 }
 
+/** Remove the reading kept for one reply (when its email is taken out of the project). */
+async function remove(projectId, key) {
+  const client = await store.table(TABLE);
+  try { await client.deleteEntity(projectId, rowOf(key)); return true; } catch (err) { if (err.statusCode === 404) return false; throw err; }
+}
+
 /** Remove every reading kept for a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -103,4 +110,4 @@ async function removeAll(projectId) {
   return n;
 }
 
-module.exports = { keep, list, removeAll, TABLE, MAX_TEXT };
+module.exports = { keep, list, remove, removeAll, TABLE, MAX_TEXT };

@@ -1836,6 +1836,79 @@ async function readDocument(file, name, token) {
     eq(((await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyReads || []).length, 0, 'deleting the project removes its kept readings');
   }
 
+  console.log('removing: an email from a collected project, and a property added by hand from the report');
+  {
+    await fetch(BASE + '/mock/reset');
+    const threads = [
+      { email: 'Jane@CW.example', name: 'Jane Smith', subject: 'RE: Availability at 5700 Granite Pkwy' },
+      { email: 'omar@stream.example', name: 'Omar Reyes', subject: 'FW: 42 Lake Rd flyer' },
+      { email: 'news@lists.example', name: 'Market News', subject: 'Plano office report' },
+    ];
+    const id = (await api('POST', '/api/projects', { name: 'Plano search', drafts: threads, collect: { since: '2026-11-01T06:00:00Z' } })).data.id;
+    const base = `/api/projects/${id}`;
+    const kJane = 'jane@cw.example|availability at 5700 granite pkwy', kOmar = 'omar@stream.example|42 lake rd flyer', kNews = 'news@lists.example|plano office report';
+    // What the project keeps for a thread: a completed mark and its time, a note, a follow-up log, a reading.
+    await api('PATCH', base, { addCompleted: [kJane, kNews], completedAt: { [kJane]: '2026-12-01T15:00:00Z', [kNews]: '2026-12-02T15:00:00Z' },
+      notes: { [kJane]: '6,167 SF', [kNews]: 'not ours' }, followups: { [kJane]: { done: true }, [kNews]: { done: true } } });
+    const reading = key => api('POST', base + '/replies/read', { reply: { key, fromEmail: key.split('|')[0], fromName: 'X', receivedAt: '2026-12-02T15:00:00Z', subject: key.split('|')[1], bodyText: '5700 Granite Pkwy: Suite 300, 6,167 SF.', addresses: [], attachments: [] } });
+    await reading(kJane); await reading(kNews);
+    eq((await api('GET', base + '/replies')).data.replies.map(x => x.key).sort(), [kJane, kNews], 'two replies were read and their readings kept');
+
+    ok((await api('PATCH', base, { removeThreads: [kNews] }, { token: '' })).status === 401, 'taking an email out needs the sign-in');
+    let r = await api('PATCH', base, { removeThreads: [kNews, 'nobody@x.example|never there'] });
+    eq([r.status, r.data.removed, r.data.threadCount], [200, 1, 2], 'an email ticked by mistake is taken out of the project; a thread that is not in it changes nothing', r.data);
+    let p = (await api('GET', base)).data.project;
+    eq([p.drafts.map(d => d.email), p.completed, p.completedAt, p.notes, Object.keys(p.followups)], [['jane@cw.example', 'omar@stream.example'], [kJane], { [kJane]: '2026-12-01T15:00:00.000Z' }, { [kJane]: '6,167 SF' }, [kJane]],
+      'its completed mark, note and follow-up log go with it; the other threads keep theirs', p);
+    eq((await api('GET', base + '/replies')).data.replies.map(x => x.key), [kJane], 'so does the reading kept for it');
+    eq((await api('GET', '/api/projects')).data.projects.find(x => x.id === id).draftCount, 2, 'the project\'s thread count follows');
+    r = await api('PATCH', base, { addThreads: [threads[2]] });
+    p = (await api('GET', base)).data.project;
+    eq([r.data.added, p.drafts.length, p.completed, p.notes[kNews], p.followups[kNews]], [1, 3, [kJane], undefined, undefined], 'collected again, the thread comes back clean');
+    r = await api('PATCH', base, { removeThreads: [kJane, kOmar, kNews] });
+    eq([r.data.removed, r.data.threadCount, (await api('GET', base)).data.project.drafts], [3, 0, []], 'every email can be taken out; the project stays, with none');
+    const sent = (await api('POST', '/api/projects', { name: 'Sent', subjects: ['s'], drafts: [{ email: 'a@b.example', name: 'A', subject: 's' }] })).data.id;
+    r = await api('PATCH', `/api/projects/${sent}`, { removeThreads: ['a@b.example|s'] });
+    ok(r.status === 400 && /collected from a mailbox/.test(r.data.error) && (await api('GET', `/api/projects/${sent}`)).data.project.drafts.length === 1, 'a project sent from the tool keeps the contacts it was sent to', r.data);
+
+    // A property a person added is taken off the report; one that came with the list is not.
+    await api('POST', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'manual' } },
+      { row: { address: '42 Lake Rd' }, source: { kind: 'manual' } }] });
+    await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', date: '2026-12-02T10:00:00Z', name: 'Jane Smith' }, items: [
+      { create: { row: { address: '5700 Granite Parkway', city: 'Plano' } }, data: { sf: '6,167 SF' }, status: 'affirmative' }] });
+    let recs = (await api('GET', base + '/properties')).data.properties;
+    eq(recs.map(x => [x.row.address, x.source.kind]), [['5700 Granite Pkwy', 'manual'], ['42 Lake Rd', 'manual'], ['5700 Granite Parkway', 'reply']], 'the same building is on file twice: typed in, and added from a reply');
+    const [typed, lake, dup] = recs.map(x => x.pid);
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const keep = (project, pid, name) => api('POST', `/api/projects/${project}/properties/${pid}/files`, flyer, { headers: { 'x-file-name': name } });
+    await keep(id, dup, 'dup-flyer.pdf'); await keep(id, typed, 'kept-flyer.pdf');
+    const mail = { fromName: 'Jane', fromEmail: 'jane@cw.example', subject: 's', receivedAt: '2026-12-02T10:00:00Z', text: 'Yes, 6,167 SF.' };
+    await api('PUT', base + '/emails', { emails: [Object.assign({ pid: dup }, mail), Object.assign({ pid: typed }, mail)] });
+    const blobs = async () => (await (await fetch(BASE + '/mock/blobs')).json()).map(b => b.name.split('/')[1]).sort();
+    eq(await blobs(), [dup, typed].sort(), 'each holds a file');
+
+    ok((await api('DELETE', `${base}/properties/${dup}`, null, { token: '' })).status === 401, 'removing a property needs the sign-in');
+    ok((await api('DELETE', `${base}/properties/nosuchproperty`)).status === 404 && (await api('DELETE', `/api/projects/0000000000000-zzzz/properties/${dup}`)).status === 404, 'an unknown property or project: 404');
+    r = await api('DELETE', `${base}/properties/${dup}`, null, { token: TEAMMATE });
+    eq([r.status, r.data.removed, r.data.propertyCount], [200, dup, 2], 'a duplicate added from a reply is removed, by anyone on the team', r.data);
+    recs = (await api('GET', base + '/properties')).data.properties;
+    eq([recs.map(x => x.row.address), await blobs(), (await api('GET', base + '/emails')).data.emails.map(e => e.pid), (await api('GET', '/api/projects')).data.projects.find(x => x.id === id).propertyCount],
+      [['5700 Granite Pkwy', '42 Lake Rd'], [typed], [typed], 2], 'its file and the reply email kept for it go with it; the other properties, their files and emails stay, and the count follows');
+    ok((await api('DELETE', `${base}/properties/${dup}`)).status === 404 && (await api('PATCH', `${base}/properties/${dup}`, { status: 'possible' })).status === 404, 'and it is gone');
+    r = await api('DELETE', `${base}/properties/${lake}`);
+    eq([r.status, r.data.propertyCount], [200, 1], 'a property typed into the list is removed the same way');
+    r = await api('POST', base + '/properties', { properties: [{ row: { address: '42 Lake Rd' }, source: { kind: 'manual' } }] });
+    eq([r.data.added, r.data.propertyCount], [1, 2], 'and can be added again');
+
+    await api('PUT', `/api/projects/${sent}/properties`, { properties: [{ row: { address: '1 Main St' }, source: { kind: 'layout' } }, { row: { address: '9 Typed St' }, source: { kind: 'manual' } }] });
+    const [listed, byHand] = (await api('GET', `/api/projects/${sent}/properties`)).data.properties.map(x => x.pid);
+    r = await api('DELETE', `/api/projects/${sent}/properties/${listed}`);
+    ok(r.status === 400 && /came with the list/.test(r.data.error) && (await api('GET', `/api/projects/${sent}/properties`)).data.properties.length === 2, 'a property that came with the project\'s list stays on the report', r.data);
+    r = await api('DELETE', `/api/projects/${sent}/properties/${byHand}`);
+    eq([r.status, r.data.propertyCount, (await api('GET', `/api/projects/${sent}/properties`)).data.properties.map(x => x.row.address)], [200, 1, ['1 Main St']], 'a row added by hand to that list can be removed');
+  }
+
   console.log('the layout the Market Survey tool reads');
   {
     await fetch(BASE + '/mock/reset');

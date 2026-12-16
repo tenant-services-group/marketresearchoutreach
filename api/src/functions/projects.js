@@ -32,6 +32,11 @@
  *                                     merged in, an empty string removes the note
  *                                 { addThreads:[{email,name,subject}], since? }   more email threads
  *                                     for a project collected from a mailbox (only those)
+ *                                 { removeThreads:[key] }   take email threads out of a project collected
+ *                                     from a mailbox (only those): ticked by mistake. A key is the thread's
+ *                                     "email|normalized subject". Its completed mark, note, follow-up log and
+ *                                     kept reading go with it; the property records are not touched.
+ *                                     → also { removed, threadCount }
  *                                 { addDrafts:[{email,name,subject}], subjects?:[..], dropDrafts?:[key] }
  *                                     more outreach for a project that is already saved: the drafts not
  *                                     in it yet are added and nothing in it is replaced. dropDrafts are
@@ -389,6 +394,9 @@ async function patchProject(request, id, user) {
     }))
     .filter(d => d.email);
 
+  // Threads to take out of a collected project, by key. A key is lower case, as the page and threadKey build it.
+  const removeThreads = Array.from(new Set(cleanKeys(body.removeThreads).slice(0, LIMITS.maxThreads)));
+
   const addDrafts = (Array.isArray(body.addDrafts) ? body.addDrafts : []).slice(0, LIMITS.maxDrafts)
     .map(d => ({
       email: clean(d && d.email, LIMITS.email).toLowerCase(),
@@ -410,8 +418,8 @@ async function patchProject(request, id, user) {
   const planning = Object.keys(planOf).length > 0;
   const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !addDrafts.length && !planning && !followupPatch) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, addDrafts, checklist, survey, anonymous or followups.' });
+  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous or followups.' });
   }
 
   const client = getClient();
@@ -537,8 +545,39 @@ async function patchProject(request, id, user) {
     update.followupsJson = JSON.stringify(followups);
   }
 
+  // Email threads taken out of a collected project: ticked by mistake when it was collected. What
+  // the project keeps by the thread's key goes with it, so nothing of it comes back if the same
+  // thread is collected again: its completed mark, its note, its follow-up log. The property
+  // records are left as they are (a property is removed in the Property Report).
+  let removed;
+  if (removeThreads.length) {
+    if (!entity.collected) return json(400, { ok: false, error: 'Emails can only be removed from a project that was collected from a mailbox.' });
+    const gone = new Set(removeThreads);
+    let drafts = [];
+    try { drafts = JSON.parse(update.draftsJson || entity.draftsJson || '[]'); } catch (err) {}
+    const kept = drafts.filter(d => !gone.has(threadKey(d)));
+    removed = drafts.length - kept.length;
+    update.draftsJson = JSON.stringify(kept);
+    update.draftCount = kept.length;
+
+    const completed = parseList(update.completedJson || entity.completedJson).filter(k => typeof k === 'string' && !gone.has(k));
+    update.completedJson = JSON.stringify(completed);
+    const at = parseJson(update.completedAtJson || entity.completedAtJson, {});
+    const notes = parseJson(update.notesJson || entity.notesJson, {});
+    const log = parseJson(update.followupsJson || entity.followupsJson, {});
+    for (const k of gone) { delete at[keyHash(k)]; delete notes[k]; delete log[k]; }
+    update.completedAtJson = JSON.stringify(at);
+    update.notesJson = JSON.stringify(notes);
+    update.followupsJson = JSON.stringify(log);
+    if (followups) followups = log;
+  }
+
   await client.updateEntity(update, 'Merge');
+  // The readings kept for those threads (read with AI, for the team) go too. The threads are
+  // already out of the project, so a failure here is not reported as a failed removal.
+  for (const k of removeThreads) { try { await require('../shared/replyreads').remove(id, k); } catch (err) { /* left behind; removed with the project */ } }
   const out = { ok: true };
+  if (removed !== undefined) Object.assign(out, { removed, threadCount: update.draftCount });
   if (added !== undefined) Object.assign(out, { added, threadCount: update.draftCount });
   if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
   if (followups) out.followups = followups;
