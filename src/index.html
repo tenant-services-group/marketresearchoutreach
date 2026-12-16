@@ -6821,7 +6821,7 @@ function addHandDetail(e, key){
 }
 
 // ---- The space on offer and its rate ----
-// Held the way the Market Survey tool holds them. SF Available is one size, or a line per suite
+// Held the way the Market Survey tool holds them. Space / Square Footage is one size, or a line per suite
 // ("Suite 100 | 2,000 SF"). The rate is one figure for the property, or a line per suite in the
 // same order ("Suite 100 | $32.00 + NNN", with "—" where a suite has none): the survey reads those
 // lines by their place. Nobody has to know that form, and nobody edits it as text: the suites are
@@ -7189,7 +7189,7 @@ function drawReplyAi(idx){
       card.appendChild(lab);
     }
     let lastQuote = e.status ? e.statusQuote : '';
-    // SF Available and Rate are edited a row a suite (see suiteModel): the rows are read from what
+    // Space / Square Footage and Rate are edited a row a suite (see suiteModel): the rows are read from what
     // the card holds, and the two values are written from them as they are typed.
     if (!e.suites) e.suites = suiteModel(cardText(e, 'sf'), cardText(e, 'rate'));
     const space = {};        // key → { v, cb, line, control }
@@ -8830,7 +8830,7 @@ function setPropMark(rec, key, mark){
 }
 
 // One labelled value that saves itself when the field is left.
-// SF Available and Rate of a property, edited a row a suite as on a reply card (see suiteModel).
+// Space / Square Footage and Rate of a property, edited a row a suite as on a reply card (see suiteModel).
 // The two are saved together, so the rate keeps step with the suites.
 function propSpaceField(rec, key, label, item){
   if (!item._suites) item._suites = { rows: suiteModel((rec.data || {}).sf, (rec.data || {}).rate), fields: {} };
@@ -8974,7 +8974,7 @@ async function savePropValue(rec, part, key, input, mark, item){
 function buildPropBody(rec, item){
   const body = item.querySelector('.pd-body');
   body.innerHTML = '';
-  item._suites = null;       // the rows of SF Available and Rate are read again from the record
+  item._suites = null;       // the rows of Space / Square Footage and Rate are read again from the record
   const fields = (appConfig && appConfig.fields) || [];
   const cats = (appConfig && appConfig.categories) || [];
   const group = title => {

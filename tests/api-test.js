@@ -1093,6 +1093,10 @@ async function readDocument(file, name, token) {
     const B = { token: TEAMMATE };
     let view = (await api('GET', `${base}/shares/${sid}`, null, B)).data;
     eq(view.columns.map(c => c.label), ['Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'the Team View has the chosen columns');
+    // The space is "Space / Square Footage" where it is read and edited; the team keeps the name it knows.
+    const sfName = ((await api('GET', '/api/config', null, { token: null })).data.fields.find(f => f.key === 'sf') || {}).label;
+    eq([sfName, forForm.columns.find(c => c.key === 'f.sf').label, view.columns.find(c => c.key === 'f.sf').label], ['Space / Square Footage', 'SF Available', 'SF Available'],
+      'the space is named Space / Square Footage on cards and reports, and stays SF Available in the Team View and its column list');
     eq(view.properties.map(p => [p.address, p.place, p.cells]), [
       ['4100 Meridian Pkwy', 'Plano, TX 75024', { propertyName: 'Meridian Park Three', 'f.sf': '8,450 SF', 'f.rate': '$34.50/SF NNN' }],
       ['220 Lakeshore Blvd', 'Plano, TX 75024', { 'f.sf': '12,000 SF' }],
@@ -1832,7 +1836,7 @@ async function readDocument(file, name, token) {
       { row: { address: '1 Main St' }, data: { sf: TWO + '\nSuite 400 | 5,100 SF', rate: 'Suite 400 | $29.50 NNN\nSuite 100 | $32.00 NNN' }, source: { kind: 'ai' } }] });
     let recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
     eq(recs.map(r => [r.data.sf, r.data.rate]), [[TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 NNN\nSuite 250 | —\nSuite 400 | $29.50 NNN']],
-      'a list saved with a rate on its size lines, or with its rates out of order, is stored with the size in SF Available and a rate line per suite');
+      'a list saved with a rate on its size lines, or with its rates out of order, is stored with the size in Space / Square Footage and a rate line per suite');
     let p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { rate: 'Suite 250 | $31.00 NNN\nSuite 100 | $33.00 NNN' } })).data.property;
     eq(p.data.rate, 'Suite 100 | $33.00 + NNN\nSuite 250 | $31.00 + NNN', 'a rate corrected by hand is kept in the suites\' order');
     p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { sf: 'Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF' } })).data.property;

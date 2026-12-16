@@ -517,9 +517,9 @@ function perSfYear(found, rec) {
 }
 
 /**
- * SF Available is the size a survey compares on. When the model filed the size on offer only under
+ * Space / Square Footage is the size a survey compares on. When the model filed the size on offer only under
  * a narrower key (what is directly available, or the largest contiguous space), that same stated
- * size is SF Available too: it is copied, with its quote, and the narrower key is kept.
+ * size is Space / Square Footage too: it is copied, with its quote, and the narrower key is kept.
  */
 const SIZE_STANDINS = ['directavail', 'maxcontig'];
 function sizeOnOffer(found, entry) {

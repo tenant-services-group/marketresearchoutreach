@@ -125,7 +125,7 @@ const tables = async port => (await fetch(base(port) + '/mock/tables')).json();
 const reset = port => fetch(base(port) + '/mock/reset');
 const parse = (e, k) => { try { return JSON.parse(e[k] || '{}'); } catch (err) { return {}; } };
 const reviewRows = page => page.$$eval('#reviewBody tr', trs => trs.map(tr => Array.from(tr.querySelectorAll('input')).map(i => i.value)));
-// What a reply card holds for a value: what is in its box, or, for SF Available and for a rate
+// What a reply card holds for a value: what is in its box, or, for Space / Square Footage and for a rate
 // with a box per suite, the value written from the rows.
 const heldIn = async line => ((await line.locator('.suites[data-detail]').count()) ? line.locator('.suites[data-detail]').getAttribute('data-value') : line.locator('input[type=text], textarea').first().inputValue());
 const statusOf = async (page, id) => ({ text: await text(page, '#' + id), cls: await page.locator('#' + id).getAttribute('class') });
@@ -1113,8 +1113,8 @@ async function replies() {
   ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await card(0, 0).locator('.rr-addr').innerText()), 'the first property has its own card');
   const g = card(0, 0);
   eq(await g.locator('.rr-val').count(), 4, 'its card lists the three values found for it, and its notes');
-  eq([await heldIn(g.locator('.rr-val', { hasText: 'SF Available' })), await g.locator('.rr-val', { hasText: 'SF Available' }).locator('.su-row').evaluateAll(rs => rs.map(r => Array.from(r.querySelectorAll('input')).map(i => i.value)))],
-    ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', [['Suite 300', '6,167'], ['Suite 450', '2,100']]], 'two suites are one property, a row each in SF Available');
+  eq([await heldIn(g.locator('.rr-val', { hasText: 'Space / Square Footage' })), await g.locator('.rr-val', { hasText: 'Space / Square Footage' }).locator('.su-row').evaluateAll(rs => rs.map(r => Array.from(r.querySelectorAll('input')).map(i => i.value)))],
+    ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', [['Suite 300', '6,167'], ['Suite 450', '2,100']]], 'two suites are one property, a row each in Space / Square Footage');
   const notes = g.locator('.rr-val', { hasText: 'Notes' });
   eq([await notes.locator('textarea').inputValue(), await notes.locator('input[type=checkbox]').isChecked()], ['The landlord prefers a single tenant for the floor.', true], 'the notes hold what no field does: no figures, and nothing about an attachment');
   eq(await text(page, '#respReadAllBtn'), 'Read all with AI', 'one button reads every reply');
@@ -1126,7 +1126,7 @@ async function replies() {
   eq([await heldIn(rate), await rate.locator('.sr-row').evaluateAll(rs => rs.map(r => [r.querySelector('.sr-name').textContent, r.querySelector('input').value])), await rate.locator('input[type=checkbox]').isChecked()],
     ['$38.00 + NNN', [['Suite 300', '$38.00 + NNN'], ['Suite 450', '$38.00 + NNN']], false], 'one rate for both suites shows under each; a value that would replace a hand correction is not ticked');
   ok(/On file: \$36\.00 \+ NNN — corrected by hand by ben@tsgtest\.com/.test(await g.innerText()), 'and says what is on file and who corrected it', await g.innerText());
-  ok(await g.locator('.rr-val', { hasText: 'SF Available' }).locator('input[type=checkbox]').isChecked(), 'a new value found word for word is ticked');
+  ok(await g.locator('.rr-val', { hasText: 'Space / Square Footage' }).locator('input[type=checkbox]').isChecked(), 'a new value found word for word is ticked');
   const mainSt = card(0, 1);
   eq([await mainSt.locator('.rr-status').inputValue(), /^Suggested Non-affirmative/.test(await mainSt.locator('.rr-suggest').innerText()), await mainSt.locator('.rr-val').count()], ['', true, 0], 'the second property is suggested as non-affirmative and has none of the first one\'s values');
   const oak = card(0, 2);
@@ -1597,7 +1597,7 @@ async function repliesByHand() {
   await added.locator('.rr-hand input[data-row="state"]').fill('FL');
   await added.locator('.rr-hand input[data-row="zip"]').fill('32789');
   ok(/2200 Lee Rd, Winter Park, FL 32789/.test(await added.locator('.rr-addr').innerText()), 'a new property is named as its address is typed');
-  await added.locator('select.rr-add-detail').selectOption({ label: 'SF Available' });
+  await added.locator('select.rr-add-detail').selectOption({ label: 'Space / Square Footage' });
   await added.locator('[data-detail="sf"] .su-sf').fill('4,000 SF');
   // one added by mistake is taken off again
   await row('Omar Reyes').locator('.resp-add').click();
@@ -2822,7 +2822,7 @@ async function reviewFlow() {
   await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 1, null, { timeout: 20000 });
   const card = jane.locator('.rr-prop');
   const valOf = label => heldIn(card.locator('.rr-val', { hasText: label }));
-  eq([await valOf('SF Available'), await valOf('Rate'), await valOf('NNN Est.')], ['2,366 SF', '$29.50 + NNN', '$8.62'], 'a monthly NNN figure is kept per SF per year, and the rate keeps its lease type');
+  eq([await valOf('Space / Square Footage'), await valOf('Rate'), await valOf('NNN Est.')], ['2,366 SF', '$29.50 + NNN', '$8.62'], 'a monthly NNN figure is kept per SF per year, and the rate keeps its lease type');
   ok(/Worked out from a monthly figure: \$1,700\.00 per month × 12 ÷ 2,366 SF = \$8\.62 per SF per year\. Check it before you add it\./.test(await card.locator('.rr-sub.calc').innerText()), 'the sum is shown, to be checked', await card.locator('.rr-sub.calc').innerText());
   eq(await valOf('Notes'), 'NNN Est. worked out from $1,700.00 per month over 2,366 SF.', 'and the monthly figure is kept in the notes');
   eq(await records().then(rs => rs.map(r => [r.status || '', r.dataJson || '{}'])), [['', '{}'], ['', '{}']], 'reading saves nothing');
@@ -3024,7 +3024,7 @@ async function forwardedThread() {
   await row.locator('.rr-prop').first().waitFor({ timeout: 20000 });
   const card = row.locator('.rr-prop').first();
   const field = async label => { const v = card.locator('.rr-val', { hasText: label }); return (await v.count()) ? heldIn(v) : null; };
-  eq([await row.locator('.rr-prop').count(), /467 West Ave/.test(await card.locator('.rr-addr').innerText()), await field('SF Available'), await field('Notes')], [1, true, '6,200 SF', 'The landlord prefers a salon user.'],
+  eq([await row.locator('.rr-prop').count(), /467 West Ave/.test(await card.locator('.rr-addr').innerText()), await field('Space / Square Footage'), await field('Notes')], [1, true, '6,200 SF', 'The landlord prefers a salon user.'],
     'Read with AI finds the answer in the forwarded message, under the colleague\'s signature');
   const all = await card.evaluate(e => Array.from(e.querySelectorAll('textarea, input')).map(x => x.value).join(' | '));
   ok(/\$38\.00 \+ NNN/.test(all) && !/8,000|\$20\.00|10-12 year/.test(all) && !/safelinks/.test(all),
@@ -3558,13 +3558,13 @@ async function suitesAndTeamView() {
   await row.locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
   const granite = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), main = row.locator('.rr-prop', { hasText: '1 Main St' });
   const field = (card, key) => card.locator('.rr-val [data-detail="' + key + '"]');
-  // SF Available is a row a suite (suite or floor, and size); Rate is one box, or a box a suite.
+  // Space / Square Footage is a row a suite (suite or floor, and size); Rate is one box, or a box a suite.
   const held = async (card, key) => ((await field(card, key).evaluate(el => el.classList.contains('suites'))) ? field(card, key).getAttribute('data-value') : field(card, key).inputValue());
   const spaces = card => field(card, 'sf').locator('.su-row').evaluateAll(rs => rs.map(r => Array.from(r.querySelectorAll('input')).map(i => i.value)));
   const rates = card => field(card, 'rate').locator('.sr-row').evaluateAll(rs => rs.map(r => [r.querySelector('.sr-name').textContent, r.querySelector('input').value]));
   eq([await row.locator('.rr-prop').count(), await spaces(granite), await rates(granite)], [2, [['Suite 100', '2,000'], ['Suite 250', '3,500']], [['Suite 100', '$32.00 + NNN'], ['Suite 250', '$30.00 + NNN']]],
-    'a property the reply gives two suites for is one card: a row a suite in SF Available, and a rate box a suite in Rate');
-  eq([await held(granite, 'sf'), await held(granite, 'rate')], ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'SF Available and Rate hold both suites, in the form the Market Survey tool reads');
+    'a property the reply gives two suites for is one card: a row a suite in Space / Square Footage, and a rate box a suite in Rate');
+  eq([await held(granite, 'sf'), await held(granite, 'rate')], ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'Space / Square Footage and Rate hold both suites, in the form the Market Survey tool reads');
   eq([await granite.locator('.rr-suites, .rr-suite-grid, .rr-add-suite').count(), await field(granite, 'sf').locator('textarea').count(), await field(granite, 'sf').locator('.sr-rate, [placeholder*="$"]').count(), await granite.locator('.rr-val textarea[data-detail="rate"]').count()], [0, 0, 0, 0],
     'there is no separate Suites table and no line of text to break: the rate is in Rate alone');
   eq([await field(granite, 'parking').count(), await field(granite, 'signage').count(), await field(granite, 'notes').count()], [0, 0, 0], '"ample parking", "good signage" and "great visibility" are not put in any field');
@@ -3589,7 +3589,7 @@ async function suitesAndTeamView() {
   await field(granite, 'sf').locator('.su-del').nth(3).click();
   eq([await held(granite, 'sf'), await held(granite, 'rate')], ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | $29.50 NNN'],
     'a suite removed takes its own rate with it and no other');
-  // A property with one space: "+ Add suite" in SF Available, and the one rate is the rate of both until one is given its own.
+  // A property with one space: "+ Add suite" in Space / Square Footage, and the one rate is the rate of both until one is given its own.
   await field(main, 'sf').locator('.su-add').click();
   eq([await spaces(main), await held(main, 'sf'), await field(main, 'rate').inputValue()], [[['', '4,200'], ['', '']], '4,200 SF', '$28.00 + NNN'], 'an empty row changes nothing until it is filled in');
   await field(main, 'sf').locator('.su-name').nth(0).fill('Suite A');
@@ -3702,7 +3702,7 @@ async function suitesAndTeamView() {
   const savedAs = async want => { for (let i = 0; i < 60; i++) { if (JSON.stringify(await onFile()) === JSON.stringify(want)) break; await page.waitForTimeout(150); } return onFile(); };
   eq([await pSpaces(), await pRates(), await item.locator('.pd-field textarea[data-key="sf"], .pd-field textarea[data-key="rate"]').count()],
     [[['Suite 100', '2,000'], ['Suite 250', '3,500'], ['Suite 400', '5,100']], [['Suite 100', '$32.00 + NNN'], ['Suite 250', '$30.00 + NNN'], ['Suite 400', '$29.50 + NNN']], 0],
-    'a property with three suites shows a row a suite under SF Available and a rate box a suite under Rate');
+    'a property with three suites shows a row a suite under Space / Square Footage and a rate box a suite under Rate');
   if (SHOTS) await item.screenshot({ path: path.join(SHOTS, 'report-suites.png') });
   await pf('rate').locator('.sr-rate').nth(1).fill('31 NNN');
   await pf('rate').locator('.sr-rate').nth(1).blur();
@@ -3840,7 +3840,7 @@ async function teamHandoff() {
   const g2 = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), m2 = row.locator('.rr-prop', { hasText: '1 Main St' });
   eq([await g2.locator('.rr-status').inputValue(), await m2.locator('.rr-status').inputValue(), await m2.locator('.rr-elim-sel').inputValue()], ['affirmative', 'non-affirmative', 'Landlord Constraints'], 'each card shows the status and reason on file now, as the team left them');
   eq(await g2.locator('.rr-onfile').evaluate(dl => Array.from(dl.querySelectorAll('dt'), (dt, i) => [dt.textContent, dl.querySelectorAll('dd')[i].textContent])),
-    [['SF Available', 'Suite 300 | 6,167 SF'], ['Rate ($/SF/Yr)', '$38.00 + NNN'], ['Notes', 'The landlord prefers a single tenant for the floor.\nTour booked for Friday.']], 'and the values confirmed from it, as they are on file now');
+    [['Space / Square Footage', 'Suite 300 | 6,167 SF'], ['Rate ($/SF/Yr)', '$38.00 + NNN'], ['Notes', 'The landlord prefers a single tenant for the floor.\nTour booked for Friday.']], 'and the values confirmed from it, as they are on file now');
   eq(await page.evaluate(() => window.__msal.asked.filter(x => /Send/.test(x)).length), 0, 'nothing is sent');
 
   // Every property of the thread out: the follow-ups stop, and the row says so (no Done button left to wonder about).

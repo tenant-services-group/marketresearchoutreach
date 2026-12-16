@@ -601,7 +601,7 @@ const DOCS = {
 };
 // What "Read any report with AI" keeps besides the nine columns, on this sample page.
 const KEPT = [
-  ['sf', 'SF Available'], ['rate', 'Rate ($/SF/Yr)'], ['class', 'Building Class'], ['bldgsf', 'Building SF'],
+  ['sf', 'Space / Square Footage'], ['rate', 'Rate ($/SF/Yr)'], ['class', 'Building Class'], ['bldgsf', 'Building SF'],
   ['yearbuilt', 'Year Built / Renov.'], ['parking', 'Parking Ratio'], ['brokerphone', 'Listing Broker Phone'],
   ['propmanager', 'Property Manager'], ['pmcontact', 'Property Manager Contact'], ['owner', 'Landlord (Owner)'],
 ];
@@ -658,7 +658,7 @@ const AI = {
     entries: [
       { id: 'mer', line: '4100 Meridian Pkwy, Plano, TX 75024', address: '4100 Meridian Pkwy', status: 'affirmative', pick: '', statusQuote: 'we have two suites available', sq: 'st1', same: 3,
         values: [
-          { key: 'sf', label: 'SF Available', value: 'Suite 300 | 8,450 SF\nSuite 520 | 12,100 SF', quote: 'Suite 300 at 8,450 SF and Suite 520 at 12,100 SF', q: 'sf', tick: true, stored: '20,550 SF' },
+          { key: 'sf', label: 'Space / Square Footage', value: 'Suite 300 | 8,450 SF\nSuite 520 | 12,100 SF', quote: 'Suite 300 at 8,450 SF and Suite 520 at 12,100 SF', q: 'sf', tick: true, stored: '20,550 SF' },
           { key: 'rate', label: 'Rate ($/SF/Yr)', value: '$34.50 + NNN', quote: 'Asking rate is $34.50/SF NNN', q: 'rate', tick: true, stored: '$34.00 + NNN' },
           { key: 'availdate', label: 'Available Date', value: 'February 1, 2027', quote: 'both can deliver February 1, 2027', q: 'date', tick: true },
           { key: 'term', label: 'Term', value: '5 to 7 years', quote: '5 to 7 year terms', q: 'term', tick: true },
@@ -671,7 +671,7 @@ const AI = {
       { id: 'lake', line: '220 Lakeshore Blvd, Plano, TX 75024', address: '220 Lakeshore Blvd', status: 'non-affirmative', pick: '', statusQuote: '220 Lakeshore is fully leased through 2028', sq: 'st2', same: 0,
         values: [], keep: [{ name: 'Meridian_4100_Flyer.pdf', tick: false }] },
       { id: 'harbor', line: '88 Harbor Point Dr, Plano, TX', address: '88 Harbor Point Dr', isNew: true, include: false, status: 'possible', pick: '', statusQuote: '6,200 SF coming at 88 Harbor Point Dr', sq: 'harbor', same: 0,
-        values: [{ key: 'sf', label: 'SF Available', value: '6,200 SF', quote: '6,200 SF coming at 88 Harbor Point Dr', q: 'harbor', tick: true }],
+        values: [{ key: 'sf', label: 'Space / Square Footage', value: '6,200 SF', quote: '6,200 SF coming at 88 Harbor Point Dr', q: 'harbor', tick: true }],
         keep: [{ name: 'Meridian_4100_Flyer.pdf', tick: false }] },
     ] },
   marcus: { unassigned: [],
@@ -684,7 +684,7 @@ const AI = {
 
 // Every detail field a record can hold, by category. Mirrors api/src/shared/fields.js.
 const FIELD_CATS = [
-  ['Space', ['SF Available', 'Suite / Floor', 'Available Date', 'Delivery Date', 'Most Recent Use', 'Max Contiguous Space (SF)', 'Max Floor Contiguous (SF)', 'Smallest Available Space (SF)', 'Direct Available (SF)', 'Direct Vacant (SF)', 'Sublet Available (SF)', 'Sublet Vacant (SF)', 'Office Build-Out', 'Frontage', 'Drive-Thru', 'Acreage']],
+  ['Space', ['Space / Square Footage', 'Suite / Floor', 'Available Date', 'Delivery Date', 'Most Recent Use', 'Max Contiguous Space (SF)', 'Max Floor Contiguous (SF)', 'Smallest Available Space (SF)', 'Direct Available (SF)', 'Direct Vacant (SF)', 'Sublet Available (SF)', 'Sublet Vacant (SF)', 'Office Build-Out', 'Frontage', 'Drive-Thru', 'Acreage']],
   ['Financial', ['Rate ($/SF/Yr)', 'Price', 'NNN Est. ($/SF/Yr)', 'E Est. ($/SF/Yr)', 'Utilities ($/SF/Yr)', 'Lease Type', 'Term', 'TI Allowance ($/SF)', 'Taxes', 'Price / Acre']],
   ['Building', ['Property Type', 'Building Status', 'Submarket', 'Submarket Cluster', 'County', 'Cross Street', 'Building Class', 'Center Type', 'Building SF', 'Year Built / Renov.', 'Stories', 'Typical Floor Size (SF)', 'Building Occupancy', 'Parking Ratio', 'Parking Spaces', 'Signage', 'Fiber Internet Access', 'Amenities / Features', 'Anchor Tenants', 'Co-Tenants', 'Traffic Count', 'Clear Height', 'Dock-High Doors', 'Drive-In Doors', 'Power', 'Column Spacing', 'Truck Court Depth', 'Trailer Parking', 'Sprinkler System', 'Rail Service', 'Cranes', 'Construction Material', 'Heating', 'Sewer', 'Water', 'Gas', 'Med Gas / Plumbing', 'ADA Compliance', 'Hospital Proximity', 'Zoning', 'Utilities', 'Topography', 'Curb Cuts / Access', 'Entitlements', 'Environmental', 'Developer', 'Architect']],
   ['Contacts', ['Listing Broker Phone', 'Listing Broker Address', 'Landlord (Owner)', 'Landlord Contact', 'Landlord Phone', 'Landlord Address', 'Property Manager', 'Property Manager Contact', 'Property Manager Phone']],
@@ -955,7 +955,7 @@ function renderSend(stage){
     ['Current availability', [], false, false],
     ['Asking rates', ['Rate'], true, false],
     ['Flyer', ['Flyer'], false, false],
-    ['Square footage of the space', ['SF Available'], true, true],
+    ['Square footage of the space', ['Space / Square Footage'], true, true],
     ['Expenses (NNN or other)', ['NNN Est.'], true, true],
   ];
   const SUBJ = [
@@ -1153,7 +1153,7 @@ function renderRead(stage){
       let last = e.statusQuote;
       e.values.forEach((v, vi) => {
         const multi = v.value.indexOf('\n') !== -1;
-        // SF Available is a row a suite, as in the tool: the suite or floor, and its size.
+        // Space / Square Footage is a row a suite, as in the tool: the suite or floor, and its size.
         if (v.key === 'sf'){
           const rows = v.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.indexOf('|'); return [k < 0 ? '' : l.slice(0, k).trim(), (k < 0 ? l : l.slice(k + 1)).trim().replace(/(\d)\s*SF$/i, '$1')]; });
           html += '<div class="rr-val rr-rows" data-q="' + v.q + '"><input type="checkbox" data-e="' + ei + '" data-v="' + vi + '"' + (v.tick ? ' checked' : '') + ' aria-label="Add ' + esc(v.label) + ' to the Property Report"><span class="rr-label">' + esc(v.label) + '</span>' +
@@ -1225,7 +1225,7 @@ function renderRead(stage){
   card.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.edit !== undefined) st.by[st.sel].entries[Number(t.dataset.e)].values[Number(t.dataset.edit)].value = t.value;
-    // SF Available is written from its rows: "Suite 300 | 8,450 SF", a line a suite.
+    // Space / Square Footage is written from its rows: "Suite 300 | 8,450 SF", a line a suite.
     const su = t.closest('.suites[data-su]');
     if (su){
       const size = z => (/^\d[\d,]*$/.test(z) ? Number(z.replace(/,/g, '')).toLocaleString('en-US') + ' SF' : /^[\d,.\s–-]+$/.test(z) ? z + ' SF' : z);
@@ -1257,7 +1257,7 @@ function renderUpdate(stage){
   const saved = S.read.by.jane.state === 'saved';
   // The record as the report left it, then what the confirmed reply changed.
   const BASE = [
-    ['Space', [['sf', 'SF Available', '20,550 SF'], ['availdate', 'Available Date', '']]],
+    ['Space', [['sf', 'Space / Square Footage', '20,550 SF'], ['availdate', 'Available Date', '']]],
     ['Financial', [['rate', 'Rate ($/SF/Yr)', '$34.00 + NNN'], ['term', 'Term', ''], ['ti', 'TI Allowance ($/SF)', '']]],
     ['Building', [['class', 'Building Class', 'A'], ['bldgsf', 'Building SF', '182,400 SF'], ['yearbuilt', 'Year Built / Renov.', '2016'], ['parking', 'Parking Ratio', '3.50/1,000 SF', 'edited']]],
     ['Contacts', [['brokerphone', 'Listing Broker Phone', '(972) 555-0142'], ['propmanager', 'Property Manager', 'Summit Property Management'], ['owner', 'Landlord (Owner)', 'Meridian Park Holdings LLC']]],
@@ -1561,7 +1561,7 @@ function renderFields(stage){
       '<li>People, not properties. There is no address, so the email is written with NAME and COMPANY, one subject line is used for every draft, and there is no Monday.com sync.</li>' +
       '<li>Read only: nothing is written to Pipedrive.</li></ul>'],
     ['reply', 'Reply email', '<h3>Read, for each property the reply talks about</h3>' +
-      '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible or Non-affirmative</span><span class="fchip core">SF Available, a line per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
+      '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible or Non-affirmative</span><span class="fchip core">Space / Square Footage, a line per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
       '<p>Those are the usual ones. A reply can fill any detail field a record holds:</p>' + all +
       '<h3>Rules</h3><ul><li><b>One entry per property.</b> A reply about three buildings gives three cards; one building’s rate is never put on the others.</li>' +
       '<li><b>Nothing is guessed.</b> A value the reply does not tie to a property is listed apart as <i>Not assigned to a property</i>.</li>' +
@@ -1675,7 +1675,7 @@ const CH = [
     ],
     learn: [
       'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you tick it.',
-      'In the tool, <b>SF Available</b> is a row a suite (the suite or floor, and its size) and, with two or more suites, <b>Rate</b> has a box for each. A reply or flyer that gives several fills them in; <b>+ Add suite</b> adds one by hand. No special wording is needed: it is the form the Market Survey tool holds them in.',
+      'In the tool, <b>Space / Square Footage</b> is a row a suite (the suite or floor, and its size) and, with two or more suites, <b>Rate</b> has a box for each. A reply or flyer that gives several fills them in; <b>+ Add suite</b> adds one by hand. No special wording is needed: it is the form the Market Survey tool holds them in.',
       'Only facts are taken. <b>Parking Ratio</b> holds a ratio (4/1,000 SF) and nothing else: “ample parking” is left out, and a count of spaces goes to Parking Spaces. <b>Signage</b> holds the type of sign (monument, building, pylon). Praise such as “good signage” or “great visibility” is not put in any field or note.',
       '“Parking runs $75 per space” does not say which building it is for, so it is not put on any of them. It is listed as <b>Not assigned to a property</b> for you to place by hand.',
       'The flyer says 4.00/1,000 SF parking, but a colleague corrected that value by hand. It is left unticked: a hand correction is only replaced when you tick it.',
