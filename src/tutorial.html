@@ -770,7 +770,7 @@ function renderImport(stage){
     ['xlsx', 'Upload an Excel file (.xlsx)', 'A list you already have. Needs columns for email, first name and property address.'],
     ['pd', 'Connect to Pipedrive', 'The people you own in your Pipedrive account: name, company and email. A list of people, not properties.'],
   ];
-  stage.innerHTML = '<div class="card" id="impCard"><h2><span class="step-num">1</span> Get your contact list</h2>' +
+  stage.innerHTML = '<div class="card" id="impCard"><h2><span class="step-num">1</span> Contacts</h2>' +
     '<p class="hint">Four ways to bring a list in. Pick one to see what it reads from its sample.</p>' +
     '<div role="radiogroup" aria-label="Source">' + MODES.map(m =>
       '<label class="option' + (st.mode === m[0] ? ' active' : '') + '" data-mode="' + m[0] + '"><input type="radio" name="impMode" value="' + m[0] + '"' + (st.mode === m[0] ? ' checked' : '') + '>' +
@@ -887,11 +887,11 @@ function renderImport(stage){
 /* ───────────────────────── chapter 2: review and Monday ───────────────────────── */
 function renderReview(stage){
   const st = S.rev;
-  stage.innerHTML = '<div class="card" id="revCard"><h2><span class="step-num">2</span> Review &amp; finalize contacts</h2>' +
+  stage.innerHTML = '<div class="card" id="revCard"><h2><span class="step-num">1</span> Contacts: review the list</h2>' +
     '<p class="hint">Type directly into any cell to fix or fill in what the report didn’t capture. Missing first names and emails are highlighted. Rows without an email are left out when you finalize.</p>' +
     '<div class="review-summary" id="revSummary"></div>' +
     '<div class="review-wrap"><table class="review-table"><thead><tr>' + COLS.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody id="revBody"></tbody></table></div>' +
-    '<div class="btn-row"><button type="button" class="primary" id="revFinalize">Finalize &amp; load contacts</button>' +
+    '<div class="btn-row"><button type="button" class="primary" id="revFinalize">Continue</button>' +
     '<button type="button" class="link-btn" id="revMonday">Sync to Monday.com</button>' +
     '<button type="button" class="link-btn" id="revFill">Tutorial shortcut: fill in the sample contact</button></div>' +
     '<div class="status" id="revStatus"></div>' +
@@ -973,17 +973,18 @@ function renderSend(stage){
     ['city', 'Use property address(es) in a specific city', 'Text you type (usually a city) is placed in front of that contact’s addresses.'],
     ['custom', 'Use the same subject for every email', 'One subject line, typed once, on all drafts.'],
   ];
-  stage.innerHTML = '<div class="card"><h2><span class="step-num">3</span> Choose your email template</h2>' +
+  stage.innerHTML = '<div class="card"><h2><span class="step-num">2</span> Email</h2>' +
+    '<div class="plan-title" style="margin:0 0 4px;">Email template</div>' +
     '<p class="hint">Use <b>NAME</b> where the contact’s first name goes and <b>ADDRESS</b> where the address list goes. Both are replaced for each contact; everything else is kept exactly as written.</p>' +
-    '<div class="tpl-view" id="sendTpl">' + esc(TEMPLATE).replace(/\b(NAME|ADDRESS)\b/g, '<span class="ph">$1</span>') + '</div></div>' +
-    '<div class="card" id="sendSubj"><h2><span class="step-num">4</span> Choose what goes in the subject line</h2><p class="hint">Brokers reply to the subject, so the addresses in it are what tie a reply back to its properties.</p>' +
+    '<div class="tpl-view" id="sendTpl">' + esc(TEMPLATE).replace(/\b(NAME|ADDRESS)\b/g, '<span class="ph">$1</span>') + '</div>' +
+    '<div id="sendSubj"><div class="plan-title" style="margin:18px 0 4px;">Subject line</div><p class="hint">Brokers reply to the subject, so the addresses in it are what tie a reply back to its properties.</p>' +
     SUBJ.map(o => '<label class="option' + (st.subj === o[0] ? ' active' : '') + '" data-subj="' + o[0] + '"><input type="radio" name="sendSubjMode" value="' + o[0] + '"' + (st.subj === o[0] ? ' checked' : '') + '>' +
       '<div class="option-body"><div class="option-title">' + o[1] + '</div><div class="option-desc">' + o[2] + '</div>' +
       (o[0] === 'city' ? '<div class="option-extra"><input type="text" id="sendLabel" value="' + esc(st.label) + '" aria-label="Text in front of the addresses"></div>' : '') +
       (o[0] === 'custom' ? '<div class="option-extra"><input type="text" id="sendCustom" value="' + esc(st.custom) + '" aria-label="Subject for every email"></div>' : '') +
       '</div></label>').join('') +
-    '<div class="status" id="sendSubjPreview"></div></div>' +
-    '<div class="card"><h2><span class="step-num">5</span> Generate</h2><p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>' +
+    '<div class="status" id="sendSubjPreview"></div></div></div>' +
+    '<div class="card"><h2><span class="step-num">3</span> Project</h2>' +
     '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name — saves this send to Review Emails (required)</label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly></div>' +
     '<div class="plan-box" id="sendPlan"><div class="plan-title">What to collect from each landlord</div>' +
     '<p class="plan-note">Read from the list in your email and saved with the project. <b>Priority</b> items are always confirmed, however little a landlord says; the two the email does not ask for are added.</p>' +
@@ -991,8 +992,9 @@ function renderSend(stage){
       '<div class="ck-keys">' + (c[1].length ? c[1].map(k => '<span class="ck-key">' + esc(k) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>') +
       (c[3] ? '<span class="ck-auto">Added: always confirmed</span>' : '') + '</div></div>').join('') + '</div>' +
     '<div class="plan-box" id="sendSurvey"><div class="plan-title">Survey for this outreach<span class="plan-opt">Optional</span></div>' +
-    '<p class="plan-note">The client template from the Market Survey tool, and the survey’s details. Saved with the project.</p>' +
-    '<dl class="plan-facts"><div><dt>Client template</dt><dd>Choose it later in the Market Survey tool</dd></div><div><dt>Market</dt><dd>Plano, TX</dd></div><div><dt>Size requirement</dt><dd>8,000 - 12,000 SF</dd></div></dl></div>' +
+    '<p class="plan-note">On the page this is folded until you press <b>+ Add a survey (optional)</b>. The client template from the Market Survey tool, and the survey’s details. Saved with the project.</p>' +
+    '<dl class="plan-facts"><div><dt>Client template</dt><dd>Choose it later in the Market Survey tool</dd></div><div><dt>Market</dt><dd>Plano, TX</dd></div><div><dt>Size requirement</dt><dd>8,000 - 12,000 SF</dd></div></dl></div></div>' +
+    '<div class="card"><h2><span class="step-num">4</span> Generate</h2><p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>' +
     '<button type="button" class="primary" id="sendGo">Generate drafts</button><div class="status" id="sendStatus"></div></div>' +
     '<div class="card" id="sendResults" hidden><h2 style="margin-bottom:14px;">Draft emails</h2><div class="review-summary" id="sendCount"></div><div id="sendList"></div><div class="status" id="sendMailStatus"></div></div>';
 
@@ -1607,6 +1609,8 @@ const CH = [
       { t: 'Choose <b>Connect to Pipedrive</b>, connect, and press <b>Load my contacts</b>.', target: () => (S.imp.mode === 'pd' ? '#impGo' : '#impCard [data-mode="pd"]'), done: () => S.imp.done.pd },
     ],
     learn: [
+      '<b>Generate Emails is four steps</b>, one open at a time: Contacts, Email, Project, Generate. <b>Continue</b> and <b>Back</b> move between them, and the stepper at the top opens any of them. A step you have left folds to one line that says what it holds, with <b>Edit</b> to open it again.',
+      'In step 1 the four sources are cards in a row, and only the one chosen shows its upload area. This chapter is step 1.',
       '<b>Extract from a PDF report</b> reads nine columns, and takes the contact only from the Primary Leasing Company section. Open Property 4 to see what happens when that section is blank: the contact stays blank. The Property Manager and True Owner are never used instead.',
       '<b>Read any report with AI</b> reads the same nine columns from any layout, and keeps everything else the report says about a property (size, rate, building facts, other contacts) with its record.',
       '<b>Connect to Pipedrive</b> loads the people you own in your own account: first name, last name, company and email. They are people, not properties, so the review table shows four columns, there is no Monday.com sync, and the email uses NAME and COMPANY with one subject line for every draft. The rest of this tutorial follows the property report.',
@@ -1619,9 +1623,10 @@ const CH = [
     tasks: [
       { t: 'Fill in the first name and email highlighted in orange (try <b>Priya</b> and <b>pnair@harlan.example</b>).', target: '#revBody input.flag', done: () => !!(S.rows[3].firstName.trim() && S.rows[3].email.trim()) },
       { t: 'Open <b>Sync to Monday.com</b> and press <b>Sync properties</b>.', target: () => (S.rev.panel ? '#revSync' : '#revMonday'), done: () => S.rev.synced },
-      { t: 'Press <b>Finalize &amp; load contacts</b>.', target: '#revFinalize', done: () => S.rev.finalized },
+      { t: 'Press <b>Continue</b>. It finalizes the list.', target: '#revFinalize', done: () => S.rev.finalized },
     ],
     learn: [
+      'The review table is part of step 1: it appears under the sources once a list is read. <b>Continue</b> finalizes the list and opens step 2. Nothing is loaded for the emails until then, and a list changed later is finalized again when you continue.',
       'Orange cells are a missing first name or email. A row that still has no email at finalize is left out of the send, and you are told how many.',
       'The sync copies the table <b>as edited</b>: one item per property, named by its address, with Email Status set to “*Email Sent” and today’s date in Emails Sent.',
       'A new board is created with the standard outreach columns. On an existing board the tool matches the columns it finds and never changes the board’s structure.',
@@ -1637,10 +1642,12 @@ const CH = [
     ],
     learn: [
       'There is <b>one draft per unique email address</b>. Jane covers two of the properties, so she gets a single email that lists both.',
-      'Step 5 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
+      'Step 2 holds the template and the subject line together. Beside them, the page shows <b>the first contact’s draft</b> as it will be generated: the subject, and the body with NAME and ADDRESS filled in. It changes as you type.',
+      'Step 4 recaps the contacts, the template, the subject format and the project, each with <b>Edit</b>, and lists anything still missing before the drafts can be made. The drafts appear under it.',
+      'Step 3 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be added there too, under <b>+ Add a survey (optional)</b>; both are saved with the project.',
       '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Tick it, list the names to keep out and, if you like, how to describe the client when a landlord asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
       'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
-      'To add more properties to a project that is already saved, choose it under <b>Save to</b> in step 5 instead of typing a name. The new drafts and properties are added to that project, so its replies, Property Report and Team View stay in one place. Nothing already in it is changed.',
+      'To add more properties to a project that is already saved, choose it under <b>Save to</b> in step 3 instead of typing a name. The new drafts and properties are added to that project, so its replies, Property Report and Team View stay in one place. Nothing already in it is changed.',
       'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
     ] },
