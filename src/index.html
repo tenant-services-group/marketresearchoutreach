@@ -519,6 +519,14 @@
   .note-save.ok{ color:var(--ok-t); }
   .note-save.error{ color:var(--err-t); }
   .note-save.warn{ color:var(--warn-t); }
+  /* Changes that wait for the server: a notice at the foot of the window, there only while it lasts. */
+  .save-wait{ display:none; position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:70; align-items:center; gap:14px;
+    width:max-content; max-width:min(720px, calc(100vw - 28px)); padding:11px 16px; border:1px solid var(--line-strong); border-left:4px solid var(--orange);
+    border-radius:var(--r); background:var(--paper); color:var(--text); font-size:13px; line-height:1.45; box-shadow:0 10px 30px rgba(7,74,117,.18); pointer-events:none; }
+  .save-wait.on{ display:flex; }
+  .save-wait.ok{ border-left-color:var(--ok-t); }
+  .save-wait.ok #saveWaitNow{ display:none; }
+  .save-wait .link-btn{ flex:none; white-space:nowrap; pointer-events:auto; }
   textarea.resp-note{
     width:100%;
     min-height:58px;
@@ -1346,6 +1354,7 @@
 <body>
 
 <a class="skip" href="#main">Skip to content</a>
+<div class="save-wait" id="saveWait" role="status" aria-live="polite"><span id="saveWaitText"></span><button type="button" class="link-btn" id="saveWaitNow">Try now</button></div>
 <div id="mesh" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>
 <div id="meshVeil" aria-hidden="true"></div>
 
@@ -3534,8 +3543,11 @@ async function readApiJson(res){
   const text = await res.text();
   try { return JSON.parse(text); } catch (err) {
     if (res.status === 413) throw new Error('The server rejected the upload as too large (HTTP 413). Remove or shrink large attachments and try again.');
-    throw new Error('The server returned an unexpected response (HTTP ' + res.status + ')' +
+    const bad = new Error('The server returned an unexpected response (HTTP ' + res.status + ')' +
       (res.status >= 500 ? ' \u2014 it may have timed out. Click the button again to continue where it left off.' : '.'));
+    bad.status = res.status;
+    bad.unavailable = res.status >= 500 || res.status === 408 || res.status === 429;
+    throw bad;
   }
 }
 
@@ -5465,7 +5477,11 @@ async function apiFetch(url, opts){
   try {
     res = await fetch(url, o);
   } catch (err) {
-    if (!mine && !(err && err.name === 'AbortError')) reportApiFailure('No answer from the server: ' + what, String((err && err.message) || err));
+    if (!mine && !(err && err.name === 'AbortError')){
+      reportApiFailure('No answer from the server: ' + what, String((err && err.message) || err));
+      try { err.unavailable = true; } catch (e2) { /* the error is still thrown as it is */ }
+      serverSeenDown();
+    }
     throw err;
   }
   // The server did not take the sign-in although an account is remembered here: it has expired.
@@ -5476,10 +5492,124 @@ async function apiFetch(url, opts){
   if (res.status >= 500 && !mine){
     const said = await res.clone().json().then(d => (d && typeof d.error === 'string' && d.error.replace(/\s+/g, ' ').trim()) || '', () => '');
     if (said) errTrack.server = errTrack.server.slice(-9).concat({ text: said, at: Date.now() });
-    else reportApiFailure('The server answered ' + res.status + ' without saying why: ' + what);
+    else {
+      reportApiFailure('The server answered ' + res.status + ' without saying why: ' + what);
+      if (res.status === 502 || res.status === 503 || res.status === 504) serverSeenDown();
+    }
   }
   return res;
 }
+
+// ================= Changes that wait for the server =================
+// A change that saves on its own (a status, a note, a value in a Property Report, a choice in the
+// Team View) has no button to press again. When the server does not answer, the change is kept
+// here and sent again once it does. The page says so at the foot of the window, and asks before
+// it is closed with a change still waiting.
+const SAVE_WAIT_TEXT = 'Not saved yet \u2014 the server is not answering. It will be saved automatically when it is back.';
+const SAVE_WAIT_TRIES = 6;          // a change the server keeps refusing is not sent for ever
+const saveWait = { jobs: new Map(), timer: null, delay: 0, first: 4000, most: 30000, running: null, down: false, busy: false, hide: null, said: '' };
+/** The server gave no answer, or one that is not the API's own: it is down, restarting or timed out. */
+function serverDown(err){ return !!(err && err.unavailable); }
+/** Keeps a save to be made again when the server answers. False when it has been tried too often. */
+function saveLater(key, again){
+  const w = saveWait;
+  const tries = w.running && w.running.key === key ? w.running.tries + 1 : 0;
+  if (tries >= SAVE_WAIT_TRIES) return false;
+  w.jobs.delete(key);                 // the newest change of a thing is sent last
+  w.jobs.set(key, { again, tries });
+  serverSeenDown();
+  return true;
+}
+/** A change was saved, or there is nothing left of it to save. */
+function saveSettled(key){
+  if (saveWait.jobs.delete(key)) drawSaveWait();
+}
+function serverSeenDown(){
+  const w = saveWait;
+  w.down = true;
+  clearTimeout(w.hide);
+  w.said = '';
+  drawSaveWait();
+  if (!w.timer && !w.busy) w.timer = setTimeout(checkServer, saveWaitDelay());
+}
+function saveWaitDelay(){
+  const w = saveWait;
+  w.delay = w.delay ? Math.min(w.delay * 2, w.most) : w.first;      // 4 seconds, then longer, up to 30
+  return w.delay;
+}
+/** Asks the server whether it is there; when it is, every change that waited is sent, oldest first. */
+async function checkServer(){
+  const w = saveWait;
+  clearTimeout(w.timer);
+  w.timer = null;
+  if (w.busy || !w.down) return;
+  w.busy = true;
+  drawSaveWait();
+  let up = false;
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store' });
+    up = res.ok && !!(await res.json());
+  } catch (err) { up = false; }
+  if (!up){
+    w.busy = false;
+    w.timer = setTimeout(checkServer, saveWaitDelay());
+    drawSaveWait();
+    return;
+  }
+  const todo = Array.from(w.jobs);
+  w.jobs.clear();
+  let saved = 0, failed = 0;
+  for (const [key, job] of todo){
+    w.running = { key, tries: job.tries };
+    let ok = false;
+    try { ok = (await job.again()) === true; } catch (err) { ok = false; }
+    w.running = null;
+    if (ok) saved++; else if (!w.jobs.has(key)) failed++;
+  }
+  w.busy = false;
+  if (w.jobs.size){                   // the server is there, but some of them it did not take yet
+    w.timer = setTimeout(checkServer, saveWaitDelay());
+    drawSaveWait();
+    return;
+  }
+  w.down = false;
+  w.delay = 0;
+  const n = c => c + ' change' + (c === 1 ? '' : 's');
+  w.said = 'The server is back.' +
+    (saved ? ' ' + n(saved) + ' saved \u2713' : '') +
+    (failed ? ' ' + n(failed) + ' could not be saved: see the note beside ' + (failed === 1 ? 'it' : 'each') + '.' : '') +
+    (!saved && !failed ? ' If something did not go through, press its button again.' : '');
+  drawSaveWait();
+  w.hide = setTimeout(() => { w.said = ''; drawSaveWait(); }, failed ? 15000 : 8000);
+}
+function drawSaveWait(){
+  const box = document.getElementById('saveWait');
+  if (!box) return;
+  const w = saveWait, n = w.jobs.size;
+  const text = document.getElementById('saveWaitText'), now = document.getElementById('saveWaitNow');
+  if (w.down){
+    box.className = 'save-wait on';
+    text.textContent = 'The server is not answering. ' + (n
+      ? n + ' change' + (n === 1 ? '' : 's') + ' on this page ' + (n === 1 ? 'is' : 'are') + ' not saved yet and will be saved automatically when it is back. Keep this page open.'
+      : 'This notice goes away when it is back.');
+    now.disabled = w.busy;
+    now.textContent = w.busy ? 'Checking\u2026' : 'Try now';
+  } else if (w.said){
+    box.className = 'save-wait on ok';
+    text.textContent = w.said;
+  } else {
+    box.className = 'save-wait';
+    text.textContent = '';
+  }
+  try { if (brokerView) brokerAuto(); } catch (err) { /* the Team View is not set up yet */ }
+}
+document.getElementById('saveWaitNow').addEventListener('click', checkServer);
+window.addEventListener('online', () => { if (saveWait.down) checkServer(); });
+window.addEventListener('beforeunload', function(e){
+  if (!saveWait.jobs.size) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 // ================= The Errors list (for the people named in ADMIN_EMAILS) =================
 let errorsAdmin = false;
@@ -7013,9 +7143,12 @@ async function addHandProperty(idx){
 // The status of a property is saved as soon as it is chosen: it is the person's own decision,
 // like a value corrected in the Property Report. A property that is not on file yet (added by
 // hand, or named by the reply) is added to the report with the status chosen for it.
-async function saveStatusNow(e, ind, r){
+const statusInds = new WeakMap();      // a card's entry -> where its status says it is saved, as drawn now
+const elimInds = new WeakMap();        // and where its elimination reason says so
+const statusWaiting = new WeakSet();   // entries whose status waits for the server
+async function saveStatusNow(e, ind, r, project){
   const say = (text, cls) => { if (ind){ ind.textContent = text; ind.className = 'note-save' + (cls ? ' ' + cls : ''); } };
-  if (!respProjectDetail) return;
+  if (!project && !respProjectDetail) return;
   if (!e.pid){
     // Not on file yet (added by hand, or named by the reply and not on the list): choosing its
     // status adds it to the Property Report with that status, so the choice is not lost.
@@ -7058,10 +7191,16 @@ async function saveStatusNow(e, ind, r){
     e.adding = false;
     return;
   }
+  const projectId = project || respProjectDetail.id;
+  const waitKey = 'status:' + projectId + ':' + e.pid;
   // The reason belongs to Non-affirmative: with any other status there is none to save.
   const wantElim = e.pick === 'non-affirmative' ? e.elimPick || '' : '';
-  if (e.pick === e.storedStatus && wantElim === (e.storedElimination || '')) return;
-  const want = e.pick, projectId = respProjectDetail.id;
+  if (e.pick === e.storedStatus && wantElim === (e.storedElimination || '')){
+    // Put back to what is on file while it waited for the server: there is nothing left to save.
+    if (statusWaiting.has(e)){ statusWaiting.delete(e); saveSettled(waitKey); say('', ''); }
+    return true;
+  }
+  const want = e.pick;
   const onlyReason = want === e.storedStatus;
   say('Saving…', '');
   try {
@@ -7074,6 +7213,10 @@ async function saveStatusNow(e, ind, r){
     e.storedStatus = data.property.status || '';
     e.storedElimination = data.property.elimination || '';
     e.statusProtected = true;
+    statusWaiting.delete(e);
+    saveSettled(waitKey);
+    // The status and its reason are saved together: neither is left saying that it waits.
+    [statusInds.get(e), elimInds.get(e)].forEach(el => { if (el && el !== ind && el.classList.contains('wait')){ el.textContent = ''; el.className = 'note-save'; } });
     if (respProps.list && respProps.id === projectId){
       const at = respProps.list.findIndex(x => x.pid === e.pid);
       if (at !== -1) respProps.list[at] = data.property;
@@ -7082,8 +7225,18 @@ async function saveStatusNow(e, ind, r){
     if (e.pick === want) say(onlyReason ? 'Reason saved ✓' : 'Status saved ✓', 'ok');
     renderRespMeta();
     fuStatusChanged();
+    return true;
   } catch (err) {
-    say('Status not saved — ' + err.message, 'error');
+    // Chosen, not pressed: there is no button to press again, so it is sent again when the server answers.
+    const again = () => saveStatusNow(e, ind && ind.isConnected ? ind : statusInds.get(e) || ind, r, projectId);
+    if (serverDown(err) && saveLater(waitKey, again)){
+      statusWaiting.add(e);
+      say(SAVE_WAIT_TEXT, 'error wait');
+    } else {
+      statusWaiting.delete(e);
+      say('Status not saved — ' + err.message, 'error');
+    }
+    return false;
   }
 }
 // A hand-added card pointed at a property on file: it shows what is on file, like any other card.
@@ -7306,6 +7459,8 @@ function drawReplyAi(idx){
     sel.value = e.pick || '';
     const stInd = document.createElement('span');
     stInd.className = 'note-save';
+    statusInds.set(e, stInd);
+    if (statusWaiting.has(e)){ stInd.textContent = SAVE_WAIT_TEXT; stInd.className = 'note-save error wait'; }
     let showElim = () => {};
     const choose = value => {
       e.pick = value; e.pickedByHand = true;
@@ -7446,6 +7601,7 @@ function drawReplyAi(idx){
       pick.value = e.elimPick || '';
       const ind = document.createElement('span');
       ind.className = 'note-save';
+      elimInds.set(e, ind);
       lab.appendChild(l);
       lab.appendChild(pick);
       line.appendChild(lab);
@@ -8018,20 +8174,38 @@ async function flushNoteSave(idx){
   delete noteSaveTimers[idx];
   const r = respReplies[idx];
   if (!r || !respProjectDetail) return;
-  const value = r.note;
-  setNoteInd(idx, 'Saving\u2026', '');
+  return sendNote(respProjectDetail.id, r);
+}
+const noteWaiting = new WeakSet();     // replies whose note waits for the server
+/** Saves a reply's note as it stands now. It is said beside the note while that reply is on the page. */
+async function sendNote(projectId, r){
+  const value = r.note, waitKey = 'note:' + projectId + ':' + r.key;
+  const say = (text, cls) => {
+    const at = respProjectDetail && respProjectDetail.id === projectId ? respReplies.indexOf(r) : -1;
+    if (at !== -1) setNoteInd(at, text, cls);
+  };
+  say('Saving\u2026', '');
   try {
-    const res = await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notes: { [r.key]: value } })
-    });
-    const data = await res.json();
+    }));
     if (!data.ok) throw new Error(data.error || 'save failed');
+    noteWaiting.delete(r);
+    saveSettled(waitKey);
     // if the user kept typing, a newer save is queued \u2014 leave its indicator alone
-    if (r.note === value) setNoteInd(idx, 'Saved \u2713', 'ok');
+    if (r.note === value) say('Saved \u2713', 'ok');
+    return true;
   } catch (err) {
-    setNoteInd(idx, 'Not saved \u2014 it will retry on your next edit', 'error');
+    if (serverDown(err) && saveLater(waitKey, () => sendNote(projectId, r))){
+      noteWaiting.add(r);
+      say(SAVE_WAIT_TEXT, 'error wait');
+    } else {
+      noteWaiting.delete(r);
+      say('Not saved \u2014 it will retry on your next edit', 'error');
+    }
+    return false;
   }
 }
 
@@ -8243,7 +8417,7 @@ function renderRespList(){
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span>' +
-        '<span class="note-save" data-idx="' + idx + '"></span></div>' +
+        (noteWaiting.has(r) ? '<span class="note-save error wait" data-idx="' + idx + '">' + SAVE_WAIT_TEXT + '</span>' : '<span class="note-save" data-idx="' + idx + '"></span>') + '</div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
       '</div>' +
@@ -9424,8 +9598,9 @@ function queuePropSave(rec, part, key, input, mark, item){
   const run = () => savePropValue(rec, part, key, input, mark, item);
   rec._queue = (rec._queue || Promise.resolve()).then(run, run);
 }
-async function savePropValue(rec, part, key, input, mark, item){
+async function savePropValue(rec, part, key, input, mark, item, project){
   const ind = item.querySelector('.note-save');
+  const projectId = project || propsProject.id, waitKey = 'prop:' + projectId + ':' + rec.pid + ':' + part + ':' + (key || '');
   ind.textContent = 'Saving…';
   ind.className = 'note-save';
   try {
@@ -9433,7 +9608,7 @@ async function savePropValue(rec, part, key, input, mark, item){
     if (part === 'status') change.status = input.value;
     else if (part === 'elimination') change.elimination = input.value;
     else { change[part] = {}; change[part][key] = input.value; }
-    const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties/' + encodeURIComponent(rec.pid), {
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(rec.pid), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(change)
@@ -9453,12 +9628,20 @@ async function savePropValue(rec, part, key, input, mark, item){
     setPropMark(rec, key, mark);
     fillPropSummary(rec, item.querySelector('summary'));
     item.querySelector('.pd-source').textContent = propFootText(rec);
+    saveSettled(waitKey);
     ind.textContent = 'Saved ✓';
     ind.className = 'note-save ok';
+    return true;
   } catch (err) {
-    ind.textContent = 'Not saved — ' + err.message;
-    ind.className = 'note-save error';
+    propNotSaved(ind, err, waitKey, () => savePropValue(rec, part, key, input, mark, item, projectId));
+    return false;
   }
+}
+/** A value of a Property Report that did not save: it waits for the server, or says what went wrong. */
+function propNotSaved(ind, err, waitKey, again){
+  const waits = serverDown(err) && saveLater(waitKey, again);
+  ind.textContent = waits ? SAVE_WAIT_TEXT : 'Not saved — ' + err.message;
+  ind.className = 'note-save error' + (waits ? ' wait' : '');
 }
 
 function buildPropBody(rec, item){
@@ -10980,15 +11163,17 @@ function brokerAuto(){
   const el = document.getElementById('bvAuto');
   if (!el) return;
   const failed = !!document.querySelector('#bvTable .note-save.error');
+  const waits = !!document.querySelector('#bvTable .note-save.wait');
   el.className = 'bv-auto' + (failed ? ' error' : brokerSaving.size ? '' : brokerSavedAt ? ' ok' : '');
   el.textContent = brokerLocked() ? ''
+    : waits ? 'Waiting for the server: your changes are saved when it is back'
     : failed ? 'A change did not save: see the note under its address'
     : brokerSaving.size ? 'Saving…'
     : brokerSavedAt ? 'All changes saved ✓ ' + brokerSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : 'Changes save automatically';
 }
-function saveBroker(pid, change){
-  const job = saveBrokerNow(pid, change);
+function saveBroker(pid, change, from){
+  const job = saveBrokerNow(pid, change, from);
   brokerSaving.add(job);
   brokerAuto();
   const done = () => { brokerSaving.delete(job); brokerSavedAt = new Date(); brokerAuto(); };
@@ -11001,16 +11186,23 @@ async function brokerSettled(){
   while (brokerSaving.size) await Promise.all(Array.from(brokerSaving));
   return !document.querySelector('#bvTable .note-save.error');
 }
-async function saveBrokerNow(pid, change){
-  const v = brokerView;
+async function saveBrokerNow(pid, change, from){
+  // A change that waited for the server is sent to the Team View it was made in, open or not.
+  const at = from || brokerAt;
+  const here = !!brokerAt && brokerAt.pid === at.pid && brokerAt.sid === at.sid;
+  const v = here ? brokerView : null;
   const p = v && v.properties.find(x => x.pid === pid);
-  if (!p) return;
-  brokerInd(pid, 'Saving…', '');
+  if (!p && !from) return;
+  const say = (text, cls) => { if (p && brokerView === v) brokerInd(pid, text, cls); };
+  const waitKey = 'team:' + at.pid + ':' + at.sid + ':' + pid + ':' + Object.keys(change).sort().join(',');
+  say('Saving…', '');
   try {
-    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(brokerAt.pid) + '/shares/' + encodeURIComponent(brokerAt.sid) + '/properties/' + encodeURIComponent(pid), {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(at.pid) + '/shares/' + encodeURIComponent(at.sid) + '/properties/' + encodeURIComponent(pid), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change)
     }));
     if (!data.ok) throw new Error(data.error || 'That could not be saved.');
+    saveSettled(waitKey);
+    if (!p) return true;
     p.broker = data.broker;
     // The row shows what is now kept: a choice that was cleared falls back to what the reply said.
     const tr = brokerView === v ? document.querySelector('#bvTable tr[data-pid="' + pid + '"]') : null;
@@ -11028,8 +11220,13 @@ async function saveBrokerNow(pid, change){
       brokerInd(pid, 'Saved ✓', 'ok');
     }
     if (brokerView === v) renderBrokerCount(document.querySelectorAll('#bvTable tbody tr[data-pid]').length);
+    return true;
   } catch (err) {
-    brokerInd(pid, err.message, 'error');
+    // Sent again through saveBroker while this Team View is open, so Save Draft and Finished wait for it.
+    const again = () => (brokerAt && brokerAt.pid === at.pid && brokerAt.sid === at.sid ? saveBroker(pid, change, at) : saveBrokerNow(pid, change, at));
+    if (serverDown(err) && saveLater(waitKey, again)) say(SAVE_WAIT_TEXT, 'error wait');
+    else say(err.message, 'error');
+    return false;
   }
 }
 document.getElementById('bvTable').addEventListener('change', function(e){
