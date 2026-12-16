@@ -64,7 +64,8 @@
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:8px 0 0;}
   .topbar .brand{display:block;line-height:0;border-radius:var(--r);}
   .topbar .brand img{height:52px;width:auto;display:block;}
-  .topbar-right{display:flex;align-items:center;gap:14px;margin-left:auto;}
+  .topbar-right{display:flex;align-items:center;gap:14px;}
+  .top-tools{display:flex;align-items:center;gap:4px;margin-left:auto;}
   .topbar .tagline{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);white-space:nowrap;}
   .burger{display:none;width:46px;height:46px;border:1px solid var(--glass-line);border-radius:var(--r);background:var(--glass-2);flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none;cursor:pointer;}
   .burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--primary);}
@@ -117,28 +118,18 @@
   .mm-item[aria-current="page"]{color:var(--primary);background:var(--primary-100);}
   .mm-sep{height:1px;background:var(--glass-line);margin:10px 4px;flex:none;}
 
-  .corner-tools{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:8px;}
-  .corner-btn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;padding:0 11px;border-radius:var(--r-pill);border:1px solid var(--line-strong);background:var(--glass-3);color:var(--primary);box-shadow:var(--sh-2);cursor:pointer;}
-  .corner-btn:hover{box-shadow:var(--glow);}
-  .corner-btn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .corner-btn{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 8px;border-radius:var(--r-pill);border:1px solid transparent;background:transparent;color:var(--primary);box-shadow:none;cursor:pointer;}
+  .corner-btn:hover{background:var(--inset-bg);border-color:var(--line-strong);}
+  .corner-btn[aria-pressed="true"],.corner-btn[aria-pressed="true"]:hover{background:var(--navy);border-color:var(--navy);color:#fff;}
   :root[data-theme="dark"] .corner-btn[aria-pressed="true"]{background:#123A53;border-color:var(--line-strong);}
 
-  /* ── hero ── */
-  .hero{position:relative;overflow:hidden;border-radius:var(--r-lg);background:var(--navy);box-shadow:0 18px 44px rgba(7,74,117,.20);margin-bottom:var(--sp-3);}
-  .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--primary-700) 0 58%,var(--accent) 58% 100%);}
-  .hero-in{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding:var(--sp-4) var(--sp-4) calc(var(--sp-3) + 6px);}
-  .hero-copy{min-width:0;flex:1 1 380px;}
-  .hero-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 14px;font-weight:600;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.7);}
-  .hero-eyebrow::before{content:"";width:28px;height:1px;background:var(--accent);flex:none;}
-  .hero-eyebrow a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.4);}
-  .hero-eyebrow a:hover{border-bottom-color:var(--accent);}
-  .hero h1{font-size:clamp(1.7rem,3.2vw,2.3rem);font-weight:700;color:var(--accent);letter-spacing:-.03em;line-height:1.08;margin:0;}
-  .hero-sub{margin:12px 0 0;color:rgba(255,255,255,.86);max-width:68ch;font-size:.95rem;}
+  /* ── the heading row: the title with one line beside it ── */
+  .hero{position:relative;border-bottom:1px solid var(--line);margin:0 0 var(--sp-2);}
+  .hero-in{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px var(--sp-2);padding:0 0 10px;}
+  .hero-copy{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;flex:1 1 380px;}
+  .hero h1{font-size:1.35rem;font-weight:700;color:var(--primary);letter-spacing:-.01em;line-height:1.25;margin:0;}
+  .hero-sub{margin:0;color:var(--text-soft);font-size:.9rem;}
   .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
-  .hero .link-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:none;text-decoration:none;}
-  .hero .link-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5);color:#fff;}
-  :root[data-theme="dark"] .hero{background:linear-gradient(180deg,#123A53 0%,#0E2E42 100%);border:1px solid var(--glass-line);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);}
-  :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
 
   /* ── the tool's components ── */
   .card{background:var(--glass-1);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);border-radius:var(--r-lg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);padding:24px;margin-bottom:24px;}
@@ -439,7 +430,6 @@
     .burger{display:flex;}
     .topbar .tagline{font-size:.68rem;letter-spacing:.1em;}
     main{padding:var(--sp-2) var(--sp-2) var(--sp-6);}
-    .hero{border-radius:0;margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) var(--sp-3);}
     .card{padding:18px;}
   }
   @media (prefers-reduced-motion:reduce){
@@ -483,6 +473,7 @@
 
 <header class="topbar">
   <a class="brand" href="/#/" aria-label="Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
+  <div class="top-tools"><button class="corner-btn" type="button" id="btnTheme" aria-pressed="false" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
   <div class="topbar-right">
     <span class="tagline">Built for the Tenant.</span>
     <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
@@ -494,7 +485,6 @@
 <div class="hero">
   <div class="hero-in">
     <div class="hero-copy">
-      <p class="hero-eyebrow"><a href="/#/">Outreach</a></p>
       <h1>Tutorial</h1>
       <p class="hero-sub">Work through one outreach from start to finish: bring a list in, send the emails, read the replies, and see where every piece of data ends up.</p>
     </div>
@@ -565,10 +555,6 @@
   <a class="mm-item" href="/tutorial.html" aria-current="page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
   <button class="mm-item" type="button" id="mmTheme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark mode</button>
 </nav>
-
-<div class="corner-tools">
-  <button class="corner-btn" type="button" id="btnTheme" aria-pressed="false" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
-</div>
 
 <script>
 /* The tutorial is a simulation. It makes no API call, asks for no sign-in and stores nothing but the

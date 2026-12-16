@@ -80,21 +80,21 @@
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;background:none;border:0;padding:8px 0 0;}
   .topbar .brand{display:block;line-height:0;border-radius:var(--r);}
   .topbar .brand img{height:52px;width:auto;display:block;}
-  .topbar-right{display:flex;align-items:center;gap:14px;margin-left:auto;}
-  /* Generate Emails only: who is signed in, and focus mode and dark mode, are in the top bar.
-     showPage moves them there, and back to the heading block and the corner on every other page. */
-  .top-chrome{display:none;align-items:center;gap:14px;min-width:0;margin-left:auto;}
-  body.slim-head .top-chrome{display:flex;}
-  body.slim-head .topbar-right{margin-left:0;}
+  .topbar-right{display:flex;align-items:center;gap:14px;}
+  /* Every page: who is signed in, then focus mode and dark mode, sit in the top bar left of the tagline. */
+  .top-chrome{display:flex;align-items:center;gap:14px;min-width:0;margin-left:auto;}
   .top-chrome .account{display:flex;align-items:center;gap:10px;min-width:0;}
   .top-chrome .link-btn{flex:none;white-space:nowrap;}
   .top-chrome .link-btn.sign-in{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
   .top-chrome .link-btn.sign-in:hover{background:var(--orange-dark);border-color:var(--orange-dark);box-shadow:var(--glow);}
-  .top-chrome .signed-as{color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
-  .top-chrome .signed-as b{color:var(--text);}
+  .signed-as{font-size:12.5px;color:var(--text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+  .signed-as b{color:var(--text);font-weight:700;}
   .top-tools{display:flex;align-items:center;gap:4px;margin-left:auto;}
-  .top-tools .corner-btn{min-width:36px;height:36px;padding:0 8px;border-color:transparent;background:transparent;box-shadow:none;font-size:.8125rem;}
-  .top-tools .corner-btn:hover{background:var(--inset-bg);border-color:var(--line-strong);box-shadow:none;}
+  .corner-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:36px;height:36px;padding:0 8px;border-radius:var(--r-pill);border:1px solid transparent;background:transparent;color:var(--primary);box-shadow:none;font-family:var(--body);font-weight:600;font-size:.8125rem;white-space:nowrap;cursor:pointer;}
+  .corner-btn:hover{background:var(--inset-bg);border-color:var(--line-strong);}
+  .corner-btn[aria-pressed="true"],.corner-btn[aria-pressed="true"]:hover{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .corner-btn .corner-l{display:none;}
+  .corner-btn[aria-pressed="true"] .corner-l{display:inline;padding-right:4px;}
   .topbar .tagline{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);white-space:nowrap;}
   .burger{display:none;width:46px;height:46px;border:1px solid var(--glass-line);border-radius:var(--r);background:var(--glass-2);flex-direction:column;justify-content:center;align-items:center;gap:5px;flex:none;cursor:pointer;}
   .burger span{display:block;width:20px;height:2px;border-radius:2px;background:var(--primary);transition:transform var(--dur) ease-out,opacity var(--dur) ease-out;}
@@ -103,42 +103,19 @@
   .burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
   main{flex:1;width:100%;min-width:0;padding:var(--sp-2) 0 var(--sp-6);}
 
-  /* ── hero: the navy block that heads every page ── */
-  .hero{position:relative;overflow:hidden;border-radius:var(--r-lg);background:var(--navy);box-shadow:0 18px 44px rgba(7,74,117,.20);margin-bottom:var(--sp-3);}
-  .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--primary-700) 0 58%,var(--accent) 58% 100%);}
-  .hero-in{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding:var(--sp-4) var(--sp-4) calc(var(--sp-3) + 6px);}
-  .hero-copy{min-width:0;flex:1 1 380px;}
-  .hero-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 14px;font-weight:600;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.7);}
-  .hero-eyebrow::before{content:"";width:28px;height:1px;background:var(--accent);flex:none;}
-  .hero-eyebrow a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.4);}
-  .hero-eyebrow a:hover{border-bottom-color:var(--accent);}
-  .hero h1{font-size:clamp(1.7rem,3.2vw,2.3rem);font-weight:700;color:var(--accent);letter-spacing:-.03em;line-height:1.08;overflow-wrap:anywhere;margin:0;}
-  .hero-sub{margin:12px 0 0;color:rgba(255,255,255,.86);max-width:68ch;font-size:.95rem;}
-  .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
-  .hero .link-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:none;}
-  .hero .link-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5);color:#fff;}
-  /* who is signed in, with Sign in or Sign out beside it, on every page */
-  .hero .link-btn.sign-in{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
-  .hero .link-btn.sign-in:hover{background:#fff;border-color:#fff;color:var(--navy);}
-  .signed-as{font-size:12.5px;color:rgba(255,255,255,.9);overflow-wrap:anywhere;}
-  .signed-as b{color:#fff;font-weight:700;}
-  .hero .account{display:contents;}
-  /* Generate Emails: the block is a slim row, the title with one line beside it */
-  body.slim-head .hero{background:none;box-shadow:none;border:0;border-bottom:1px solid var(--line);border-radius:0;overflow:visible;margin:0 0 var(--sp-2);}
-  body.slim-head .hero::after{display:none;}
-  body.slim-head .hero-in{flex-wrap:nowrap;align-items:baseline;gap:var(--sp-2);padding:0 0 10px;}
-  body.slim-head .hero-copy{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;flex:1 1 auto;}
-  body.slim-head .hero-eyebrow{display:none;}
-  body.slim-head .hero h1{font-size:1.35rem;color:var(--primary);letter-spacing:-.01em;line-height:1.25;}
-  body.slim-head .hero-sub{margin:0;max-width:none;color:var(--text-soft);font-size:.9rem;}
-  body.slim-head .hero-actions{flex:none;}
-  body.slim-head .signin-note{margin-top:0;}
+  /* ── the heading row on every page: the title with one line beside it ── */
+  .hero{position:relative;border-bottom:1px solid var(--line);margin:0 0 var(--sp-2);}
+  .hero-in{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-2);padding:0 0 10px;}
+  .hero-copy{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;flex:1 1 auto;}
+  .hero h1{font-size:1.35rem;font-weight:700;color:var(--primary);letter-spacing:-.01em;line-height:1.25;overflow-wrap:anywhere;margin:0;}
+  .hero-sub{margin:0;color:var(--text-soft);font-size:.9rem;}
+  .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:none;}
   /* a quiet button: words only */
   .text-btn{background:none;border:0;padding:4px 2px;border-radius:4px;font:inherit;font-size:13px;font-weight:600;color:var(--text-soft);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color var(--dur) ease-out,text-decoration-color var(--dur) ease-out;}
   .text-btn:hover{color:var(--accent-text);text-decoration-color:currentColor;}
   .signin-note.warn{background:var(--accent-50);color:var(--text);}
   /* what went wrong with the sign-in, shown under the heading on whichever page the person is on */
-  .signin-note{display:none;margin:calc(-1 * var(--sp-2)) 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
+  .signin-note{display:none;margin:0 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
   .signin-note.visible{display:block;}
   /* the Errors list */
   .err-row{border:1px solid var(--glass-line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;background:var(--glass-2);}
@@ -1005,19 +982,11 @@
   .mm-item[aria-current="page"]{color:var(--primary);background:var(--primary-100);}
   .mm-sep{height:1px;background:var(--glass-line);margin:10px 4px;flex:none;}
 
-  /* ── the bottom right corner: focus mode and dark mode ── */
-  .corner-tools{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:8px;}
-  .corner-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 11px;border-radius:var(--r-pill);border:1px solid var(--line-strong);background:var(--glass-3);color:var(--primary);box-shadow:var(--sh-1);font-family:var(--body);font-weight:600;font-size:.875rem;white-space:nowrap;cursor:pointer;}
-  .corner-btn:hover{box-shadow:var(--glow);}
-  .corner-btn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff;}
-  .corner-btn .corner-l{display:none;}
-  .corner-btn[aria-pressed="true"] .corner-l{display:inline;padding-right:4px;}
-  body.focus .topbar,body.focus .menu-bar,body.focus #mesh,body.focus #meshVeil{display:none !important;}
-  body.focus .shell{padding-top:var(--sp-3);}
-  /* Generate Emails in focus mode: the top bar stays, holding only the way out */
-  body.focus.slim-head .topbar{display:flex !important;min-height:0;padding:0;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
-  body.focus.slim-head .topbar .brand,body.focus.slim-head .topbar .account,body.focus.slim-head .topbar-right{display:none !important;}
-  body.focus.slim-head .shell{padding-top:var(--sp-1);}
+  /* ── focus mode: the menu and the background go, and the top bar keeps only the way out ── */
+  body.focus .menu-bar,body.focus #mesh,body.focus #meshVeil{display:none !important;}
+  body.focus .topbar{min-height:0;padding:0;background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
+  body.focus .topbar .brand,body.focus .topbar .account,body.focus .topbar-right{display:none !important;}
+  body.focus .shell{padding-top:var(--sp-1);}
 
   /* ── tablet and phone: tighter edges, and a slide-in menu beside the row of pages ── */
   @media (max-width:900px){
@@ -1027,25 +996,19 @@
     .topbar .brand img{height:46px;}
     .burger{display:flex;}
     .topbar .tagline{font-size:.68rem;letter-spacing:.1em;}
-    /* Generate Emails: the account and the two buttons take a line of their own under the logo and tagline */
-    body.slim-head .topbar{flex-wrap:wrap;row-gap:4px;}
-    body.slim-head .topbar-right{margin-left:auto;}
-    body.slim-head .top-chrome{order:3;flex:1 0 100%;margin-left:0;}
+    /* the account and the two buttons take a line of their own under the logo and tagline */
+    .topbar{flex-wrap:wrap;row-gap:4px;}
+    .topbar-right{margin-left:auto;}
+    .top-chrome{order:3;flex:1 0 100%;margin-left:0;}
     .top-chrome .link-btn{padding:5px 12px;}
-    body.focus.slim-head .topbar{padding:8px var(--sp-2) 0;}
+    body.focus .topbar{padding:8px var(--sp-2) 0;}
     main{padding:var(--sp-2) var(--sp-2) var(--sp-6);}
-    .hero{border-radius:0;margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) var(--sp-3);}
   }
 
   /* ── dark theme ── */
   :root[data-theme="dark"]{color-scheme:dark;--primary:#9CC9EA;--primary-700:#063A5C;--primary-100:#12344B;--accent-50:#3A2418;--accent-text:#F6A27C;--bg:#071D2C;--paper:#071D2C;--text:#E8F1F6;--ink:#E8F1F6;--text-soft:#B4C8D4;--line:rgba(156,201,234,.16);--err-t:#F4A892;--err-bg:#3B1A12;--ok-t:#8FD3B6;--ok-bg:#12352B;--ok-line:rgba(143,211,182,.3);--warn-t:#F2C879;--glass-1:rgba(14,44,63,.72);--glass-2:rgba(16,48,69,.86);--glass-3:rgba(18,53,76,.96);--glass-line:rgba(156,201,234,.16);--line-strong:rgba(156,201,234,.32);--glass-hi:rgba(255,255,255,.05);--row-alt:rgba(156,201,234,.05);--inset-bg:rgba(156,201,234,.07);--flag-bg:#4A2B1A;--sh-1:0 1px 2px rgba(0,0,0,.30),0 2px 8px rgba(0,0,0,.24);--sh-2:0 4px 12px rgba(0,0,0,.30),0 14px 32px rgba(0,0,0,.32);--sh-3:0 20px 48px rgba(0,0,0,.55);}
   :root[data-theme="dark"] #mesh i{opacity:.34;}
   :root[data-theme="dark"] #meshVeil{background:linear-gradient(180deg,rgba(7,29,44,.78) 0%,rgba(7,29,44,.88) 55%,rgba(7,29,44,.94) 100%);}
-  :root[data-theme="dark"] .hero{background:linear-gradient(180deg,#123A53 0%,#0E2E42 100%);border:1px solid var(--glass-line);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);}
-  :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
-  :root[data-theme="dark"] .hero h1{color:var(--accent);}
-  :root[data-theme="dark"] body.slim-head .hero{background:none;border:0;border-bottom:1px solid var(--line);box-shadow:none;}
-  :root[data-theme="dark"] body.slim-head .hero h1{color:var(--primary);}
   :root[data-theme="dark"] .review-table th{background:#123A53;}
   :root[data-theme="dark"] .step-num{color:#2A1206;}
   :root[data-theme="dark"] button.primary{background:#123A53;border-color:rgba(156,201,234,.25);}
@@ -1164,8 +1127,18 @@
 
 <header class="topbar">
   <a class="brand" href="#/" aria-label="Outreach home"><img src="/assets/tsg-logo-color.png" data-logo alt="TENANT SERVICES GROUP" width="92" height="46"></a>
-  <!-- Generate Emails only: showPage puts who is signed in, and the focus and dark mode buttons, in here. -->
-  <div class="top-chrome" id="topChrome"><div class="top-tools" id="toolsTop"></div></div>
+  <!-- Who is signed in, then focus mode and dark mode, left of the tagline on every page. -->
+  <div class="top-chrome" id="topChrome">
+    <div class="account" id="accountBox">
+      <span class="signed-as" id="signedAs" hidden></span>
+      <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
+      <button type="button" class="link-btn" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
+    </div>
+    <div class="top-tools" id="toolsTop">
+      <button class="corner-btn" type="button" id="btnFocus" aria-pressed="false" title="Focus mode" aria-label="Focus mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg><span class="corner-l">Exit focus mode</span></button>
+      <button class="corner-btn" type="button" id="btnTheme" aria-pressed="false" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+    </div>
+  </div>
   <div class="topbar-right">
     <span class="tagline">Built for the Tenant.</span>
     <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mobileMenu"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
@@ -1174,20 +1147,14 @@
 
 <main id="main" tabindex="-1">
 
-<!-- The navy block that heads every page. On Generate Emails it is a slim row: the title and one line. -->
+<!-- The heading row on every page: the title and one line. -->
 <div class="hero">
   <div class="hero-in">
     <div class="hero-copy">
-      <p class="hero-eyebrow"><span id="heroHome">Tenant Services Group</span><a id="homeCrumb" href="#/" style="display:none;">Outreach</a></p>
       <h1 id="pageH1">Outreach</h1>
       <p class="hero-sub" id="pageSub">Two tools: build and send the outreach, then follow up on the replies.</p>
     </div>
     <div class="hero-actions">
-      <div class="account" id="accountBox">
-        <span class="signed-as" id="signedAs" hidden></span>
-        <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
-        <button type="button" class="link-btn" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
-      </div>
       <button type="button" class="text-btn" id="resetPageBtn" title="Clear the contact list, the drafts and what was typed on this page" style="display:none;">Start over</button>
     </div>
   </div>
@@ -1240,7 +1207,7 @@
             <span class="drop-text" id="pdfText">Click to choose a PDF, or drag one here</span>
           </label>
           <div class="pxe-row">
-            <label class="count-label" for="pdfCount">How many properties are in the report? <span class="soft">(optional &mdash; we&rsquo;ll warn if the count doesn&rsquo;t match)</span></label>
+            <label class="count-label" for="pdfCount">How many properties are in the report? <span class="req">*</span> <span class="soft">(we&rsquo;ll warn if the count doesn&rsquo;t match)</span></label>
             <input type="number" id="pdfCount" min="1" placeholder="e.g. 121">
           </div>
           <button type="button" class="primary" id="extractBtn" style="margin-top:14px;">Extract contacts</button>
@@ -1991,11 +1958,6 @@
   <button class="mm-item" type="button" id="mmTheme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark mode</button>
 </nav>
 
-<div class="corner-tools">
-  <button class="corner-btn" type="button" id="btnFocus" aria-pressed="false" title="Focus mode" aria-label="Focus mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg><span class="corner-l">Exit focus mode</span></button>
-  <button class="corner-btn" type="button" id="btnTheme" aria-pressed="false" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
-</div>
-
 <script>
 // ================= Error tracking =================
 // Every error message a person is shown, every failed sign-in, every script error and every call
@@ -2319,10 +2281,8 @@ async function runExtraction(){
   document.getElementById('pdfResult').className = 'extract-result';
   document.getElementById('pdfAiOffer').classList.remove('visible');
   if (!pdfState.file){ setStatus('pdfStatus', 'Upload a PDF first.', 'error'); return; }
-  // The count is optional: with one, what was found is checked against it.
-  const typedCount = document.getElementById('pdfCount').value.trim();
-  const expectedCount = typedCount ? parseInt(typedCount, 10) : 0;
-  if (typedCount && !(expectedCount >= 1)){ setStatus('pdfStatus', 'The number of properties has to be 1 or more, or leave it empty.', 'error'); return; }
+  const expectedCount = parseInt(document.getElementById('pdfCount').value, 10);
+  if (!expectedCount || expectedCount < 1){ setStatus('pdfStatus', 'Enter how many properties this report should contain.', 'error'); return; }
   const btn = document.getElementById('extractBtn');
   btn.disabled = true;
   try {
@@ -2342,11 +2302,7 @@ async function runExtraction(){
     const resultEl = document.getElementById('pdfResult');
     const title = document.getElementById('pdfResultTitle');
     const detail = document.getElementById('pdfResultDetail');
-    if (!expectedCount){
-      title.textContent = 'Done \u2014 ' + records.length + ' properties extracted.';
-      detail.textContent = 'Review the table below, fill in anything missing, and finalize.';
-      resultEl.className = 'extract-result visible';
-    } else if (records.length === expectedCount){
+    if (records.length === expectedCount){
       title.textContent = 'Done \u2014 ' + records.length + ' properties extracted.';
       detail.textContent = 'That matches the expected count of ' + expectedCount + '. Review the table below, fill in anything missing, and finalize.';
       resultEl.className = 'extract-result visible';
@@ -10616,21 +10572,6 @@ const PAGES = {
   }
 };
 
-// Generate Emails has a slim heading row: the sign-in, and the focus and dark mode buttons, are in
-// the top bar there. On every other page they are where they were: in the heading block and in the
-// bottom right corner.
-function placeChrome(top){
-  const account = document.getElementById('accountBox'), tools = document.getElementById('toolsTop');
-  const corner = document.querySelector('.corner-tools'), hero = document.querySelector('.hero-actions');
-  if (top){
-    if (account.parentNode !== tools.parentNode) tools.parentNode.insertBefore(account, tools);
-    while (corner.firstChild) tools.appendChild(corner.firstChild);
-  } else {
-    if (account.parentNode !== hero) hero.insertBefore(account, hero.firstChild);
-    while (tools.firstChild) corner.appendChild(tools.firstChild);
-  }
-}
-
 function showPage(){
   const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
   // #/share is the Share page; #/share/<project>/<share> is the Team View a share email links to
@@ -10645,15 +10586,11 @@ function showPage(){
   document.getElementById('pageH1').textContent = page.title;
   document.getElementById('pageSub').textContent = page.sub;
   document.title = page.doc;
-  document.getElementById('homeCrumb').style.display = name === 'home' ? 'none' : '';
-  document.getElementById('heroHome').style.display = name === 'home' ? '' : 'none';
   document.querySelectorAll('[data-nav]').forEach(el => {
     if (el.dataset.nav === name) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
   document.getElementById('resetPageBtn').style.display = name === 'generate' ? '' : 'none';
   document.body.classList.toggle('home', name === 'home');
-  document.body.classList.toggle('slim-head', name === 'generate');
-  placeChrome(name === 'generate');
   if (name === 'generate') growTemplates();
   if (name !== 'followup') closePops();
   document.body.classList.toggle('wide', name === 'share');      // the Team View is a wide table
@@ -10717,9 +10654,9 @@ document.getElementById('btnFocus').addEventListener('click', function(){
   const on = document.body.classList.toggle('focus');
   this.setAttribute('aria-pressed', on ? 'true' : 'false');
 });
-// On Generate Emails the way out of focus mode is at the top of the page, so Esc leaves it too.
+// The way out of focus mode is at the top of the page, so Esc leaves it too.
 document.addEventListener('keydown', function(e){
-  if (e.key !== 'Escape' || !document.body.classList.contains('focus') || !document.body.classList.contains('slim-head') || document.querySelector('dialog[open]')) return;
+  if (e.key !== 'Escape' || !document.body.classList.contains('focus') || document.querySelector('dialog[open]')) return;
   document.getElementById('btnFocus').click();
 });
 // The menu stays at the top of the screen. Once the page has scrolled under it, it gets a backing so

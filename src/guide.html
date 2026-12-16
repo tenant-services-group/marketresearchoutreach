@@ -45,23 +45,17 @@
   :root[data-theme="dark"] #meshVeil{background:linear-gradient(180deg,rgba(7,29,44,.78) 0%,rgba(7,29,44,.88) 55%,rgba(7,29,44,.94) 100%);}
 
   .wrap{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,32px) 80px;}
-  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:84px;}
+  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:84px;padding:8px 0;}
   .topbar .brand{line-height:0;}
   .topbar .brand img{height:52px;width:auto;display:block;}
-  .topbar-right{display:flex;align-items:center;gap:12px;}
+  .topbar-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 18px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--glass-3);color:var(--primary);font-family:var(--body);font-weight:600;font-size:.875rem;text-decoration:none;white-space:nowrap;box-shadow:var(--sh-1);cursor:pointer;transition:box-shadow var(--dur) ease-out,border-color var(--dur) ease-out;}
   .btn:hover{border-color:rgba(244,125,72,.45);box-shadow:var(--glow);}
   .corner-btn{min-width:38px;padding:0 10px;}
 
-  .hero{position:relative;overflow:hidden;border-radius:var(--r-lg);background:var(--navy);box-shadow:0 18px 44px rgba(7,74,117,.20);margin-bottom:28px;}
-  :root[data-theme="dark"] .hero{background:linear-gradient(180deg,#123A53 0%,#0E2E42 100%);border:1px solid var(--glass-line);}
-  .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--primary-700) 0 58%,var(--accent) 58% 100%);}
-  :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
-  .hero-in{position:relative;padding:36px clamp(22px,5vw,44px) 38px;}
-  .hero-eyebrow{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-weight:600;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.7);}
-  .hero-eyebrow::before{content:"";width:28px;height:1px;background:var(--accent);flex:none;}
-  .hero h1{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:700;color:var(--accent);letter-spacing:-.03em;line-height:1.08;margin:0;}
-  .hero-sub{margin:12px 0 0;color:rgba(255,255,255,.86);max-width:70ch;font-size:.98rem;}
+  .hero{border-bottom:1px solid var(--line);margin-bottom:28px;padding-bottom:12px;}
+  .hero h1{font-size:1.35rem;font-weight:700;color:var(--primary);letter-spacing:-.01em;line-height:1.25;margin:0;}
+  .hero-sub{margin:4px 0 0;color:var(--text-soft);max-width:70ch;font-size:.9rem;}
 
   .toc{background:var(--glass-1);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);border-radius:var(--r-lg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);padding:20px 24px;margin-bottom:28px;}
   .toc b{font-family:var(--display);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);}
@@ -115,7 +109,6 @@
 
 <div class="hero">
   <div class="hero-in">
-    <p class="hero-eyebrow">Tenant Services Group &middot; Internal Guide</p>
     <h1>How to Use Outreach</h1>
     <p class="hero-sub">A walk-through of every step: pulling contacts from a property report, building the email, generating one draft per broker, reviewing the replies, and sharing the results with the team. Monday.com is there when you want it and is not required.</p>
   </div>
@@ -400,14 +393,14 @@
 <section id="appearance">
   <h2>The menu, dark mode &amp; focus mode</h2>
   <p>The menu is the row of links under the heading: <b>Home</b>, the four pages, and <b>Tutorial</b>. It stays at the top of the screen while the page scrolls, and the page you are on is marked in orange. The TSG logo, top left, also takes you home.</p>
-  <p>Two round buttons sit in the bottom-right corner of every page in the tool:</p>
+  <p>Two buttons sit in the top bar of every page in the tool, left of the tagline:</p>
   <figure class="small">
-    <img src="/assets/tutorial/corner-tools.png" alt="The two corner buttons: focus mode and the dark-mode moon" loading="lazy">
-    <figcaption>Bottom-right of every page: focus mode (left) and dark mode (right).</figcaption>
+    <img src="/assets/tutorial/corner-tools.png" alt="The two buttons: focus mode and the dark-mode moon" loading="lazy">
+    <figcaption>Focus mode (left) and dark mode (right).</figcaption>
   </figure>
   <ul>
     <li><b>Dark mode</b> — the moon button switches the whole tool to a navy night theme, easy on the eyes for long sends. Your choice is remembered on your computer, so it stays dark until you switch it back.</li>
-    <li><b>Focus mode</b> — the corners button hides the menu, the top bar and the background so the step you&rsquo;re working on fills the screen. Great while editing the review table or working through a long draft list. Press <i>Exit focus mode</i> (same corner) to bring everything back.</li>
+    <li><b>Focus mode</b> — the corners button hides the menu, the top bar and the background so the step you&rsquo;re working on fills the screen. Great while editing the review table or working through a long draft list. Press <i>Exit focus mode</i> (same place), or the Esc key, to bring everything back.</li>
   </ul>
   <figure>
     <img src="/assets/tutorial/dark-home.png" alt="The home page in dark mode: navy night theme with the white TSG logo" loading="lazy">
@@ -415,7 +408,7 @@
   </figure>
   <figure>
     <img src="/assets/tutorial/focus-generate.png" alt="Focus mode on Generate Emails: the menu and background are hidden and the step fills the screen" loading="lazy">
-    <figcaption>Focus mode: just you and the step. The <i>Exit focus mode</i> button waits in the corner.</figcaption>
+    <figcaption>Focus mode: just you and the step. The <i>Exit focus mode</i> button waits at the top.</figcaption>
   </figure>
 </section>
 

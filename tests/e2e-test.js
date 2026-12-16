@@ -3881,10 +3881,11 @@ async function generateClarity() {
   await page.waitForSelector('#signInBtn', { state: 'visible' });
   const head = await page.evaluate(() => {
     const bar = document.querySelector('.topbar'), hero = document.querySelector('.hero').getBoundingClientRect(), w = document.documentElement.clientWidth;
-    const sub = document.getElementById('pageSub'), tag = document.querySelector('.topbar .tagline').getBoundingClientRect(), corner = document.querySelector('.corner-tools');
+    const sub = document.getElementById('pageSub'), tag = document.querySelector('.topbar .tagline').getBoundingClientRect();
+    const fixed = id => { for (let e = document.getElementById(id); e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') return true; return false; };
     return { slim: hero.height < 60, title: document.getElementById('pageH1').textContent, oneLine: sub.textContent.length > 20 && sub.getBoundingClientRect().height < 30,
       signIn: bar.contains(document.getElementById('signInBtn')), tools: bar.contains(document.getElementById('btnFocus')) && bar.contains(document.getElementById('btnTheme')),
-      floating: corner.children.length, tagline: tag.right > w - 80, reset: document.getElementById('resetPageBtn').textContent,
+      floating: ['btnFocus', 'btnTheme'].filter(fixed).length, tagline: tag.right > w - 80, reset: document.getElementById('resetPageBtn').textContent,
       quiet: (c => c.borderTopWidth === '0px' && c.backgroundColor === 'rgba(0, 0, 0, 0)')(getComputedStyle(document.getElementById('resetPageBtn'))) };
   });
   eq(head, { slim: true, title: 'Generate Emails', oneLine: true, signIn: true, tools: true, floating: 0, tagline: true, reset: 'Start over', quiet: true },
@@ -3907,22 +3908,41 @@ async function generateClarity() {
   eq([await page.locator('#viewGenerate .lock:visible').count(), await page.locator('#lockNote').isVisible(), await page.evaluate(() => document.querySelector('.topbar').contains(document.getElementById('signedAs')))],
     [0, false, true], 'the link signs in; the locks go, and the top bar says who is signed in');
 
-  // ---- Every other page is as it was: the navy block with the sign-in, and the two buttons in the corner. ----
-  await page.click('#pageMenu .tool-item[data-nav="followup"]');
+  // ---- Every page has the same heading: a slim row, with the sign-in and the two buttons in the top bar. ----
+  for (const [hash, view, title] of [['#/', '#viewHome', 'Outreach'], ['#/review', '#viewFollowup', 'Review Emails'], ['#/reports', '#viewReports', 'Property Reports'], ['#/share', '#viewSharing', 'Share']]) {
+    await page.evaluate(h => { location.hash = h; }, hash);
+    await page.waitForFunction(v => document.querySelector(v).classList.contains('active'), view);
+    const got = await page.evaluate(() => {
+      const bar = document.querySelector('.topbar'), hero = document.querySelector('.hero'), w = document.documentElement.clientWidth;
+      const fixed = id => { for (let e = document.getElementById(id); e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') return true; return false; };
+      const order = ['signOutBtn', 'btnFocus', 'btnTheme'].map(id => Math.round(document.getElementById(id).getBoundingClientRect().left));
+      return { title: document.getElementById('pageH1').textContent, slim: hero.getBoundingClientRect().height < 60, plain: getComputedStyle(hero).backgroundColor === 'rgba(0, 0, 0, 0)',
+        account: bar.contains(document.getElementById('signOutBtn')) && document.getElementById('signOutBtn').getClientRects().length > 0,
+        tools: bar.contains(document.getElementById('btnFocus')) && bar.contains(document.getElementById('btnTheme')), floating: ['btnFocus', 'btnTheme'].filter(fixed).length,
+        leftOfTagline: order[0] < order[1] && order[1] < order[2] && order[2] < document.querySelector('.topbar .tagline').getBoundingClientRect().left,
+        tagline: document.querySelector('.topbar .tagline').getBoundingClientRect().right > w - 80, startOver: document.getElementById('resetPageBtn').getClientRects().length };
+    });
+    eq(got, { title, slim: true, plain: true, account: true, tools: true, floating: 0, leftOfTagline: true, tagline: true, startOver: 0 },
+      title + ': the same slim heading row, with who is signed in and the two buttons in the top bar left of the tagline; Start over is on Generate Emails only', got);
+  }
+  // Focus mode away from Generate Emails: the way out stays at the top, and Esc leaves it too.
+  await page.evaluate(() => { location.hash = '#/review'; });
   await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
-  eq(await page.evaluate(() => { const hero = document.querySelector('.hero'), corner = document.querySelector('.corner-tools');
-    return [hero.getBoundingClientRect().height > 120, hero.contains(document.getElementById('signOutBtn')), getComputedStyle(corner).position, Array.from(corner.children).map(b => b.id), document.querySelector('.topbar').contains(document.getElementById('btnTheme'))]; }),
-    [true, true, 'fixed', ['btnFocus', 'btnTheme'], false], 'on Review Emails the heading block, the sign-in in it and the corner buttons are where they were');
+  await page.click('#btnFocus');
+  eq([await page.locator('#menuBar').isVisible(), await page.locator('.topbar .brand').isVisible(), await page.locator('#btnFocus').isVisible(), (await page.locator('#btnFocus').innerText()).trim()], [false, false, true, 'Exit focus mode'],
+    'focus mode on Review Emails hides the menu and the logo and keeps Exit focus mode at the top');
+  await page.keyboard.press('Escape');
+  eq([await page.evaluate(() => document.body.classList.contains('focus')), await page.locator('#menuBar').isVisible()], [false, true], 'Esc leaves focus mode');
   await page.click('#pageMenu .tool-item[data-nav="generate"]');
   await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
 
-  // ---- Step 1: the count is optional, and a count that does not match still warns. ----
-  eq((await page.locator('label[for="pdfCount"]').innerText()).replace(/\s+/g, ' '), 'How many properties are in the report? (optional — we’ll warn if the count doesn’t match)', 'the count is asked as a question, and says it is optional');
+  // ---- Step 1: the count is asked as a question and is required; a count that does not match still warns. ----
+  eq((await page.locator('label[for="pdfCount"]').innerText()).replace(/\s+/g, ' '), 'How many properties are in the report? * (we’ll warn if the count doesn’t match)', 'the count is asked as a question, marked required, and does not say optional');
   await page.setInputFiles('#pdfInput', path.join(FX, 'layout.pdf'));
   await page.click('#extractBtn');
   await page.waitForFunction(() => document.getElementById('pdfResult').classList.contains('visible') || document.getElementById('pdfStatus').classList.contains('error'));
-  eq([await text(page, '#pdfResultTitle'), await text(page, '#pdfStatus'), (await reviewRows(page)).length, await page.locator('#pdfResult').evaluate(e => e.classList.contains('warn'))],
-    ['Done — 3 properties extracted.', '', 3, false], 'without a count the report is still extracted');
+  eq([await text(page, '#pdfStatus'), await page.locator('#pdfResult').evaluate(e => e.classList.contains('visible')), (await reviewRows(page)).length],
+    ['Enter how many properties this report should contain.', false, 0], 'without a count nothing is extracted: the page asks for it');
   await layoutExtract(page, 'layout.pdf', 5);
   eq([await text(page, '#pdfResultTitle'), await page.locator('#pdfResult').evaluate(e => e.classList.contains('warn'))], ['Extracted 3 properties (expected 5).', true], 'a count that does not match warns, as before');
   eq([await page.locator('#viewGenerate .step-num:visible').allInnerTexts(), await page.locator('#reviewPending').isVisible(), await page.locator('#reviewCard').isVisible()], [['1', '2', '3', '4', '5'], false, true],
@@ -4034,13 +4054,14 @@ async function generateClarity() {
   eq(s.errors, [], 'API unreachable: no script errors');
   await s.close();
 
-  // ---- What was not to change: the review summary line and table, the draft list, and the other pages. ----
+  // ---- What was not to change: the review summary line and table, the draft list, and what is on the other pages under the heading. ----
   const look = (page, sels) => page.evaluate(sels => sels.map(sel => Array.from(document.querySelectorAll(sel + ', ' + sel + ' *')).filter(e => e.getClientRects().length).map(e => {
     const c = getComputedStyle(e), r = e.getBoundingClientRect();
     return [e.tagName, e.id, e.className, e.children.length ? '' : e.textContent, Math.round(r.width), Math.round(r.height), c.color, c.backgroundColor, c.fontFamily, c.fontSize, c.fontWeight, c.textTransform, c.letterSpacing,
       c.borderTopColor, c.borderTopWidth, c.borderTopStyle, c.borderRadius, c.padding, c.margin, c.boxShadow, c.display, c.position].join('|');
   })), sels);
-  const places = async (page, sels) => (await page.evaluate(sels => sels.map(sel => Array.from(document.querySelectorAll(sel + ', ' + sel + ' *')).filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, e.id, Math.round(r.left), Math.round(r.top)].join('|'); })), sels));
+  // where everything in a page sits, measured from the page's own top left corner (the heading row above it is a different height from the main branch's)
+  const places = (page, view) => page.evaluate(view => { const o = document.querySelector(view).getBoundingClientRect(); return Array.from(document.querySelectorAll(view + ' *')).filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, e.id, Math.round(r.left - o.left), Math.round(r.top - o.top)].join('|'); }); }, view);
   const GEN = ['#reviewSummary', '#reviewCard .review-wrap', '#reviewCard .btn-row', '#results'];
   const seen = async isHead => {
     const s = await open(4380, { head: isHead, noApi: true });
@@ -4059,8 +4080,7 @@ async function generateClarity() {
       await page.waitForTimeout(400);
       await page.evaluate(() => scrollTo(0, 0));
       await page.waitForFunction(() => scrollY === 0 && !document.getElementById('menuBar').classList.contains('stuck'));
-      const sels = ['.topbar', '.hero', '#menuBar', view, '.corner-tools'];
-      out[hash] = [await look(page, sels), await places(page, sels)];
+      out[hash] = [await look(page, ['#menuBar', view]), await places(page, view)];
     }
     out.errors = s.errors;
     await s.close();
@@ -4069,8 +4089,8 @@ async function generateClarity() {
   const was = await seen(true), now = await seen(false);
   ok(was.generate.every(g => g.length > 2) && was.generate[3].length > 15, 'the main-branch page shows the summary line, the table and the drafts (baseline is valid)', was.generate.map(g => g.length));
   ['the review table’s summary line', 'the review table', 'the buttons under the review table', 'the draft list'].forEach((what, i) => eq(now.generate[i], was.generate[i], what + ': layout, labels and styling identical to the main branch'));
-  eq(now['#/review'], was['#/review'], 'Review Emails, with its heading block, menu and corner buttons: identical to the main branch');
-  eq(now['#/reports'], was['#/reports'], 'Property Reports, with its heading block, menu and corner buttons: identical to the main branch');
+  eq(now['#/review'], was['#/review'], 'Review Emails, the menu and everything on the page under the heading: identical to the main branch');
+  eq(now['#/reports'], was['#/reports'], 'Property Reports, the menu and everything on the page under the heading: identical to the main branch');
   eq(now.errors, [], 'no script errors');
   await reset(4380);
 }
