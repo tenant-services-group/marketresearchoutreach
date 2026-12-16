@@ -4279,6 +4279,8 @@ async function generateClarity() {
       await page.waitForTimeout(400);
       await page.evaluate(() => scrollTo(0, 0));
       await page.waitForFunction(() => scrollY === 0 && !document.getElementById('menuBar').classList.contains('stuck'));
+      // and once the menu has finished moving its highlight to this page (a slow frame can leave it part way)
+      await page.waitForFunction(v => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#menuBar, ' + v)), view);
       out[hash] = [await look(page, ['#menuBar', view]), await places(page, view)];
     }
     out.errors = s.errors;
