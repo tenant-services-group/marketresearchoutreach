@@ -14,7 +14,15 @@
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses
    nothing but the page's own controls (the menu's links, the buttons that open a box, a reply's line).
    A check that is about the new layout itself (a folded reply, a box that is closed) uses `page.raw`,
-   the page as Playwright gives it. */
+   the page as Playwright gives it.
+
+   Generate Emails then became four steps, one open at a time. What a check does to a control in a
+   step that is not open (a click, something typed, a file chosen) first opens that step, by the
+   stepper's own button. Leaving step 1 that way finalizes a contact list that has changed, as the
+   page does for anyone. Reading a control opens nothing, with one exception: whether a control shows
+   is asked with its step open, since nothing in a closed step shows. The survey in step 3 is folded
+   until asked for: what a check does in it, or asks whether it shows, first presses the button that
+   unfolds it. A check about the steps or the fold themselves uses `page.raw`. */
 
 // where a control lives now
 const PLACES = [
@@ -60,6 +68,24 @@ async function goTo(raw, place) {
     if (place === 'replies') document.querySelectorAll('#respList .result-row:not(.open) > .reply-head').forEach(h => h.click());
   }, place);
 }
+/** Generate Emails: the step that holds a control is opened before the control is used. The draft
+    list is under step 4 and shows only while step 4 is open. On a page without steps this does nothing. */
+async function openStep(raw, loc) {
+  try {
+    if (!(await loc.count())) return;
+    const step = await loc.first().evaluate(el => {
+      if (!el.closest) return '';
+      const s = el.closest('.wz-step') || (el.closest('#results') && document.getElementById('wzStep4'));
+      return s && !s.classList.contains('open') ? s.dataset.step : '';
+    });
+    if (step) await raw.evaluate(n => document.querySelector('#genSteps .wz-tab[data-go="' + n + '"]').click(), step);
+    await loc.first().evaluate(el => {
+      const add = document.getElementById('surveyAddBtn');
+      if (add && el.closest('#surveyBox') && add.getAttribute('aria-expanded') !== 'true' && add.getClientRects().length) add.click();
+    });
+  } catch (err) { /* not something on the page: the check itself will say so */ }
+}
+const SHOWS = ['isVisible', 'isHidden'];
 const needs = (place, method) => !!place && (ACTS.includes(method) || (place === 'replies' && READS.includes(method)));
 
 function wrapLocator(raw, loc, place) {
@@ -69,6 +95,7 @@ function wrapLocator(raw, loc, place) {
       if (typeof v !== 'function') return v;
       if (MAKES.includes(prop)) return (...args) => wrapLocator(raw, v.apply(target, args), place);
       if (needs(place, prop)) return async (...args) => { await goTo(raw, place); return v.apply(target, args); };
+      if (!place && (ACTS.includes(prop) || SHOWS.includes(prop))) return async (...args) => { await openStep(raw, target); return v.apply(target, args); };
       return v.bind(target);
     },
   });
@@ -86,6 +113,7 @@ function wrap(raw) {
         return async (sel, ...rest) => {
           const place = placeOf(sel);
           if (needs(place, prop) || (place && (prop === '$' || prop === '$$') && place === 'replies')) await goTo(target, place);
+          if (!place && typeof sel === 'string' && (ACTS.includes(prop) || SHOWS.includes(prop))) await openStep(target, target.locator(sel));
           return v.call(target, sel, ...rest);
         };
       }

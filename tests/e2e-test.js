@@ -4,6 +4,7 @@
    from tests/node_modules, and Microsoft sign-in by a small stand-in that hands out test tokens. */
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const XLSX = require('xlsx');
@@ -234,7 +235,7 @@ async function currentProcessUnchanged() {
 }
 
 async function collectPlan() {
-  console.log('What to collect from each landlord, and the survey it is for (step 5)');
+  console.log('What to collect from each landlord, and the survey it is for (step 3)');
   await reset(4380);
   const rows = page => page.$$eval('#checklistRows .ck-row', rs => rs.map(r => ({
     text: r.querySelector('.ck-text').value,
@@ -246,7 +247,7 @@ async function collectPlan() {
   let s = await open(4380, { signedIn: 'dana.broker@tsgnational.com' });
   let page = s.page;
   await page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as '));
-  ok(await page.locator('#planBox').isVisible() && await page.locator('#surveyBox').isVisible(), 'step 5 shows what to collect and the survey');
+  ok(await page.locator('#planBox').isVisible() && await page.locator('#surveyBox').isVisible(), 'step 3 shows what to collect and, once asked for, the survey');
   ok(/Choose the email template first/.test(await text(page, '#checklistRows')), 'before a template is chosen the list says where it comes from');
   await layoutExtract(page, 'layout.pdf', 3);
   await page.click('#finalizeBtn');
@@ -664,6 +665,7 @@ async function errorTracking() {
   page = s.page;
   await page.click('#signInBtn');
   await page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as ana@'));
+  await page.click('#genSteps .wz-tab[data-go="4"]');     // the step the message is written in is the one on screen
   await page.evaluate(() => setStatus('genStatus', 'Could not build the drafts: the template has no NAME placeholder.', 'error'));
   g = await waitKept(e => /template has no NAME placeholder/.test(e.message), 'an error message on the page is tracked');
   eq([g.kind, g.lastWho, g.lastPage, g.lastWhere], ['message', 'ana@tsgtest.com', 'generate', 'genStatus'], 'an error message is tracked with who saw it and where');
@@ -752,6 +754,7 @@ async function errorTracking() {
   s = await open(4381, { login: 'boss@tsgtest.com' });
   await s.page.click('#signInBtn');
   await s.page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as boss@'));
+  await s.page.click('#genSteps .wz-tab[data-go="4"]');
   await s.page.evaluate(() => setStatus('genStatus', 'Kept without an email.', 'error'));
   for (let i = 0; i < 60 && !((await tables(4381)).OutreachErrors || []).length; i++) await new Promise(r => setTimeout(r, 50));
   ok(((await tables(4381)).OutreachErrors || []).some(e => e.message === 'Kept without an email.') && !(await s.page.locator('#menuBar [data-nav="errors"]').isVisible()), 'where it is not set up, errors are kept and no Errors link is shown');
@@ -1975,7 +1978,7 @@ async function tutorial() {
   // 3. Sending: one draft per email address, opened in (a stand-in for) Outlook.
   await page.click('#coachNext');
   eq(await page.$$eval('#sendPlan .ck-row', rs => rs.map(r => [r.querySelector('.ck-text').textContent, !!r.querySelector('.ck-auto')])),
-    [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 5 shows what to collect from each landlord, with the two the email does not ask for added');
+    [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 3 shows what to collect from each landlord, with the two the email does not ask for added');
   ok(/Survey for this outreach/.test(await text(page, '#sendSurvey')), 'and the survey it is for');
   await page.click('#sendGo');
   eq(await page.locator('#sendList .result-row').count(), 3, 'one draft per unique email address');
@@ -2173,7 +2176,7 @@ async function pipedrive() {
   eq(await text(page, '#pdResultTitle'), 'Done — 4 contacts loaded from Pipedrive.', 'the people the person owns are loaded');
   const detail = await text(page, '#pdResultDetail');
   ok(/1 without an email address was left out\./.test(detail) && /1 who unsubscribed in Pipedrive was left out\./.test(detail) && /1 repeated email address was listed once\./.test(detail), 'what was left out is said, with counts', detail);
-  eq(await page.locator('#reviewHead th').allTextContents(), ['First Name', 'Last Name', 'Company', 'Contact Email'], 'step 2 shows a contact list: no property columns');
+  eq(await page.locator('#reviewHead th').allTextContents(), ['First Name', 'Last Name', 'Company', 'Contact Email'], 'the review table shows a contact list: no property columns');
   eq(await reviewRows(page), [
     ['Ana', 'Lopez', 'Acme Logistics', 'ana.lopez@acme.example'],
     ['Ben', 'Okafor', 'Borealis Health', 'ben.okafor@borealis.example'],
@@ -2228,7 +2231,7 @@ async function pipedrive() {
   await page.waitForFunction(() => document.querySelectorAll('#reviewBody tr').length === 6);
   eq([await page.locator('#reviewHead th').count(), await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), (await drafts(page)).length, await shown(page, '#subjectCard .option[data-mode="addresses"]')],
     [4, true, 4, false], 'after a reload the list is still a contact list, with its drafts');
-  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox'), parse(t.OutreachProjects[0], 'checklistJson'), t.OutreachProjects[0].surveyJson || ''], [false, false, {}, ''], 'a contact list has no landlord checklist or survey, on the page or saved');
+  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox'), await shown(page, '#surveyAddBtn'), parse(t.OutreachProjects[0], 'checklistJson'), t.OutreachProjects[0].surveyJson || ''], [false, false, false, {}, ''], 'a contact list has no landlord checklist or survey, on the page or saved');
   await page.click(pdOption + ' .option-title');
   await page.waitForSelector('#pdLoadBtn', { state: 'visible' });
   ok(/Dana Broker/.test(await text(page, '#pdAccount')), 'on a later visit the account is still connected: no second approval');
@@ -2248,7 +2251,7 @@ async function pipedrive() {
   await page.click('#pdLoadBtn');
   await page.waitForFunction(() => document.getElementById('pdStatus').classList.contains('error'));
   eq([/needs to be connected again/.test(await text(page, '#pdStatus')), await shown(page, '#pdConnectBtn'), await shown(page, '#pdLoadBtn')], [true, true, false], 'an approval withdrawn in Pipedrive asks to connect again');
-  eq(await page.locator('#reviewHead th').count(), 9, 'and the list in step 2 is left as it was');
+  eq(await page.locator('#reviewHead th').count(), 9, 'and the list in the review table is left as it was');
   await connect(s, isConnected);
   await page.click('#pdDisconnectBtn');
   await page.waitForSelector('#pdConnectBtn', { state: 'visible' });
@@ -2768,19 +2771,20 @@ async function reviewFlow() {
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
   eq(corner, { logo: true, tagline: true, text: 'Built for the Tenant.' }, 'the logo is at the top left, with the tagline opposite it');
-  // Generate Emails: a row of bookmarks under the menu, one for each card.
+  // Generate Emails: a stepper under the menu, one button for each step. (The steps themselves: generateWizard.)
   await page.click('#pageMenu .tool-item[data-nav="generate"]');
   await active('viewGenerate');
-  eq([await page.locator('#genJump .jump').allInnerTexts(), await page.locator('#genJump .jump').evaluateAll(bs => bs.map(b => !!document.getElementById(b.dataset.jump) && document.getElementById(b.dataset.jump).classList.contains('card')))],
-    [['Get your contact list', 'Choose email template', 'Choose subject line', 'Generate'], [true, true, true, true]], 'Generate Emails has a bookmark for each of its cards');
-  for (const [n, id] of [[3, 'generateCard'], [1, 'templateCard']]) {
-    await page.click(`#genJump .jump >> nth=${n}`);
-    await page.waitForFunction(card => { const r = document.getElementById(card).getBoundingClientRect(), bar = document.getElementById('genJump').getBoundingClientRect();
-      const end = Math.abs(document.documentElement.scrollHeight - innerHeight - scrollY) < 2;
-      return r.top < innerHeight && r.top >= bar.bottom - 1 && (r.top < bar.bottom + 40 || end); }, id);
-    ok(true, `the bookmark moves the page to ${id}, clear of the menu and the bookmarks`);
+  eq(await page.locator('#genSteps .wz-tab .wz-l').allInnerTexts(), ['Contacts', 'Email', 'Project', 'Generate'], 'Generate Emails has a stepper with a button for each of its steps');
+  for (const n of [4, 2]) {
+    await (page.raw || page).click(`#genSteps .wz-tab[data-go="${n}"]`);
+    await page.waitForFunction(n => { const r = document.getElementById('wzStep' + n).getBoundingClientRect(), bar = document.getElementById('genSteps').getBoundingClientRect();
+      return document.getElementById('wzStep' + n).classList.contains('open') && r.top < innerHeight && r.bottom > bar.bottom; }, n);
+    ok(true, `the stepper opens step ${n}, on screen under the menu and the stepper`);
   }
-  ok(await page.evaluate(() => scrollY > 0 && document.getElementById('genJump').getBoundingClientRect().top >= document.getElementById('menuBar').getBoundingClientRect().bottom - 1 && document.getElementById('genJump').getBoundingClientRect().top < 140), 'and the bookmarks stay under the menu while the page scrolls');
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  ok(await page.evaluate(() => scrollY > 0 && document.getElementById('genSteps').getBoundingClientRect().top >= document.getElementById('menuBar').getBoundingClientRect().bottom - 1 && document.getElementById('genSteps').getBoundingClientRect().top < 140), 'and the stepper stays under the menu while the page scrolls');
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => scrollTo(0, 0));
   await page.click('#pageMenu .tool-item[data-nav="reports"]');
   await active('viewReports');
@@ -3865,12 +3869,12 @@ async function suitesAndTeamView() {
   ]));
   await s.page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
   await ensureTemplate(s.page);
-  await page.locator('#projectTarget').focus();
+  await s.page.locator('#projectTarget').focus();
   await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
-  eq(await page.locator('#projectTarget option').allInnerTexts(), ['A new project', 'Add to: Suites (1 draft)'], 'step 5 offers a new project or one that is already saved');
-  await page.selectOption('#projectTarget', pr);
+  eq(await page.locator('#projectTarget option').allInnerTexts(), ['A new project', 'Add to: Suites (1 draft)'], 'step 3 offers a new project or one that is already saved');
+  await s.page.selectOption('#projectTarget', pr);
   eq([await page.locator('#projectNameField').isVisible(), /added to this project\. Nothing already in it is changed/.test(await page.locator('#projectTargetNote').innerText())], [false, true], 'with a saved project chosen no name is asked for, and it says nothing in it is changed');
-  await page.click('#generateBtn');
+  await s.page.click('#generateBtn');
   await page.waitForFunction(() => /propert/.test(document.getElementById('genStatus').textContent) || /warn|error/.test(document.getElementById('genStatus').className), null, { timeout: 20000 });
   eq(await page.locator('#genStatus').innerText(), '2 drafts added to project "Suites" and 1 property (1 was already on file).', 'the drafts and their properties are added to the project');
   let t = await tables(4380);
@@ -4082,11 +4086,193 @@ async function teamHandoff() {
   await reset(4380);
 }
 
+async function generateWizard() {
+  console.log('Generate Emails: four steps, one open at a time');
+  await reset(4380);
+  // What the steps may not touch, read from the page's own file.
+  const html = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');
+  const from = html.indexOf('// ================= Phase 1: PDF extraction');
+  eq(crypto.createHash('sha256').update(html.slice(from, html.indexOf('const pdfState = ', from))).digest('hex'), '9c7848cad302e295415d27c4e968620767991e49670754d879a60dc22f26ee9e',
+    'the PDF extraction functions are byte for byte what they were');
+  ok(/mammoth\.convertToHtml\(/.test(html) && /docxHtmlToText\(result\.value\)/.test(html) && !/extractRawText/.test(html), 'a Word template is converted with convertToHtml and docxHtmlToText, never extractRawText');
+  ok(html.includes('<div class="option-title">Connect to Pipedrive</div>') &&
+    html.includes('<div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 1. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>') &&
+    html.includes('<button type="button" class="primary" id="pdConnectBtn">Connect to Pipedrive</button>'), 'Connect to Pipedrive is worded as it was, with the review in step 1');
+
+  let s = await open(4380);
+  let raw = s.page.raw;
+  const state = () => raw.evaluate(() => ({
+    open: Array.from(document.querySelectorAll('.wz-step.open')).map(x => +x.dataset.step),
+    shown: Array.from(document.querySelectorAll('.wz-step')).filter(x => x.getClientRects().length).map(x => +x.dataset.step),
+    bodies: Array.from(document.querySelectorAll('.wz-step .wz-body')).filter(x => x.getClientRects().length).length,
+    tabs: Array.from(document.querySelectorAll('#genSteps .wz-tab')).map(b => b.classList.contains('current') ? 'open' : b.classList.contains('done') ? 'done' : ''),
+  }));
+  const opened = n => raw.waitForFunction(n => document.getElementById('wzStep' + n).classList.contains('open'), n);
+  const panels = () => raw.$$eval('.src-panel', ps => ps.filter(p => p.getClientRects().length).map(p => p.dataset.for));
+  const preview = () => raw.evaluate(() => ({ shown: !document.getElementById('pvDraft').hidden, note: document.getElementById('pvNote').textContent,
+    to: document.getElementById('pvTo').textContent, subject: document.getElementById('pvSubject').textContent, body: document.getElementById('pvBody').textContent }));
+  const live = () => raw.evaluate(() => ({ drafts: generatedResults.length, contacts: contacts.map(c => c.name + ' <' + c.email + '>') }));
+
+  // Step 1 is the one open; the others are in the stepper only.
+  eq(await raw.locator('#genSteps .wz-tab').allInnerTexts().then(t => t.map(x => x.replace(/\s+/g, ' ').trim())), ['1 Contacts', '2 Email', '3 Project', '4 Generate'], 'the stepper names the four steps');
+  eq(await state(), { open: [1], shown: [1], bodies: 1, tabs: ['open', '', '', ''] }, 'the page opens on step 1, with no other step on it');
+  eq([await raw.locator('.src-cards .option .option-title').allInnerTexts(), await raw.$$eval('.src-cards .option', os => new Set(os.map(o => Math.round(o.getBoundingClientRect().top))).size)],
+    [['Extract from a PDF report', 'Read any report with AI', 'Upload an Excel file (.xlsx)', 'Connect to Pipedrive'], 1], 'the four sources are cards in one row');
+  eq(await panels(), ['pdf'], 'only the source chosen shows its upload area');
+  await raw.click('.src-cards .option[data-smode="xlsx"]');
+  eq([await panels(), await raw.locator('#dropExcel').isVisible(), await raw.locator('#dropPdf').isVisible()], [['xlsx'], true, false], 'choosing another source shows its upload area and puts the first away');
+  await raw.click('.src-cards .option[data-smode="pipedrive"]');
+  eq([await panels(), /^Load the people you own in your Pipedrive account/.test(await raw.locator('.src-panel[data-for="pipedrive"] .option-desc').innerText())], [['pipedrive'], true], 'Connect to Pipedrive is one of the sources, with its own wording');
+  await raw.setViewportSize({ width: 800, height: 900 });
+  eq(await raw.$$eval('.src-cards .option', os => new Set(os.map(o => Math.round(o.getBoundingClientRect().top))).size), 2, 'on a narrow screen the source cards wrap to two rows');
+  await raw.setViewportSize({ width: 1280, height: 900 });
+  await raw.click('.src-cards .option[data-smode="pdf"]');
+  ok(!(await raw.locator('#reviewCard').isVisible()) && !(await raw.locator('#wzStep1 .wz-back').count()), 'no review table before a list is read, and step 1 has no Back');
+  await raw.click('#finalizeBtn');
+  eq([(await state()).open, await statusOf(raw, 'finalizeStatus')], [[1], { text: 'Add your contact list first: choose where it comes from above, then load it.', cls: 'status error' }], 'Continue with no list stays on step 1 and says why');
+
+  // The review table is in step 1; Continue finalizes the list.
+  await layoutExtract(raw, 'layout.pdf', 3);
+  ok(await raw.evaluate(() => document.getElementById('wzStep1').contains(document.getElementById('reviewBody')) && document.getElementById('reviewBody').getClientRects().length > 0), 'after extraction the review table shows inside step 1');
+  eq(await text(raw, '#reviewSummary'), '3 contacts extracted — 1 missing email, 1 missing first name.', 'with its summary line as before');
+  eq((await live()).contacts, [], 'nothing is loaded until the list is finalized');
+  await raw.click('#finalizeBtn');
+  await opened(2);
+  eq([await state(), (await live()).contacts, await raw.locator('#finalizeStatus').textContent()],
+    [{ open: [2], shown: [1, 2], bodies: 1, tabs: ['done', 'open', '', ''] }, ['Jane <jane.smith@cushwake.example>', 'Omar <oreyes@stream.example>'], 'Finalized 2 contacts across 2 unique email addresses. 1 row without an email was left out.'],
+    'Continue on step 1 finalizes the contact list and opens step 2');
+  eq([await text(raw, '#wzRecap1'), await raw.locator('#wzStep1 .wz-edit').isVisible(), await raw.locator('#wzStep1 .wz-body').isVisible(), await raw.locator('#wzStep1').evaluate(e => e.getBoundingClientRect().height < 80)],
+    ['2 contacts across 2 email addresses', true, false, true], 'the finished step folds to one line: what it holds, and Edit');
+
+  // Step 2: the template and the subject together, and the first contact's draft beside them.
+  eq([await raw.locator('#templateCard').isVisible(), await raw.locator('#subjectCard').isVisible(), (await preview()).shown, (await preview()).note],
+    [true, true, false, 'Choose a template: the first contact’s draft shows here.'], 'step 2 holds the template and the subject line; the preview waits for a template');
+  await raw.click('#templateCard .option[data-tmode="paste"] .option-title');
+  const tpl = 'Hi NAME,\n\nIs space available at:\nADDRESS(ES)\n\n\n\nThanks';
+  await raw.fill('#pasteText', tpl);
+  await raw.waitForFunction(() => !document.getElementById('pvDraft').hidden);
+  eq(await preview(), { shown: true, note: 'Draft 1 of 2, as Generate will make it.', to: 'To: Jane <jane.smith@cushwake.example>', subject: '5700 Granite Pkwy', body: 'Hi Jane,\n\nIs space available at:\n• 5700 Granite Pkwy\n\n\n\nThanks' },
+    'the preview is the first contact’s draft: the subject, and the body with NAME and ADDRESS filled in, as written');
+  await raw.click('#subjectCard .option[data-mode="city"] .option-title');
+  await raw.waitForFunction(() => document.getElementById('pvSubject').classList.contains('pv-empty'));
+  eq((await preview()).subject, 'Enter the text to put before the addresses', 'a subject that still needs its text says so in the preview');
+  await raw.fill('#cityInput', 'North Austin');
+  await raw.waitForFunction(() => /^North Austin/.test(document.getElementById('pvSubject').textContent));
+  eq((await preview()).subject, 'North Austin - 5700 Granite Pkwy', 'the label is put before the contact’s addresses as typed, whatever city they are in');
+  const beside = () => raw.evaluate(() => { const p = document.getElementById('draftPreview').getBoundingClientRect(), t = document.getElementById('templateCard').getBoundingClientRect(), u = document.getElementById('subjectCard').getBoundingClientRect();
+    return p.left >= t.right ? 'beside' : p.top >= u.bottom ? 'under' : 'over'; });
+  eq(await beside(), 'beside', 'on a wide screen the preview is to the right');
+  await raw.setViewportSize({ width: 800, height: 900 });
+  eq(await beside(), 'under', 'on a small screen it is stacked under the template and the subject');
+  await raw.setViewportSize({ width: 1280, height: 900 });
+  await raw.click('#wzStep2 .wz-back');
+  await opened(1);
+  eq((await state()).open, [1], 'Back opens the step before');
+  await raw.click('#finalizeBtn');
+  await opened(2);
+
+  // Step 3: the project, with the survey folded.
+  await raw.click('#wzStep2 .wz-next');
+  await opened(3);
+  eq([(await state()).shown, await raw.$$eval('#projectTarget, #projectName, #anonBox, #planBox, #surveyAddBtn', els => els.every(e => e.getClientRects().length > 0)), await raw.locator('#surveyBox').isVisible(), await text(raw, '#surveyAddBtn'), await raw.getAttribute('#surveyAddBtn', 'aria-expanded')],
+    [[1, 2, 3], true, false, '+ Add a survey (optional)', 'false'], 'step 3 holds Save to, the project name, Anonymous outreach and what to collect; the survey is folded');
+  eq(await text(raw, '#wzRecap2'), 'Pasted text · Subject: “North Austin” before the property address(es)', 'step 2, folded, says which template and subject format');
+  await raw.click('#surveyAddBtn');
+  eq([await raw.locator('#surveyBox').isVisible(), await raw.locator('#surveyTitle').isVisible(), await raw.getAttribute('#surveyAddBtn', 'aria-expanded')], [true, true, 'true'], '+ Add a survey unfolds it');
+  await raw.click('#surveyAddBtn');
+  ok(!(await raw.locator('#surveyBox').isVisible()), 'and it folds again');
+
+  // Step 4: the recap, what is missing, Generate and the drafts.
+  await raw.click('#wzStep3 .wz-next');
+  await opened(4);
+  eq([await text(raw, '#genRecapContacts'), await text(raw, '#genRecapTemplate'), await text(raw, '#genRecapSubject'), /^No project name yet/.test(await text(raw, '#genRecapProject')), await raw.$$eval('#genRecap [data-go]', bs => bs.map(b => b.dataset.go + ':' + b.textContent))],
+    ['2 contacts across 2 email addresses', 'Pasted text', '“North Austin” before the property address(es)', true, ['1:Edit', '2:Edit', '2:Edit', '3:Edit']], 'step 4 recaps the contacts, the template, the subject format and the project, each with Edit');
+  eq([await text(raw, '#genMissingTitle'), await raw.locator('#genMissingList li span').allInnerTexts()], ['Before you generate', ['Project name: it saves this send so you can find it later in Review Emails.']], 'what is missing is listed');
+  await raw.click('#generateBtn');
+  eq([await statusOf(raw, 'genStatus'), (await live()).drafts], [{ text: 'Enter a project name — it saves this send so you can find it later in Review Emails.', cls: 'status error' }, 0], 'Generate still stops for a project name');
+  await raw.click('#genMissingList [data-go]');
+  await opened(3);
+  await raw.fill('#projectName', 'Wizard run');
+  await raw.click('#wzStep3 .wz-next');
+  await opened(4);
+  eq([await text(raw, '#genMissingTitle'), await raw.locator('#genMissingList li').count(), /^Wizard run \(new project\)/.test(await text(raw, '#genRecapProject'))], ['Nothing is missing.', 0, true], 'Edit on what is missing opens its step; once it is filled in nothing is missing');
+  const before = await preview();
+  await raw.click('#generateBtn');
+  await raw.waitForFunction(() => document.querySelectorAll('#resultList .result-row').length === 2);
+  const first = await raw.evaluate(() => ({ subject: generatedResults[0].subject, body: generatedResults[0].body, to: 'To: ' + generatedResults[0].name + ' <' + generatedResults[0].email + '>' }));
+  eq(first, { subject: before.subject, body: before.body, to: before.to }, 'the first draft generated is the one the preview showed');
+  ok(first.body === tpl.replace('NAME', 'Jane').replace('ADDRESS(ES)', '• 5700 Granite Pkwy'), 'and the template went out as written: no blank lines taken out', first.body);
+  ok(await raw.evaluate(() => { const r = document.getElementById('results'), g = document.getElementById('wzStep4'); return r.getClientRects().length > 0 && r.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 1; }), 'the draft list is under Generate, in step 4');
+  await raw.waitForFunction(() => /sign in|saved/i.test(document.getElementById('genStatus').textContent));
+  await raw.click('#genSteps .wz-tab[data-go="2"]');
+  await opened(2);
+  eq([await raw.locator('#results').isVisible(), await text(raw, '#wzRecap4'), (await state()).tabs], [false, '2 drafts ready, 0 marked sent', ['done', 'open', 'done', 'done']], 'with another step open the drafts are folded into step 4’s line');
+  await raw.click('#wzStep4 .wz-edit');
+  await opened(4);
+  eq([await raw.locator('#resultList .result-row').count(), await raw.locator('#results').isVisible()], [2, true], 'and are there again when step 4 is opened');
+
+  // A contact list that has not changed is not finalized again; one that has, is, and the drafts go.
+  await raw.click('#wzStep1 .wz-edit');
+  await opened(1);
+  await raw.click('#finalizeBtn');
+  await opened(2);
+  eq((await live()).drafts, 2, 'going back to the contacts and on again without a change keeps the drafts');
+  // an error message written into a step that is not open is tracked when someone can see it
+  await raw.evaluate(() => setStatus('pdfStatus', 'Error: written while step 1 was closed.', 'error'));
+  await new Promise(r => setTimeout(r, 700));
+  const tracked = async () => ((await tables(4380)).OutreachErrors || []).some(e => e.message === 'Error: written while step 1 was closed.');
+  const trackedBefore = await tracked();
+  await raw.click('#genSteps .wz-tab[data-go="1"]');
+  await opened(1);
+  for (let i = 0; i < 60 && !(await tracked()); i++) await new Promise(r => setTimeout(r, 50));
+  eq([trackedBefore, await tracked()], [false, true], 'an error message in a closed step is tracked once the step is open and it shows');
+  await raw.evaluate(() => setStatus('pdfStatus', '', ''));
+  // a failed finalize stays on step 1 and leaves the drafts alone
+  const emails = ['jane.smith@cushwake.example', 'oreyes@stream.example'];
+  for (const n of [1, 2]) await raw.fill(`#reviewBody tr:nth-child(${n}) td:nth-child(6) input`, '');
+  await raw.click('#finalizeBtn');
+  eq([(await state()).open, (await statusOf(raw, 'finalizeStatus')).cls, /^No rows have an email address/.test(await text(raw, '#finalizeStatus')), (await live()).drafts], [[1], 'status error', true, 2], 'a list that cannot be finalized stays on step 1, and the drafts are left alone');
+  await raw.click('#genSteps .wz-tab[data-go="3"]');
+  eq((await state()).open, [1], 'the stepper does not leave step 1 with such a list either');
+  for (const n of [1, 2]) await raw.fill(`#reviewBody tr:nth-child(${n}) td:nth-child(6) input`, emails[n - 1]);
+  await raw.fill('#reviewBody tr:nth-child(1) td:nth-child(4) input', 'Janet');
+  await raw.click('#genSteps .wz-tab[data-go="4"]');
+  await opened(4);
+  eq([await live(), await raw.locator('#results').isVisible(), (await preview()).to, await text(raw, '#wzRecap4')],
+    [{ drafts: 0, contacts: ['Janet <jane.smith@cushwake.example>', 'Omar <oreyes@stream.example>'] }, false, 'To: Janet <jane.smith@cushwake.example>', 'Not generated yet'],
+    'leaving step 1 by the stepper with a changed list finalizes it, and the old drafts are cleared');
+
+  // After a reload: drafts kept from before open on step 4; a finalized list without drafts opens on step 1.
+  await raw.click('#generateBtn');
+  await raw.waitForFunction(() => document.querySelectorAll('#resultList .result-row').length === 2);
+  await raw.waitForFunction(() => /sign in|saved/i.test(document.getElementById('genStatus').textContent));
+  await raw.reload();
+  await raw.waitForFunction(() => document.querySelector('.view.active'));
+  eq([await state(), await raw.locator('#resultList .result-row').count(), await raw.locator('#results').isVisible(), await text(raw, '#wzRecap1')],
+    [{ open: [4], shown: [1, 2, 3, 4], bodies: 1, tabs: ['done', '', '', 'open'] }, 2, true, '2 contacts across 2 email addresses'], 'after a reload the drafts kept from before are in step 4, open, with the other steps folded (the template and an unsaved project name are not kept, as before)');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  s = await open(4380);
+  raw = s.page.raw;
+  await layoutExtract(raw, 'layout.pdf', 3);
+  await raw.click('#finalizeBtn');
+  await opened(2);
+  await raw.reload();
+  await raw.waitForFunction(() => document.querySelector('.view.active'));
+  eq([(await state()).open, await raw.locator('#reviewBody tr').count(), (await live()).contacts.length, /^Loaded 2 contacts finalized /.test(await text(raw, '#finalizeStatus'))], [[1], 3, 2, true], 'a finalized list without drafts is restored on step 1, loaded');
+  await raw.click('#finalizeBtn');
+  await opened(2);
+  eq((await live()).contacts.length, 2, 'and Continue goes on with it');
+  eq(s.errors, [], 'no script errors after a reload');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, generateWizard];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
