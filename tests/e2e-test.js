@@ -1180,8 +1180,9 @@ async function replies() {
   await lake.locator('.rr-keep-row', { hasText: 'terms.docx' }).locator('.rr-keep-as input').fill('Lease Terms');
   await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
   await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
-  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
-  eq((await blobsNow()).length, 0, 'nothing is stored before Save');
+  // The files kept with a property. (A reply's attachments are also kept with its reading, for the team: keptAttachments.)
+  const blobsNow = async () => (await (await fetch(base(4380) + '/mock/blobs')).json()).filter(b => !/\/replies\./.test(b.name));
+  eq((await blobsNow()).length, 0, 'nothing is kept with a property before Save');
   await row(1).locator('.rr-save').click();
   await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
@@ -4179,6 +4180,113 @@ async function savesWaitForServer() {
   await s.close();
 }
 
+async function keptAttachments() {
+  console.log('A reply\'s attachments: kept with its reading for the team, and opened by a colleague who cannot open the mailbox');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com', ANA = 'ana@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
+  const pr = (await call('POST', '/api/projects', { name: 'Flyers', subjects: ['5700 Granite Pkwy', '42 Lake Rd'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', leasingCompany: 'Stream', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const flyer = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const plan = Buffer.concat([flyer, Buffer.from('\n% floor plan\n')]);
+  const zip = Buffer.from('PK\x03\x04 site notes', 'latin1');
+  const JANE = '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN. Flyer attached.';
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '', body: { content: JANE } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: '42 Lake Rd: 3,000 SF available at $31.00/SF NNN. Floor plan attached.' } },
+  ];
+  const att = (name, buf) => ({ name, isInline: false, size: buf.length, contentBytes: buf.toString('base64') });
+  const sent = [];
+  const openReplies = async (who, mail, rows) => {
+    const s = await open(4380, { signedIn: who, hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [att('Granite Flyer.pdf', flyer), att('site notes.zip', zip)] } });
+      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [att('42 Lake Rd - Floor Plan.pdf', plan)] } });
+      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: mailAnswer(u, mail) });
+    });
+    const page = s.page.raw || s.page;
+    page.on('request', q => { if (q.method() === 'POST' && /\/replies\/[0-9a-f]{24}\/files$/.test(q.url())) sent.push(decodeURIComponent(q.headers()['x-file-name'] || '')); });
+    if (who !== BEN) await s.page.check('#showAllProjects');      // a colleague's project
+    await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await s.page.selectOption('#respProject', pr);
+    await s.page.click('#respFetchBtn');
+    await page.waitForFunction(n => document.querySelectorAll('#respList .result-row').length === n && !document.getElementById('respFetchBtn').disabled, rows, { timeout: 30000 });
+    const row = name => page.locator('#respList .result-row', { hasText: name });
+    const show = async name => { if (!(await row(name).locator('.reply-body').isVisible())) await row(name).locator('.reply-head').click(); };
+    return { s, page, row, show };
+  };
+  const waitBlobs = async n => { for (let i = 0; i < 80; i++) { if ((await blobsNow()).length === n) return true; await new Promise(done => setTimeout(done, 250)); } return false; };
+
+  // ---- Jane's reply was read before attachments were kept: the project has its reading, and only the names of its attachments. ----
+  const before = await call('POST', `/api/projects/${pr}/replies/read`, { reply: { key: 'jane@cw.example|5700 granite pkwy', fromEmail: 'jane@cw.example', fromName: 'Jane Smith', receivedAt: '2026-12-02T15:00:00Z',
+    subject: 'RE: 5700 Granite Pkwy', bodyText: JANE, addresses: ['5700 Granite Pkwy'], attachments: ['Granite Flyer.pdf', 'site notes.zip'] }, attachments: [] });
+  eq([before.kept, before.files, (await blobsNow()).length], [true, [], 0], 'a reply read earlier is kept with the project with no attachment stored');
+
+  // ---- Ben has the emails. Checking for replies catches up the reply already read, without reading it again. ----
+  let { s, page, row, show } = await openReplies(BEN, messages, 2);
+  ok(await waitBlobs(1), 'the attachment of the reply read earlier is kept the next time its owner checks for replies', await blobsNow());
+  await show('Jane Smith');
+  await page.waitForFunction(() => /kept for the team/.test((document.querySelector('#respList .att-team') || {}).textContent || ''));
+  eq([sent.slice(), await row('Jane Smith').locator('.att-team').innerText(), (await blobsNow())[0].name.indexOf(`${pr}/replies.${before.readId}/`)], [['Granite Flyer.pdf'], 'Attachment kept for the team.', 0],
+    'only a kind of file that is kept is sent (not the .zip), under the reading it belongs to, and the reply says it is kept');
+  eq(await row('Jane Smith').locator('.resp-read').innerText(), 'Read again', 'the reply was not read a second time to do it');
+
+  // ---- Reading a reply keeps its attachments with the reading. ----
+  await show('Omar Reyes');
+  await row('Omar Reyes').locator('.resp-read').click();
+  await row('Omar Reyes').locator('.rr-prop').first().waitFor({ timeout: 30000 });
+  ok(await waitBlobs(2), 'Read with AI keeps the reply\'s attachment with its reading', await blobsNow());
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .att-team')).filter(e => /kept for the team\.$/.test(e.textContent)).length === 2);
+  eq([sent.slice(), await row('Omar Reyes').locator('.att-team').innerText()], [['Granite Flyer.pdf', '42 Lake Rd - Floor Plan.pdf'], 'Attachment kept for the team.'], 'and says so on the reply');
+  await shot(page, 'attachments-kept-owner');
+  // Checking again sends nothing twice.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('#respList .att-team').length === 2);
+  await page.waitForTimeout(600);
+  eq([sent.length, (await blobsNow()).length], [2, 2], 'checking for replies again sends no attachment a second time');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- Ana cannot open Ben's mailbox. The replies come from the copy kept with the project, with their attachments. ----
+  ({ s, page, row, show } = await openReplies(ANA, [], 2));
+  await show('Jane Smith');
+  const jane = row('Jane Smith');
+  ok(/^Read by Ben on /.test(await jane.locator('.reply-kept').innerText()) && /Its attachments were kept with it: they open below, and can be added to a property\. The ones named without a link stay in their mailbox\./.test(await jane.locator('.reply-kept').innerText()),
+    'the reply says its attachments were kept with it', await jane.locator('.reply-kept').innerText());
+  eq([await jane.locator('.att-open').allInnerTexts(), await jane.locator('.att-save').allInnerTexts(), await jane.locator('.att-team').count()], [['Granite Flyer.pdf'], ['Download'], 0], 'the kept attachment can be opened and downloaded, like one in her own mailbox');
+  ok(/In Ben’s mailbox: site notes\.zip/.test(await jane.innerText()) && !/In Ben’s mailbox: [^\n]*Granite Flyer/.test(await jane.innerText()), 'only the attachment that could not be kept is named as staying in his mailbox', await jane.locator('.result-meta').innerText());
+  const [saved] = await Promise.all([page.waitForEvent('download'), jane.locator('.att-save').first().click()]);
+  const savedTo = path.join(TMP, 'kept-flyer.pdf');
+  await saved.saveAs(savedTo);
+  eq([saved.suggestedFilename(), fs.readFileSync(savedTo).equals(flyer)], ['Granite Flyer.pdf', true], 'Download gives her the flyer byte for byte');
+  await jane.locator('.att-open').first().click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0, null, { timeout: 20000 });
+  ok(true, 'and it opens on the page');
+  await shot(page, 'attachments-kept-colleague');
+  await page.evaluate(() => document.getElementById('filePreviewDialog').close());
+  // She can keep it with the property, as the person who has the email could.
+  const card = jane.locator('.rr-prop', { hasText: '5700 Granite Pkwy' });
+  eq(await card.locator('.rr-keep').evaluateAll(ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['Keep Granite Flyer.pdf with this property', true]], 'the kept attachment is offered for the property, ticked');
+  await jane.locator('.rr-save').click();
+  ok(await waitBlobs(3), 'Add to Property Report keeps it with the property', await blobsNow());
+  const rec = (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy');
+  eq((JSON.parse(rec.filesJson || '[]')).map(f => [f.name, f.src, f.by]), [['Granite Flyer.pdf', 'reply', ANA]], 'and the property record lists it, from the reply, kept by her');
+  await show('Omar Reyes');
+  eq(await row('Omar Reyes').locator('.att-open').allInnerTexts(), ['42 Lake Rd - Floor Plan.pdf'], 'the attachment of the reply Ben read with AI is there for her as well');
+  eq([sent.length, await page.evaluate(() => window.__msal.asked.filter(x => /Shared/.test(x)).length)], [2, 0], 'her page sends nothing to be kept, and asks for no access to another mailbox');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 async function teamHandoff() {
   console.log('The team: a reading kept with the project, the reason a property is out, notes on the report, and a sign-in that says what it is');
   await reset(4380);
@@ -4959,7 +5067,7 @@ async function savedBeforeSignIn() {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, generateWizard, homeDashboard, savesWaitForServer];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(savedBeforeSignIn);
+    suites.push(savedBeforeSignIn, keptAttachments);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

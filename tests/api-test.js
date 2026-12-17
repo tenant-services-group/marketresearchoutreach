@@ -1806,7 +1806,7 @@ async function readDocument(file, name, token) {
     eq([list.length, k.fromEmail, k.fromName, k.subject, k.bodyText, k.readBy, k.readByName, k.attachments, k.skippedAttachments, k.notes, k.entries.length, k.listed],
       [2, 'jane@cw.example', 'Jane Smith', 'RE: 5700 Granite Pkwy, 1 Main St', TEXT, 'dev.user@tsgnational.com', 'Dev User', ['Flyer.pdf'], ['Big.pdf (21.0 MB: over the 20 MB limit)'], ['Scan.pdf could not be read.'], 2, true],
       'a teammate gets the reading: the email\'s text, who read it, the names of its attachments, what could not be read and a card a property');
-    ok(!JSON.stringify(list).includes('contentBytes'), 'no attachment is kept with a reading: only its name');
+    ok(!JSON.stringify(list).includes('contentBytes') && /^[0-9a-f]{24}$/.test(k.id) && k.files.length === 0, 'the reading has an id, and holds no attachment until one is sent to be kept with it');
 
     // The person's choice is saved on the property, and the reading follows what is on file.
     const applied = (await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', receivedAt: '2026-12-01T15:00:00Z' }, items: [
@@ -1828,12 +1828,53 @@ async function readDocument(file, name, token) {
     eq([(await patch({ status: 'possible' })).data.property.elimination, (await patch({ status: 'non-affirmative' })).data.property.elimination], ['', ''], 'a property that comes back in loses its reason, and does not get it back by itself');
     eq((await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { elimination: 'Market Mismatch' })).data.property.elimination, '', 'a property that is in holds no reason');
 
-    // A reading that is read again replaces the one kept; deleting the project takes the readings with it.
-    await api('POST', base + '/replies/read', { reply: reply({ bodyText: TEXT + '\nThanks.' }) }, { token: TEAMMATE });
+    // The reply's attachments are kept with its reading, for the team: whoever has the email sends them.
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);
+    const upTo = (rid, buf, name, opts = {}) => api('POST', `${base}/replies/${rid}/files`, buf, Object.assign({ headers: { 'x-file-name': encodeURIComponent(name) } }, opts));
+    const up = (buf, name, opts) => upTo(k.id, buf, name, opts);
+    const blobsNow = async () => (await fetch(BASE + '/mock/blobs')).json();
+    eq([r1.readId, r1.files], [k.id, []], 'reading a reply says which reading it was kept as, and which attachments are kept with it already');
+    ok((await up(flyer, 'Flyer.pdf', { token: '' })).status === 401, 'keeping an attachment needs the sign-in');
+    ok((await up(flyer, 'page.html')).status === 415 && (await up(flyer, 'run.exe')).status === 415, 'only documents and images are kept, nothing a browser would run');
+    ok((await up(Buffer.from('<html><script>1</script></html>'), 'Flyer.pdf')).status === 415, 'a file that is not what its name says is refused');
+    ok((await up(Buffer.alloc(20 * 1024 * 1024 + 1, 1), 'big.pdf')).status === 413, 'a file over 20 MB is refused');
+    ok((await upTo('0123456789abcdef01234567', flyer, 'Flyer.pdf')).status === 404 && (await upTo('nosuchreading', flyer, 'Flyer.pdf')).status === 404, 'a reading that is not kept: 404');
+    eq((await blobsNow()).length, 0, 'none of those stored anything');
+
+    let f1 = await up(flyer, '../Granite Flyer (final).pdf');
+    eq([f1.status, f1.data.file.name, f1.data.file.size, f1.data.file.by, f1.data.already, f1.data.files.length], [200, 'Granite Flyer (final).pdf', flyer.length, 'dev.user@tsgnational.com', false, 1], 'an attachment is kept with the reading, under a tidied name, with who sent it', f1.data);
+    let stored = await blobsNow();
+    eq([stored.length, stored[0].name, stored[0].size, stored[0].contentType], [1, `${pr}/replies.${k.id}/${f1.data.file.id}`, flyer.length, 'application/pdf'], 'its bytes are stored under the project, apart from any property\'s files');
+    const dup = await up(flyer, 'Same again.pdf', { token: TEAMMATE });
+    eq([dup.status, dup.data.already, dup.data.file.id, (await blobsNow()).length], [200, true, f1.data.file.id, 1], 'the same file sent twice is kept once');
+    const f2 = await up(png, 'photo.png', { token: TEAMMATE });
+    eq([f2.status, f2.data.files.map(x => x.name), f2.data.file.by], [200, ['Granite Flyer (final).pdf', 'photo.png'], 'second.user@tsgnational.com'], 'a second attachment is listed after the first');
+    list = (await api('GET', base + '/replies', null, { token: TEAMMATE })).data.replies;
+    eq(list.find(x => x.key === k.key).files.map(x => [x.id, x.name, x.size]), [[f1.data.file.id, 'Granite Flyer (final).pdf', flyer.length], [f2.data.file.id, 'photo.png', png.length]], 'a teammate is told which attachments are kept with the reading');
+    ok(list.every(x => (x.files || []).every(y => y.hash === undefined && y.type === undefined)), 'and nothing about how they are stored');
+    const dl = await fetch(`${BASE}${base}/replies/${k.id}/files/${f1.data.file.id}`, { headers: { 'X-TSG-Auth': TEAMMATE } });
+    const got = Buffer.from(await dl.arrayBuffer());
+    eq([dl.status, dl.headers.get('content-type'), /^attachment; filename="Granite Flyer \(final\)\.pdf"$/.test(dl.headers.get('content-disposition')), dl.headers.get('x-content-type-options'), got.equals(flyer)],
+      [200, 'application/pdf', true, 'nosniff', true], 'the teammate downloads it: the same bytes, always as a download');
+    eq([(await fetch(`${BASE}${base}/replies/${k.id}/files/${f1.data.file.id}`)).status, (await api('GET', `${base}/replies/${k.id}/files/zzzzzzzz`)).status, (await api('GET', `${base}/replies/0123456789abcdef01234567/files/${f1.data.file.id}`)).status],
+      [401, 404, 404], 'a download needs the sign-in; a file or a reading that is not there: 404');
+    for (let i = 0; i < 8; i++) await up(Buffer.concat([png, Buffer.from([i])]), `more ${i}.png`);
+    const over = await up(Buffer.concat([png, Buffer.from('x')]), 'eleventh.png');
+    eq([over.status, /up to 10/.test(over.data.error || ''), (await blobsNow()).length], [400, true, 10], 'a reading holds up to ten attachments; one more is refused and not stored', over.data);
+
+    // A reading that is read again replaces the one kept, and keeps the attachments of the same email.
+    const reread = (await api('POST', base + '/replies/read', { reply: reply({ bodyText: TEXT + '\nThanks.' }) }, { token: TEAMMATE })).data;
     list = (await api('GET', base + '/replies')).data.replies;
     eq([list.length, list.find(x => x.key === k.key).readBy, /Thanks\.$/.test(list.find(x => x.key === k.key).bodyText)], [2, 'second.user@tsgnational.com', true], 'reading a reply again replaces what was kept for it');
+    eq([reread.readId, reread.files.length, list.find(x => x.key === k.key).files.length, (await blobsNow()).length], [k.id, 10, 10, 10], 'the attachments kept for that email stay with it, and the page is told so it does not send them again');
+    // A later email in the thread is another email: its reading starts with no attachments.
+    const later = (await api('POST', base + '/replies/read', { reply: reply({ receivedAt: '2026-12-05T10:00:00Z', bodyText: TEXT + '\nUpdate.' }) })).data;
+    eq([later.readId, later.files, (await api('GET', base + '/replies')).data.replies.find(x => x.key === k.key).files, (await blobsNow()).length], [k.id, [], [], 0], 'when a later email replaces the reading, the earlier email\'s attachments go with it');
+    eq((await up(flyer, 'Flyer.pdf')).status, 200, 'and the later email\'s own can be kept');
+    // Deleting the project takes the readings and their attachments with it.
     await api('DELETE', '/api/projects/' + pr);
-    eq(((await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyReads || []).length, 0, 'deleting the project removes its kept readings');
+    eq([((await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyReads || []).length, (await blobsNow()).length], [0, 0], 'deleting the project removes its kept readings and their attachments');
   }
 
   console.log('removing: an email from a collected project, and a property added by hand from the report');
@@ -1851,8 +1892,10 @@ async function readDocument(file, name, token) {
     await api('PATCH', base, { addCompleted: [kJane, kNews], completedAt: { [kJane]: '2026-12-01T15:00:00Z', [kNews]: '2026-12-02T15:00:00Z' },
       notes: { [kJane]: '6,167 SF', [kNews]: 'not ours' }, followups: { [kJane]: { done: true }, [kNews]: { done: true } } });
     const reading = key => api('POST', base + '/replies/read', { reply: { key, fromEmail: key.split('|')[0], fromName: 'X', receivedAt: '2026-12-02T15:00:00Z', subject: key.split('|')[1], bodyText: '5700 Granite Pkwy: Suite 300, 6,167 SF.', addresses: [], attachments: [] } });
-    await reading(kJane); await reading(kNews);
+    await reading(kJane); const newsRead = (await reading(kNews)).data;
     eq((await api('GET', base + '/replies')).data.replies.map(x => x.key).sort(), [kJane, kNews], 'two replies were read and their readings kept');
+    const newsFile = await api('POST', `${base}/replies/${newsRead.readId}/files`, fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf')), { headers: { 'x-file-name': 'report.pdf' } });
+    eq([newsFile.status, (await (await fetch(BASE + '/mock/blobs')).json()).length], [200, 1], 'one of them has an attachment kept with it');
 
     ok((await api('PATCH', base, { removeThreads: [kNews] }, { token: '' })).status === 401, 'taking an email out needs the sign-in');
     let r = await api('PATCH', base, { removeThreads: [kNews, 'nobody@x.example|never there'] });
@@ -1861,6 +1904,7 @@ async function readDocument(file, name, token) {
     eq([p.drafts.map(d => d.email), p.completed, p.completedAt, p.notes, Object.keys(p.followups)], [['jane@cw.example', 'omar@stream.example'], [kJane], { [kJane]: '2026-12-01T15:00:00.000Z' }, { [kJane]: '6,167 SF' }, [kJane]],
       'its completed mark, note and follow-up log go with it; the other threads keep theirs', p);
     eq((await api('GET', base + '/replies')).data.replies.map(x => x.key), [kJane], 'so does the reading kept for it');
+    eq((await (await fetch(BASE + '/mock/blobs')).json()).length, 0, 'and the attachment kept with that reading');
     eq((await api('GET', '/api/projects')).data.projects.find(x => x.id === id).draftCount, 2, 'the project\'s thread count follows');
     r = await api('PATCH', base, { addThreads: [threads[2]] });
     p = (await api('GET', base)).data.project;

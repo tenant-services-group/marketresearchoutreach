@@ -13,19 +13,28 @@
  *   key                                         the reply's key, as the page builds it
  *   fromName, fromEmail, subject, receivedAt    who wrote it, and when
  *   addressesJson                               the addresses the reply was matched to
- *   attachmentsJson                             the names of its attachments (the files themselves
- *                                               are kept only when they are added to a property)
+ *   attachmentsJson                             its attachments: { held: [name], skipped: [name],
+ *                                               files: [{ id, name, type, size, hash, by, at }] }.
+ *                                               `files` are the attachments kept with the reading, for
+ *                                               the team: the reader's page sends each one after the
+ *                                               reply is read (the bytes are in Blob Storage, under
+ *                                               {project}/replies.{row}/{file id}; shared/files.js).
+ *                                               A colleague opens them from there, since the email
+ *                                               itself is in a mailbox they cannot open.
  *   text                                        the email as text, as it was read
  *   r0 … rN                                     the reading, as JSON in parts: { entries, unassigned,
  *                                               listed, reply, notes }
  *   readAt, readBy, readByName                  who read it, and when
  *
- * Reading the same reply again replaces the row. A reading is shown against the records as they
- * are when it is opened (replymap.refreshEntries). A row goes when its email is taken out of the
- * project, and all of them when the project is deleted.
+ * Reading the same reply again replaces the row and keeps its files; a later email on the same
+ * thread replaces it and its files go, since they came with the earlier email. A reading is shown
+ * against the records as they are when it is opened (replymap.refreshEntries). A row goes, with
+ * its files, when its email is taken out of the project, and all of them when the project is deleted.
  */
 const crypto = require('crypto');
 const store = require('./store');
+const files = require('./files');
+const { HttpError } = require('./http');
 const { sanitizeText } = require('./validate');
 
 const TABLE = process.env.REPLY_READS_TABLE || 'OutreachReplyReads';
@@ -33,39 +42,115 @@ const MAX_TEXT = 24000;            // what the reader is given of one email
 const PART = 30000;                // characters of JSON in one property of a row
 const MAX_PARTS = 12;
 const MAX_LIST = 200;              // readings handed out for one project
+const MAX_FILES = 10;              // attachments kept with one reading
+const ID_RE = /^[0-9a-f]{24}$/;    // a reading's id: its row
+const SAME_EMAIL_MS = 2 * 60 * 1000;   // two arrival times this close are one email (as on the page)
 const odata = s => String(s).replace(/'/g, "''");
 const rowOf = key => crypto.createHash('sha1').update(String(key)).digest('hex').slice(0, 24);
 const parse = (text, fallback) => { try { const v = JSON.parse(text || ''); return v == null ? fallback : v; } catch (e) { return fallback; } };
 const names = list => (Array.isArray(list) ? list : []).map(n => sanitizeText(typeof n === 'string' ? n : n && n.name, 200)).filter(Boolean).slice(0, 20);
+/** Where a reading's files are, in the project's part of the file store. A property's id never has a dot in it. */
+const folderOf = id => 'replies.' + id;
+const filesIn = e => { const f = parse(e && e.attachmentsJson, {}).files; return (Array.isArray(f) ? f : []).filter(x => x && x.id && x.name); };
+const sameEmail = (a, b) => { const x = Date.parse(a || ''), y = Date.parse(b || ''); return Number.isFinite(x) && Number.isFinite(y) ? Math.abs(x - y) <= SAME_EMAIL_MS : String(a || '') === String(b || ''); };
+async function dropFiles(projectId, id, list) {
+  for (const f of list || []) { try { await files.remove(projectId, folderOf(id), f.id); } catch (err) { /* left behind; goes with the project */ } }
+}
 
 /**
  * Keep a reading. `reply` is the email as it was read ({ key, fromEmail, fromName, receivedAt,
  * subject, bodyText, addresses, attachments: [name], skipped: [name] }), `result` what the reader
- * returned ({ entries, unassigned, listed, reply }). True when it was kept; false when the reply
- * has no key or the reading is too long to keep.
+ * returned ({ entries, unassigned, listed, reply }). → { id, files } when it was kept (`files`: the
+ * attachments already kept with it, from an earlier reading of the same email); null when the
+ * reply has no key or the reading is too long to keep.
  */
 async function keep(projectId, reply, result, user) {
   const key = sanitizeText(reply && reply.key, 800);
-  if (!key) return false;
+  if (!key) return null;
   const body = JSON.stringify({
     entries: result.entries || [], unassigned: result.unassigned || [], listed: result.listed !== false,
     reply: result.reply || null, notes: (Array.isArray(result.notes) ? result.notes : []).map(n => sanitizeText(n, 400)).filter(Boolean).slice(0, 20),
   });
-  if (body.length > PART * MAX_PARTS) return false;
+  if (body.length > PART * MAX_PARTS) return null;
+  const client = await store.table(TABLE);
+  const id = rowOf(key);
+  // The same email read again keeps the files kept with it. A later email on the thread starts afresh.
+  let before = null;
+  try { before = await client.getEntity(projectId, id); } catch (err) { if (err.statusCode !== 404) throw err; }
+  const had = filesIn(before);
+  const carried = before && sameEmail(before.receivedAt, reply.receivedAt) ? had : [];
   const row = {
-    partitionKey: projectId, rowKey: rowOf(key), key,
+    partitionKey: projectId, rowKey: id, key,
     fromEmail: sanitizeText(reply.fromEmail, 254).toLowerCase(), fromName: sanitizeText(reply.fromName, 120),
     subject: sanitizeText(reply.subject, 500), receivedAt: sanitizeText(reply.receivedAt, 40),
     addressesJson: JSON.stringify((Array.isArray(reply.addresses) ? reply.addresses : []).slice(0, 40)),
-    attachmentsJson: JSON.stringify({ held: names(reply.attachments), skipped: names(reply.skipped) }),
+    attachmentsJson: JSON.stringify({ held: names(reply.attachments), skipped: names(reply.skipped), files: carried }),
     text: String(reply.bodyText || '').slice(0, MAX_TEXT),
     parts: Math.ceil(body.length / PART),
     readAt: new Date().toISOString(), readBy: user.email, readByName: user.name || '',
   };
   for (let i = 0; i < row.parts; i++) row['r' + i] = body.slice(i * PART, (i + 1) * PART);
-  const client = await store.table(TABLE);
   await client.upsertEntity(row, 'Replace');
-  return true;
+  if (had.length && !carried.length) await dropFiles(projectId, id, had);
+  return { id, files: carried.map(publicFile) };
+}
+
+/** A kept file as the page is told of it. */
+const publicFile = f => ({ id: f.id, name: f.name, size: f.size || 0, by: f.by || '', at: f.at || '' });
+
+/** The files kept with a reading, as stored. 404 when the reading is not kept (any more). */
+async function filesOf(projectId, id) {
+  if (!ID_RE.test(String(id || ''))) throw new HttpError(404, 'That reply is not kept with the project.');
+  const client = await store.table(TABLE);
+  try { return filesIn(await client.getEntity(projectId, id)); }
+  catch (err) { if (err.statusCode === 404) throw new HttpError(404, 'That reply is not kept with the project.'); throw err; }
+}
+
+/**
+ * Keep an attachment with a reading: the bytes go to the file store, and the reading lists the
+ * file. → { file, files, already }. The same file sent twice is kept once.
+ */
+async function addFile(projectId, id, file, buffer) {
+  if (!ID_RE.test(String(id || ''))) throw new HttpError(404, 'That reply is not kept with the project.');
+  const client = await store.table(TABLE);
+  let stored = false;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let e;
+    try { e = await client.getEntity(projectId, id); }
+    catch (err) {
+      if (stored) await files.remove(projectId, folderOf(id), file.id).catch(() => {});
+      if (err.statusCode === 404) throw new HttpError(404, 'That reply is not kept with the project.');
+      throw err;
+    }
+    const att = parse(e.attachmentsJson, {});
+    const list = filesIn(e);
+    const same = list.find(f => f.hash === file.hash);
+    if (same || list.length >= MAX_FILES) {
+      if (stored) await files.remove(projectId, folderOf(id), file.id).catch(() => {});
+      if (same) return { file: publicFile(same), files: list.map(publicFile), already: true };
+      throw new HttpError(400, `A reply keeps up to ${MAX_FILES} attachments.`);
+    }
+    if (!stored) { await files.put(projectId, folderOf(id), file.id, buffer, file.type); stored = true; }
+    const next = list.concat(file);
+    try {
+      await client.updateEntity({ partitionKey: projectId, rowKey: id, attachmentsJson: JSON.stringify(Object.assign({}, att, { files: next })) }, 'Merge', { etag: e.etag });
+      return { file: publicFile(file), files: next.map(publicFile), already: false };
+    } catch (err) {
+      if (err.statusCode === 412) continue;         // the reading changed meanwhile (another file, or read again): look again
+      await files.remove(projectId, folderOf(id), file.id).catch(() => {});
+      if (err.statusCode === 404) throw new HttpError(404, 'That reply is not kept with the project.');
+      throw err;
+    }
+  }
+  await files.remove(projectId, folderOf(id), file.id).catch(() => {});
+  throw new HttpError(409, 'The reply was being changed. Try again.');
+}
+
+/** One kept file: { file, buffer }, or null when it is not there. */
+async function getFile(projectId, id, fid) {
+  const file = (await filesOf(projectId, id)).find(f => f.id === fid);
+  const buffer = file && await files.get(projectId, folderOf(id), fid);
+  return buffer ? { file, buffer } : null;
 }
 
 function toReading(e) {
@@ -74,6 +159,7 @@ function toReading(e) {
   const r = parse(body, {});
   const att = parse(e.attachmentsJson, {});
   return {
+    id: e.rowKey || '', files: filesIn(e).map(publicFile),
     key: e.key || '', fromEmail: e.fromEmail || '', fromName: e.fromName || '', subject: e.subject || '', receivedAt: e.receivedAt || '',
     addresses: parse(e.addressesJson, []), attachments: names(att.held), skippedAttachments: names(att.skipped),
     bodyText: e.text || '',
@@ -97,10 +183,15 @@ async function list(projectId) {
 /** Remove the reading kept for one reply (when its email is taken out of the project). */
 async function remove(projectId, key) {
   const client = await store.table(TABLE);
-  try { await client.deleteEntity(projectId, rowOf(key)); return true; } catch (err) { if (err.statusCode === 404) return false; throw err; }
+  const id = rowOf(key);
+  let had = [];
+  try { had = filesIn(await client.getEntity(projectId, id)); } catch (err) { if (err.statusCode === 404) return false; throw err; }
+  try { await client.deleteEntity(projectId, id); } catch (err) { if (err.statusCode === 404) return false; throw err; }
+  await dropFiles(projectId, id, had);
+  return true;
 }
 
-/** Remove every reading kept for a project (when the project is deleted). */
+/** Remove every reading kept for a project (when the project is deleted; its files go with the project's, files.removeProject). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
   let n = 0;
@@ -110,4 +201,4 @@ async function removeAll(projectId) {
   return n;
 }
 
-module.exports = { keep, list, remove, removeAll, TABLE, MAX_TEXT };
+module.exports = { keep, list, remove, removeAll, filesOf, addFile, getFile, TABLE, MAX_TEXT, MAX_FILES, ID_RE };
