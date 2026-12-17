@@ -1953,6 +1953,32 @@ async function readDocument(file, name, token) {
     eq([r.status, r.data.propertyCount, (await api('GET', `/api/projects/${sent}/properties`)).data.properties.map(x => x.row.address)], [200, 1, ['1 Main St']], 'a row added by hand to that list can be removed');
   }
 
+  console.log('a property taken off a reply, and put back');
+  {
+    await fetch(BASE + '/mock/reset');
+    const id = (await api('POST', '/api/projects', { name: 'Spokane search', collect: { since: '2026-11-01T06:00:00Z' }, drafts: [
+      { email: 'tim@kh.example', name: 'Tim Kestell', subject: '1005 N Pines Rd' }, { email: 'andy@nai.example', name: 'Andy Butler', subject: '424 S Sullivan Rd' }] })).data.id;
+    const base = `/api/projects/${id}`;
+    const kTim = 'tim@kh.example|1005 n pines rd', kAndy = 'andy@nai.example|424 s sullivan rd';
+    await api('POST', base + '/properties', { properties: [{ row: { address: '1005 N Pines Rd' }, source: { kind: 'manual' } }, { row: { address: '424 S Sullivan Rd' }, source: { kind: 'manual' } }] });
+    eq((await api('GET', base)).data.project.offReply, {}, 'a project starts with nothing taken off its replies');
+    ok((await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan Rd' }] }, { token: '' })).status === 401, 'taking a property off a reply needs the sign-in');
+    let r = await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan Rd' }, { key: kTim, address: '424 s. sullivan rd' }, { key: kTim, address: '' }, { key: '', address: '1 Main St' }] });
+    eq([r.status, r.data.offReply], [200, { [kTim]: ['424 S Sullivan Rd'] }], 'a property another broker handles is taken off a reply: kept by reply, once however it is spelled', r.data);
+    r = await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan' }, { key: kAndy, address: '1005 N Pines Rd' }] }, { token: TEAMMATE });
+    eq(r.data.offReply, { [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, 'each reply keeps its own, and anyone on the team can do it');
+    eq([(await api('GET', base)).data.project.offReply, (await api('GET', base + '/properties')).data.properties.map(x => x.row.address)],
+      [{ [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, ['1005 N Pines Rd', '424 S Sullivan Rd']], 'the project hands it back, and the Property Report is not touched');
+    r = await api('PATCH', base, { putBack: [{ key: kTim, address: '424 s sullivan RD' }, { key: kTim, address: 'never taken off' }] });
+    eq(r.data.offReply, { [kTim]: ['424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, 'put back, it is on the reply again; one that was never taken off changes nothing');
+    r = await api('PATCH', base, { putBack: [{ key: kAndy, address: '1005 N Pines Rd' }], takeOff: [{ key: kAndy, address: '9 Other St' }] });
+    eq(r.data.offReply[kAndy], ['9 Other St'], 'one call can take one off and put another back');
+    r = await api('PATCH', base, { removeThreads: [kTim] });
+    eq([r.data.removed, (await api('GET', base)).data.project.offReply], [1, { [kAndy]: ['9 Other St'] }], 'an email taken out of the project takes its list with it');
+    r = await api('PATCH', base, {});
+    ok(r.status === 400 && /takeOff, putBack, outreachCompletedAt or claim/.test(r.data.error), 'an empty update still says what can be sent', r.data);
+  }
+
   console.log('the layout the Market Survey tool reads');
   {
     await fetch(BASE + '/mock/reset');

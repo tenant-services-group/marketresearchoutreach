@@ -3859,6 +3859,154 @@ async function removals() {
   await s.close();
 }
 
+/* A reply lists a property it is not about (another broker handles it), and the same building is
+   on file twice. Each property of a reply can leave it, or be deleted, from the reply itself. */
+async function replyProperties() {
+  console.log('A property of a reply: taken off the reply, put back, or deleted; and whether each card is on the Property Report');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Spokane search', collect: { since: '2026-11-01T06:00:00Z' }, drafts: [
+    { email: 'tim@kh.example', name: 'Tim Kestell', subject: '1005 N Pines Rd' },
+    { email: 'andy@nai.example', name: 'Andy Butler', subject: '424 S Sullivan Rd' }] })).id;
+  // One property came with a list; the other was typed in when the project was made.
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '1005 N Pines Rd', city: 'Spokane Valley', state: 'WA', zip: '99206' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '424 S Sullivan Rd', city: 'Spokane Valley', state: 'WA', zip: '99037' }, source: { kind: 'manual' } }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const TIM = ['Hi,', '1005 N Pines Rd: nothing available, fully leased.', '424 S Sullivan Rd: Suite 200, 1,800 SF. Andy Butler has that listing now.',
+    '6607 E Broadway Ave, Spokane Valley, WA 99212: Suite 100, 2,400 SF.', '424 S Sullivan, Spokane, WA 99216: Suite 200, 1,800 SF.', 'Tim'].join('\n');
+  const messages = [
+    { id: 'm2', from: person('andy@nai.example', 'Andy Butler'), subject: 'RE: 424 S Sullivan Rd', receivedDateTime: '2026-12-10T09:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Hi,\n424 S Sullivan Rd: Suite 200, 1,800 SF, $18.00/SF NNN.\nAndy' } },
+    { id: 'm1', from: person('tim@kh.example', 'Tim Kestell'), subject: 'RE: 1005 N Pines Rd', receivedDateTime: '2026-12-09T15:00:00Z', hasAttachments: false, webLink: '', body: { content: TIM } },
+  ];
+  const kTim = 'tim@kh.example|1005 n pines rd';
+  const props = async () => ((await tables(4380)).OutreachProperties || []).filter(e => e.partitionKey === pr).map(e => e.address);
+  const offOf = async () => JSON.parse(((await tables(4380)).OutreachProjects.find(e => e.rowKey === pr) || {}).offReplyJson || '{}');
+  const start = async () => {
+    const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: mailAnswer(u, messages) });
+    });
+    const page = s.page.raw;
+    await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await page.selectOption('#respProject', pr);
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+    const tim = page.locator('#respList .result-row', { hasText: 'Tim Kestell' });
+    if (!(await tim.locator('.reply-body').isVisible())) await tim.locator('.reply-head').click();
+    return { s, page, tim };
+  };
+  let { s, page, tim } = await start();
+  const cards = () => tim.locator('.rr-prop .rr-addr').allInnerTexts();
+  const card = name => tim.locator('.rr-prop', { has: page.locator('.rr-addr', { hasText: name }) });
+  const about = () => tim.locator('.ab-names').innerText();
+  // The bookmarks under Tim's reply: every line until the next reply.
+  const subs = () => page.evaluate(() => { const out = []; let on = false; document.querySelectorAll('#respNav .rn-item, #respNav .rn-sub').forEach(b => { if (b.classList.contains('rn-item')) on = /Tim Kestell/.test(b.textContent); else if (on) out.push(b.textContent.replace(/●/g, '').trim()); }); return out; });
+  eq(await about(), '1005 N Pines Rd | 424 S Sullivan Rd', 'the reply lists the two properties on file that its text names');
+  await tim.locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 4, null, { timeout: 30000 });
+  eq(await cards(), ['1005 N Pines Rd, Spokane Valley, WA 99206', '424 S Sullivan Rd, Spokane Valley, WA 99037', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan, Spokane, WA 99216'],
+    'read with AI, the reply has a card for each property: two on file, and two the landlord brought up');
+
+  // Which cards are on the Property Report: said on every card, and in the bookmarks.
+  eq(await tim.locator('.rr-prop .rr-where').allInnerTexts(), ['On the Property Report', 'On the Property Report', 'Not on the Property Report yet', 'Not on the Property Report yet'],
+    'each card says whether its property is on the Property Report');
+  eq(await subs(), ['424 S Sullivan Rd'], 'a property the landlord brought up is not listed under the reply until it is ticked');
+  await card('6607 E Broadway').locator('.rr-new input').check();
+  eq([await subs(), (await props()).length], [['424 S Sullivan Rd', '6607 E Broadway AveNot on the Property Report yet'], 2],
+    'ticked, it is listed under the reply and marked as not on the Property Report yet: nothing was saved');
+  await card('6607 E Broadway').locator('.rr-status').selectOption('possible');
+  await page.waitForFunction(() => /6607 E Broadway Ave/.test(document.querySelector('#respList .ab-names').textContent) || document.querySelectorAll('#respList .ab-names')[1] && /6607 E Broadway Ave/.test(document.querySelectorAll('#respList .ab-names')[1].textContent), null, { timeout: 15000 });
+  eq([await props(), await card('6607 E Broadway').locator('.rr-where').innerText(), await subs(), await about()],
+    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], 'On the Property Report', ['424 S Sullivan Rd', '6607 E Broadway Ave'], '1005 N Pines Rd | 424 S Sullivan Rd | 6607 E Broadway Ave'],
+    'choosing its status adds it to the Property Report: the card, the bookmark and the reply\'s addresses say so');
+  // The same building a second time, as the landlord wrote it: a duplicate on the report.
+  await card('424 S Sullivan, Spokane').locator('.rr-status').selectOption('non-affirmative');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .ab-names')).some(el => /\| 424 S Sullivan$/.test(el.textContent)), null, { timeout: 15000 });
+  eq(await props(), ['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave', '424 S Sullivan'], 'the building is on the report twice');
+  await shot(page, 'reply-properties-cards');
+
+  // Every card can be removed, and says what that means.
+  eq([await tim.locator('.rr-prop .rr-remove').count(), await tim.locator('.ab-names .ab-x').count()], [4, 4], 'every card has Remove, and every address of the reply has its own small button');
+  ok(/Remove \(on a property\)/.test(await page.locator('#respHow').innerHTML()) && /Take off this reply/.test(await page.locator('#respHow').innerHTML()), '"What each button does" explains it');
+  await card('1005 N Pines').locator('.rr-remove').click();
+  eq([await card('1005 N Pines').locator('.rr-out .rr-off').count(), await card('1005 N Pines').locator('.rr-out .rr-del').count(), /came with the list this project was started from, so it cannot be deleted/.test(await card('1005 N Pines').locator('.rr-out').innerText())],
+    [1, 0, true], 'a property that came with the project\'s list can be taken off the reply, not deleted');
+  await card('1005 N Pines').locator('.rr-out-cancel').click();
+  eq(await tim.locator('.rr-out').count(), 0, 'Cancel closes it and changes nothing');
+
+  // Another broker handles 424 S Sullivan Rd: it is taken off Tim's reply and stays on the report.
+  await card('424 S Sullivan Rd').locator('.rr-remove').click();
+  const ask = card('424 S Sullivan Rd').locator('.rr-out');
+  eq([await ask.locator('.rr-off').innerText(), await ask.locator('.rr-del').innerText(), /stays on the Property Report, and can be put back here/.test(await ask.innerText()), /It cannot be undone\./.test(await ask.innerText())],
+    ['Take off this reply', 'Delete the property', true, true], 'Remove asks which is meant: off this reply only, or the property deleted');
+  await shot(page, 'reply-properties-remove');
+  await ask.locator('.rr-off').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3);
+  eq([await cards(), await about(), await subs()],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan, Spokane, WA 99216'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan', ['6607 E Broadway Ave', '424 S Sullivan']],
+    'its card, its address and its bookmark leave the reply');
+  eq([await tim.locator('.ab-off').innerText(), await tim.locator('.ab-said').innerText(), await tim.locator('.rr-said').innerText()],
+    ['Taken off this reply: 424 S Sullivan Rd Put back', '424 S Sullivan Rd was taken off this reply. It is still on the Property Report.', '424 S Sullivan Rd was taken off this reply. It is still on the Property Report.'],
+    'the reply says so, and keeps it at hand with Put back');
+  eq([await props(), await offOf()], [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave', '424 S Sullivan'], { [kTim]: ['424 S Sullivan Rd'] }], 'the property stays on the Property Report; the project keeps what was taken off');
+  const fuRow = name => page.evaluate(n => { const row = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => x.textContent.indexOf(n) !== -1); return row ? row.textContent : ''; }, name);
+  await page.waitForFunction(() => { const row = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /Tim Kestell/.test(x.textContent)); return row && !/424 S Sullivan Rd/.test(row.textContent); }, null, { timeout: 15000 });
+  ok(/1005 N Pines Rd/.test(await fuRow('Tim Kestell')) && /424 S Sullivan Rd/.test(await fuRow('Andy Butler')), 'under Follow-ups, Tim is no longer asked about it; the broker who handles it still is');
+  const andy = page.locator('#respList .result-row', { has: page.locator('.reply-head', { hasText: 'Andy Butler' }) });
+  ok(/424 S Sullivan Rd/.test(await andy.locator('.ab-names').innerText()), 'the reply of the broker who handles it still lists it');
+
+  // The duplicate is deleted from the reply it was added on.
+  await card('424 S Sullivan, Spokane').locator('.rr-remove').click();
+  const del = card('424 S Sullivan, Spokane').locator('.rr-out .rr-del');
+  await del.click();
+  eq([await del.innerText(), (await props()).length], ['Confirm delete?', 4], 'deleting asks once more; nothing is deleted on the first click');
+  await del.click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 2, null, { timeout: 15000 });
+  eq([await props(), await cards(), await about(), await tim.locator('.rr-said').innerText()],
+    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], ['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212'], '1005 N Pines Rd | 6607 E Broadway Ave', 'Deleted 424 S Sullivan, Spokane, WA 99216 from the Property Report.'],
+    'confirmed, the duplicate is off the Property Report and off the reply');
+  eq(await offOf(), { [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'] }, 'what the reader found for it does not come back on this reply');
+  await page.waitForFunction(() => /3 properties on file/.test(document.getElementById('projectsList').textContent));
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // A later visit: the reply is as it was left.
+  ({ s, page, tim } = await start());
+  await tim.locator('.rr-prop').first().waitFor({ timeout: 15000 });
+  eq([await cards(), await about(), await tim.locator('.ab-off').innerText()],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212'], '1005 N Pines Rd | 6607 E Broadway Ave', 'Taken off this reply: 424 S Sullivan Rd Put back | 424 S Sullivan Put back'],
+    'on a later visit the reply still leaves out what was taken off it, with its reading kept');
+  ok(/424 S Sullivan Rd/.test(await page.locator('#respList .result-row', { has: page.locator('.reply-head', { hasText: 'Andy Butler' }) }).locator('.ab-names').innerText()), 'and the other broker\'s reply still has its property');
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 2, null, { timeout: 30000 });
+  ok(!/424 S Sullivan/.test(await page.evaluate(() => Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /Tim Kestell/.test(x.textContent)).textContent)), 'nor is it followed up with Tim on a later visit');
+  // Put back: the card returns with what was read for it.
+  await tim.locator('.ab-off .ab-back').first().click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
+  eq([await cards(), await about(), await offOf(), await card('424 S Sullivan Rd').locator('.rr-where').innerText()],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report'],
+    'Put back returns the property to the reply, with its card');
+  ok(/1,800 SF/.test(await card('424 S Sullivan Rd').innerText()), 'and with what the reader found for it');
+  // From the reply's address line: the small button next to an address asks the same thing.
+  await tim.locator('.ab-names .ab-item', { hasText: '6607 E Broadway Ave' }).locator('.ab-x').click();
+  eq([await tim.locator('.reply-about .rr-out .rr-off').count(), await tim.locator('.reply-about .rr-out .rr-del').count()], [1, 1], 'the button next to an address offers the same two things');
+  await tim.locator('.reply-about .rr-out .rr-off').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 2, null, { timeout: 15000 });
+  eq([await about(), (await offOf())[kTim]], ['1005 N Pines Rd | 424 S Sullivan Rd', ['424 S Sullivan', '6607 E Broadway Ave']], 'taken off from there, it leaves the reply the same way');
+  // Added again by hand, it is back on the reply.
+  await tim.locator('.resp-add').click();
+  await tim.locator('.rr-hand select').selectOption({ label: '6607 E Broadway Ave, Spokane Valley, WA 99212' });
+  await page.waitForFunction(() => !/6607 E Broadway Ave/.test((document.querySelector('#respList .ab-off') || {}).textContent || ''));
+  for (let i = 0; i < 40 && ((await offOf())[kTim] || []).length !== 1; i++) await page.waitForTimeout(100);
+  eq([(await offOf())[kTim], await tim.locator('.ab-off').innerText()], [['424 S Sullivan'], 'Taken off this reply: 424 S Sullivan Put back'], 'a property added to the reply by hand is no longer held as taken off');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 async function suitesAndTeamView() {
   console.log('Every suite of a property, facts only, the Team View without sharing, and more outreach for a saved project');
   await reset(4380);
@@ -5065,7 +5213,7 @@ async function savedBeforeSignIn() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, generateWizard, homeDashboard, savesWaitForServer];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, generateWizard, homeDashboard, savesWaitForServer];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     suites.push(savedBeforeSignIn, keptAttachments);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();

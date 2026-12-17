@@ -47,6 +47,11 @@
  *                                     "email|normalized subject". Its completed mark, note, follow-up log and
  *                                     kept reading go with it; the property records are not touched.
  *                                     → also { removed, threadCount }
+ *                                 { takeOff:[{key,address}], putBack:[{key,address}] }   a property a reply
+ *                                     is not about after all (another broker handles it, or the reader placed
+ *                                     it there by mistake): the reply stops listing it. Kept by reply key as
+ *                                     { key: [address] }; the property records are not touched.
+ *                                     → also { offReply }
  *                                 { addDrafts:[{email,name,subject}], subjects?:[..], dropDrafts?:[key] }
  *                                     more outreach for a project that is already saved: the drafts not
  *                                     in it yet are added and nothing in it is replaced. dropDrafts are
@@ -115,6 +120,9 @@ const threadKey = d => `${d.email}|${threadSubject(d.subject)}`;
 const isoDate = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
 const parseJson = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (err) { return fallback; } };
 // A reply key can be a long list of addresses; the time a thread was completed at is kept under a short form of it.
+// A property taken off a reply is kept by its address as it was shown. Two spellings are one.
+const OFF_MAX = 40;
+const offName = a => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const keyHash = key => require('crypto').createHash('sha1').update(String(key)).digest('hex').slice(0, 14);
 // The survey as the list shows it: its title, market and client, and the template's name.
 const surveyHead = text => {
@@ -247,6 +255,7 @@ async function getProject(id) {
         survey: parseJson(e.surveyJson, null),
         anonymous: parseJson(e.anonymousJson, null),
         followups: parseJson(e.followupsJson, {}),
+        offReply: parseJson(e.offReplyJson, {}),
         outreachCompletedAt: e.outreachCompletedAt || '',
       },
     });
@@ -437,6 +446,12 @@ async function patchProject(request, id, user) {
   // Threads to take out of a collected project, by key. A key is lower case, as the page and threadKey build it.
   const removeThreads = Array.from(new Set(cleanKeys(body.removeThreads).slice(0, LIMITS.maxThreads)));
 
+  // Properties taken off a reply, or put back on it: [{ key, address }].
+  const offPairs = list => (Array.isArray(list) ? list : []).slice(0, OFF_MAX)
+    .map(x => [clean(x && x.key, LIMITS.replyKey), clean(x && x.address, 255)])
+    .filter(([k, a]) => k && a);
+  const takeOff = offPairs(body.takeOff), putBack = offPairs(body.putBack);
+
   const addDrafts = (Array.isArray(body.addDrafts) ? body.addDrafts : []).slice(0, LIMITS.maxDrafts)
     .map(d => ({
       email: clean(d && d.email, LIMITS.email).toLowerCase(),
@@ -463,8 +478,8 @@ async function patchProject(request, id, user) {
   // A project with no owner taken onto the signed-in person's list, or put back.
   const claiming = body.claim === true || body.claim === false;
 
-  if (!claiming && !openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !finishing) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, outreachCompletedAt or claim.' });
+  if (!claiming && !openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !finishing) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, outreachCompletedAt or claim.' });
   }
 
   const client = getClient();
@@ -618,6 +633,26 @@ async function patchProject(request, id, user) {
     update.followupsJson = JSON.stringify(followups);
   }
 
+  // A property taken off a reply, or put back on it. Two spellings of one address are one entry.
+  let offReply;
+  if (takeOff.length || putBack.length) {
+    offReply = parseJson(entity.offReplyJson, {});
+    if (!offReply || typeof offReply !== 'object' || Array.isArray(offReply)) offReply = {};
+    const same = (a, b) => offName(a) === offName(b);
+    for (const [k, a] of takeOff) {
+      const have = Array.isArray(offReply[k]) ? offReply[k] : [];
+      if (!have.some(x => same(x, a)) && have.length < OFF_MAX) have.push(a);
+      offReply[k] = have;
+    }
+    for (const [k, a] of putBack) {
+      const left = (Array.isArray(offReply[k]) ? offReply[k] : []).filter(x => !same(x, a));
+      if (left.length) offReply[k] = left; else delete offReply[k];
+    }
+    const offReplyJson = JSON.stringify(offReply);
+    if (offReplyJson.length > LIMITS.jsonBudget) return json(400, { ok: false, error: 'This project has too many properties taken off its replies to store — put some back.' });
+    update.offReplyJson = offReplyJson;
+  }
+
   // Email threads taken out of a collected project: ticked by mistake when it was collected. What
   // the project keeps by the thread's key goes with it, so nothing of it comes back if the same
   // thread is collected again: its completed mark, its note, its follow-up log. The property
@@ -638,7 +673,10 @@ async function patchProject(request, id, user) {
     const at = parseJson(update.completedAtJson || entity.completedAtJson, {});
     const notes = parseJson(update.notesJson || entity.notesJson, {});
     const log = parseJson(update.followupsJson || entity.followupsJson, {});
-    for (const k of gone) { delete at[keyHash(k)]; delete notes[k]; delete log[k]; }
+    const off = parseJson(update.offReplyJson || entity.offReplyJson, {});
+    for (const k of gone) { delete at[keyHash(k)]; delete notes[k]; delete log[k]; delete off[k]; }
+    update.offReplyJson = JSON.stringify(off);
+    if (offReply) offReply = off;
     update.completedAtJson = JSON.stringify(at);
     update.notesJson = JSON.stringify(notes);
     update.followupsJson = JSON.stringify(log);
@@ -661,6 +699,7 @@ async function patchProject(request, id, user) {
   if (added !== undefined) Object.assign(out, { added, threadCount: update.draftCount });
   if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
   if (followups) out.followups = followups;
+  if (offReply) out.offReply = offReply;
   if (finishing) out.outreachCompletedAt = update.outreachCompletedAt;
   if (owned) Object.assign(out, owned);
   return json(200, out);

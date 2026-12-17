@@ -891,6 +891,25 @@
   .rr-head select{ width:auto; padding:5px 8px; font-size:13px; }
   .rr-tools{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .rr-tools .rr-remove{ padding:4px 10px; font-size:12px; }
+  .rr-left{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .rr-where{ font-size:11px; font-weight:600; letter-spacing:.02em; color:var(--accent-text); }
+  .rr-where.on{ color:var(--ok-t); }
+  .rr-out{ margin:8px 0 4px; padding:10px 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--inset-bg); display:flex; flex-direction:column; gap:8px; }
+  .rr-out-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--text-soft); line-height:1.45; }
+  .rr-out-row > span{ flex:1 1 220px; min-width:0; }
+  .rr-out .copy-btn, .rr-out .link-btn{ padding:4px 11px; font-size:12px; flex:none; }
+  .rr-out .copy-btn{ min-width:140px; }
+  .rr-out .note-save{ min-height:0; }
+  .rr-msg.rr-said{ font-weight:600; }
+  .ab-item{ white-space:nowrap; }
+  .ab-names .ab-item{ white-space:normal; overflow-wrap:anywhere; }
+  .ab-x{ border:0; background:transparent; color:var(--text-soft); font:inherit; font-size:14px; line-height:1; padding:0 3px; margin-left:2px; cursor:pointer; border-radius:4px; }
+  .ab-x::before{ content:"\00d7"; }
+  .ab-x:hover, .ab-x:focus-visible{ color:var(--accent-text); background:var(--inset-bg); }
+  .ab-off{ color:var(--text-soft); font-size:12px; }
+  .ab-off .link-btn{ padding:2px 9px; font-size:11.5px; box-shadow:none; }
+  .result-meta .ab-said{ min-height:0; font-size:12px; }
+  .rn-unsaved{ display:block; font-size:10.5px; color:var(--accent-text); }
   .rr-hand{ display:grid; grid-template-columns:2fr 1.2fr .6fr .7fr; gap:8px; margin-top:8px; }
   .rr-hand select{ grid-column:1 / -1; padding:6px 9px; font-size:13px; }
   .rr-hand input{ padding:6px 9px; font-size:13px; min-width:0; }
@@ -1973,6 +1992,8 @@
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
+        <dt>Remove (on a property)</dt><dd>On each property card of a reply, and as the small &times; next to each address under the sender. <b>Take off this reply</b>: the reply stops listing that property &mdash; another broker handles it, or it was placed there by mistake. The property stays on the Property Report, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: takes a duplicate, or a property added by mistake, off the Property Report as well. It asks once more first and cannot be undone; a property that came with the project&rsquo;s list cannot be deleted.</dd>
+        <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Add to Property Report</b>.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
         <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures), or <b>Download</b> beside it to save the file. Files kept with a property open the same way from the Property Report and the Team View. Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
       </dl>
@@ -6907,6 +6928,10 @@ async function fetchReplies(projectId){
     }
     respReplies.forEach(r => {
       r.key = r.fromEmail + '|' + normalizeSubject(r.subject);
+      // A property taken off this reply is not listed on it; it is held, so it can be put back.
+      r.offAddresses = r.addresses.filter(a => isOff(r.key, a));
+      r.addresses = r.addresses.filter(a => !isOff(r.key, a));
+      r.offEntries = [];
       r.completed = completedSet.has(r.key);
       // A reply that came in after its thread was marked completed is new information: it is
       // pending again, so it can be sent to the board and its files kept.
@@ -7037,8 +7062,16 @@ function addressOnReply(r, address){
   return r.addresses.find(a => looseAddr(a) === want) || '';
 }
 function mergeAddresses(r, more){
-  more.forEach(a => { if (a && !addressOnReply(r, a)) r.addresses.push(a); });
+  more.forEach(a => { if (a && !isOff(r.key, a) && !addressOnReply(r, a)) r.addresses.push(a); });
 }
+// ---- a property taken off a reply ----
+// A reply can list a property it is not about: another broker handles it, or the reader placed it
+// there. Taken off, the reply stops listing it (its address line, its cards, its bookmarks, its
+// follow-up) and the property stays on the Property Report. The project keeps which were taken
+// off, by reply key, so it holds for the next visit and for the team: { key: [address] }.
+const cardName = e => ((e.row && (e.row.address || e.row.propertyName)) || '').trim();
+function offNames(key){ const p = respProjectDetail; return (p && p.offReply && p.offReply[key]) || []; }
+function isOff(key, name){ const want = looseAddr(name); return !!want && offNames(key).some(a => looseAddr(a) === want); }
 function rowLine(row){
   const tail = [row.city, [row.state, row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return [row.address, tail].filter(Boolean).join(', ') || row.propertyName || '(no address)';
@@ -7094,7 +7127,9 @@ function readingEntries(r, data, texts){
       return { name: a.name, tick: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
     });
   });
-  return entries;
+  // A property taken off this reply has no card; what was read for it is held, for Put back.
+  r.offEntries = entries.filter(e => isOff(r.key, cardName(e)));
+  return entries.filter(e => !isOff(r.key, cardName(e)));
 }
 
 // ---- a reply's attachments, kept with its reading for the team ----
@@ -7310,6 +7345,7 @@ function coverReply(r, entries, unassigned){
   const named = r.addresses.concat(addressesInText(streets, [r.subject].concat((unassigned || []).map(u => (u.what || '') + ' ' + (u.quote || ''))).join('\n'))).map(looseAddr);
   let recs = list.filter(p => named.indexOf(looseAddr(p.row.address)) !== -1);
   if (!recs.length) recs = list.filter(p => (p.row.email || '').toLowerCase() === r.fromEmail);
+  recs = recs.filter(p => !isOff(r.key, p.row.address || p.row.propertyName));
   recs.slice(0, 12).forEach(rec => {
     const e = handEntry(r);
     e.manual = false; e.bare = true;
@@ -7342,6 +7378,273 @@ async function addHandProperty(idx){
   const said = document.querySelector('#respList .result-row[data-idx="' + at + '"] .resp-add');
   const ind = said && said.parentNode.querySelector('.note-save');
   if (ind){ ind.textContent = 'A blank property card was added below.'; ind.className = 'note-save ra-ind ok'; }
+}
+// ---- a property removed from a reply ----
+// "Remove" on a property of a reply offers two things. Take off this reply: the reply stops
+// listing it, the property stays on the Property Report, and Put back undoes it. Delete the
+// property: it leaves the Property Report as well, where it was added by hand or from a reply.
+async function saveOff(body){
+  const p = respProjectDetail;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(p.id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  }));
+  if (!data.ok) throw new Error(data.error || 'The project could not be saved.');
+  p.offReply = data.offReply || {};
+}
+function replyBusy(r){
+  if (respAi[r.key] && respAi[r.key].state === 'reading') return 'this email is being read. Try again when the reading is done.';
+  if (fuBusy) return 'today\u2019s check is running. Try again when it is done.';
+  return '';
+}
+// This reply drawn again after a property left it or came back: its address line, its cards, the
+// bookmarks, the counts. `text` is said on the reply, over its address line and over its cards.
+function redrawReply(r, text, cls){
+  const idx = respReplies.indexOf(r);
+  if (idx === -1) return;
+  renderReplyAi(idx);
+  drawReplyAbout(idx, text, cls);
+  const box = document.querySelector('.rr-slot[data-idx="' + idx + '"] .rr');
+  if (box && text){
+    const m = document.createElement('p');
+    m.className = 'rr-msg rr-said ' + (cls || 'ok');
+    m.setAttribute('role', 'status');
+    m.textContent = text;
+    box.insertBefore(m, box.firstChild);
+  }
+  renderRespMeta();
+  fuStatusChanged();
+}
+// A card that was about a property no longer on file is a property not on file again: nothing is added back unless it is ticked.
+function cardOffFile(e){
+  e.pid = ''; e.isNew = true; e.include = false; e.manual = false;
+  e.storedStatus = ''; e.storedElimination = ''; e.pick = ''; e.elimPick = ''; e.statusProtected = false;
+  (e.values || []).forEach(v => { v.stored = ''; v.state = 'new'; v.tick = false; });
+  (e.keep || []).forEach(f => { f.saved = false; f.tick = false; });
+}
+// The page's own copy of a reply follows a property taken off it: its address, its cards, its follow-up.
+function dropFromReply(r, name){
+  const want = looseAddr(name);
+  r.offAddresses = (r.offAddresses || []).concat(r.addresses.filter(a => looseAddr(a) === want));
+  r.addresses = r.addresses.filter(a => looseAddr(a) !== want);
+  const ai = respAi[r.key];
+  if (ai && ai.entries){
+    const cards = ai.entries.filter(e => looseAddr(cardName(e)) === want);
+    // What was read for it is held, so Put back brings its card back as it was. A card that only
+    // stood for a property on file is made again from the record.
+    r.offEntries = (r.offEntries || []).concat(cards.filter(e => !e.bare));
+    r.offBare = r.offBare || {};
+    if (cards.some(e => e.bare)) r.offBare[want] = true;
+    ai.entries = ai.entries.filter(e => cards.indexOf(e) === -1);
+  }
+  fuThreads.forEach(t => { if (t.reply === r) t.props = t.props.filter(x => looseAddr(x.address) !== want); });
+}
+async function takeOffReply(r, name){
+  const busy = replyBusy(r);
+  if (busy) throw new Error(busy);
+  if (!isOff(r.key, name)) await saveOff({ takeOff: [{ key: r.key, address: name }] });
+  dropFromReply(r, name);
+  redrawReply(r, name + ' was taken off this reply.' + (replyRecord(name) ? ' It is still on the Property Report.' : ''), 'ok');
+}
+// The property on file an address or a name of a reply stands for, or null.
+function replyRecord(name, pid){
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  const want = looseAddr(name);
+  return (pid && list.find(p => p.pid === pid)) || (want && list.find(p => looseAddr(p.row.address || p.row.propertyName) === want)) || null;
+}
+async function putBackOnReply(r, name){
+  const busy = replyBusy(r);
+  if (busy) throw new Error(busy);
+  const want = looseAddr(name);
+  const stored = offNames(r.key).filter(a => looseAddr(a) === want);
+  if (stored.length) await saveOff({ putBack: stored.map(a => ({ key: r.key, address: a })) });
+  const rec = replyRecord(name);
+  // Its address: the property's own where it is on file, or as the reply listed it.
+  const held = (r.offAddresses || []).filter(a => looseAddr(a) === want);
+  r.offAddresses = (r.offAddresses || []).filter(a => looseAddr(a) !== want);
+  mergeAddresses(r, rec && rec.row.address ? [rec.row.address] : held.slice(0, 1));
+  // Its card, where the reply has cards: as it was read, or one that stands for the property on file.
+  const back = (r.offEntries || []).filter(e => looseAddr(cardName(e)) === want);
+  r.offEntries = (r.offEntries || []).filter(e => back.indexOf(e) === -1);
+  const ai = respAi[r.key];
+  if (ai && ai.entries){
+    back.forEach(e => {
+      const now = e.pid ? replyRecord('', e.pid) : null;
+      if (e.pid && !now) cardOffFile(e);                    // the property was deleted meanwhile
+      else if (now){ e.storedStatus = now.status || ''; if (!e.pickedByHand) e.pick = e.storedStatus; }
+      if (!ai.entries.some(x => x === e || (e.pid && x.pid === e.pid))) ai.entries.push(e);
+    });
+    const stoodFor = (r.offBare || {})[want] || ai.entries.every(e => e.bare);
+    if (!back.length && rec && stoodFor && !ai.entries.some(x => x.pid === rec.pid)){
+      const e = handEntry(r);
+      e.manual = false; e.bare = true;
+      handEntryOnFile(e, rec);
+      ai.entries.push(e);
+    }
+  }
+  if (r.offBare) delete r.offBare[want];
+  if (rec) fuThreads.forEach(t => { if (t.reply === r && !t.props.some(x => x.pid === rec.pid)) t.props.push({ pid: rec.pid, address: rec.row.address, rec }); });
+  redrawReply(r, name + ' is back on this reply.', 'ok');
+}
+// A property added by hand that was taken off this reply before: adding it puts it back.
+function backIfOff(r, name){
+  const stored = offNames(r.key).filter(a => looseAddr(a) === looseAddr(name));
+  if (!name || !stored.length) return;
+  const p = respProjectDetail;
+  p.offReply[r.key] = offNames(r.key).filter(a => stored.indexOf(a) === -1);
+  r.offAddresses = (r.offAddresses || []).filter(a => looseAddr(a) !== looseAddr(name));
+  r.offEntries = (r.offEntries || []).filter(e => looseAddr(cardName(e)) !== looseAddr(name));
+  saveOff({ putBack: stored.map(a => ({ key: r.key, address: a })) }).catch(() => { /* asked again at the next visit */ });
+  drawReplyAbout(respReplies.indexOf(r));
+}
+// The property itself deleted, from the reply it was seen on. Its card leaves this reply with it.
+async function deleteFromReply(r, rec){
+  const busy = replyBusy(r);
+  if (busy) throw new Error(busy);
+  const p = respProjectDetail, name = rec.row.address || rec.row.propertyName || '';
+  const res = await apiFetch('/api/projects/' + encodeURIComponent(p.id) + '/properties/' + encodeURIComponent(rec.pid), { method: 'DELETE' });
+  const data = await readApiJson(res);
+  // Already gone (removed by a colleague a moment ago) counts as deleted.
+  if (!data.ok && res.status !== 404) throw new Error(data.error || 'The property was not deleted.');
+  if (respProjectDetail !== p) return;
+  // What the reader found for it would come back on this reply as a property not on file: it is
+  // taken off the reply too, unless another property on file has the same address (a true
+  // duplicate), which the card then stands for.
+  const want = looseAddr(name);
+  const twin = !!want && (respProps.list || []).some(x => x.pid !== rec.pid && looseAddr(x.row.address || x.row.propertyName) === want);
+  const ai = respAi[r.key];
+  const read = !!(ai && ai.entries && ai.entries.some(e => e.pid === rec.pid && !e.bare));
+  if (!twin && read && want){
+    try {
+      if (!isOff(r.key, name)) await saveOff({ takeOff: [{ key: r.key, address: name }] });
+      dropFromReply(r, name);
+    } catch (err) { /* deleted all the same: its card shows as a property not on file */ }
+  }
+  propGone(p.id, rec.pid, data.propertyCount);
+  redrawReply(r, 'Deleted ' + rowLine(rec.row) + ' from the Property Report.', 'ok');
+}
+/** What "Remove" offers for a property of a reply: `name` as the reply shows it, `pid` when its card is on file. */
+function removeChoice(r, name, pid, close){
+  const rec = replyRecord(name, pid);
+  const box = document.createElement('div');
+  box.className = 'rr-out';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Remove ' + name);
+  const say = document.createElement('span');
+  say.className = 'note-save';
+  say.setAttribute('role', 'status');
+  const line = (btn, text) => {
+    const d = document.createElement('div');
+    d.className = 'rr-out-row';
+    if (btn) d.appendChild(btn);
+    const t = document.createElement('span');
+    t.textContent = text;
+    d.appendChild(t);
+    box.appendChild(d);
+  };
+  const button = (label, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; return b; };
+  const fail = (b, label, err) => { b.disabled = false; b.textContent = label; say.textContent = 'Not done \u2014 ' + (err.message || 'the site did not answer'); say.className = 'note-save error'; };
+  const off = button('Take off this reply', 'copy-btn rr-off');
+  off.addEventListener('click', async function(){
+    off.disabled = true; off.textContent = 'Taking off\u2026';
+    try { await takeOffReply(r, name); } catch (err) { fail(off, 'Take off this reply', err); }
+  });
+  line(off, rec ? 'This reply stops listing it. The property stays on the Property Report, and can be put back here.'
+    : 'This reply stops listing it. It is not on the Property Report. It can be put back here.');
+  if (rec && propRemovable(rec)){
+    const del = button('Delete the property', 'copy-btn rr-del');
+    del.addEventListener('click', async function(){
+      if (del.dataset.confirm !== '1'){
+        del.dataset.confirm = '1';
+        del.textContent = 'Confirm delete?';
+        setTimeout(() => { if (!del.disabled && del.isConnected){ del.dataset.confirm = ''; del.textContent = 'Delete the property'; } }, 6000);
+        return;
+      }
+      del.disabled = true; del.textContent = 'Deleting\u2026';
+      try { await deleteFromReply(r, rec); } catch (err) { del.dataset.confirm = ''; fail(del, 'Delete the property', err); }
+    });
+    const n = (rec.files || []).length;
+    line(del, 'A duplicate, or added by mistake: takes ' + rowLine(rec.row) + ' off the Property Report as well, for every reply, with its details' + (n ? ', ' + n + ' file' + (n === 1 ? '' : 's') : '') + ' and its status. It cannot be undone.');
+  } else if (rec){
+    line(null, 'It came with the list this project was started from, so it cannot be deleted from the Property Report.');
+  }
+  const foot = document.createElement('div');
+  foot.className = 'rr-out-row';
+  const cancel = button('Cancel', 'link-btn rr-out-cancel');
+  cancel.addEventListener('click', close);
+  foot.appendChild(cancel);
+  foot.appendChild(say);
+  box.appendChild(foot);
+  return box;
+}
+/**
+ * Under a reply's sender: the properties it is about, each with a small button that removes it,
+ * and under them the ones taken off this reply, each with Put back.
+ */
+function drawReplyAbout(idx, text, cls){
+  const el = document.querySelector('#respList .reply-about[data-idx="' + idx + '"]');
+  const r = respReplies[idx];
+  if (!el || !r) return;
+  el.innerHTML = '';
+  const names = document.createElement('div');
+  names.className = 'subj ab-names';
+  if (!r.addresses.length) names.textContent = '(no address matched)';
+  const ask = document.createElement('div');
+  r.addresses.forEach((a, n) => {
+    if (n) names.appendChild(document.createTextNode(' | '));
+    const item = document.createElement('span');
+    item.className = 'ab-item';
+    item.appendChild(document.createTextNode(a));
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'ab-x';
+    x.title = 'Remove ' + a + ' from this reply';
+    x.setAttribute('aria-label', 'Remove ' + a + ' from this reply');
+    x.addEventListener('click', function(){
+      const open = ask.dataset.for === a;
+      ask.innerHTML = ''; ask.dataset.for = '';
+      if (open) return;
+      ask.dataset.for = a;
+      ask.appendChild(removeChoice(r, a, '', () => { ask.innerHTML = ''; ask.dataset.for = ''; }));
+    });
+    item.appendChild(x);
+    names.appendChild(item);
+  });
+  el.appendChild(names);
+  el.appendChild(ask);
+  const off = offNames(r.key);
+  if (off.length){
+    const line = document.createElement('div');
+    line.className = 'subj ab-off';
+    line.appendChild(document.createTextNode('Taken off this reply: '));
+    const say = document.createElement('span');
+    say.className = 'note-save';
+    off.forEach((a, n) => {
+      if (n) line.appendChild(document.createTextNode(' | '));
+      const item = document.createElement('span');
+      item.className = 'ab-item';
+      item.appendChild(document.createTextNode(a + ' '));
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'link-btn ab-back';
+      b.textContent = 'Put back';
+      b.setAttribute('aria-label', 'Put ' + a + ' back on this reply');
+      b.addEventListener('click', async function(){
+        b.disabled = true;
+        try { await putBackOnReply(r, a); } catch (err) { b.disabled = false; say.textContent = 'Not put back \u2014 ' + (err.message || 'the site did not answer'); say.className = 'note-save error'; }
+      });
+      item.appendChild(b);
+      line.appendChild(item);
+    });
+    line.appendChild(say);
+    el.appendChild(line);
+  }
+  if (text){
+    const m = document.createElement('div');
+    m.className = 'subj ab-said note-save ' + (cls || 'ok');
+    m.setAttribute('role', 'status');
+    m.textContent = text;
+    el.appendChild(m);
+  }
 }
 // The status of a property is saved as soon as it is chosen: it is the person's own decision,
 // like a value corrected in the Property Report. A property that is not on file yet (added by
@@ -7381,7 +7684,9 @@ async function saveStatusNow(e, ind, r, project){
         const at = respProps.list.findIndex(x => x.pid === rec.pid);
         if (at === -1) respProps.list.push(rec); else respProps.list[at] = rec;
       }
+      backIfOff(r, cardName(e));
       if (rec.row.address) mergeAddresses(r, [rec.row.address]);
+      drawReplyAbout(respReplies.indexOf(r));
       if (data.propertyCount !== undefined){ const p = allProjects.find(x => x.id === projectId); if (p){ p.propertyCount = data.propertyCount; renderProjects(); } }
       if (propsProject && propsProject.id === projectId) loadProps();
       e.flash = res.created ? 'Added to the Property Report with its status ✓' : 'Status saved ✓';
@@ -7675,7 +7980,18 @@ function drawReplyAi(idx){
     };
     if (e.flash){ stInd.textContent = e.flash; stInd.className = 'note-save ok'; delete e.flash; }
     sel.addEventListener('change', function(){ choose(this.value); });
-    head.appendChild(addr);
+    // Where the property stands: a card can be shown, and listed under its reply, before it is saved.
+    const left = document.createElement('span');
+    left.className = 'rr-left';
+    const where = document.createElement('span');
+    const saved = !!(e.pid && !e.isNew);
+    where.className = 'rr-where' + (saved ? ' on' : '');
+    where.textContent = saved ? 'On the Property Report' : 'Not on the Property Report yet';
+    where.title = saved ? 'This property is in the project\u2019s Property Report.'
+      : 'It is added to the Property Report when you choose its status, or tick it and press Add to Property Report.';
+    left.appendChild(addr);
+    left.appendChild(where);
+    head.appendChild(left);
     const tools = document.createElement('span');
     tools.className = 'rr-tools';
     const stWrap = document.createElement('label');
@@ -7687,13 +8003,20 @@ function drawReplyAi(idx){
     stWrap.appendChild(sel);
     tools.appendChild(stInd);
     tools.appendChild(stWrap);
-    if (e.manual){
+    {
+      // Every card can leave its reply. One added by hand and not saved yet goes at once; any
+      // other asks what is meant: off this reply only, or the property deleted from the report.
       const rm = document.createElement('button');
       rm.type = 'button';
       rm.className = 'link-btn rr-remove';
       rm.textContent = 'Remove';
-      rm.setAttribute('aria-label', 'Remove this property from the reply');
-      rm.addEventListener('click', function(){ ai.entries.splice(ai.entries.indexOf(e), 1); redraw(); });
+      rm.setAttribute('aria-label', 'Remove ' + (cardName(e) || 'this property') + ' from the reply');
+      rm.addEventListener('click', function(){
+        if (e.manual || !cardName(e)){ ai.entries.splice(ai.entries.indexOf(e), 1); redraw(); return; }
+        const open = card.querySelector('.rr-out');
+        if (open){ open.remove(); return; }
+        head.insertAdjacentElement('afterend', removeChoice(r, cardName(e), e.pid, () => { const b = card.querySelector('.rr-out'); if (b) b.remove(); rm.focus(); }));
+      });
       tools.appendChild(rm);
     }
     head.appendChild(tools);
@@ -7714,7 +8037,7 @@ function drawReplyAi(idx){
           onFile.map(p => '<option value="' + escapeHtml(p.pid) + '">' + escapeHtml(rowLine(p.row)) + '</option>').join('');
         pick.addEventListener('change', function(){
           const rec = onFile.find(p => p.pid === this.value);
-          if (rec){ handEntryOnFile(e, rec); redraw(); }
+          if (rec){ handEntryOnFile(e, rec); backIfOff(r, cardName(e)); redraw(); }
         });
         hand.appendChild(pick);
       }
@@ -8240,6 +8563,7 @@ async function saveReplyAi(idx, btn, ind){
       // What was saved is now what is on file: the entry shows only what is still open.
       const rec = res.property;
       e.pid = rec.pid; e.isNew = false; e.include = true; e.row = rec.row; e.manual = false;
+      backIfOff(r, cardName(e));
       if (respProps.list && respProps.id === respProjectDetail.id){
         const at = respProps.list.findIndex(x => x.pid === rec.pid);
         if (at === -1) respProps.list.push(rec); else respProps.list[at] = rec;
@@ -8473,7 +8797,8 @@ function renderRespMeta(){
 /**
  * The properties a reply is about that its subject line does not name: one the landlord brought
  * up, one added by hand, one found in a flyer. Each is listed under its reply in the bookmarks.
- * → [{ address, status, card }] where `card` is its place among the reply's cards, or -1.
+ * → [{ address, status, card, saved }] where `card` is its place among the reply's cards, or -1,
+ * and `saved` says whether the property is on the Property Report.
  */
 function replyExtras(r){
   const subject = ' ' + looseAddr(stripReplyPrefix(r.subject)) + ' ';
@@ -8482,12 +8807,12 @@ function replyExtras(r){
   const cards = ai && ai.entries ? ai.entries : [];
   const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
   const out = [];
-  const add = (address, status, card) => {
+  const add = (address, status, card, saved) => {
     if (!address || named(address) || out.some(x => looseAddr(x.address) === looseAddr(address))) return;
-    out.push({ address, status, card });
+    out.push({ address, status, card, saved });
   };
-  cards.forEach((e, n) => { if (!e.isNew || e.include || e.manual) add((e.row.address || '').trim(), e.pick || '', n); });
-  r.addresses.forEach(a => { const rec = list.find(p => looseAddr(p.row.address) === looseAddr(a)); add(a, rec ? rec.status || '' : '', -1); });
+  cards.forEach((e, n) => { if (!e.isNew || e.include || e.manual) add((e.row.address || '').trim(), e.pick || '', n, !!(e.pid && !e.isNew)); });
+  r.addresses.forEach(a => { const rec = list.find(p => looseAddr(p.row.address) === looseAddr(a)); add(a, rec ? rec.status || '' : '', -1, !!rec); });
   return out;
 }
 // The bookmarks of Review Emails: a reply a line, and under it the properties its subject does not name.
@@ -8514,8 +8839,10 @@ function renderRespNav(){
       sb.type = 'button';
       sb.className = 'rn-sub' + (r.completed ? ' done' : '');
       sb.dataset.idx = idx;
-      sb.innerHTML = (x.status ? '' : '<span class="rn-mark none" title="No status yet">●</span>') + '<span class="rn-addr">' + escapeHtml(x.address) + '</span>';
-      sb.title = x.address + ' — ' + (x.status ? STATUS_LABELS[x.status] : 'no status yet') + '. Not named in the subject line of this reply.';
+      sb.innerHTML = (x.status ? '' : '<span class="rn-mark none" title="No status yet">●</span>') + '<span class="rn-addr">' + escapeHtml(x.address) + '</span>' +
+        (x.saved ? '' : '<span class="rn-unsaved">Not on the Property Report yet</span>');
+      sb.title = x.address + ' — ' + (x.status ? STATUS_LABELS[x.status] : 'no status yet') + '. Not named in the subject line of this reply.' +
+        (x.saved ? '' : ' Not on the Property Report yet: choose its status, or press Add to Property Report.');
       sb.addEventListener('click', function(){
         openReply(idx, true);
         // Its card, when the reply has been read: the page moves to it once the reply is open.
@@ -8605,7 +8932,7 @@ function renderRespList(){
       '<div class="reply-cols">' +
       '<div class="reply-mailcol result-meta">' +
       '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
-      '<div class="subj">' + escapeHtml(r.addresses.join(' | ') || '(no address matched)') + '</div>' +
+      '<div class="reply-about" data-idx="' + idx + '"></div>' +
       // The attachments: each opens in a preview over the page, to check what the reader found (or missed), and can be downloaded.
       (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
         '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
@@ -8631,6 +8958,7 @@ function renderRespList(){
       '</div>' +
       '</div>';
     list.appendChild(row);
+    drawReplyAbout(idx);
     renderReplyAi(idx);
   });
   respDrawing = false;
@@ -8732,7 +9060,7 @@ async function removeThread(key){
   // The page's own copy of the project follows.
   p.drafts = (p.drafts || []).filter(d => String(d.email || '').toLowerCase() + '|' + normalizeSubject(d.subject) !== key);
   p.completed = (p.completed || []).filter(k => k !== key);
-  [p.completedAt, p.notes, p.followups].forEach(o => { if (o) delete o[key]; });
+  [p.completedAt, p.notes, p.followups, p.offReply].forEach(o => { if (o) delete o[key]; });
   delete respAi[key];
   respReplies = respReplies.filter(r => r.key !== key);
   fuThreads = fuThreads.filter(t => t.key !== key);
@@ -9225,9 +9553,11 @@ function fuBuildThreads(){
     seen.add(key);
     const reply = respReplies.find(r => r.key === key) ||
       respReplies.find(r => r.fromEmail === email && subj && normalizeSubject(r.subject).indexOf(subj) !== -1) || null;
-    let addresses = p.collect ? (reply ? reply.addresses.slice() : []) : addressesFromSubject(d.subject);
+    // A property taken off the reply is not followed up with this landlord.
+    const on = a => !isOff(reply ? reply.key : key, a);
+    let addresses = (p.collect ? (reply ? reply.addresses.slice() : []) : addressesFromSubject(d.subject)).filter(on);
     let props = addresses.map(a => { const rec = onFile.find(x => looseAddr(x.row.address) === looseAddr(a)); return { pid: rec ? rec.pid : '', address: a, rec: rec || null }; });
-    if (!props.length) props = onFile.filter(x => String(x.row.email || '').toLowerCase() === email).map(rec => ({ pid: rec.pid, address: rec.row.address, rec }));
+    if (!props.length) props = onFile.filter(x => String(x.row.email || '').toLowerCase() === email && on(x.row.address)).map(rec => ({ pid: rec.pid, address: rec.row.address, rec }));
     const ours = (fuSentItems || []).filter(m => (m.to.includes(email) || m.cc.includes(email)) && subj && (m.subject === subj || m.subject.indexOf(subj) !== -1))
       .sort((a, b) => a.at - b.at);
     out.push({ key, email, name: d.name || (reply && reply.fromName) || '', subject: d.subject || '', reply, props, ours, check: null, draft: null, state: null });
@@ -10091,15 +10421,18 @@ function propGone(projectId, pid, propertyCount){
   fuThreads.forEach(t => { t.props = t.props.filter(x => x.pid !== pid); });
   // A card of a reply that was about it is a property not on file again: nothing is added back unless it is ticked.
   // A card that only stood for the property (nothing read for it) goes with it.
+  // Where another property on file has the same address (a true duplicate was removed), the card stands for that one.
+  const twin = street ? respProps.list.find(x => looseAddr(x.row.address) === street) || null : null;
   Object.keys(respAi).forEach(k => {
-    if (!respAi[k].entries) return;
-    respAi[k].entries = respAi[k].entries.filter(e => !(e.pid === pid && e.bare));
-    respAi[k].entries.forEach(e => {
-      if (e.pid !== pid) return;
-      e.pid = ''; e.isNew = true; e.include = false; e.manual = false;
-      e.storedStatus = ''; e.storedElimination = ''; e.pick = ''; e.elimPick = ''; e.statusProtected = false;
-      (e.values || []).forEach(v => { v.stored = ''; v.state = 'new'; v.tick = false; });
-      (e.keep || []).forEach(f => { f.saved = false; f.tick = false; });
+    const ai = respAi[k];
+    if (!ai.entries) return;
+    ai.entries = ai.entries.filter(e => {
+      if (e.pid !== pid) return true;
+      const twinHere = !!twin && ai.entries.some(x => x !== e && x.pid === twin.pid);
+      if (twin && !twinHere){ e.pickedByHand = false; e.elimByHand = false; handEntryOnFile(e, twin); return true; }
+      if (e.bare || twinHere) return false;
+      cardOffFile(e);
+      return true;
     });
   });
   if (respReplies.length && document.getElementById('respFound').style.display !== 'none') renderRespList();
@@ -11068,7 +11401,7 @@ async function keepReplyEmails(projectId){
     respReplies.forEach(r => {
       if (!r.bodyText) return;
       const about = new Set(r.addresses.concat(addressesInText(streets, r.subject + '\n' + r.bodyText)).map(looseAddr));
-      const pids = new Set(props.filter(p => about.has(looseAddr(p.row.address))).map(p => p.pid));
+      const pids = new Set(props.filter(p => about.has(looseAddr(p.row.address)) && !isOff(r.key, p.row.address)).map(p => p.pid));
       const ai = respAi[r.key];
       ((ai && ai.entries) || []).forEach(e => { if (e.pid) pids.add(e.pid); });
       pids.forEach(pid => { const had = latest.get(pid); if (!had || (r.receivedAt || '') > (had.receivedAt || '')) latest.set(pid, r); });
