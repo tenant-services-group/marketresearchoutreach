@@ -9038,6 +9038,8 @@ function fuReadOf(t){
     (ai.entries || []).forEach(e => {
       if (!e.pid) return;
       const keys = (e.values || []).filter(v => v.key !== 'notes' && String(v.value || '').trim()).map(v => v.key);
+      // A size read with its suite ("Suite 502 | 940 SF") gives the suite too: the two are one value.
+      if ((e.values || []).some(v => v.key === 'sf' && /\S\s*\|/.test(String(v.value || ''))) && keys.indexOf('suite') === -1) keys.push('suite');
       if (keys.length) heard[e.pid] = keys;
       if (e.status) statuses[e.pid] = e.status;
     });

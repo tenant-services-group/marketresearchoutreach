@@ -35,7 +35,8 @@ const ROW_COLUMNS = [
 const CAT_LABEL = new Map(CATEGORIES);
 // The record's "Comments" are what was noted about the property; a broker's own comment is a
 // column of its own in the Team View, so the two are told apart by name.
-const LABELS = { 'f.notes': 'Property Comments' };
+// The space keeps the name the team knows it by in the Team View, its column list and its Excel report.
+const LABELS = { 'f.notes': 'Property Comments', 'f.sf': 'SF Available' };
 const COLUMNS = ROW_COLUMNS.map(([key, label]) => ({ key, label, group: 'Outreach columns', kind: 'row' }))
   .concat(FIELDS.map(f => ({ key: 'f.' + f.key, label: LABELS['f.' + f.key] || f.label, group: CAT_LABEL.get(f.cat) || 'Other', kind: f.type === 'url' ? 'url' : 'data', cat: f.cat })))
   .concat([{ key: 'files', label: 'Files', group: 'Other', kind: 'files' }]);

@@ -112,6 +112,23 @@ function normalizeAmount(s) {
   return m[2] ? `${money(m[1])}-${money(m[2])}` : money(m[1]);
 }
 
+// A size is written one way, "1,200 SF", however the landlord wrote it ("1200", "1,200 sq. ft.",
+// "1,200 square feet", "1,200 RSF"): the Market Survey tool reads a size, and works out the monthly
+// rent from it, only in that form. A range is "1,000 - 5,000 SF". Anything else said with the size
+// ("±2,000 sq ft", "2,000 SF divisible") is kept, with the unit written "SF".
+const SIZE_UNIT = '(?:r\\.?\\s?s\\.?\\s?f|u\\.?\\s?s\\.?\\s?f|s\\.?\\s?f|sq\\.?\\s*f(?:ee|oo)?t|sqft|square\\s+f(?:ee|oo)t|ft\\s?²)\\.?';
+const SIZE_ALONE = new RegExp('^(\\d[\\d,]*(?:\\.\\d+)?)(?:\\s*(?:-|–|—|to)\\s*(\\d[\\d,]*(?:\\.\\d+)?))?\\s*(' + SIZE_UNIT + ')?$', 'i');
+const SIZE_WITHIN = new RegExp('(\\d)\\s*' + SIZE_UNIT + '(?![A-Za-z])', 'gi');
+function tidySize(text) {
+  const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const figure = x => { const n = Number(x.replace(/,/g, '')); return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : x; };
+  const m = SIZE_ALONE.exec(s);
+  // a figure with no unit is a size in square feet when it is a whole number ("2.5" may be acres)
+  if (m && (m[3] || !/\./.test(m[1] + (m[2] || '')))) return (m[2] ? `${figure(m[1])} - ${figure(m[2])}` : figure(m[1])) + ' SF';
+  return s.replace(SIZE_WITHIN, '$1 SF');
+}
+
 function normalizeValue(field, raw) {
   if (raw == null) return '';
   if (raw instanceof Date) {
@@ -125,6 +142,14 @@ function normalizeValue(field, raw) {
   let s = sanitizeText(rawIsNumber ? String(raw) : raw, config.survey.maxValueLen);
   if (!s) return '';
   if (field.type !== 'select' && /^(n\/?a|none|null|undefined|-+|—|tbd)$/i.test(s)) return '';
+
+  // one size for the property, or a line per space: "Suite 100 | 2,000 SF"
+  if (field.key === 'sf') {
+    return s.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+      const k = line.lastIndexOf('|');
+      return k < 0 ? tidySize(line) : `${line.slice(0, k).trim()} | ${tidySize(line.slice(k + 1))}`.trim();
+    }).join('\n');
+  }
 
   // one rate for the property, or a line per space: "Suite 100 | $32.00 NNN"
   if (field.key === 'rate') {
@@ -484,7 +509,7 @@ const FACT_RULES = [
 
 module.exports = {
   factValue, parkingRatio, parkingCount, signageTypes, opinionOnly, FACT_RULES,
-  normalizeValue, normalizeRate, normalizeAmount, toIsoDate, toOption,
+  normalizeValue, normalizeRate, normalizeAmount, tidySize, toIsoDate, toOption,
   propertySchema, documentPrompt, cleanProperties,
   matchColumnsByRule, columnSchema, columnPrompt, cleanColumnMapping, rowsToProperties,
 };

@@ -28,6 +28,7 @@
  * and records.applyReply() stores what was confirmed.
  */
 const mapping = require('./mapping');
+const suites = require('./suites');
 const { sanitizeText } = require('./validate');
 const { FIELDS, BY_KEY } = require('./fields');
 const { makeRow } = require('./extractmap');
@@ -516,9 +517,9 @@ function perSfYear(found, rec) {
 }
 
 /**
- * SF Available is the size a survey compares on. When the model filed the size on offer only under
+ * Space / Square Footage is the size a survey compares on. When the model filed the size on offer only under
  * a narrower key (what is directly available, or the largest contiguous space), that same stated
- * size is SF Available too: it is copied, with its quote, and the narrower key is kept.
+ * size is Space / Square Footage too: it is copied, with its quote, and the narrower key is kept.
  */
 const SIZE_STANDINS = ['directavail', 'maxcontig'];
 function sizeOnOffer(found, entry) {
@@ -711,6 +712,13 @@ function cleanReply(raw, { records, known, text, sides }) {
       found.push({ key: f.key, label: f.label, value, said: str(d.value), quote: sanitizeText(d.quote, 240), verified, space });
     }
     sizeOnOffer(found, entry);
+    // A suite named apart from its size is written with it ("Suite 200 | 940 SF"), the one form
+    // both tools read, and is not offered a second time as a detail of its own.
+    {
+      const sizeV = found.find(v => v.key === 'sf'), suiteV = found.find(v => v.key === 'suite');
+      const put = sizeV && suiteV ? suites.foldSuite({ sf: sizeV.value, suite: suiteV.value }) : null;
+      if (put && !put.suite) { sizeV.value = put.sf; found.splice(found.indexOf(suiteV), 1); }
+    }
     for (const line of perSfYear(found, rec)) if (!entry.worked.includes(line)) entry.worked.push(line);
     withLeaseType(found);
     // Which suite this item is about: the one it named, or the one its size is written under

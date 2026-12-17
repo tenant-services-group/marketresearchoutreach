@@ -20,7 +20,7 @@ const F = (key, label, type, cat) => ({ key, label, type: type || 'text', cat })
 
 const FIELDS = [
   // ── Space and money ──
-  F('sf', 'SF Available', 'text', 'space'),
+  F('sf', 'Space / Square Footage', 'text', 'space'),   // the suite or floor and its size, a line per suite
   F('suite', 'Suite / Floor', 'text', 'space'),
   F('rate', 'Rate ($/SF/Yr)', 'currency', 'financial'),
   F('price', 'Price', 'text', 'financial'),
