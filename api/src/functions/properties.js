@@ -15,12 +15,19 @@
  *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination? }
  *                                                (elimination: why a Non-affirmative property is out; one of the boards' labels, or '')
  *                                                → { ok, property: record }
+ *   DELETE /api/projects/{id}/properties/{pid}   remove one record: a property added by hand or from a
+ *                                                reply (a duplicate, one that does not belong). Its files
+ *                                                and the reply email kept for the Team View go with it.
+ *                                                A property of the list the project was sent to is refused.
+ *                                                → { ok, removed: pid, propertyCount }
  *
  * What a record holds, and how a re-send is combined with what the team has changed since, is
  * set out in shared/records.js.
  */
 const { app } = require('@azure/functions');
 const records = require('../shared/records');
+const files = require('../shared/files');
+const replyEmails = require('../shared/replyemails');
 const { getClient, PARTITION } = require('../shared/store');
 const { requireUser } = require('../shared/auth');
 const { HttpError, json, handle, readJson } = require('../shared/http');
@@ -53,11 +60,21 @@ app.http('projectProperties', {
 
 app.http('projectProperty', {
   route: 'projects/{id}/properties/{pid}',
-  methods: ['PATCH'],
+  methods: ['PATCH', 'DELETE'],
   authLevel: 'anonymous',
   handler: handle(async request => {
     const user = await requireUser(request);
     const project = await projectOf(request.params.id);
+    if (request.method === 'DELETE') {
+      const gone = await records.remove(project.id, request.params.pid);
+      // What was kept with the property goes with it. The record is already gone, so a failure
+      // here is not reported as a failed removal (as when a whole project is deleted).
+      for (const f of gone.files) { try { await files.remove(project.id, gone.pid, f.id); } catch (err) { /* left behind; nothing lists it */ } }
+      try { await replyEmails.remove(project.id, gone.pid); } catch (err) { /* likewise */ }
+      const propertyCount = await records.count(project.id);
+      await getClient().updateEntity({ partitionKey: PARTITION, rowKey: project.id, propertyCount }, 'Merge');
+      return json(200, { ok: true, removed: gone.pid, propertyCount });
+    }
     const body = await readJson(request, 256 * 1024);
     const property = await records.patch(project.id, request.params.pid, body, user);
     return json(200, { ok: true, property });

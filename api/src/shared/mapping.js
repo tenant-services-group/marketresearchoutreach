@@ -134,6 +134,15 @@ function normalizeValue(field, raw) {
     }).join('\n');
   }
 
+  // the NNN estimate, when the spaces have their own: a line per space, "Suite 100 | $7.55"
+  if (field.key === 'expenses' && /[|\n]/.test(s)) {
+    return s.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+      const k = line.lastIndexOf('|');
+      const amount = normalizeValue(field, k < 0 ? line : line.slice(k + 1).trim());
+      return k < 0 ? amount : (amount ? `${line.slice(0, k).trim()} | ${amount}` : '');
+    }).filter(Boolean).join('\n');
+  }
+
   switch (field.type) {
     case 'date':
       return toIsoDate(s);
@@ -203,7 +212,7 @@ function documentPrompt({ fields, industry, fileName, text }) {
 
   const system = [
     'You extract commercial real estate availability data from broker reports, listing exports, and marketing flyers for a tenant-side market survey.',
-    'When the spaces of one property have different asking rates, write "rate" the same way as "sf": one line per space, in the same order, as "Suite 100 | $32.00 NNN". When they share one rate, give that rate once.',
+    'When the spaces of one property have different asking rates, write "rate" the same way as "sf": one line per space, in the same order, as "Suite 100 | $32.00 NNN". When they share one rate, give that rate once. The same goes for "expenses" when the spaces have different NNN or operating-expense figures.',
     'Return one entry per property (building or center). When a property lists several available suites or spaces, keep it as one entry and list every suite in the "sf" field, one per line, written as "Suite 100 | 36,043 SF" (or "1st Floor | 15,000-41,807 SF"). A property with a single space gives just the size, e.g. "43,000 SF".',
     'Rules:',
     '1. Use only what the document states. Never estimate, calculate, convert, or infer a value. If a field is not stated, return null.',

@@ -45,17 +45,17 @@
   :root[data-theme="dark"] #meshVeil{background:linear-gradient(180deg,rgba(7,29,44,.78) 0%,rgba(7,29,44,.88) 55%,rgba(7,29,44,.94) 100%);}
 
   .wrap{max-width:900px;margin:0 auto;padding:0 clamp(16px,4vw,32px) 80px;}
-  .topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-height:84px;padding:8px 0;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:84px;}
   .topbar .brand{line-height:0;}
   .topbar .brand img{height:52px;width:auto;display:block;}
-  .topbar-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;}
+  .topbar-right{display:flex;align-items:center;gap:12px;}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:0 18px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--glass-3);color:var(--primary);font-family:var(--body);font-weight:600;font-size:.875rem;text-decoration:none;white-space:nowrap;box-shadow:var(--sh-1);cursor:pointer;transition:box-shadow var(--dur) ease-out,border-color var(--dur) ease-out;}
   .btn:hover{border-color:rgba(244,125,72,.45);box-shadow:var(--glow);}
   .corner-btn{min-width:38px;padding:0 10px;}
 
-  .hero{border-bottom:1px solid var(--line);margin-bottom:28px;padding-bottom:12px;}
-  .hero h1{font-size:1.35rem;font-weight:700;color:var(--primary);letter-spacing:-.01em;line-height:1.25;margin:0;}
-  .hero-sub{margin:4px 0 0;color:var(--text-soft);max-width:70ch;font-size:.9rem;}
+  .page-head{margin:20px 0 28px;}
+  .page-head h1{font-size:clamp(1.5rem,2.6vw,1.9rem);font-weight:700;color:var(--primary);letter-spacing:-.025em;line-height:1.15;margin:0;}
+  .page-sub{margin:6px 0 0;color:var(--text-soft);max-width:78ch;font-size:.95rem;}
 
   .toc{background:var(--glass-1);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);border-radius:var(--r-lg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);padding:20px 24px;margin-bottom:28px;}
   .toc b{font-family:var(--display);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);}
@@ -107,11 +107,9 @@
   </div>
 </header>
 
-<div class="hero">
-  <div class="hero-in">
-    <h1>How to Use Outreach</h1>
-    <p class="hero-sub">A walk-through of every step: pulling contacts from a property report, building the email, generating one draft per broker, reviewing the replies, and sharing the results with the team. Monday.com is there when you want it and is not required.</p>
-  </div>
+<div class="page-head">
+  <h1>How to Use Outreach</h1>
+  <p class="page-sub">A walk-through of every step: pulling contacts from a property report, building the email, generating one draft per broker, reviewing the replies, and sharing the results with the team. Monday.com is there when you want it and is not required.</p>
 </div>
 
 <nav class="toc" aria-label="Contents">
@@ -135,17 +133,18 @@
 
 <section id="overview">
   <h2>The four pages at a glance</h2>
-  <p>The menu is one row of links under the heading of every page: <b>Home</b>, the four pages, and <b>Tutorial</b>. It stays at the top of the screen as you scroll. The home page is the heading and that menu:</p>
+  <p>The menu is one row of links under the logo on every page: <b>Home</b>, <b>Start Outreach</b>, <b>Review Emails</b>, <b>Property Reports</b>, <b>Share</b> and <b>Tutorial</b>, with <b>Sign in</b> (or your name and <b>Sign out</b>) at its end. It stays at the top of the screen as you scroll. <b>Start Outreach</b> opens the three ways to start: <b>Upload files</b> (Generate Emails, from a property report or Excel list), <b>Read mailbox</b> (a new project from outreach you already sent in Outlook) and <b>Pipedrive connect</b> (broker outreach to the people you own in Pipedrive).</p>
+  <p><b>Home</b> is your project dashboard. Signed in, it shows one card per saved project: how many landlords replied, how its properties stand (Affirmative, Possible, Non-affirmative), what it needs next, and buttons for <b>Check replies</b>, <b>Property report</b>, <b>Share</b> and <b>Outreach completed</b>. <b>Outreach completed</b> moves a project to the <b>Completed</b> tab (<b>Move back to active</b> returns it). The numbers come from what is saved with each project: Home does not search your mailbox, so press <b>Check replies</b> to look for new ones.</p>
   <ul>
     <li><b>Generate Emails</b> — turn a property report into one ready-to-send Outlook draft per broker, and save the send as a <i>project</i>.</li>
     <li><b>Review Emails</b> — open a saved project, pull the brokers&rsquo; replies straight from your mailbox, set a status for each property and keep what the replies say.</li>
     <li><b>Property Reports</b> — what is on file for each property of a project.</li>
     <li><b>Share</b> — update a Monday.com board with the replies, or share the Property Report with the team to review. Both are optional.</li>
   </ul>
-  <p>On <b>Generate Emails</b>, a row of bookmarks under the menu jumps to each card: <b>Get your contact list</b>, <b>Choose email template</b>, <b>Choose subject line</b> and <b>Generate</b>.</p>
+  <p>On <b>Generate Emails</b>, the five numbered steps are all in view on one page: <b>Get your contact list</b>, <b>Review &amp; finalize</b>, <b>Choose email template</b>, <b>Choose subject line</b> and <b>Generate</b>. Step 2 stays folded until a list is loaded.</p>
   <figure>
-    <img src="/assets/tutorial/home.png" alt="The home page: the heading and the menu, with Home, Generate Emails, Review Emails, Property Reports, Share and Tutorial" loading="lazy">
-    <figcaption>The home page. The row of links is the menu: it sits under the heading of every page and stays at the top of the screen as you scroll.</figcaption>
+    <img src="/assets/tutorial/home.png" alt="Home: the menu with Home, Start Outreach, Review Emails, Property Reports, Share and Tutorial, the four numbers, and the first project cards" loading="lazy">
+    <figcaption>Home. The row of links is the menu: it sits under the logo on every page and stays at the top of the screen as you scroll.</figcaption>
   </figure>
 </section>
 
@@ -212,7 +211,7 @@
   </ul>
   <p>Three ways to get a template:</p>
   <ul>
-    <li><b>Use a saved template</b> (default) — pick an industry (Office, Retail, Industrial&hellip;) or a client from the two dropdowns, fill in the blanks like square footage and lease term, and the preview updates live. If you edit the preview text directly, the tool protects your wording and the fill-in fields lock until you press <i>Reset to template</i>.</li>
+    <li><b>Use a saved template</b> (default) — pick an industry (Office, Retail, Industrial&hellip;) or a client from the dropdown, fill in the blanks like square footage and lease term, and the preview updates live. If you edit the preview text directly, the tool protects your wording and the fill-in fields lock until you press <i>Reset to template</i>.</li>
     <li><b>Upload a Word template (.docx)</b> — the document&rsquo;s text is used exactly as written, including bullet points.</li>
     <li><b>Paste template text</b> — paste anything into the box.</li>
   </ul>
@@ -286,7 +285,7 @@
 
   <h3>Response report — reading the replies</h3>
   <ol>
-    <li><b>Sign in</b> with your work Microsoft account (button at the top of the page). Replies are read from <i>your</i> mailbox and from every shared mailbox you can open in Outlook &mdash; a colleague&rsquo;s, or the mailbox of someone who has left &mdash; every folder. Sign in as the person who sent the emails, or as someone with access to their mailbox.</li>
+    <li><b>Sign in</b> with your work Microsoft account (button at the end of the menu, top right). Replies are read from <i>your</i> mailbox, every folder. Tick <b>Also search shared mailboxes</b> to look as well in every shared mailbox you can open in Outlook &mdash; a colleague&rsquo;s, or the mailbox of someone who has left. Sign in as the person who sent the emails, or as someone with access to their mailbox.</li>
     <li><b>Pick the project</b> and press <b>Check for replies</b> (or press <b>Check replies</b> on the project itself). The tool searches your mailboxes for replies from that project&rsquo;s contacts since the send — and because the subjects are the property addresses, each reply matches itself to its properties. This search does not use AI.</li>
     <li><b>Open a reply.</b> Each reply is one folded line. The <b>Replies</b> list beside the report names them by subject: click a subject to open that reply and fold the others. An open reply shows the whole <b>Email message</b>, its buttons, and your note. <b>Open all</b> unfolds every reply at once.</li>
     <li><b>Set the status</b> of each property the reply is about: <b>Affirmative</b>, <b>Possible</b> or <b>Non-affirmative</b>. It starts at <b>No status</b>. Read with AI suggests one, with the broker&rsquo;s words behind it, and <b>Use</b> takes the suggestion; nothing is chosen for you. For a property already on the project, the status saves as you set it.</li>
@@ -295,10 +294,16 @@
 
   <h3>What each button on a reply does</h3>
   <ul>
-    <li><b>Read with AI</b> — reads this email and its attached flyers and lays out what it found, one card per property. It saves nothing: you confirm first. An attachment is read up to 20 MB, the first three of a reply; one that is left out is listed on the reply as <i>Not read here, kept in Outlook</i> with the reason. The whole thread is read: the latest email and the earlier ones quoted under it. So an answer that a colleague forwarded to you is found, and so is one that a broker and a landlord gave in two parts; when two emails disagree, the newer one stands. What your own side wrote (the inquiry and its requirements) is not taken as an answer.</li>
-    <li><b>Add a property</b> — adds a blank card to the reply, to fill in by hand: a property already on the project, or a new one with its address. <b>Add a detail</b>, on each card, adds any field.</li>
-    <li><b>Add to Property Report</b> — saves the ticked values, the status and the ticked files to the project&rsquo;s Property Report. It does not mark the reply completed.</li>
-    <li><b>Mark completed</b> — marks the reply done and folds it away. It saves nothing to the Property Report and removes nothing; it only leaves the reply out of the next Monday.com update. If the broker answers again in that thread, the reply is pending again.</li>
+    <li><b>Read with AI</b> — reads this email and its attached flyers and lays out what it found, one card per property. It saves nothing: you confirm first. An attachment is read up to 20 MB, the first three of a reply; one that is left out is listed on the reply as <i>Not read here, kept in Outlook</i> with the reason. The whole thread is read: the latest email and the earlier ones quoted under it. So an answer that a colleague forwarded to you is found, and so is one that a broker and a landlord gave in two parts; when two emails disagree, the newer one stands. What your own side wrote (the inquiry and its requirements) is not taken as an answer. Each property the email was sent about (the addresses in its subject) has a card, first on the reply, even when the answer does not name it or the reply only attaches flyers of other properties: its status is set there, and one that is not on the Property Report yet is added with it. The properties the landlord offered instead follow, each on a card of its own. The reading is kept with the project for your team, with the email&rsquo;s attachments (documents and images, up to 20 MB each): a colleague who opens the project can open the flyers even though the email is in your mailbox. The reply says <i>Attachments kept for the team</i> when that is done. For a reply you read before this was added, press <b>Check for replies</b> on the project once and its attachments are kept then.</li>
+    <li><b>Add a property</b> — adds a blank card to the reply, to fill in by hand: a property already on the project, or a new one with its address. <b>Add a detail</b>, on each card, adds any field. Type the street, and the city, state and zip are filled in where the reply or its flyer writes them after that street; nothing is guessed.</li>
+    <li><b>Status</b> — saved as you choose it. On a property that is not on file yet (added by hand, or named by the reply), choosing a status adds it to the Property Report with that status.</li>
+    <li><b>Add to Property Report</b> — saves the ticked values, the status and the ticked files to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword before saving, is remembered with the property: when the reply is read again it is not offered again. It is named in one line, <b>Reviewed before, not offered again</b>, and <b>Show</b> brings it back. A property the reply names that is not on the project&rsquo;s list is added only when its box is ticked; the page says which ones were not added.</li>
+    <li><b>Mark completed</b> — marks the reply done and folds it away. It saves nothing to the Property Report and removes nothing; it only leaves the reply out of the next Monday.com update. If the broker answers again in that thread, the reply is pending again. If the mark cannot be saved, the page says so and the reply stays pending.</li>
+    <li><b>Remove from project</b> — on a project made with New project from my mailbox, under the four buttons of each reply: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed. An email that is no longer in your mailbox is listed under Follow-ups, where each landlord has the same button.</li>
+    <li><b>Remove</b> — on each property card of a reply, and as the small &times; next to each address under the sender. It asks which you mean. <b>Take off this reply</b>: the reply stops listing that property, because another broker handles it or it was placed there by mistake. The property stays on the Property Report, the reply no longer waits for a status on it, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: for a duplicate, or a property added by mistake. It leaves the Property Report as well, for every reply; it asks once more first and cannot be undone. A property that came with the project&rsquo;s list cannot be deleted.</li>
+    <li><b>On the Property Report / Not on the Property Report yet</b> — each property card says which, and the list of replies marks a property that is not on the report yet. A property a reply brought up is added to the report when you choose its status, or tick it and press Add to Property Report; until then it is only on the reply.</li>
+    <li><b>The list of replies</b> on the left names each reply by its subject. A property the subject does not name (one added by hand, or one the broker brought up) is listed under its reply; press it to go to its card.</li>
+    <li><b>A reply with nothing to add</b> (a broker who refers you to a colleague) still gets a card for each property it is about, so its status can be set.</li>
     <li><b>Attachments and links</b> — click an attachment&rsquo;s name to preview it over the page (a PDF or a picture; other files download). Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</li>
     <li><b>Your note</b> — saves as you type. It is what goes to the Monday Notes column if a board is updated.</li>
   </ul>
@@ -309,7 +314,7 @@
     <li><b>NNN Est.</b> is the dollar amount per SF per year alone, for example <code>$7.55</code>.</li>
     <li><b>Monthly figures.</b> There is no monthly field. When a reply gives a monthly total and one size, the figure is worked out per SF per year and the sum is shown for you to check: &ldquo;NNN is about $1,700 per month&rdquo; on 2,366 SF is $1,700 &times; 12 &divide; 2,366 = <code>$8.62</code>. The monthly figure is kept in the notes. With no size, or several suites, it is kept as written.</li>
     <li><b>Notes</b> hold the property details that have no field of their own, from the email and from the flyer. A figure that is already in a field is not repeated in the notes.</li>
-    <li><b>Suites.</b> <b>Space / Square Footage</b> is a row a suite: the suite or floor, and its size. <b>+ Add suite</b> adds a row, and &times; removes one. With two or more suites, <b>Rate</b> has a box for each suite, named as the suites are; one rate for all of them is typed once under each. It is the same on the property&rsquo;s report, and it is how the Market Survey tool holds them. No special wording is needed.</li>
+    <li><b>Suites.</b> A reply or flyer that lists several suites gives a line a suite in Space / Square Footage, Rate and NNN Est., each with its own figures, for example <code>Suite 100 | $7.55</code>. No special wording is needed. A later reply that gives another suite adds it under the suites on file; the card says which are <b>Already on file</b> and which are <b>New in this reply</b>. To add or correct a suite by hand, press <b>+ Add a suite</b>: the <b>Suites</b> table opens with a line a suite (suite, size, rate, NNN estimate), each marked <b>On file</b> or <b>New &mdash; not saved yet</b>. The table is shown only when you ask for it.</li>
     <li><b>Facts only.</b> <b>Parking Ratio</b> holds a ratio, for example <code>4/1,000 SF</code>; &ldquo;ample parking&rdquo; is left out, and a count of spaces goes to Parking Spaces. <b>Signage</b> holds the type of sign: monument, building, pylon. Opinions such as &ldquo;good signage&rdquo; are not kept in any field.</li>
   </ul>
   <figure>
@@ -344,6 +349,7 @@
     <li>it was added by hand on a reply with <b>Add a property</b>.</li>
   </ul>
   <p>Open a property to see or correct its details, set its status, and attach files. A value from a reply is marked <i>from a reply</i>; one you typed is marked <i>edited</i>. The reports are shared with the team.</p>
+  <p><b>Remove this property</b>, at the foot of an open property, takes it off the report with its details and files: for a duplicate, or a property that does not belong. It asks once more first, and it cannot be undone. It is offered for a property that was added by hand or from a reply; a property read from the report the drafts were generated from stays on the list.</p>
   <p><b>Open Team View</b>, in the report&rsquo;s toolbar, opens the table of the project&rsquo;s properties as the team sees it. The project does not have to be shared first, and no one is emailed. Once a project has a Team View, a <b>Team View</b> card sits over its report: who it was shared with (or that it was not shared), where they are with it, and <b>Open Team View</b> and <b>Copy link</b> for each.</p>
 </section>
 
@@ -392,15 +398,15 @@
 
 <section id="appearance">
   <h2>The menu, dark mode &amp; focus mode</h2>
-  <p>The menu is the row of links under the heading: <b>Home</b>, the four pages, and <b>Tutorial</b>. It stays at the top of the screen while the page scrolls, and the page you are on is marked in orange. The TSG logo, top left, also takes you home.</p>
-  <p>Two buttons sit in the top bar of every page in the tool, left of the tagline:</p>
+  <p>The menu is the row of links under the logo: <b>Home</b>, <b>Start Outreach</b>, the three project pages, and <b>Tutorial</b>. It stays at the top of the screen while the page scrolls, and the page you are on is highlighted. The TSG logo, top left, also takes you home.</p>
+  <p>Two round buttons sit in the bottom-right corner of every page in the tool:</p>
   <figure class="small">
-    <img src="/assets/tutorial/corner-tools.png" alt="The two buttons: focus mode and the dark-mode moon" loading="lazy">
-    <figcaption>Focus mode (left) and dark mode (right).</figcaption>
+    <img src="/assets/tutorial/corner-tools.png" alt="The two corner buttons: focus mode and the dark-mode moon" loading="lazy">
+    <figcaption>Bottom-right of every page: focus mode (left) and dark mode (right).</figcaption>
   </figure>
   <ul>
     <li><b>Dark mode</b> — the moon button switches the whole tool to a navy night theme, easy on the eyes for long sends. Your choice is remembered on your computer, so it stays dark until you switch it back.</li>
-    <li><b>Focus mode</b> — the corners button hides the menu, the top bar and the background so the step you&rsquo;re working on fills the screen. Great while editing the review table or working through a long draft list. Press <i>Exit focus mode</i> (same place), or the Esc key, to bring everything back.</li>
+    <li><b>Focus mode</b> — the corners button hides the menu, the top bar and the background so the step you&rsquo;re working on fills the screen. Great while editing the review table or working through a long draft list. Press <i>Exit focus mode</i> (same corner) to bring everything back.</li>
   </ul>
   <figure>
     <img src="/assets/tutorial/dark-home.png" alt="The home page in dark mode: navy night theme with the white TSG logo" loading="lazy">
@@ -408,7 +414,7 @@
   </figure>
   <figure>
     <img src="/assets/tutorial/focus-generate.png" alt="Focus mode on Generate Emails: the menu and background are hidden and the step fills the screen" loading="lazy">
-    <figcaption>Focus mode: just you and the step. The <i>Exit focus mode</i> button waits at the top.</figcaption>
+    <figcaption>Focus mode: just you and the step. The <i>Exit focus mode</i> button waits in the corner.</figcaption>
   </figure>
 </section>
 
@@ -417,9 +423,9 @@
   <ul>
     <li><b>Nothing sends by itself.</b> The tool only opens pre-filled drafts in Outlook — you always press send.</li>
     <li><b>Your work survives reloads.</b> The finalized contact list and generated drafts are restored when you come back to the page on the same computer.</li>
-    <li><b>Start over</b> (top of Generate Emails) asks first, then wipes the saved list and drafts for a completely fresh start.</li>
+    <li><b>Start over</b> (beside the title of Generate Emails) asks first, then wipes the saved list and drafts for a completely fresh start.</li>
     <li><b>Drafts work even if saving fails.</b> If the projects service is ever unreachable you&rsquo;ll see a warning, but your drafts still generate — the project just won&rsquo;t appear in Review Emails until you regenerate.</li>
-    <li><b>If the server stops answering.</b> A notice appears at the foot of the window. A status, an elimination reason, a note, a value in a Property Report or a choice in the Team View made in the meantime is kept on the page and saved by itself when the server is back &mdash; keep the page open. Anything started with a button (Add to Property Report, Generate, Share) is not sent again by itself: press its button again once the notice says the server is back.</li>
+    <li><b>If the server stops answering.</b> A notice appears at the foot of the window. A status, an elimination reason, a note, a value in a Property Report or a choice in the Team View made in the meantime is kept on the page and saved by itself when the server is back &mdash; keep the page open. Anything started with a button (Add to Property Report, Mark completed, Generate, Share) is not sent again by itself: press its button again once the notice says the server is back.</li>
     <li><b>Questions or something looks wrong?</b> Send Market Research a note with the project name and a screenshot.</li>
   </ul>
 </section>

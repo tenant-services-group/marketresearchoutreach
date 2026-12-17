@@ -18,7 +18,7 @@
 
 // where a control lives now
 const PLACES = [
-  ['projects', /#(projectsList|projectSearch|loadProjectsBtn|showAllProjects|viewAllProjectsBtn|projectsCount|projectsPopStatus)\b|\.proj-(row|replies|data|share|del)\b/],
+  ['projects', /#(projectsList|projectSearch|loadProjectsBtn|showAllProjects|viewAllProjectsBtn|projectsCount|projectsPopStatus)\b|\.proj-(row|replies|data|share|del|claim)\b/],
   ['collect', /#collect(?!OpenBtn)\w+/],
   ['monday', /#resp(GoBtn|GoStatus|Board|BoardFilter|Workspace|BoardName|ExistingFields|NewFields|ExcelBtn|MondayHint|Replace\w*)\b|name="?respTarget/],
   ['replies', /#respList\b|\.(resp-(read|add|done|note)|rr-[\w-]+|reply-[\w-]+)\b/],

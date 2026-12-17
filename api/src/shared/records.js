@@ -20,6 +20,10 @@
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
  *   elimination  why a Non-affirmative property is out (one of ELIMINATIONS, or empty); cleared when the status moves on
+ *   reviewed  what a reading of a reply offered for the property and a person has dealt with
+ *           already, by leaving it unticked or by saving their own wording in its place:
+ *           { key: [text] }, a line an entry for the suites and the notes, '#files' for the
+ *           attachments left out, and '#place' for a city, state and zip left out. A later reading does not offer these again (replymap.js).
  *   broker  what a TSG broker chose in the Team View of a share (shares.js): { affirmatives,
  *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
  *           of the Monday.com columns of the same names.
@@ -154,6 +158,43 @@ const eliminationOf = v => { const t = String(v == null ? '' : v).trim().toLower
 
 const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
 
+/* ── what a person has already dealt with ─────────────────────────────────── */
+const REVIEWED_FILES = '#files';
+const REVIEWED_PLACE = '#place';       // a city, state and zip the reply gave for a property that has none, left out
+const REVIEWED_MAX = 40, REVIEWED_LEN = 400;
+const flat = s => String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim();
+/** `reviewed` as it is stored: { key: [text] }, lower-cased, a field key or '#files', none twice. */
+function cleanReviewed(raw) {
+  const out = {};
+  for (const [key, list] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (key !== REVIEWED_FILES && key !== REVIEWED_PLACE && !BY_KEY.has(key)) continue;
+    const seen = [];
+    for (const item of Array.isArray(list) ? list : [list]) {
+      // The suites and the notes are a line each; anything else is one value.
+      for (const part of typeof item === 'string' ? (key === REVIEWED_FILES || key === REVIEWED_PLACE ? [item] : item.split('\n')) : []) {
+        const t = flat(sanitizeText(part, REVIEWED_LEN));
+        if (t && !seen.includes(t)) seen.push(t);
+      }
+    }
+    if (seen.length) out[key] = seen.slice(-REVIEWED_MAX);
+  }
+  return out;
+}
+/** Add to what is noted as dealt with; true when something new was noted. */
+function noteReviewed(rec, raw) {
+  const more = cleanReviewed(raw);
+  let changed = false;
+  rec.reviewed = rec.reviewed || {};
+  for (const [key, list] of Object.entries(more)) {
+    const have = rec.reviewed[key] || [];
+    const fresh = list.filter(t => !have.includes(t));
+    if (!fresh.length) continue;
+    rec.reviewed[key] = have.concat(fresh).slice(-REVIEWED_MAX);
+    changed = true;
+  }
+  return changed;
+}
+
 function toRecord(e) {
   const row = cleanRow(parse(e.rowJson, {}));
   const data = parse(e.dataJson, {});
@@ -167,6 +208,7 @@ function toRecord(e) {
     source: parse(e.sourceJson, {}),
     status: e.status || '',
     elimination: e.status === 'non-affirmative' ? eliminationOf(e.elimination) : '',
+    reviewed: cleanReviewed(parse(e.reviewedJson, {})),
     broker: cleanBroker(parse(e.brokerJson, {})),
     files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
@@ -189,6 +231,7 @@ function toEntity(projectId, rec) {
     sourceJson: JSON.stringify(rec.source),
     filesJson: JSON.stringify(rec.files || []),
     brokerJson: JSON.stringify(rec.broker || {}),
+    reviewedJson: JSON.stringify(rec.reviewed || {}),
     status: rec.status || '',
     elimination: rec.status === 'non-affirmative' ? rec.elimination || '' : '',
     createdAt: rec.createdAt,
@@ -266,7 +309,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, elimination: old.elimination, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, elimination: old.elimination, reviewed: old.reviewed, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -393,11 +436,16 @@ async function patch(projectId, pid, change, user) {
 /* ── values collected from a reply ────────────────────────────────────────── */
 /**
  * Store what a person confirmed from a broker's reply.
- *   items: [{ pid } | { create: { row }, likePid? }] each with { data?: { key: text }, status?, force?: [key | 'status'] }
+ *   items: [{ pid } | { create: { row }, likePid? }] each with { data?: { key: text }, status?, force?: [key | 'status'],
+ *            reviewed?: { key: text | [text] }, row?: { city?, state?, zip? } }
+ * `row` fills in the city, the state or the zip of a property on file that has none (found in the
+ * reply after its street). A part that is already there is never replaced.
  *   source: { from, date } — whose reply, and when it was received
  * A value corrected by hand is left alone unless its key is in `force` (the person ticked it
  * on purpose). A property the broker added is created, with the leasing contact of the property
- * the reply was about (`likePid`) where it has none of its own.
+ * the reply was about (`likePid`) where it has none of its own. `reviewed` is what the reading
+ * offered and the person left unticked, or replaced with their own wording: it is noted with the
+ * property, and a later reading does not offer it again.
  * → [{ pid, created, applied: [key], kept: [key], property } | { pid, error }]
  */
 async function applyReply(projectId, items, source, user) {
@@ -466,6 +514,14 @@ async function applyReply(projectId, items, source, user) {
         rec.data[key] = v; rec.meta[key] = mark; applied.push(key);
       }
       if (applied.includes('sf') || applied.includes('rate')) for (const key of suites.alignData(rec.data)) { rec.meta[key] = mark; if (!applied.includes(key)) applied.push(key); }
+      let rowChanged = false;
+      if (!created && item.row && typeof item.row === 'object') {
+        const filled = cleanRow(Object.assign({}, rec.row, { city: rec.row.city || item.row.city, state: rec.row.state || item.row.state, zip: rec.row.zip || item.row.zip }));
+        for (const k of ['city', 'state', 'zip']) {
+          if (rec.row[k] || !filled[k]) continue;
+          rec.row[k] = filled[k]; rec.meta[k] = mark; applied.push(k); rowChanged = true;
+        }
+      }
       if (typeof item.status === 'string' && STATUSES.includes(item.status) && item.status && item.status !== rec.status) {
         if (rec.meta.status && rec.meta.status.src === 'edit' && !force.has('status')) kept.push('status');
         else { rec.status = item.status; rec.meta.status = mark; applied.push('status'); }
@@ -476,15 +532,17 @@ async function applyReply(projectId, items, source, user) {
         if (rec.meta.elimination && rec.meta.elimination.src === 'edit' && !force.has('elimination')) kept.push('elimination');
         else { rec.elimination = eliminationOf(item.elimination); rec.meta.elimination = mark; applied.push('elimination'); }
       }
-      if (!created && !applied.length) { rec.values = valuesOf(rec.row, rec.data); out.push({ pid: rec.pid, created: false, applied, kept, property: rec }); continue; }
+      const noted = noteReviewed(rec, item.reviewed);
+      if (!created && !applied.length && !noted) { rec.values = valuesOf(rec.row, rec.data); out.push({ pid: rec.pid, created: false, applied, kept, property: rec }); continue; }
       fit(rec.data);
-      rec.updatedAt = now; rec.updatedBy = user.email;
+      if (created || applied.length) { rec.updatedAt = now; rec.updatedBy = user.email; }
       const entity = toEntity(projectId, rec);
       if (created) {
         entity.order = rec.order;
         await client.createEntity(entity);
       } else {
-        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson; delete entity.rowJson; delete entity.address; delete entity.fullAddress;
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson;
+        if (!rowChanged) { delete entity.rowJson; delete entity.address; delete entity.fullAddress; }
         await client.updateEntity(entity, 'Merge', { etag });
       }
       rec.values = valuesOf(rec.row, rec.data);
@@ -584,6 +642,39 @@ async function setBroker(projectId, pid, change, user) {
   }
 }
 
+/* ── removing one record ──────────────────────────────────────────────────── */
+// A property a person added (typed in by hand, in New project from my mailbox or as a row of the
+// contact list; added by hand on a reply; or taken from a reply) can be taken off the Property
+// Report again: a duplicate, or one that does not belong. A property read from the report the
+// project was sent to stays: it is part of that list, and sending the list again would bring it back.
+const REMOVABLE = new Set(['manual', 'reply']);
+const removable = rec => !!(rec && rec.source && REMOVABLE.has(rec.source.kind));
+
+/**
+ * Remove one record. → the record as it was, so that what was kept with it (its files, the reply
+ * email kept for the Team View) can be removed as well. A 404 when it is not there, a 400 when it
+ * came with the project's list.
+ */
+async function remove(projectId, pid) {
+  if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
+  const client = await store.table(TABLE);
+  let entity;
+  try {
+    entity = await client.getEntity(projectId, pid);
+  } catch (err) {
+    if (err.statusCode === 404) throw new HttpError(404, 'That property was not found.');
+    throw err;
+  }
+  const rec = toRecord(entity);
+  if (!removable(rec)) throw new HttpError(400, 'This property came with the list the project was sent to, so it stays on the Property Report. Only a property added by hand or from a reply can be removed.');
+  try {
+    await client.deleteEntity(projectId, pid);
+  } catch (err) {
+    if (err.statusCode !== 404) throw err;       // removed by someone else a moment ago
+  }
+  return rec;
+}
+
 /** Remove every record of a project (when the project is deleted). */
 async function removeAll(projectId) {
   const client = await store.table(TABLE);
@@ -595,4 +686,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
