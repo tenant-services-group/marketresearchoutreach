@@ -20,10 +20,11 @@
  *     `reply` is what the landlord's newest message does besides giving information: an
  *     out-of-office reply, a question, a request to talk, or a hand-off. The follow-ups use it.
  *     With `reply.key` the email and its reading are kept with the project (`kept`), for the
- *     person who read it and for the team (shared/replyreads.js).
+ *     person who read it and for the team (shared/replyreads.js). → also { readId, files }: the
+ *     reading's id, and the attachments already kept with it (the page sends the others).
  *
  *   GET /api/projects/{id}/replies
- *     → { ok, replies: [{ key, fromEmail, fromName, subject, receivedAt, addresses, attachments: [name],
+ *     → { ok, replies: [{ id, files: [{ id, name, size, by, at }], key, fromEmail, fromName, subject, receivedAt, addresses, attachments: [name],
  *                         skippedAttachments: [name], bodyText, readAt, readBy, readByName,
  *                         entries, unassigned, listed, reply, notes }] }
  *     The readings kept for the project, the latest reply first, each set against the property
@@ -35,8 +36,15 @@
  *     → { ok, results: [{ pid, created, applied, kept, property } | { pid, error }], propertyCount }
  *     Stores what the person confirmed (shared/records.js applyReply).
  *
+ *   POST /api/projects/{id}/replies/{rid}/files
+ *     the raw bytes as the body, the file's name in x-file-name → { ok, file, files, already }
+ *     Keeps an attachment of a reply with its reading, for the team. `rid` is the reading's id.
+ *   GET  /api/projects/{id}/replies/{rid}/files/{fid}      the file, as a download
+ *
  * A reply read with AI is kept with the project, as text, with what was read from it. Its
- * attachments are not: a file is stored only when it is added to a property.
+ * attachments are kept with it too: the page of whoever has the email in their mailbox sends
+ * them after the reply is read, so a colleague who cannot open that mailbox can open them. The
+ * kinds of file and the size limit are those of a file kept with a property (shared/files.js).
  */
 const { app } = require('@azure/functions');
 const records = require('../shared/records');
@@ -46,8 +54,11 @@ const openai = require('../shared/openai');
 const { projectOf } = require('../shared/project');
 const { getClient, PARTITION } = require('../shared/store');
 const { requireUser } = require('../shared/auth');
-const { HttpError, json, handle, readJson } = require('../shared/http');
-const { sanitizeText } = require('../shared/validate');
+const files = require('../shared/files');
+const { HttpError, json, handle, readJson, readBody } = require('../shared/http');
+const { sanitizeText, sanitizeFilename, fileExtension } = require('../shared/validate');
+
+const FID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 
 app.http('replyRead', {
   route: 'projects/{id}/replies/read',
@@ -93,12 +104,12 @@ app.http('replyRead', {
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
     // Kept with the project, so the reading is there after the page is left, and for the team.
     // A reading that cannot be kept is still handed back: the person has it for this visit.
-    let kept = false;
+    let kept = null;
     try {
       kept = await replyReads.keep(project.id, Object.assign({}, reply, { key: sanitizeText(r.key, 800), attachments: names(r.attachments), skipped: names(r.skipped) }),
         { entries, unassigned, listed, reply: did, notes: names(body.notes) }, user);
-    } catch (err) { kept = false; }
-    return json(200, { ok: true, entries, unassigned, listed, reply: did, kept });
+    } catch (err) { kept = null; }
+    return json(200, { ok: true, entries, unassigned, listed, reply: did, kept: !!kept, readId: kept ? kept.id : '', files: kept ? kept.files : [] });
   }),
 });
 
@@ -133,5 +144,54 @@ app.http('replyApply', {
       await getClient().updateEntity({ partitionKey: PARTITION, rowKey: project.id, propertyCount }, 'Merge');
     }
     return json(200, { ok: true, results, propertyCount });
+  }),
+});
+
+app.http('replyFiles', {
+  route: 'projects/{id}/replies/{rid}/files',
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    const user = await requireUser(request);
+    const project = await projectOf(request.params.id);
+    const rid = request.params.rid;
+    let raw = request.headers.get('x-file-name') || '';
+    try { raw = decodeURIComponent(raw); } catch (e) { /* keep raw */ }
+    const name = sanitizeFilename(raw);
+    const ext = fileExtension(name);
+    if (!files.TYPES[ext]) throw new HttpError(415, `"${name}" is not a kind of file that is kept. ${files.KINDS} are.`);
+    const before = await replyReads.filesOf(project.id, rid);       // 404 when the reading is not kept
+    const buf = await readBody(request, files.MAX_BYTES);
+    if (!files.looksLike(buf, ext)) throw new HttpError(415, `"${name}" is not a valid .${ext} file.`);
+    const hash = files.hashOf(buf);
+    const same = before.find(f => f.hash === hash);
+    if (same) return json(200, { ok: true, file: { id: same.id, name: same.name, size: same.size || 0 }, already: true });
+    const file = { id: files.newId(), name, type: files.TYPES[ext], size: buf.length, hash, by: user.email, at: new Date().toISOString() };
+    const out = await replyReads.addFile(project.id, rid, file, buf);
+    return json(200, { ok: true, file: out.file, files: out.files, already: out.already });
+  }),
+});
+
+app.http('replyFile', {
+  route: 'projects/{id}/replies/{rid}/files/{fid}',
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    await requireUser(request);
+    const project = await projectOf(request.params.id);
+    const { rid, fid } = request.params;
+    const found = FID_RE.test(String(fid || '')) ? await replyReads.getFile(project.id, rid, fid) : null;
+    if (!found) throw new HttpError(404, 'That file was not found.');
+    return {
+      status: 200,
+      headers: {
+        'Content-Type': files.TYPES[fileExtension(found.file.name)] || 'application/octet-stream',
+        // Always a download: a stored file is never opened as a page of this site.
+        'Content-Disposition': `attachment; filename="${found.file.name.replace(/[^\w.\-() ]/g, '_')}"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
+      },
+      body: found.buffer,
+    };
   }),
 });

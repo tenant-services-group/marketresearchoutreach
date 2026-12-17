@@ -1966,7 +1966,7 @@
       <summary>What each button does</summary>
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox; attachments stay in your mailbox unless you keep them with a property. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
@@ -6847,6 +6847,9 @@ async function fetchReplies(projectId){
         // Not in a mailbox of yours: a follow-up to this thread goes from the mailbox it is in.
         mbx: { own: false, address: k.readBy || '' },
         attachments: [], skippedAttachments: [], skippedWhy: {}, safeLinks: {},
+        // Its attachments: those kept with the reading are fetched below and open like any other; the
+        // names of the rest (kept before attachments were, too large, or another kind of file) are listed.
+        rid: k.id || '', teamFiles: (k.files || []).slice(),
         keptAttachments: (k.attachments || []).concat(k.skippedAttachments || [])
       });
     });
@@ -6872,6 +6875,8 @@ async function fetchReplies(projectId){
     // Attachments: names + file bytes (\u226410MB, \u22643 per reply) so PDFs can be
     // uploaded straight into the Monday item's File column
     for (const r of respReplies){
+      // A reply a colleague read: the attachments kept with the reading, from the project's own storage.
+      if (r.kept){ await loadTeamFiles(projectId, r); continue; }
       if (!r.hasAttachments || !r.id) continue;
       try {
         const ares = await fetch(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) +
@@ -6918,6 +6923,8 @@ async function fetchReplies(projectId){
       const r = respReplies.find(x => x.key === k.key);
       if (!r || (!r.kept && Math.abs(Date.parse(r.receivedAt) - Date.parse(k.receivedAt)) > SAME_EMAIL_MS)) return;
       r.readBy = k.readBy || ''; r.readByName = k.readByName || ''; r.readAt = k.readAt || '';
+      // The email is in a mailbox searched here: any attachment not yet kept with its reading is kept now, for the team.
+      if (!r.kept) keepTeamFiles(r, k.id, k.files);
       const have = respAi[r.key];
       if (have && (have.read || have.state === 'reading' || (have.entries || []).length)) return;
       respAi[r.key] = { state: 'done', msg: '', entries: coverReply(r, readingEntries(r, k, []), k.unassigned), unassigned: k.unassigned || [], listed: k.listed !== false,
@@ -7090,6 +7097,105 @@ function readingEntries(r, data, texts){
   return entries;
 }
 
+// ---- a reply's attachments, kept with its reading for the team ----
+// A reply is in the mailbox of whoever sent the outreach, and a colleague cannot open that mailbox.
+// When a reply is read with AI its reading is kept with the project; the attachments this page holds
+// are then sent to be kept with it (POST …/replies/{reading}/files), one at a time, behind the work
+// on screen. A reply read before this was done is caught up the next time someone who has the email
+// in their mailbox checks the project's replies. A colleague's page fetches them (loadTeamFiles), and
+// from there they open, download and go to a property like the attachments of any reply.
+function replyFileUrl(projectId, rid, fid){
+  return '/api/projects/' + encodeURIComponent(projectId) + '/replies/' + encodeURIComponent(rid) + '/files' + (fid ? '/' + encodeURIComponent(fid) : '');
+}
+const b64Size = b64 => Math.floor(b64.length * 3 / 4) - (b64.slice(-2) === '==' ? 2 : b64.slice(-1) === '=' ? 1 : 0);
+function bytesBase64(bytes){
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+let teamKeepQueue = Promise.resolve();
+function teamKeepText(r){
+  const k = r.teamKeep;
+  if (!k) return '';
+  if (k.state === 'saving') return 'Keeping ' + (k.total === 1 ? 'the attachment' : 'the attachments') + ' for the team\u2026';
+  if (k.failed.length) return 'Not kept for the team: ' + k.failed.join('; ') + '. A colleague will not see ' + (k.failed.length === 1 ? 'it' : 'them') + ' here.';
+  return k.total === 1 ? 'Attachment kept for the team.' : 'Attachments kept for the team.';
+}
+function drawTeamKeep(r){
+  const idx = respReplies.indexOf(r);
+  let el = document.querySelector('#respList .att-team[data-idx="' + idx + '"]');
+  if (!el){
+    // The reply was drawn before there was anything to say: the line goes under its attachments.
+    const list = document.querySelector('#respList .result-row[data-idx="' + idx + '"] .att-list');
+    if (!list) return;
+    el = document.createElement('div');
+    el.dataset.idx = idx;
+    el.setAttribute('role', 'status');
+    list.insertAdjacentElement('afterend', el);
+  }
+  el.textContent = teamKeepText(r);
+  el.className = 'subj note-save att-team' + (r.teamKeep && r.teamKeep.state === 'done' && r.teamKeep.failed.length ? ' warn' : '');
+}
+/** Sends the attachments of a reply that are not kept with its reading yet. `have`: the files kept already. */
+function keepTeamFiles(r, rid, have){
+  if (!filesReady() || !respProjectDetail || r.kept || !rid) return;
+  const projectId = respProjectDetail.id;
+  const storable = r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1);
+  if (!storable.length) return;
+  // A file is the same one when its size and kind are: the name is tidied where it is stored.
+  const mark = (size, name) => size + '|' + fileExt(name);
+  const has = {};
+  (have || []).forEach(f => { const m = mark(f.size, f.name); has[m] = (has[m] || 0) + 1; });
+  const todo = storable.filter(a => { const m = mark(b64Size(a.contentBytes), a.name); if (has[m]){ has[m]--; return false; } return true; });
+  r.teamKeep = { state: todo.length ? 'saving' : 'done', total: storable.length, failed: [] };
+  drawTeamKeep(r);
+  if (!todo.length) return;
+  teamKeepQueue = teamKeepQueue.then(async () => {
+    for (const a of todo){
+      try {
+        const res = await apiFetch(replyFileUrl(projectId, rid), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(a.name) },
+          body: base64Blob(a.contentBytes)
+        });
+        const data = await readApiJson(res);
+        if (!data.ok) throw new Error(data.error || 'the file could not be kept');
+      } catch (err) {
+        r.teamKeep.failed.push(a.name + ' (' + String((err && err.message) || 'not saved').replace(/\.$/, '') + ')');
+      }
+    }
+    r.teamKeep.state = 'done';
+    drawTeamKeep(r);
+  });
+}
+/** A reply a colleague read: its kept attachments are fetched, and held like those of a reply in your own mailbox. */
+async function loadTeamFiles(projectId, r){
+  if (!r.rid || !(r.teamFiles || []).length) return;
+  const got = [];
+  for (const f of r.teamFiles){
+    try {
+      const res = await apiFetch(replyFileUrl(projectId, r.rid, f.id));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      r.attachments.push({ name: f.name, contentBytes: bytesBase64(new Uint8Array(await res.arrayBuffer())) });
+      got.push(f);
+    } catch (err) { /* it stays listed by name, as in the colleague's mailbox */ }
+  }
+  // What is listed by name only: the attachments that are not held here.
+  const held = got.map(f => fileExt(f.name) + '|' + f.name.toLowerCase());
+  r.keptAttachments = (r.keptAttachments || []).filter(n => {
+    const at = held.indexOf(fileExt(n) + '|' + String(n).toLowerCase());
+    if (at === -1) return true;
+    held.splice(at, 1);
+    return false;
+  });
+  // A name is tidied where the file is stored, so one that differs is matched by how many of its kind were held.
+  if (held.length){
+    const byKind = {};
+    held.forEach(h => { const ext = h.split('|')[0]; byKind[ext] = (byKind[ext] || 0) + 1; });
+    r.keptAttachments = r.keptAttachments.filter(n => { const ext = fileExt(n); if (byKind[ext]){ byKind[ext]--; return false; } return true; });
+  }
+}
+
 async function readReply(idx, show){
   const r = respReplies[idx];
   if (!r || !respProjectDetail || r.kept) return;
@@ -7138,6 +7244,8 @@ async function readReply(idx, show){
       })
     });
     ai.entries = readingEntries(r, data, attachments);
+    // The reading is kept with the project: its attachments are kept with it, for the team.
+    if (data.kept && data.readId) keepTeamFiles(r, data.readId, data.files);
     try { await loadRespProps(); } catch (err) { /* the cards the reader gave are shown all the same */ }
     coverReply(r, ai.entries, data.unassigned);
     r.readBy = currentUser(); r.readByName = ''; r.readAt = new Date().toISOString();
@@ -8466,7 +8574,9 @@ function renderRespList(){
     const who = r.readByName || r.readBy || 'a colleague';
     const keptNote = r.kept
       ? '<div class="reply-kept"><b>Read by ' + escapeHtml(who) + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '.</b> This email is in their mailbox, not yours: you see the copy kept when it was read, and what was read from it. ' +
-        'Check the values, set the status and add them to the Property Report as usual. ' + (r.keptAttachments && r.keptAttachments.length ? 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.' : '') + '</div>'
+        'Check the values, set the status and add them to the Property Report as usual. ' +
+        (r.attachments.length ? 'Its attachments were kept with it: they open below, and can be added to a property.' + (r.keptAttachments && r.keptAttachments.length ? ' The ones named without a link stay in their mailbox.' : '')
+          : r.keptAttachments && r.keptAttachments.length ? 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.' : '') + '</div>'
       : r.readBy && r.readBy !== currentUser() && respAi[r.key] && respAi[r.key].read
         ? '<div class="reply-kept">Read with AI by <b>' + escapeHtml(who) + '</b>' + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '. <b>Read again</b> reads it afresh.</div>' : '';
     row.innerHTML =
@@ -8500,6 +8610,8 @@ function renderRespList(){
       (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
         '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
         '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button></span>').join('') + '</div>' : '') +
+      // Whether this reply's attachments are kept with its reading, for a colleague who cannot open this mailbox.
+      (r.teamKeep ? '<div class="subj note-save att-team' + (r.teamKeep.state === 'done' && r.teamKeep.failed.length ? ' warn' : '') + '" data-idx="' + idx + '" role="status">' + escapeHtml(teamKeepText(r)) + '</div>' : '') +
       (r.kept && r.keptAttachments && r.keptAttachments.length ? '<div class="subj">&#128206; In ' + escapeHtml(who) + '’s mailbox: ' + escapeHtml(r.keptAttachments.join(', ')) + '</div>' : '') +
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) +
         (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
