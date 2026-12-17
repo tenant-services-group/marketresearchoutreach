@@ -1131,7 +1131,8 @@ async function replies() {
   ok(/^Suggested Affirmative: “.+”\s*Use Affirmative$/.test(await g.locator('.rr-suggest').innerText()), 'a status is suggested from the reply, with the words behind it', await g.locator('.rr-suggest').innerText());
   ok(/we have Suite 300 at 6,167 SF/.test(await g.innerText()), 'each value shows the words it was taken from');
   const rate = g.locator('.rr-val', { hasText: 'Rate' });
-  eq([await rate.locator('input[type=text]').inputValue(), await rate.locator('input[type=checkbox]').isChecked()], ['$38.00 + NNN', false], 'a value that would replace a hand correction is not ticked');
+  eq([await cardValue(g, 'Rate'), await rate.locator('input[type=checkbox]').isChecked(), await rate.locator('.sr-row').evaluateAll(rows => rows.map(r => [r.querySelector('.sr-name').textContent, r.querySelector('input').value]))],
+    ['$38.00 + NNN', false, [['Suite 300', '$38.00 + NNN'], ['Suite 450', '$38.00 + NNN']]], 'a value that would replace a hand correction is not ticked; one rate for two suites shows in a box for each, as the survey tool shows it');
   ok(/On file: \$36\.00 \+ NNN — corrected by hand by ben@tsgtest\.com/.test(await g.innerText()), 'and says what is on file and who corrected it', await g.innerText());
   ok(await g.locator('.rr-val', { hasText: 'Space / Square Footage' }).locator('input[type=checkbox]').isChecked(), 'a new value found word for word is ticked');
   const mainSt = card(0, 1);
@@ -2020,6 +2021,8 @@ async function tutorial() {
   await page.click('#readGo');
   await page.waitForSelector('#readSave');
   eq(await page.locator('#readOut .rr-prop').count(), 3, 'a reply about three buildings gives three cards');
+  eq(await page.locator('#readOut .rr-val[data-q="sf"] .su-row').evaluateAll(rows => rows.map(r => Array.from(r.querySelectorAll('input'), x => x.value))), [['Suite 300', '8,450 SF'], ['Suite 520', '12,100 SF']],
+    'the practice card shows the space as the tool does: a row a suite, the suite or floor and its size');
   await page.hover('#readOut .rr-val[data-q="rate"]');
   eq(await page.$$eval('#readMail .q.lit', m => m.map(x => x.textContent)), ['Asking rate is $34.50/SF NNN'], 'pointing at a value lights its words in the email');
   ok(!(await page.locator('#readOut .rr-val[data-q="park"] input[type=checkbox]').isChecked()) && /corrected by hand/.test(await page.locator('#readOut').innerText()), 'a hand-corrected value is left unticked');
