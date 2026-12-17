@@ -3,6 +3,13 @@
  * /api/projects — outreach project store (phase 1 of response reporting).
  *
  *   GET    /api/projects        → list projects (newest first, summary fields)
+ *                                 ?owner=email narrows it to one person's projects.
+ *                                 ?summary=1 adds, to each project whose outreach is not marked
+ *                                 completed, `summary`: what the Home page shows for it (landlords,
+ *                                 replied, toReview, followupsDue, status, properties, latestReplyAt,
+ *                                 replies), worked out from what is kept with the project
+ *                                 (shared/dashboard.js); &tz= is the browser's getTimezoneOffset(),
+ *                                 so "due today" is the person's own day.
  *   GET    /api/projects/{id}   → one project including its drafts
  *   POST   /api/projects        → save a project at generate time
  *                                 body: { name, subjects:[..], drafts:[{email,name,subject}],
@@ -46,6 +53,10 @@
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
  *                                 { anonymous:{names:[..], describe?} | null }   mark the outreach anonymous, or not
+ *                                 { outreachCompletedAt: true | null }   the outreach is finished (Home's
+ *                                     "Outreach completed"): true stamps the time, null clears it (Move back
+ *                                     to active). This is NOT `completed`, which is the list of reply keys
+ *                                     marked completed on Review Emails. → also { outreachCompletedAt }
  *                                 { followups: { key: { sent:{n,kind,src,edited,v} } | { replied:{at} } | { call:{note}|null }
  *                                                      | { done:bool } | { read:{..}|null } } }
  *                                     the follow-up log by thread key (shared/followup.js applyLog);
@@ -69,6 +80,7 @@ const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
 const plan = require('../shared/plan');
 const followup = require('../shared/followup');
+const dashboard = require('../shared/dashboard');
 
 const LIMITS = {
   name: 120,
@@ -101,7 +113,7 @@ const keyHash = key => require('crypto').createHash('sha1').update(String(key)).
 const surveyHead = text => {
   const s = parseJson(text, null);
   if (!s) return null;
-  return { title: s.title || '', market: s.market || '', client: s.client || '', template: s.template ? s.template.name || '' : '' };
+  return { title: s.title || '', market: s.market || '', client: s.client || '', template: s.template ? s.template.name || '' : '', industry: s.template ? s.template.industry || '' : '' };
 };
 const parseList = text => { const v = parseJson(text, []); return Array.isArray(v) ? v : []; };
 
@@ -154,11 +166,14 @@ app.http('projects', {
 async function listProjects(request) {
   // ?owner=email narrows the list to projects saved while signed in as that user
   const owner = clean(request.query.get('owner') || '', LIMITS.email).toLowerCase();
+  const withSummary = request.query.get('summary') === '1';
   const client = getClient();
   const items = [];
+  const active = [];      // the rows of the projects a summary is worked out for
   const iter = client.listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'` } });
   for await (const e of iter) {
     if (owner && (e.owner || '').toLowerCase() !== owner) continue;
+    if (withSummary && !e.outreachCompletedAt) active.push(e);
     let opened = 0;
     try { opened = JSON.parse(e.draftsJson || '[]').filter(d => d.opened).length; } catch (err) {}
     items.push({
@@ -174,10 +189,19 @@ async function listProjects(request) {
       survey: surveyHead(e.surveyJson),
       checklistCount: parseJson(e.checklistJson, []).length || 0,
       anonymous: !!e.anonymousJson,
+      // The outreach is finished (Home's "Outreach completed"); empty while it is active.
+      outreachCompletedAt: e.outreachCompletedAt || '',
       // Shared with a broker: 'open' while they are choosing, 'finished' once they have marked it so.
       share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '', draftAt: e.shareDraftAt || '', draftBy: e.shareDraftBy || '' } : null,
     });
     if (items.length >= LIMITS.listTop) break;
+  }
+  // Home's numbers, from what is kept with each project. One that cannot be worked out is left
+  // without them: the project is listed all the same.
+  if (withSummary && active.length) {
+    const tz = parseInt(request.query.get('tz') || '0', 10);
+    const found = await dashboard.summaries(active, { now: Date.now(), offset: Number.isFinite(tz) && Math.abs(tz) <= 14 * 60 ? tz : 0 });
+    for (const item of items) if (found.has(item.id)) item.summary = found.get(item.id);
   }
   // RowKeys are reverse-chronological, so iteration order is already newest first
   return json(200, { ok: true, projects: items });
@@ -208,6 +232,7 @@ async function getProject(id) {
         survey: parseJson(e.surveyJson, null),
         anonymous: parseJson(e.anonymousJson, null),
         followups: parseJson(e.followupsJson, {}),
+        outreachCompletedAt: e.outreachCompletedAt || '',
       },
     });
   } catch (err) {
@@ -417,9 +442,12 @@ async function patchProject(request, id, user) {
   if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
   const planning = Object.keys(planOf).length > 0;
   const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
+  // "Outreach completed" on Home. Its own field: `completed` (addCompleted / removeCompleted) is the
+  // reply keys marked completed on Review Emails, and is not touched by this.
+  const finishing = 'outreachCompletedAt' in body;
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous or followups.' });
+  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !finishing) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups or outreachCompletedAt.' });
   }
 
   const client = getClient();
@@ -432,6 +460,13 @@ async function patchProject(request, id, user) {
   }
 
   const update = Object.assign({ partitionKey: PARTITION, rowKey: id }, planColumns(planOf));
+
+  // The time is the server's, and a project already marked keeps the time it was marked at.
+  if (finishing) {
+    const on = body.outreachCompletedAt !== null && body.outreachCompletedAt !== false && body.outreachCompletedAt !== '';
+    update.outreachCompletedAt = on ? entity.outreachCompletedAt || new Date().toISOString() : '';
+    update.outreachCompletedBy = on ? entity.outreachCompletedBy || user.email : '';
+  }
 
   if (openedEmails.length) {
     let drafts = [];
@@ -581,5 +616,6 @@ async function patchProject(request, id, user) {
   if (added !== undefined) Object.assign(out, { added, threadCount: update.draftCount });
   if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
   if (followups) out.followups = followups;
+  if (finishing) out.outreachCompletedAt = update.outreachCompletedAt;
   return json(200, out);
 }

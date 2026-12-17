@@ -175,7 +175,7 @@ async function readDocument(file, name, token) {
     eq(p.survey, { template, title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF',
       brokers: [{ name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }] }, 'the survey is kept: its template, details and brokers, each broker once');
     let listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === c.data.id);
-    eq([listed.survey, listed.checklistCount], [{ title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', template: 'Kelly Services | Market Survey' }, 3], 'the project list shows the survey and how many items are asked for');
+    eq([listed.survey, listed.checklistCount], [{ title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', template: 'Kelly Services | Market Survey', industry: 'office' }, 3], 'the project list shows the survey and how many items are asked for');
 
     await api('PUT', '/api/projects/' + c.data.id, { name: 'Collecting', subjects: ['x'], drafts });
     p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
@@ -1934,6 +1934,94 @@ async function readDocument(file, name, token) {
     const files = JSON.parse(e.filesJson);
     eq([files.length, files[0].id, files[0].name, files[0].type, files[0].size > 0], [1, kept.id, 'flyer.pdf', 'application/pdf', true], 'filesJson lists each file with its id, name, type and size');
     eq((await (await fetch(BASE + '/mock/blobs')).json()).map(b => b.name), [`${pr}/${e.rowKey}/${kept.id}`], 'a file\'s bytes are at {projectId}/{propertyId}/{fileId}');
+  }
+
+  console.log('Home: a project\'s numbers from what is saved with it, and Outreach completed');
+  {
+    await fetch(BASE + '/mock/reset');
+    // The numbers themselves, worked out from rows as they are stored (no server, so "now" can be any day).
+    const { summarize } = require('../api/src/shared/dashboard');
+    const hash = key => require('crypto').createHash('sha1').update(String(key)).digest('hex').slice(0, 14);
+    const drafts = [{ email: 'A@x.example', name: 'Ann', subject: '1 Elm St' }, { email: 'b@x.example', name: 'Bo', subject: '2 Oak Ave' }, { email: 'c@x.example', name: 'Cy', subject: '3 Pine Rd' },
+      { email: 'a@x.example', name: 'Ann', subject: 'RE: 1 Elm St' }, { email: '', subject: 'no address' }];
+    const row = over => Object.assign({ rowKey: 'p1', createdAt: '2026-12-07T15:00:00Z', draftsJson: JSON.stringify(drafts) }, over);   // sent on a Monday
+    const recs = [{ pid: 'e1', status: 'affirmative', email: 'a@x.example', company: 'Elm Realty' }, { pid: 'e2', status: 'possible', email: 'a@x.example', company: 'Elm Realty' },
+      { pid: 'o1', status: 'non-affirmative', email: 'b@x.example', company: 'Oak Partners' }, { pid: 'p1', status: '', email: 'c@x.example', company: 'Pine Co' }];
+    const annReply = { key: 'a@x.example|1 elm st - available suites', fromEmail: 'A@x.example', fromName: 'Ann Lee', subject: 'RE: 1 Elm St - available suites', receivedAt: '2026-12-08T14:00:00Z' };
+    const at = (iso, offset) => ({ now: Date.parse(iso), offset: offset === undefined ? 360 : offset });      // 360: Central time
+    let s = summarize(row(), recs, [], at('2026-12-07T22:00:00Z'));
+    eq([s.landlords, s.replied, s.toReview, s.followupsDue, s.status, s.properties, s.latestReplyAt, s.replies],
+      [3, 0, 0, 0, { affirmative: 1, possible: 1, nonAffirmative: 1, none: 1 }, 4, '', []], 'a landlord is one email and subject; on the day it is sent nothing is due, and the properties are counted by status');
+    eq([summarize(row(), recs, [], at('2026-12-08T16:00:00Z')).followupsDue, summarize(row(), recs, [], at('2026-12-12T16:00:00Z')).followupsDue, summarize(row(), recs, [], at('2026-12-08T03:00:00Z')).followupsDue],
+      [3, 0, 0], 'follow-ups are due from the next business day, never on a weekend, and the day is the person\'s own (9pm Monday in Dallas is Tuesday in UTC)');
+    eq([summarize(row({ createdAt: '2026-12-24T15:00:00Z' }), recs, [], at('2026-12-25T16:00:00Z')).followupsDue, summarize(row({ createdAt: '2026-12-24T15:00:00Z' }), recs, [], at('2026-12-28T16:00:00Z')).followupsDue],
+      [0, 3], 'a holiday is not a business day');
+    s = summarize(row({ completedJson: JSON.stringify(['b@x.example|2 oak ave']), completedAtJson: JSON.stringify({ [hash('b@x.example|2 oak ave')]: '2026-12-08T15:00:00Z' }) }), recs, [annReply], at('2026-12-09T16:00:00Z'));
+    eq([s.replied, s.toReview, s.followupsDue, s.latestReplyAt, s.replies], [2, 1, 1, '2026-12-08T15:00:00.000Z', [{ key: annReply.key, from: 'Ann Lee', company: 'Elm Realty', status: 'affirmative', at: '2026-12-08T14:00:00.000Z' }]],
+      'a reply kept with the project counts as replied and is still to review; one marked completed is replied and done; the landlord with neither is due a follow-up');
+    s = summarize(row({ completedJson: JSON.stringify(['b@x.example|2 oak ave']), completedAtJson: JSON.stringify({ [hash('b@x.example|2 oak ave')]: '2026-12-08T15:00:00Z' }) }), recs,
+      [{ key: 'b@x.example|2 oak ave', fromEmail: 'b@x.example', receivedAt: '2026-12-09T10:00:00Z' }], at('2026-12-09T16:00:00Z'));
+    eq([s.replied, s.toReview], [1, 1], 'a reply that came after its thread was marked completed is to review again');
+    const log = over => JSON.stringify({ 'c@x.example|3 pine rd': over });
+    const due = (entry, now) => summarize(row({ followupsJson: log(entry), notesJson: JSON.stringify({ 'a@x.example|1 elm st': 'called back' }), completedJson: JSON.stringify(['b@x.example|2 oak ave']) }), recs, [], at(now || '2026-12-10T16:00:00Z'));
+    eq([due({}).replied, due({}).followupsDue, due({ sent: [{ n: 1, at: '2026-12-09T15:00:00Z' }] }).followupsDue, due({ sent: [{ n: 1, at: '2026-12-10T15:00:00Z' }] }).followupsDue,
+      due({ sent: [{ n: 1, at: '2026-12-08T15:00:00Z' }, { n: 2, at: '2026-12-09T15:00:00Z' }] }).followupsDue, due({ done: true }).followupsDue, due({ call: { note: 'left a message' } }).followupsDue],
+      [2, 1, 1, 0, 0, 0, 0], 'a note counts as a reply on file; a follow-up sent moves the next one to the business day after; after two, or once done or called, none is due');
+    s = due({ sent: [{ n: 1, at: '2026-12-08T15:00:00Z', reply: '2026-12-09T09:00:00Z' }] });
+    eq([s.replied, s.followupsDue], [3, 0], 'an answer to a follow-up, as the log has it, counts as a reply');
+    s = summarize(row({ followupsJson: log({ read: { at: '2026-12-08T14:00:00Z', ooo: true } }) }), recs, [{ key: 'c@x.example|3 pine rd', fromEmail: 'c@x.example', receivedAt: '2026-12-08T14:00:00Z' }], at('2026-12-09T16:00:00Z'));
+    eq([s.replied, s.replies.length, s.followupsDue], [0, 0, 3], 'an automatic reply (out of office) is not a reply');
+    eq(summarize(row({ collected: true, createdAt: '2026-12-16T15:00:00Z', collectJson: JSON.stringify({ since: '2026-12-01T00:00:00Z' }) }), recs, [], at('2026-12-16T16:00:00Z')).followupsDue, 3,
+      'a project made from the mailbox counts from when its emails went out, not from the day it was saved');
+    eq((s = summarize({ rowKey: 'x', draftsJson: 'not json' }, null, null, at('2026-12-09T16:00:00Z'))) && [s.landlords, s.replied, s.properties], [0, 0, 0], 'a row that cannot be read gives zeros, not an error');
+
+    // Through the API.
+    const pr = (await api('POST', '/api/projects', { name: 'Home numbers', subjects: ['5700 Granite Pkwy, 1 Main St', '42 Lake Rd'],
+      drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }, { email: 'other@x.example', name: 'Otto', subject: '42 Lake Rd' }],
+      survey: { template: { owner: 'a1b2c3', id: 'tpl-office', name: 'Kelly Services | Market Survey', client: 'Kelly Services', industry: 'Office' }, market: 'Plano, TX' }, anonymous: { names: ['Kelly Services'] } })).data.id;
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [
+      { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout' } },
+      { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout' } },
+      { row: { address: '42 Lake Rd', email: 'other@x.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout' } }] });
+    const props = (await api('GET', base + '/properties')).data.properties;
+    await api('PATCH', `${base}/properties/${props[0].pid}`, { status: 'affirmative' });
+    await api('PATCH', `${base}/properties/${props[1].pid}`, { status: 'non-affirmative' });
+    const mine = async q => ((await api('GET', '/api/projects' + q)).data.projects || []).find(x => x.id === pr);
+    let item = await mine('?summary=1&tz=360');
+    eq([item.summary, item.outreachCompletedAt, item.anonymous, item.survey.industry, item.survey.market],
+      [{ landlords: 2, replied: 0, toReview: 0, followupsDue: 0, status: { affirmative: 1, possible: 0, nonAffirmative: 1, none: 1 }, properties: 3, latestReplyAt: '', replies: [] }, '', true, 'office', 'Plano, TX'],
+      'the list asked with ?summary=1 carries each active project\'s numbers, with its asset type, market and whether it is anonymous');
+    ok(!('summary' in (await mine(''))) && (await api('GET', '/api/projects?summary=1', null, { token: '' })).status === 401, 'the plain list is as it was, without the numbers; the list needs the sign-in either way');
+    const read = await api('POST', base + '/replies/read', { reply: { key: 'jane@cw.example|5700 granite pkwy, 1 main st', fromEmail: 'Jane@CW.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z',
+      subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText: '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN.', addresses: ['5700 Granite Pkwy', '1 Main St'] } });
+    item = await mine('?summary=1&tz=nonsense&owner=dev.user@tsgnational.com');
+    eq([read.status, item.summary.replied, item.summary.toReview, item.summary.latestReplyAt, item.summary.replies.map(r => [r.from, r.company, r.status, r.at])],
+      [200, 1, 1, '2026-12-01T15:00:00.000Z', [['Jane Smith', 'C&W', 'affirmative', '2026-12-01T15:00:00.000Z']]], 'a reply read on Review Emails shows in the numbers: replied, to review, and among the latest replies');
+    await api('PATCH', base, { addCompleted: ['jane@cw.example|5700 granite pkwy, 1 main st'], completedAt: { 'jane@cw.example|5700 granite pkwy, 1 main st': '2026-12-01T15:00:00Z' } });
+    item = await mine('?summary=1');
+    eq([item.summary.replied, item.summary.toReview], [1, 0], 'marked completed on Review Emails, the reply is no longer to review');
+    ok(!(await mine('?summary=1&owner=second.user@tsgnational.com')), 'with ?owner= the numbers are worked out for that person\'s projects only');
+
+    // Outreach completed: its own field, beside the reply keys marked completed.
+    eq([(await api('PATCH', base, { outreachCompletedAt: true }, { token: '' })).status, (await api('PATCH', '/api/projects/0000000000000-zzzzzz', { outreachCompletedAt: true })).status], [401, 404], 'marking an outreach completed needs the sign-in and a project');
+    let r = await api('PATCH', base, { outreachCompletedAt: true });
+    const stamp = r.data.outreachCompletedAt;
+    ok(r.status === 200 && r.data.ok && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(stamp || '') && Math.abs(Date.parse(stamp) - Date.now()) < 60000, 'Outreach completed saves the time in outreachCompletedAt', r.data);
+    let got = (await api('GET', base)).data.project;
+    const stored = () => fetch(BASE + '/mock/tables').then(x => x.json()).then(t => t.OutreachProjects.find(e => e.rowKey === pr));
+    eq([got.outreachCompletedAt, got.completed, (await stored()).outreachCompletedBy, JSON.parse((await stored()).completedJson)], [stamp, ['jane@cw.example|5700 granite pkwy, 1 main st'], 'dev.user@tsgnational.com', ['jane@cw.example|5700 granite pkwy, 1 main st']],
+      'the project carries it, with who marked it, and the reply keys in `completed` are untouched');
+    item = await mine('?summary=1');
+    eq([item.outreachCompletedAt, 'summary' in item], [stamp, false], 'the list shows the project as completed, and works out no numbers for it');
+    eq((await api('PATCH', base, { outreachCompletedAt: true })).data.outreachCompletedAt, stamp, 'marking it again keeps the first time');
+    await api('PATCH', base, { removeCompleted: ['jane@cw.example|5700 granite pkwy, 1 main st'] });
+    eq([(await api('GET', base)).data.project.completed, (await api('GET', base)).data.project.outreachCompletedAt], [[], stamp], 'a reply taken off the completed list does not reopen the outreach');
+    r = await api('PATCH', base, { outreachCompletedAt: null });
+    item = await mine('?summary=1');
+    eq([r.data.outreachCompletedAt, (await api('GET', base)).data.project.outreachCompletedAt, (await stored()).outreachCompletedBy, item.outreachCompletedAt, item.summary.toReview], ['', '', '', '', 1],
+      'Move back to active clears the field, and the project has its numbers again');
+    eq((await api('PATCH', base, {})).status, 400, 'a PATCH with nothing in it is still refused');
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
