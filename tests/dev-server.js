@@ -740,6 +740,11 @@ const server = http.createServer((req, res) => {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
         res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(dump));
       }
+      if (url.pathname === '/mock/unown') {       // ?id=<project id>: the project as one saved before sign-in was required, with no owner
+        const row = (tables.get('OutreachProjects') || new Map()).get(`project\u0000${url.searchParams.get('id')}`);
+        if (row) { row.owner = ''; delete row.ownerClaimedAt; }
+        res.writeHead(row ? 200 : 404); return res.end(row ? 'ok' : 'no such project');
+      }
       if (url.pathname === '/mock/blobs') {
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(Array.from(blobs, ([name, b]) => ({ name, size: b.buffer.length, contentType: b.contentType }))));
