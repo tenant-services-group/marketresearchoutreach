@@ -7282,10 +7282,12 @@ async function readReply(idx, show){
     // The reading is kept with the project: its attachments are kept with it, for the team.
     if (data.kept && data.readId) keepTeamFiles(r, data.readId, data.files);
     try { await loadRespProps(); } catch (err) { /* the cards the reader gave are shown all the same */ }
-    coverReply(r, ai.entries, data.unassigned);
     r.readBy = currentUser(); r.readByName = ''; r.readAt = new Date().toISOString();
     // A property added by hand that the reader also found is one card: the reader's.
-    byHand.forEach(e => { if (!e.pid || !ai.entries.some(x => x.pid === e.pid)) ai.entries.push(e); });
+    const sameCard = (a, b) => (a.pid && a.pid === b.pid) || (!!looseAddr(cardName(a)) && looseAddr(cardName(a)) === looseAddr(cardName(b)));
+    byHand.forEach(e => { if (!ai.entries.some(x => sameCard(e, x))) ai.entries.push(e); });
+    // Then a card for each property the email was sent about that still has none.
+    coverReply(r, ai.entries, data.unassigned);
     ai.unassigned = data.unassigned || [];
     ai.listed = data.listed !== false;
     ai.notes = notes;
@@ -7332,15 +7334,41 @@ function handEntry(r){
   };
 }
 /**
- * A reply the reader gave no card for (a referral to a colleague, "I am not the listing broker")
- * still has to take a status. It gets a card for each property on file it is about: those its
- * subject or the reader's unplaced items name, or else those this landlord was asked about.
- * The cards hold nothing to add: the status is set on them, and a detail can be added by hand.
+ * Every property a reply was sent about has a card, whatever the reader found: the streets its
+ * subject names (or, in a project collected from a mailbox, the properties on file it mentions).
+ * One the reader gave no card for gets one here, to take its status: from the record when it is
+ * on file, or as a property to add when it is not (a project with no list of its own). These
+ * cards come first, before the properties the landlord brought up instead.
+ * A reply that still has no card (a referral to a colleague, "I am not the listing broker") gets
+ * one for each property on file its text or the reader's unplaced items name, or else those this
+ * landlord was asked about. The cards hold nothing to add: the status is set on them, and a
+ * detail can be added by hand.
  */
+const looksLikeStreet = a => /^\d[\w-]*\s+\S/.test(String(a || '').trim());     // a subject that is not an address is not a property
 function coverReply(r, entries, unassigned){
-  if (entries.length) return entries;
   const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
-  if (!list.length) return entries;
+  const onFile = a => list.find(p => looseAddr(p.row.address) === looseAddr(a)) || null;
+  const cardOf = a => { const rec = onFile(a); return entries.find(e => (rec && e.pid === rec.pid) || looseAddr(cardName(e)) === looseAddr(a)) || null; };
+  const first = [];
+  r.addresses.slice(0, 12).forEach(a => {
+    if (!looseAddr(a) || isOff(r.key, a)) return;
+    const have = cardOf(a) || first.find(e => looseAddr(cardName(e)) === looseAddr(a));
+    if (have){ have.asked = true; return; }
+    const rec = onFile(a);
+    if (!rec && !looksLikeStreet(a)) return;
+    const e = handEntry(r);
+    e.manual = false; e.asked = true;
+    if (rec){ e.bare = true; handEntryOnFile(e, rec); }
+    else e.row.address = String(a).trim();
+    first.push(e);
+  });
+  if (first.length) entries.push.apply(entries, first);
+  // Asked about first, then what the landlord brought up; each in the order it had.
+  if (entries.some(e => e.asked) && entries.some(e => !e.asked)){
+    const sorted = entries.filter(e => e.asked).concat(entries.filter(e => !e.asked));
+    entries.splice.apply(entries, [0, entries.length].concat(sorted));
+  }
+  if (entries.length || !list.length) return entries;
   const streets = list.map(p => p.row.address).filter(Boolean);
   const named = r.addresses.concat(addressesInText(streets, [r.subject].concat((unassigned || []).map(u => (u.what || '') + ' ' + (u.quote || ''))).join('\n'))).map(looseAddr);
   let recs = list.filter(p => named.indexOf(looseAddr(p.row.address)) !== -1);
@@ -8024,6 +8052,8 @@ function drawReplyAi(idx){
     let hush = false;      // a value the suites table stands for: its notes are not drawn
     const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; if (!hush) card.appendChild(d); return d; };
     if (e.bare && !e.values.length) sub('The reader found nothing to add for this property. Set its status here: it is saved as you choose it. Add a detail puts a value on it by hand.').style.marginLeft = '0';
+    // Asked about in this email and not on file: its card is here so the answer has a property to go to.
+    if (e.asked && e.isNew && !e.manual && !e.values.length) sub('This email was sent about this property. Set its status here: it is added to the Property Report with it. Add a detail puts a value on it by hand.').style.marginLeft = '0';
     if (typing){
       // Which property this is: one on file, or a new one typed here.
       const hand = document.createElement('div');
