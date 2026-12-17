@@ -86,7 +86,25 @@ function knownFor(records, reply) {
   const sender = String(reply.fromEmail || '').toLowerCase();
   const asked = (reply.addresses || []).map(a => looseStreet(a)).filter(Boolean);
   const rank = rec => (asked.includes(looseStreet(rec.row.address)) ? 0 : (rec.row.email || '').toLowerCase() === sender ? 1 : 2);
-  return records.slice().sort((a, b) => rank(a) - rank(b)).slice(0, MAX_KNOWN);
+  // A street the email was sent about that is not on file (a project with no list of its own, or
+  // a property since removed) is told to the model all the same, so an answer that names no
+  // property ("we will not do that use at this location") has one to go to. It has no pid: an
+  // entry about it is a property to add. Only what reads as a street address counts, so a
+  // subject that is not an address is never taken for a property.
+  const extra = [];
+  for (const a of reply.addresses || []) {
+    const street = looseStreet(a);
+    if (!isStreet(a) || records.some(rec => looseStreet(rec.row.address) === street) || extra.some(x => looseStreet(x.row.address) === street)) continue;
+    extra.push({ pid: '', row: makeRow({ street: String(a).trim(), city: '', state: '', zip: '', name: '', company: '', first: '', last: '', email: '' }) });
+  }
+  return extra.concat(records.slice().sort((a, b) => rank(a) - rank(b))).slice(0, MAX_KNOWN);
+}
+/** "5152 Fredericksburg Rd", "7025-7075 Bandera Rd": a number, then the street. */
+const isStreet = a => /^\d[\w-]*\s+\S/.test(String(a || '').trim());
+/** The numbers, in the list the model is given, of the properties this email was sent about. */
+function askedNumbers(known, reply) {
+  const asked = (reply.addresses || []).map(a => looseStreet(a)).filter(Boolean);
+  return known.map((rec, i) => (!rec.pid || asked.includes(looseStreet(rec.row.address)) ? i + 1 : 0)).filter(Boolean);
 }
 
 /* ── what the model is asked for ──────────────────────────────────────────── */
@@ -302,6 +320,7 @@ function replyPrompt({ reply, known, text, thread }) {
     'Return one entry per property the reply or its attachments say something about.',
     '- The properties that were asked about are in the numbered list. When an entry is about one of them, set "known" to its number and leave street, city, state, zip and name null.',
     '- When the broker brings up a property that is NOT on the list (another building they offer), set "known" to null and give its "street" (street address only), "city", "state" (two-letter code), "zip" and "name" as far as they are stated.',
+    '- The email was sent about the properties whose numbers follow "This email was sent about": its subject names them. When the answering side answers without naming a property ("we won\'t do that use at this location", "nothing is available", "the landlord will not approve the use"), the answer is about THOSE properties: give each of them an entry with that "status" and its "status_quote", and the "elimination" when the reason is given. A property the broker offers instead, in the email or in an attached flyer, is an entry of its own, and that answer is not about it.',
     '- "status": "affirmative" when the reply offers available space at that property; "non-affirmative" when it says nothing is available, the space is leased, or it is not a fit; "possible" when space may come available or the answer is conditional; "unknown" when the reply does not say. "status_quote" is the phrase that says so, or null.',
     '- "elimination": ONLY when "status" is "non-affirmative", the reason the property is out, as the reply gives it; otherwise null. One of:',
     '  "Availability Issues": nothing is available, the space is leased, under contract, off the market, or will not be free in time.',
@@ -349,6 +368,8 @@ function replyPrompt({ reply, known, text, thread }) {
     '',
     'Properties asked about (number: address):',
     known.length ? known.map((rec, i) => `${i + 1}: ${oneLine(rec)}`).join('\n') : '(none on file)',
+    '',
+    'This email was sent about (numbers from the list above): ' + (askedNumbers(known, reply).join(', ') || 'not known'),
     '',
     'Keys for "data" (key: label and expected format):',
     fieldLines,
@@ -635,16 +656,23 @@ function cleanReply(raw, { records, known, text, sides }) {
   const str = v => (typeof v === 'string' ? v : '');
   const entries = [];
   const byPid = new Map();
+  const byStreet = new Map();     // the entries of the streets asked about that are not on file
   for (const item of raw && Array.isArray(raw.properties) ? raw.properties : []) {
     if (!item || typeof item !== 'object') continue;
     let rec = Number.isInteger(item.known) && item.known >= 1 && item.known <= known.length ? known[item.known - 1] : null;
     let row = null;
-    if (!rec) {
+    let street = '';
+    // Asked about and not on file (see knownFor): a property to add, under the street it was asked by.
+    if (rec && !rec.pid) { row = rec.row; street = looseStreet(row.address); rec = null; }
+    else if (!rec) {
       row = makeRow({ street: str(item.street), city: str(item.city), state: str(item.state), zip: str(item.zip), name: str(item.name), company: '', first: '', last: '', email: '' });
       if (!row.address && !row.propertyName) continue;
       rec = findRecord(records, row);               // the model missed that it is on the list, or it is written differently
+      // … or gave the street of one asked about, in its own words: the same property, with the place it states.
+      if (!rec && known.some(k => !k.pid && looseStreet(k.row.address) === looseStreet(row.address))) street = looseStreet(row.address);
     }
-    let entry = rec ? byPid.get(rec.pid) : null;
+    let entry = rec ? byPid.get(rec.pid) : street ? byStreet.get(street) : null;
+    if (entry && street && !rec) ['city', 'state', 'zip', 'propertyName'].forEach(k => { if (!entry.row[k] && row[k]) entry.row = Object.assign({}, entry.row, { [k]: row[k] }); });
     if (!entry) {
       entry = {
         pid: rec ? rec.pid : '',
@@ -657,6 +685,7 @@ function cleanReply(raw, { records, known, text, sides }) {
         notes: [], notesLeftOut: 0, rec, said: [], worked: [],
       };
       if (rec) byPid.set(rec.pid, entry);
+      else if (street) byStreet.set(street, entry);
       entries.push(entry);
     }
     if (!entry.status && STATUSES.includes(item.status) && !onlyAsked(item.status_quote)) {

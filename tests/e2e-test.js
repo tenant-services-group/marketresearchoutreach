@@ -3749,6 +3749,74 @@ async function replyWithNoCards() {
   await s.close();
 }
 
+/* The property an email was sent about is in its subject. It has a card of its own, first on the
+   reply, when it is not on file, when the answer does not name it, and when the reply only
+   offers other properties: the answer then has the property it is about to go to. */
+async function subjectProperties() {
+  console.log('The properties in a reply\'s subject each get a card, before the ones the landlord offers instead');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // Sent from the tool, and nothing is on file: the streets of the subjects are all there is.
+  const pr = (await call('POST', '/api/projects', { name: 'San Antonio', subjects: ['5152 Fredericksburg Rd', '119 SW Loop 410, 10718 Potranco Rd'], drafts: [
+    { email: 'connor@sv.example', name: 'Connor', subject: '5152 Fredericksburg Rd' },
+    { email: 'price@cb.example', name: 'Price', subject: '119 SW Loop 410, 10718 Potranco Rd' }] })).id;
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'connor@sv.example', name: 'Connor Dziuk' } }, subject: 'RE: 5152 Fredericksburg Rd', receivedDateTime: '2026-12-09T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: ['Good afternoon,', 'Nothing available for that use at this location.', '7025 Bandera Rd, San Antonio, TX 78238: we have 600 SF available.', 'Connor'].join('\r\n') } },
+    { id: 'm2', from: { emailAddress: { address: 'price@cb.example', name: 'Price Onken' } }, subject: 'RE: 119 SW Loop 410, 10718 Potranco Rd', receivedDateTime: '2026-12-08T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: ['Hi Evan. HEB will not approve the use.', 'Price'].join('\r\n') } }];
+  const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw || s.page;
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  const readIt = async name => {
+    if (!(await row(name).locator('.reply-body').isVisible())) await row(name).locator('.reply-head').click();
+    await row(name).locator('.resp-read').click();
+    await page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); const b = r && r.querySelector('.resp-read'); return b && b.getAttribute('aria-busy') !== 'true' && !b.disabled && /Read again/.test(b.textContent); }, name, { timeout: 30000 });
+  };
+  const statusOnFile = async address => { let st = ''; for (let i = 0; i < 60; i++) { st = ((await tables(4380)).OutreachProperties.find(e => e.address === address) || {}).status; if (st) break; await page.waitForTimeout(250); } return st; };
+
+  // An answer about "this location", and another property offered instead.
+  await readIt('Connor Dziuk');
+  eq(await row('Connor Dziuk').locator('.rr-prop .rr-addr').allInnerTexts(), ['5152 Fredericksburg Rd', '7025 Bandera Rd, San Antonio, TX 78238'],
+    'the property of the subject has the first card, and the one offered instead follows');
+  const asked = row('Connor Dziuk').locator('.rr-prop').first();
+  ok(/Suggested Non-affirmative/i.test(await asked.innerText()) && !/Suggested Non-affirmative/i.test(await row('Connor Dziuk').locator('.rr-prop').nth(1).innerText()),
+    'the refusal is suggested on the property asked about, not on the one offered', await asked.innerText());
+  ok(await asked.locator('.rr-new input').isChecked() && /Not on the Property Report yet/.test(await asked.innerText()), 'it is not on file yet, and starts ticked');
+  eq(await row('Connor Dziuk').locator('.rh-chips').innerText(), 'No status 2', 'the reply waits for a status on both');
+  await asked.locator('.rr-status').selectOption('non-affirmative');
+  eq(await statusOnFile('5152 Fredericksburg Rd'), 'non-affirmative', 'its status is saved on the property asked about, which is added to the Property Report with it');
+
+  // An answer that names no property at all: nothing for the reader to place, and still a card for each street of the subject.
+  await readIt('Price Onken');
+  eq(await row('Price Onken').locator('.rr-prop .rr-addr').allInnerTexts(), ['119 SW Loop 410', '10718 Potranco Rd'], 'each street of the subject has a card, though the reply names neither');
+  ok(/This email was sent about this property\. Set its status here/.test(await row('Price Onken').locator('.rr-prop').first().innerText()) &&
+    !/Nothing about a property was found/.test(await row('Price Onken').locator('.rr-slot').innerText()), 'each says why it is there, and the reply is not said to be about no property', await row('Price Onken').locator('.rr-slot').innerText());
+  await row('Price Onken').locator('.rr-prop').nth(1).locator('.rr-status').selectOption('non-affirmative');
+  eq(await statusOnFile('10718 Potranco Rd'), 'non-affirmative', 'a status chosen on one is saved with that property');
+  eq((await tables(4380)).OutreachProperties.filter(e => e.partitionKey === pr).map(e => e.address).sort(), ['10718 Potranco Rd', '5152 Fredericksburg Rd'], 'only the properties given a status are on the Property Report so far');
+
+  // Opened again (as a colleague would): the kept readings show the same cards, the one on file from its record.
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  if (!(await row('Price Onken').locator('.reply-body').isVisible())) await row('Price Onken').locator('.reply-head').click();
+  eq(await row('Price Onken').locator('.rr-prop .rr-addr').allInnerTexts(), ['119 SW Loop 410', '10718 Potranco Rd'], 'the cards are there again on a later visit');
+  eq(await row('Price Onken').locator('.rr-prop .rr-status').evaluateAll(els => els.map(e => e.value)), ['', 'non-affirmative'], 'with the status that was saved');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 /* Taking something back out: an email ticked by mistake when a project was collected from a
    mailbox, and a property added by hand that should not be on the Property Report. */
 async function removals() {
@@ -5215,7 +5283,7 @@ async function savedBeforeSignIn() {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, generateWizard, homeDashboard, savesWaitForServer];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(savedBeforeSignIn, keptAttachments);
+    suites.push(savedBeforeSignIn, keptAttachments, subjectProperties);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

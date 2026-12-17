@@ -346,6 +346,39 @@ async function readDocument(file, name, token) {
     ok((await sheet([['Nothing'], ['here']])).status === 422, 'a sheet with no table of properties: 422');
   }
 
+  console.log('reading a reply about a property that is not on file');
+  {
+    await fetch(BASE + '/mock/reset');
+    // Sent from the tool, with nothing on file: the streets of the subject are all the project knows.
+    const pr = (await api('POST', '/api/projects', { name: 'No list', subjects: ['77 Ghost Ln'], drafts: [{ email: 'cory@sv.example', name: 'Cory', subject: '77 Ghost Ln' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    const read = (subject, bodyText, addresses) => api('POST', base + '/replies/read', { reply: { fromEmail: 'cory@sv.example', fromName: 'Cory', receivedAt: '2026-12-01T15:00:00Z', subject, bodyText, addresses } });
+    const brief = r => r.data.entries.map(e => [e.row.address, e.isNew, e.pid, e.status, e.elimination]);
+
+    let r = await read('RE: 77 Ghost Ln', 'Hi,\nNothing available, the center is fully leased.', ['77 Ghost Ln']);
+    eq([brief(r), r.data.listed], [[['77 Ghost Ln', true, '', 'non-affirmative', 'Availability Issues']], false],
+      'an answer that names no property goes to the street the email was sent about, as a property to add', r.data);
+    const sent = (await (await fetch(BASE + '/mock/log')).json()).filter(x => x.svc === 'aoai').length;
+    ok(sent >= 1, 'the reader was asked');
+
+    r = await read('RE: 77 Ghost Ln', 'Hi,\nNothing available, the center is fully leased.\n9 Other Way, Plano, TX 75024: we have 2,000 SF available.', ['77 Ghost Ln']);
+    eq(brief(r).map(x => [x[0], x[3]]), [['77 Ghost Ln', 'non-affirmative'], ['9 Other Way', 'affirmative']],
+      'a property offered instead is an entry of its own, and the refusal stays with the one asked about', r.data);
+
+    r = await read('RE: 77 Ghost Lane', '77 Ghost Lane, Plano, TX 75024: nothing available, fully leased.', ['77 Ghost Ln']);
+    eq(r.data.entries.map(e => [e.row.address, e.row.city, e.row.zip, e.status]), [['77 Ghost Lane', 'Plano', '75024', 'non-affirmative']],
+      'the street written out in the reply is the same property, once, with the place the reply gives', r.data);
+
+    r = await read('RE: Space for our client', 'Hi,\nNothing available, the center is fully leased.', ['Space for our client']);
+    eq(brief(r), [], 'a subject that is not a street address is never taken for a property', r.data);
+
+    // On file: the record is used, and nothing is made up beside it.
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '77 Ghost Ln', email: 'cory@sv.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+    r = await read('RE: 77 Ghost Ln', 'Hi,\nNothing available, the center is fully leased.', ['77 Ghost Ln']);
+    eq(r.data.entries.map(e => [e.row.address, e.isNew, !!e.pid, e.status]), [['77 Ghost Ln', false, true, 'non-affirmative']], 'once the property is on file, the answer goes to its record', r.data);
+    await api('DELETE', base);
+  }
+
   console.log('reading replies');
   {
     await fetch(BASE + '/mock/reset');
