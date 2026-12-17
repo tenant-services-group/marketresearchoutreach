@@ -1180,8 +1180,9 @@ async function replies() {
   await lake.locator('.rr-keep-row', { hasText: 'terms.docx' }).locator('.rr-keep-as input').fill('Lease Terms');
   await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
   await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
-  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
-  eq((await blobsNow()).length, 0, 'nothing is stored before Save');
+  // The files kept with a property. (A reply's attachments are also kept with its reading, for the team: keptAttachments.)
+  const blobsNow = async () => (await (await fetch(base(4380) + '/mock/blobs')).json()).filter(b => !/\/replies\./.test(b.name));
+  eq((await blobsNow()).length, 0, 'nothing is kept with a property before Save');
   await row(1).locator('.rr-save').click();
   await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
@@ -1915,12 +1916,13 @@ async function collectFromMailbox() {
    so it must work signed out, call nothing, and say what the tool really reads. */
 async function tutorial() {
   console.log('The Tutorial');
-  // The menu entry, in the row of pages and in the phone menu. The home page has no second pointer to it.
+  // The menu entry, in the row of pages and in the phone menu. Home has a card that opens it too.
   const s = await open(4380, { hash: '#/' });
   const { page } = s;
   eq(await page.locator('#menuBar a[href="/tutorial.html"]').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry');
   eq(await page.locator('#mobileMenu a[href="/tutorial.html"]').evaluate(a => a.textContent.trim()), 'Tutorial', 'the phone menu has it too');
-  eq(await page.evaluate(() => [document.querySelectorAll('.home-tutorial').length, document.getElementById('viewHome').children.length, /New to the tool/.test(document.body.textContent)]), [0, 0, false], 'the home page has no tutorial section of its own: the Tutorial entry in the menu is the way in');
+  await page.waitForSelector('#hmTutorial a');
+  eq(await page.locator('#hmTutorial a').evaluate(a => [a.textContent.trim(), a.getAttribute('href'), /Nothing is sent/.test(a.parentNode.textContent)]), ['Open the tutorial', '/tutorial.html', true], 'Home has a Tutorial card that opens it, and says nothing is sent');
 
   const asked = [];
   page.on('request', r => { if (/\/api\/|graph\.microsoft|login\.microsoftonline|monday\.com/.test(r.url())) asked.push(r.url()); });
@@ -1929,7 +1931,7 @@ async function tutorial() {
   asked.length = 0;   // what the tool's own page asked for while it was open does not count
   eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
   eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'share', 'connections', 'fields'], 'its nine chapters');
-  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Generate Emails', 'Review Emails', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
+  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
   const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
   const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
 
@@ -2619,7 +2621,7 @@ async function shareWithBroker() {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.shell')).paddingLeft === '0px');   // the phone layout: the page runs to the edges of the screen
   const fit = await page.evaluate(() => ({ page: document.documentElement.scrollWidth <= window.innerWidth + 1, table: document.querySelector('.bv-wrap').scrollWidth > document.querySelector('.bv-wrap').clientWidth }));
-  const wide = fit.page ? [] : await page.evaluate(() => Array.from(document.querySelectorAll('#viewShare *, .hero *')).filter(e => !e.closest('.bv-wrap') && e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.tagName + '#' + e.id + '.' + e.className).slice(0, 8));
+  const wide = fit.page ? [] : await page.evaluate(() => Array.from(document.querySelectorAll('#viewShare *, .page-head *')).filter(e => !e.closest('.bv-wrap') && e.getBoundingClientRect().right > window.innerWidth + 1).map(e => e.tagName + '#' + e.id + '.' + e.className).slice(0, 8));
   ok(fit.page && fit.table, 'on a phone the page fits the screen and the table scrolls sideways within it', { fit, wide });
   await shot(page, 'broker-view-phone');
   eq(b.errors, [], 'no page errors in the Team View');
@@ -2752,11 +2754,12 @@ async function reviewFlow() {
   const records = async () => (await tables(4380)).OutreachProperties;
   const completed = async () => JSON.parse((await tables(4380)).OutreachProjects[0].completedJson || '[]').length;
 
-  // The four pages, as links of a navigation menu: a label each, and what the page is for when pointed at.
+  // The pages, in a navigation menu: Start Outreach (a button that opens the ways to start) and a link for each project page, each saying what it is for when pointed at.
   eq(await page.locator('#pageMenu .tool-item').evaluateAll(as => as.map(a => [a.querySelector('.tool-l').textContent, a.getAttribute('href'), !a.querySelector('.tool-d'), (a.getAttribute('title') || '').length > 10])),
-    [['Generate Emails', '#/generate', true, true], ['Review Emails', '#/review', true, true], ['Property Reports', '#/reports', true, true], ['Share', '#/share', true, true]], 'the menu has a link for each of the four pages, and each says what it is for when pointed at');
-  eq(await page.evaluate(() => [document.getElementById('viewHome').children.length, document.querySelectorAll('.home-tutorial').length]), [0, 0], 'the home page is the heading and the menu: no cards, and no tutorial section');
-  // One menu: there is no side menu, the logo is top left with the tagline opposite, and every page is in one row under the heading.
+    [['Start Outreach', null, true, true], ['Review Emails', '#/review', true, true], ['Property Reports', '#/reports', true, true], ['Share', '#/share', true, true]], 'the menu has Start Outreach and a link for each project page, and each says what it is for when pointed at');
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq(await page.locator('#hmGrid .hm-card .hm-name').allInnerTexts(), ['Frisco retail'], 'Home lists the saved project as a card');
+  // One menu: there is no side menu, the logo is top left with the tagline opposite, and every page is in one row under the logo.
   const menuRow = () => page.evaluate(() => {
     const seen = Array.from(document.querySelectorAll('#menuBar .tool-item')).filter(a => a.getClientRects().length);
     const bar = document.getElementById('menuBar').getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
@@ -2765,14 +2768,15 @@ async function reviewFlow() {
       screen: main.width >= document.documentElement.clientWidth - 66, top: Math.round(bar.top), cut: seen.filter(a => a.scrollWidth > a.clientWidth + 1).length };
   });
   const menu = await menuRow();
-  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Generate Emails', 'Review Emails', 'Property Reports', 'Share', 'Tutorial'], 1, true, true, 0],
-    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, the four pages and the Tutorial', menu);
+  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial'], 1, true, true, 0],
+    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach, the three project pages and the Tutorial', menu);
   ok(await page.evaluate(() => !document.getElementById('rail') && !document.querySelector('aside')), 'there is no side menu');
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
   eq(corner, { logo: true, tagline: true, text: 'Built for the Tenant.' }, 'the logo is at the top left, with the tagline opposite it');
   // Generate Emails: a stepper under the menu, one button for each step. (The steps themselves: generateWizard.)
-  await page.click('#pageMenu .tool-item[data-nav="generate"]');
+  await page.click('#startBtn');
+  await page.click('#startPanel [data-start="upload"]');
   await active('viewGenerate');
   eq(await page.locator('#genSteps .wz-tab .wz-l').allInnerTexts(), ['Contacts', 'Email', 'Project', 'Generate'], 'Generate Emails has a stepper with a button for each of its steps');
   for (const n of [4, 2]) {
@@ -3429,7 +3433,7 @@ async function previews() {
 }
 
 async function sharedMailboxes() {
-  console.log('Shared mailboxes: every folder of each mailbox the person can open');
+  console.log('Shared mailboxes: searched only when asked for; then every folder of each mailbox the person can open');
   await reset(4380);
   const tokFor = async email => (await (await fetch(base(4380) + '/mock/token?email=' + encodeURIComponent(email))).json()).token;
   const callAs = async (email, method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': await tokFor(email) }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
@@ -3466,11 +3470,23 @@ async function sharedMailboxes() {
   });
   await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [] } }));
 
-  // Their project, from everyone's projects: Check replies finds the reply in the shared mailbox.
+  // Their project, from everyone's projects. Shared mailboxes are not searched unless Ben asks for them: only his own is.
   await page.click('#projectsOpenBtn');
   await page.check('#showAllProjects');
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
   await page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  await page.waitForFunction(() => /No replies found/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
+  eq([asked.some(u => u.includes('/me/messages?')), asked.filter(u => u.includes('/users/')), (await page.evaluate(() => window.__msal.asked)).includes('Mail.Read.Shared'), await page.isChecked('#respMbxShared'), await page.isEnabled('#respMbxShared')],
+    [true, [], false, false, true], 'by default only Ben\'s own mailbox is searched: no shared mailbox is asked for anything, and the permission to read them is not asked for');
+  ok(/in your mailbox\. This project was saved by former@tsgtest\.com, so its replies may be in their mailbox\. .*tick “Also search shared mailboxes” and check again\.$/.test(await text(page, '#respStatus')),
+    'a colleague\'s project with no replies in Ben\'s mailbox says where they may be, and how to look there', await text(page, '#respStatus'));
+  ok(/Replies are looked for in your mailbox, every folder\.$/.test(await text(page, '#respSignInHint')), 'the page says only his own mailbox is searched', await text(page, '#respSignInHint'));
+  await shot(page, 'shared-mailboxes-off');
+  // Ticked: the shared mailbox he can open is searched too, and the choice is remembered on this computer.
+  await page.check('#respMbxShared');
+  await page.waitForFunction(who => document.getElementById('respSignInHint').textContent.includes(who), left);
+  eq(await page.evaluate(() => JSON.parse(localStorage.getItem('tsg_outreach_shared_on'))), { 'ben@tsgtest.com': true }, 'the choice is kept in this browser, for the person signed in');
+  await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 15000 });
   ok(asked.some(u => u.includes('/users/' + left + '/messages?')) && asked.some(u => u.includes('/me/messages?')), 'the shared mailbox is searched, and Ben\'s own too');
   ok(asked.some(u => u.includes('/users/' + left + '/messages/f1?$select=body')) && !asked.some(u => u.includes('/me/messages/f1')), 'the reply is read from the mailbox it was found in');
@@ -3487,6 +3503,8 @@ async function sharedMailboxes() {
   // New project from my mailbox: every mailbox's folders, and the outreach sent from it left out.
   await page.click('#collectOpenBtn');
   await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 2);
+  eq([await page.isChecked('#collectMbxShared'), await page.isVisible('#collectMbxAddBtn')], [true, true], 'the card has the same choice, ticked, and with it Add a shared mailbox');
+  await shot(page, 'shared-mailboxes-on-collect');
   eq(await page.$$eval('#collectFolder optgroup', gs => gs.map(g => g.label)), ['Your mailbox (ben@tsgtest.com)', left + ' (shared)'], 'the folders of each mailbox are offered under its name');
   eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders, every mailbox', 'All folders', 'Inbox', 'All folders', 'Inbox', 'Sent Items'], 'with a choice of all of them, or all of one mailbox');
   ok(/Searches your mailbox and the shared mailbox former@tsgtest\.com\./.test(await text(page, '#collectMbxNote')), 'the card says which mailboxes are searched');
@@ -3510,6 +3528,19 @@ async function sharedMailboxes() {
   await page.fill('#collectMbxInput', left);
   await page.click('#collectMbxGo');
   await page.waitForFunction(() => /already searched/.test(document.getElementById('collectMbxStatus').textContent));
+
+  // Unticked again: back to his own mailbox only, here and on Review Emails, and after a reload.
+  await page.uncheck('#collectMbxShared');
+  await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 0 && document.querySelectorAll('#collectFolder option').length === 2);
+  eq([await text(page, '#collectMbxNote'), await page.isVisible('#collectMbxAddBtn'), await page.isVisible('#collectMbxInput'), await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), await page.evaluate(() => document.getElementById('respMbxShared').checked)],
+    ['Searches your mailbox.', false, false, ['All folders', 'Inbox'], false], 'unticked, only his own mailbox and its folders are offered, and Add a shared mailbox is put away');
+  const mark = asked.length;
+  await page.click('#collectSearchBtn');
+  await page.waitForFunction(() => !document.getElementById('collectSearchBtn').disabled);
+  ok(asked.length > mark && !asked.slice(mark).some(u => u.includes('/users/')), 'and a search asks only his own mailbox', asked.slice(mark));
+  await page.reload();
+  await page.waitForFunction(() => /Signed in as/.test(document.getElementById('respSignInHint').textContent));
+  eq([await page.evaluate(() => document.getElementById('respMbxShared').checked), /in your mailbox, every folder\.$/.test(await text(page, '#respSignInHint'))], [false, true], 'the choice holds after a reload');
   eq(s.errors, [], 'no script errors');
   await s.close();
 
@@ -3524,6 +3555,9 @@ async function sharedMailboxes() {
   await s2.page.click('#projectsOpenBtn');
   await s2.page.check('#showAllProjects');
   await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
+  await s2.page.evaluate(() => document.getElementById('projectsDialog').close());
+  await s2.page.check('#respMbxShared');                 // Ben asks for shared mailboxes, which Microsoft does not allow here
+  await s2.page.click('#projectsOpenBtn');
   await s2.page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
   await s2.page.waitForFunction(() => /Mail\.Read\.Shared/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
   ok(!asked2.some(u => u.includes('/users/')), 'no shared mailbox is asked for anything');
@@ -4148,6 +4182,259 @@ async function suitesAndTeamView() {
   await s.close();
 }
 
+async function savesWaitForServer() {
+  console.log('Changes that wait for the server: a status, a note, a report value and a team choice are sent when it answers again');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Outage', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const BODY = ['Hi,', '5700 Granite Pkwy: we have Suite 100 at 2,000 SF available at $32.00/SF NNN.', '1 Main St: nothing available, the building is fully leased.', 'Jane'].join('\r\n');
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { contentType: 'text', content: BODY }, conversationId: 'c1' }];
+  const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw || s.page;
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = page.locator('#respList .result-row').first();
+  if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
+  await row.locator('.resp-read').click();
+  await row.locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
+  const granite = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), main = row.locator('.rr-prop', { hasText: '1 Main St' });
+
+  // The server as it was on the day: every address of the API answers 503 with a page that is not the API's own.
+  const down = route => route.fulfill({ status: 503, contentType: 'text/html', body: 'The service is unavailable.' });
+  const outage = { on: () => page.route('**/api/**', down), off: () => page.unroute('**/api/**', down) };
+  const WAIT = 'Not saved yet — the server is not answering. It will be saved automatically when it is back.';
+  const notice = async () => (await page.locator('#saveWait').isVisible()) ? (await page.locator('#saveWaitText').innerText()).trim() : '';
+  const noticeIs = re => page.waitForFunction(src => { const b = document.getElementById('saveWait'); return getComputedStyle(b).display !== 'none' && new RegExp(src).test(document.getElementById('saveWaitText').textContent); }, re.source, { timeout: 20000 });
+  const leaving = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  const onFile = async () => { const t = await tables(4380); return [t.OutreachProperties.map(e => [e.address, e.status || '', e.elimination || '']).sort(), JSON.parse(t.OutreachProjects[0].notesJson || '{}')]; };
+  eq([await notice(), await leaving()], ['', false], 'with the server answering there is no notice, and the page closes without asking');
+
+  // ---- Review Emails: a status, a reason and a note, chosen while the server is down. ----
+  await outage.on();
+  await granite.locator('.rr-status').selectOption('affirmative');
+  await page.waitForFunction(t => Array.from(document.querySelectorAll('#respList .rr-prop .note-save')).some(n => n.textContent === t), WAIT);
+  await noticeIs(/1 change on this page is not saved yet/);
+  eq(await notice(), 'The server is not answering. 1 change on this page is not saved yet and will be saved automatically when it is back. Keep this page open.', 'a status chosen while the server is down is kept: the page says it will be saved, at the status and at the foot of the window');
+  await main.locator('.rr-status').selectOption('non-affirmative');
+  await main.locator('.rr-elim-sel').selectOption({ index: 1 });
+  const reason = await main.locator('.rr-elim-sel').inputValue();
+  await row.locator('.resp-note').fill('Call back Friday.');
+  await noticeIs(/3 changes on this page are not saved yet/);
+  eq([await row.locator('.note-head .note-save').innerText(), await page.locator('#saveWaitNow').innerText(), await leaving(), (await onFile())[0].map(x => x[1])],
+    [WAIT, 'Try now', true, ['', '']], 'a second property and the note wait with it; nothing is on file yet, and the page asks before it is closed');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'saves-waiting.png') });
+  // The notice does not get in the way of the page under it.
+  eq(await page.locator('#saveWait').evaluate(b => [getComputedStyle(b).pointerEvents, getComputedStyle(b).position]), ['none', 'fixed'], 'the notice sits at the foot of the window and lets clicks through to the page');
+  // A card drawn again while it waits still says so.
+  await row.locator('.resp-add').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3);
+  ok((await granite.locator('.note-save.wait').first().innerText()) === WAIT, 'a card drawn again while its status waits still says that it waits');
+
+  // The server answers again: nothing is pressed.
+  await outage.off();
+  await noticeIs(/^The server is back\. 3 changes saved ✓$/);
+  const saved = await onFile();
+  eq([saved[0], Object.values(saved[1])], [[['1 Main St', 'non-affirmative', reason], ['5700 Granite Pkwy', 'affirmative', '']], ['Call back Friday.']],
+    'when the server answers again the status of both properties, the reason and the note are saved, with nothing pressed');
+  eq([await row.locator('.note-head .note-save').innerText(), await row.locator('.rr-prop .note-save.wait').count(), await leaving()], ['Saved ✓', 0, false],
+    'each says it is saved where it was made, nothing still says that it waits, and the page closes without asking');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'saves-back.png') });
+
+  // "Try now" asks the server at once.
+  await page.evaluate(() => { saveWait.first = 60000; });
+  await outage.on();
+  await granite.locator('.rr-status').selectOption('possible');
+  await noticeIs(/1 change on this page is not saved yet/);
+  await outage.off();
+  await page.click('#saveWaitNow');
+  await noticeIs(/^The server is back\. 1 change saved ✓$/);
+  eq((await onFile())[0][1], ['5700 Granite Pkwy', 'possible', ''], 'Try now asks the server at once, and the change is saved');
+
+  // A status put back to what is on file while it waits leaves nothing to save.
+  await outage.on();
+  await granite.locator('.rr-status').selectOption('affirmative');
+  await noticeIs(/1 change on this page is not saved yet/);
+  await granite.locator('.rr-status').selectOption('possible');
+  await noticeIs(/^The server is not answering\. This notice goes away when it is back\.$/);
+  await outage.off();
+  await page.click('#saveWaitNow');
+  await noticeIs(/^The server is back\. If something did not go through, press its button again\.$/);
+  eq((await onFile())[0][1], ['5700 Granite Pkwy', 'possible', ''], 'a status put back to what is on file is not sent; the notice says only that the server is back');
+
+  // The server is there but refuses one change every time: it is tried a few times, then said plainly.
+  await page.evaluate(() => { saveWait.first = 40; saveWait.most = 80; });
+  const refuse = route => route.request().method() === 'PATCH' ? route.fulfill({ status: 503, contentType: 'text/html', body: 'The service is unavailable.' }) : route.continue();
+  await page.route('**/api/projects/*/properties/*', refuse);
+  await granite.locator('.rr-status').selectOption('affirmative');
+  await noticeIs(/^The server is back\. 1 change could not be saved: see the note beside it\.$/);
+  ok(/^Status not saved — The server returned an unexpected response \(HTTP 503\)/.test(await granite.locator('.note-save.error').first().innerText()) && !(await leaving()),
+    'a change the server keeps refusing is given up after a few tries and said beside it, not sent for ever');
+  await page.unroute('**/api/projects/*/properties/*', refuse);
+  await granite.locator('.rr-status').selectOption('possible');        // what is on file: nothing to send
+  await granite.locator('.rr-status').selectOption('affirmative');
+  for (let i = 0; i < 60 && (await onFile())[0][1][1] !== 'affirmative'; i++) await page.waitForTimeout(150);
+  eq([(await onFile())[0][1], await granite.locator('.note-save.error').count()], [['5700 Granite Pkwy', 'affirmative', ''], 0], 'and it saves as usual once the server takes it');
+
+  // ---- Property Reports: a value and a suite's size typed while the server is down. ----
+  await page.goto(base(4380) + '/#/reports');
+  await page.waitForFunction(() => document.getElementById('viewReports').classList.contains('active') && document.querySelectorAll('#reportsProject option').length > 1);
+  await page.selectOption('#reportsProject', pr);
+  const item = page.locator('#propsList .pd-item', { hasText: '5700 Granite Pkwy' });
+  await item.locator('summary').click();
+  const pf = key => item.locator('.pd-field [data-key="' + key + '"]');
+  await pf('propertyName').waitFor();
+  await outage.on();
+  await pf('propertyName').fill('Granite Park');
+  await pf('propertyName').blur();
+  await noticeIs(/1 change on this page is not saved yet/);
+  eq(await item.locator('.pd-foot .note-save').innerText(), WAIT, 'a value typed in a Property Report while the server is down waits for it too');
+  await outage.off();
+  await noticeIs(/^The server is back\. 1 change saved ✓$/);
+  const rec = (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy');
+  eq([rec.propertyName || JSON.parse(rec.rowJson || '{}').propertyName, await item.locator('.pd-foot .note-save').innerText()], ['Granite Park', 'Saved ✓'], 'and is saved when the server answers, with nothing pressed');
+
+  // ---- The Team View: a choice made while the server is down. ----
+  await page.goto(base(4380) + '/#/share');
+  await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+  if (await page.locator('#shareOptBroker').isDisabled()) await page.selectOption('#sharingProject', pr);
+  await page.waitForFunction(() => !document.getElementById('shareOptBroker').disabled);
+  await page.click('#shareOptBroker');
+  await page.locator('#shareList .share-view-btn').waitFor({ timeout: 20000 });
+  await page.click('#shareList .share-view-btn');
+  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
+  await outage.on();
+  await page.locator('#bvTable tr[data-pid] select.bv-pick[data-key="brokerChoice"]').first().selectOption({ index: 1 });
+  await noticeIs(/1 change on this page is not saved yet/);
+  eq([await page.locator('#bvTable .note-save.wait').innerText(), await page.locator('#bvAuto').innerText()], [WAIT, 'Waiting for the server: your changes are saved when it is back'],
+    'a choice made in the Team View while the server is down waits, and the page says so beside its buttons');
+  await outage.off();
+  await noticeIs(/^The server is back\. 1 change saved ✓$/);
+  await page.waitForFunction(() => /^All changes saved ✓ /.test(document.getElementById('bvAuto').textContent));
+  ok((await tables(4380)).OutreachProperties.some(e => /"brokerChoice":"[^"]+"/.test(e.brokerJson || JSON.stringify(e))) && !(await page.locator('#bvTable .note-save.wait').count()), 'and is saved when the server answers');
+  eq(s.errors.filter(e => !/503|Failed to load resource/.test(e)), [], 'no script errors');
+  await s.close();
+}
+
+async function keptAttachments() {
+  console.log('A reply\'s attachments: kept with its reading for the team, and opened by a colleague who cannot open the mailbox');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com', ANA = 'ana@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
+  const pr = (await call('POST', '/api/projects', { name: 'Flyers', subjects: ['5700 Granite Pkwy', '42 Lake Rd'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', leasingCompany: 'Stream', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const flyer = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const plan = Buffer.concat([flyer, Buffer.from('\n% floor plan\n')]);
+  const zip = Buffer.from('PK\x03\x04 site notes', 'latin1');
+  const JANE = '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN. Flyer attached.';
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '', body: { content: JANE } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: '42 Lake Rd: 3,000 SF available at $31.00/SF NNN. Floor plan attached.' } },
+  ];
+  const att = (name, buf) => ({ name, isInline: false, size: buf.length, contentBytes: buf.toString('base64') });
+  const sent = [];
+  const openReplies = async (who, mail, rows) => {
+    const s = await open(4380, { signedIn: who, hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [att('Granite Flyer.pdf', flyer), att('site notes.zip', zip)] } });
+      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [att('42 Lake Rd - Floor Plan.pdf', plan)] } });
+      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: mailAnswer(u, mail) });
+    });
+    const page = s.page.raw || s.page;
+    page.on('request', q => { if (q.method() === 'POST' && /\/replies\/[0-9a-f]{24}\/files$/.test(q.url())) sent.push(decodeURIComponent(q.headers()['x-file-name'] || '')); });
+    if (who !== BEN) await s.page.check('#showAllProjects');      // a colleague's project
+    await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await s.page.selectOption('#respProject', pr);
+    await s.page.click('#respFetchBtn');
+    await page.waitForFunction(n => document.querySelectorAll('#respList .result-row').length === n && !document.getElementById('respFetchBtn').disabled, rows, { timeout: 30000 });
+    const row = name => page.locator('#respList .result-row', { hasText: name });
+    const show = async name => { if (!(await row(name).locator('.reply-body').isVisible())) await row(name).locator('.reply-head').click(); };
+    return { s, page, row, show };
+  };
+  const waitBlobs = async n => { for (let i = 0; i < 80; i++) { if ((await blobsNow()).length === n) return true; await new Promise(done => setTimeout(done, 250)); } return false; };
+
+  // ---- Jane's reply was read before attachments were kept: the project has its reading, and only the names of its attachments. ----
+  const before = await call('POST', `/api/projects/${pr}/replies/read`, { reply: { key: 'jane@cw.example|5700 granite pkwy', fromEmail: 'jane@cw.example', fromName: 'Jane Smith', receivedAt: '2026-12-02T15:00:00Z',
+    subject: 'RE: 5700 Granite Pkwy', bodyText: JANE, addresses: ['5700 Granite Pkwy'], attachments: ['Granite Flyer.pdf', 'site notes.zip'] }, attachments: [] });
+  eq([before.kept, before.files, (await blobsNow()).length], [true, [], 0], 'a reply read earlier is kept with the project with no attachment stored');
+
+  // ---- Ben has the emails. Checking for replies catches up the reply already read, without reading it again. ----
+  let { s, page, row, show } = await openReplies(BEN, messages, 2);
+  ok(await waitBlobs(1), 'the attachment of the reply read earlier is kept the next time its owner checks for replies', await blobsNow());
+  await show('Jane Smith');
+  await page.waitForFunction(() => /kept for the team/.test((document.querySelector('#respList .att-team') || {}).textContent || ''));
+  eq([sent.slice(), await row('Jane Smith').locator('.att-team').innerText(), (await blobsNow())[0].name.indexOf(`${pr}/replies.${before.readId}/`)], [['Granite Flyer.pdf'], 'Attachment kept for the team.', 0],
+    'only a kind of file that is kept is sent (not the .zip), under the reading it belongs to, and the reply says it is kept');
+  eq(await row('Jane Smith').locator('.resp-read').innerText(), 'Read again', 'the reply was not read a second time to do it');
+
+  // ---- Reading a reply keeps its attachments with the reading. ----
+  await show('Omar Reyes');
+  await row('Omar Reyes').locator('.resp-read').click();
+  await row('Omar Reyes').locator('.rr-prop').first().waitFor({ timeout: 30000 });
+  ok(await waitBlobs(2), 'Read with AI keeps the reply\'s attachment with its reading', await blobsNow());
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .att-team')).filter(e => /kept for the team\.$/.test(e.textContent)).length === 2);
+  eq([sent.slice(), await row('Omar Reyes').locator('.att-team').innerText()], [['Granite Flyer.pdf', '42 Lake Rd - Floor Plan.pdf'], 'Attachment kept for the team.'], 'and says so on the reply');
+  await shot(page, 'attachments-kept-owner');
+  // Checking again sends nothing twice.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('#respList .att-team').length === 2);
+  await page.waitForTimeout(600);
+  eq([sent.length, (await blobsNow()).length], [2, 2], 'checking for replies again sends no attachment a second time');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- Ana cannot open Ben's mailbox. The replies come from the copy kept with the project, with their attachments. ----
+  ({ s, page, row, show } = await openReplies(ANA, [], 2));
+  await show('Jane Smith');
+  const jane = row('Jane Smith');
+  ok(/^Read by Ben on /.test(await jane.locator('.reply-kept').innerText()) && /Its attachments were kept with it: they open below, and can be added to a property\. The ones named without a link stay in their mailbox\./.test(await jane.locator('.reply-kept').innerText()),
+    'the reply says its attachments were kept with it', await jane.locator('.reply-kept').innerText());
+  eq([await jane.locator('.att-open').allInnerTexts(), await jane.locator('.att-save').allInnerTexts(), await jane.locator('.att-team').count()], [['Granite Flyer.pdf'], ['Download'], 0], 'the kept attachment can be opened and downloaded, like one in her own mailbox');
+  ok(/In Ben’s mailbox: site notes\.zip/.test(await jane.innerText()) && !/In Ben’s mailbox: [^\n]*Granite Flyer/.test(await jane.innerText()), 'only the attachment that could not be kept is named as staying in his mailbox', await jane.locator('.result-meta').innerText());
+  const [saved] = await Promise.all([page.waitForEvent('download'), jane.locator('.att-save').first().click()]);
+  const savedTo = path.join(TMP, 'kept-flyer.pdf');
+  await saved.saveAs(savedTo);
+  eq([saved.suggestedFilename(), fs.readFileSync(savedTo).equals(flyer)], ['Granite Flyer.pdf', true], 'Download gives her the flyer byte for byte');
+  await jane.locator('.att-open').first().click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0, null, { timeout: 20000 });
+  ok(true, 'and it opens on the page');
+  await shot(page, 'attachments-kept-colleague');
+  await page.evaluate(() => document.getElementById('filePreviewDialog').close());
+  // She can keep it with the property, as the person who has the email could.
+  const card = jane.locator('.rr-prop', { hasText: '5700 Granite Pkwy' });
+  eq(await card.locator('.rr-keep').evaluateAll(ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['Keep Granite Flyer.pdf with this property', true]], 'the kept attachment is offered for the property, ticked');
+  await jane.locator('.rr-save').click();
+  ok(await waitBlobs(3), 'Add to Property Report keeps it with the property', await blobsNow());
+  const rec = (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy');
+  eq((JSON.parse(rec.filesJson || '[]')).map(f => [f.name, f.src, f.by]), [['Granite Flyer.pdf', 'reply', ANA]], 'and the property record lists it, from the reply, kept by her');
+  await show('Omar Reyes');
+  eq(await row('Omar Reyes').locator('.att-open').allInnerTexts(), ['42 Lake Rd - Floor Plan.pdf'], 'the attachment of the reply Ben read with AI is there for her as well');
+  eq([sent.length, await page.evaluate(() => window.__msal.asked.filter(x => /Shared/.test(x)).length)], [2, 0], 'her page sends nothing to be kept, and asks for no access to another mailbox');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 async function teamHandoff() {
   console.log('The team: a reading kept with the project, the reason a property is out, notes on the report, and a sign-in that says what it is');
   await reset(4380);
@@ -4526,12 +4813,409 @@ async function generateWizard() {
   await reset(4380);
 }
 
+/* Home, the project dashboard: who sees what, the numbers (from what is saved with each project, with
+   no mailbox searched), the cards and their links, Outreach completed with Undo, Start Outreach in the
+   menu, the first visit, and what is left when the projects cannot be read. */
+async function homeDashboard() {
+  console.log('Home: the project dashboard, Start Outreach, and a project opened from its card');
+  await reset(4380);
+  const ANA = 'ana@tsgtest.com', BEN = 'ben@tsgtest.com';
+  const caller = async email => {
+    const tok = (await (await fetch(base(4380) + '/mock/token?email=' + email)).json()).token;
+    return (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  };
+  const ana = await caller(ANA), ben = await caller(BEN);
+  const JANE_KEY = 'jane@cw.example|5700 granite pkwy, 1 main st';
+  const A = (await ana('POST', '/api/projects', { name: 'Kelly Services: Plano office', subjects: ['5700 Granite Pkwy, 1 Main St', '42 Lake Rd'],
+    drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }],
+    survey: { template: { owner: 'a1b2c3', id: 'tpl-office', name: 'Kelly Services | Market Survey', client: 'Kelly Services', industry: 'office' }, market: 'Plano, TX' }, anonymous: { names: ['Kelly Services'] } })).id;
+  await ana('PUT', `/api/projects/${A}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout' } },
+    { row: { address: '42 Lake Rd', firstName: 'Omar', email: 'omar@stream.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout' } }] });
+  const recs = (await ana('GET', `/api/projects/${A}/properties`)).properties;
+  await ana('PATCH', `/api/projects/${A}/properties/${recs[0].pid}`, { status: 'affirmative' });
+  await ana('PATCH', `/api/projects/${A}/properties/${recs[1].pid}`, { status: 'non-affirmative' });
+  await ana('POST', `/api/projects/${A}/replies/read`, { reply: { key: JANE_KEY, fromEmail: 'jane@cw.example', fromName: 'Jane Smith', receivedAt: new Date(Date.now() - 2 * 3600e3).toISOString(),
+    subject: 'RE: 5700 Granite Pkwy, 1 Main St', bodyText: '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN.', addresses: ['5700 Granite Pkwy', '1 Main St'] } });
+  await new Promise(r => setTimeout(r, 15));
+  const B = (await ana('POST', '/api/projects', { name: 'Frisco retail', subjects: ['9 Oak St', '11 Elm St'], drafts: [{ email: 'li@oak.example', name: 'Li', subject: '9 Oak St' }, { email: 'sam@elm.example', name: 'Sam', subject: '11 Elm St' }] })).id;
+  const C = (await ben('POST', '/api/projects', { name: 'Fort Worth industrial', subjects: ['1 Dock Rd'], drafts: [{ email: 'kim@dock.example', name: 'Kim', subject: '1 Dock Rd' }] })).id;
+  await ben('PATCH', `/api/projects/${C}`, { addCompleted: ['kim@dock.example|1 dock rd'], completedAt: { 'kim@dock.example|1 dock rd': '2026-12-02T15:00:00Z' } });
+  const project = async id => (await tables(4380)).OutreachProjects.find(e => e.rowKey === id);
+  const graphAsked = s => s.requests.filter(u => /graph\.microsoft\.com/.test(u)).length;
+  const mailbox = s => s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  const cards = page => page.locator('#hmGrid .hm-card .hm-name').allInnerTexts();
+  const drawn = page => page.waitForFunction(() => document.getElementById('home').children.length && !document.querySelector('#home .hm-wait'));
+  const goHome = async page => { await page.click('#menuBar [data-nav="home"]'); await page.waitForSelector('#hmGrid .hm-card'); };
+
+  // Signed out: Home is where the person signs in, and the ways to start are there all the same.
+  let s = await open(4380, { hash: '#/', login: ANA, name: 'Ana Diaz' });
+  let page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmSignIn');
+  eq([await text(page, '#pageH1'), await text(page, '#hmSignIn b'), await page.locator('#hmGrid .hm-card, #hmStats').count(), await page.locator('#home .hm-start').evaluateAll(as => as.map(a => [a.querySelector('small').textContent, a.querySelector('b').textContent, a.getAttribute('href')])),
+    await text(page, '#hmEmpty b'), await page.locator('#hmTutorial a').getAttribute('href')],
+    ['Outreach', 'Sign in to see your projects', 0, [['Market research', 'Upload files', '#/generate'], ['Market research', 'Read mailbox', '#/review?new=mailbox'], ['Broker outreach', 'Pipedrive connect', '#/generate?source=pipedrive']],
+      'Your active projects will show up here', '/tutorial.html'], 'signed out, Home asks for the sign-in and still offers the three ways to start and the Tutorial');
+  const head = await page.evaluate(() => { const b = document.getElementById('signInBtn'), bar = document.getElementById('menuBar').getBoundingClientRect(), h = document.querySelector('.page-head').getBoundingClientRect(), r = b.getBoundingClientRect();
+    return { inMenu: !!b.closest('#menuBar'), right: r.right > innerWidth - 80, row: r.top >= bar.top && r.bottom <= bar.bottom, hero: document.querySelectorAll('.hero, .hero-eyebrow').length, above: bar.bottom <= h.top + 1 }; });
+  eq(head, { inMenu: true, right: true, row: true, hero: 0, above: true }, 'Sign in is in the menu row at the top right, over the title: there is no banner');
+  await page.goto(base(4380) + '/#/review');
+  await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
+  const slim = await page.evaluate(() => { const h = document.querySelector('.page-head').getBoundingClientRect(); return { title: document.getElementById('pageH1').textContent, sub: document.getElementById('pageSub').textContent.length > 20, slim: h.height < 90, signIn: !document.getElementById('signInBtn').hidden }; });
+  eq(slim, { title: 'Review Emails', sub: true, slim: true, signIn: true }, 'every page has the same slim title row, with Sign in in the menu row');
+  await page.click('#menuBar [data-nav="home"]');
+  await page.click('#homeSignInBtn');
+  await page.waitForSelector('#hmGrid .hm-card');
+  ok(/^Good (morning|afternoon|evening), Ana$/.test(await text(page, '#pageH1')), 'Home\'s own Sign in button signs the person in, and Home greets them by first name', await text(page, '#pageH1'));
+  await s.close();
+
+  // Signed in: the greeting, the four numbers, and a card per project, from what is saved with each.
+  s = await open(4380, { hash: '#/', signedIn: ANA, name: 'Ana Diaz' });
+  page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await text(page, '#pageSub'), await page.locator('#acctAv').innerText(), await page.locator('#acctName').innerText(), await page.locator('#signedAs').textContent(), await page.isVisible('#signOutBtn'), await page.isHidden('#signInBtn')],
+    ['You have 1 reply to review. No follow-ups are due.', 'AD', 'Ana', 'Signed in as ' + ANA, true, true], 'one line says what is waiting, and the menu row shows who is signed in, with Sign out');
+  eq(await page.locator('#hmStats .hm-stat').evaluateAll(ts => ts.map(t => Array.from(t.children).map(c => c.textContent))),
+    [['Active projects', '2', '0 completed'], ['Replies to review', '1', 'across 1 project'], ['Affirmative properties', '1', 'in active projects'], ['Reply rate', '25%', '1 of 4 landlords']], 'the four numbers at the top');
+  eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)).length >= 1],
+    [0, 0, true], 'Home is drawn from one read of the saved projects: no mailbox is searched');
+  eq(await page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => [b.textContent, b.getAttribute('aria-selected')])), [['Active projects (2)', 'true'], ['Completed (0)', 'false']], 'two tabs: Active projects and Completed');
+  eq([await cards(page), await page.locator('#hmSort').inputValue(), await page.locator('#hmSort option').allInnerTexts(), await page.locator('#hmScope option').allInnerTexts(), await page.locator('#hmScope').inputValue()],
+    [['Kelly Services: Plano office', 'Frisco retail'], 'attention', ['Needs attention first', 'Newest first'], ['My projects', 'Whole team'], 'mine'], 'a card per project of the person\'s own, the one that needs attention first');
+  const card = id => page.locator(`#hmGrid .hm-card[data-id="${id}"]`);
+  const a = await card(A).evaluate(c => ({ chip: c.querySelector('.hm-chip').textContent, anon: c.querySelector('.hm-anon').textContent, name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent,
+    count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), bar: Array.from(c.querySelectorAll('.hm-track .hm-seg')).map(x => x.className.replace('hm-seg ', '') + ' ' + Math.round(parseFloat(x.style.width))),
+    legend: Array.from(c.querySelectorAll('.hm-legend li')).map(l => l.textContent), next: [c.querySelector('.hm-next').className, c.querySelector('.hm-next').textContent],
+    acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+  ok(/^Sent [A-Z][a-z]{2} \d{1,2} · Ana D\.$/.test(a.meta), 'a card says when the outreach was sent and whose it is', a.meta);
+  delete a.meta;
+  eq(a, { chip: 'Office · Plano, TX', anon: 'Anonymous', name: 'Kelly Services: Plano office', count: '1 of 2 replied50%', bar: ['a 25', 'n 25'],
+    legend: ['Properties', 'Affirmative 1', 'Possible 0', 'Non-affirmative 1'], next: ['hm-next replies', '1 reply to review'],
+    acts: [['Check replies', `#/review?project=${A}`, true], ['Property report', `#/reports?project=${A}`, false], ['Share', `#/share?project=${A}`, false], ['Outreach completed', null, false]] },
+    'the card: asset type and market, Anonymous, the name, how many replied with the bar split by status, what is next, and its four buttons');
+  eq(await card(B).evaluate(c => [!!c.querySelector('.hm-chip'), !!c.querySelector('.hm-anon'), c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), c.querySelectorAll('.hm-track .hm-seg').length, !!c.querySelector('.hm-legend'), c.querySelector('.hm-next').textContent]),
+    [false, false, '0 of 2 replied0%', 0, false, 'Waiting on first replies'], 'a project with no survey, no properties and no replies shows no tag, an empty bar, and that it is waiting on first replies');
+  eq(await page.locator('#hmLatest .hm-latest li').evaluateAll(ls => ls.map(l => [l.className, l.children[0].textContent, /^Kelly Services: Plano office · (\d+h ago|Yesterday)$/.test(l.children[1].textContent)])),
+    [['affirmative', 'C&W · Affirmative', true]], 'Latest replies lists the newest reply saved with a project, with its status and how long ago');
+  eq(await page.locator('#hmStart .start-opt').evaluateAll(as => as.map(x => [x.querySelector('.start-t').textContent, x.getAttribute('href')])),
+    [['Upload files', '#/generate'], ['Read mailbox', '#/review?new=mailbox'], ['Pipedrive connect', '#/generate?source=pipedrive']], 'the side column has Start something new, with the same three ways to start');
+  await shot(page, 'home-dashboard');
+
+  // Sort, search, whose projects.
+  await page.selectOption('#hmSort', 'newest');
+  eq(await cards(page), ['Frisco retail', 'Kelly Services: Plano office'], 'Newest first sorts by when the outreach was sent');
+  await page.fill('#hmSearch', 'plano');
+  eq([await cards(page), await page.evaluate(() => document.activeElement.id)], [['Kelly Services: Plano office'], 'hmSearch'], 'the search narrows the cards as it is typed (a name, or a market)');
+  await page.fill('#hmSearch', 'nothing like this');
+  ok(/No active project matches/.test(await text(page, '#hmGrid .hm-none')), 'and says when nothing matches');
+  await page.fill('#hmSearch', '');
+  await page.selectOption('#hmSort', 'attention');
+  await page.selectOption('#hmScope', 'team');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 3);
+  eq([await cards(page), await card(C).locator('.hm-next').innerText(), /· Ben$/.test(await card(C).locator('.hm-meta').innerText()), await text(page, '#hmStats .hm-stat:nth-child(4) .v'), await page.evaluate(() => localStorage.getItem('home_scope'))],
+    [['Kelly Services: Plano office', 'Fort Worth industrial', 'Frisco retail'], '1 of 1 replied — ready to share', true, '40%', 'team'], 'Whole team lists everyone\'s projects with their owner; one whose replies are all dealt with is ready to share');
+
+  // A colleague's project opened from its card: Check replies opens it on Review Emails and searches the mailbox.
+  await Promise.all([page.waitForRequest(/graph\.microsoft\.com/), card(C).locator('[data-act="check"]').click()]);
+  await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id, C);
+  eq([await page.evaluate(() => location.hash), graphAsked(s) > 0, await page.isChecked('#showAllProjects')], ['#/review', true, true], 'Check replies opens Review Emails on that project and runs the check, with the id taken off the address');
+  await goHome(page);
+  eq(await page.locator('#hmScope').inputValue(), 'team', 'Home remembers whose projects it was showing');
+  await page.selectOption('#hmScope', 'mine');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
+  await card(A).locator('[data-act="report"]').click();
+  await page.waitForFunction(id => document.getElementById('viewReports').classList.contains('active') && document.getElementById('reportsProject').value === id && document.querySelectorAll('#propsList .prop-row, #propsList > *').length > 0, A);
+  eq([await page.evaluate(() => location.hash), await page.locator('#propsCard').isVisible(), /Kelly Services: Plano office/.test(await text(page, '#propsProjectName'))], ['#/reports', true, true], 'Property report opens Property Reports on that project');
+  await goHome(page);
+  await card(A).locator('[data-act="share"]').click();
+  await page.waitForFunction(id => document.getElementById('viewSharing').classList.contains('active') && Array.from(document.querySelectorAll('#sharingPicked .pick-chip')).map(c => c.dataset.id).join() === id, A);
+  eq(await page.evaluate(() => location.hash), '#/share', 'Share opens the Share page on that project');
+
+  // Outreach completed: its own field, with Undo; the Completed tab, and Move back to active.
+  await goHome(page);
+  await card(B).locator('[data-done]').click();
+  await page.waitForFunction(() => !document.getElementById('toast').hidden);
+  let row = await project(B);
+  eq([await text(page, '#toastText'), await page.isVisible('#toastUndo'), await page.locator('#home .hm-tab').allInnerTexts(), await cards(page), /^\d{4}-\d\d-\d\dT/.test(row.outreachCompletedAt || ''), row.completedJson || '[]', await text(page, '#hmStats .hm-stat:nth-child(1) .s')],
+    ['“Frisco retail” moved to Completed.', true, ['Active projects (1)', 'Completed (1)'], ['Kelly Services: Plano office'], true, '[]', '1 completed'],
+    'Outreach completed saves outreachCompletedAt (not the reply keys in `completed`), moves the card to Completed, and says so with Undo');
+  await page.click('#toastUndo');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
+  eq([(await project(B)).outreachCompletedAt, await page.locator('#home .hm-tab').allInnerTexts()], ['', ['Active projects (2)', 'Completed (0)']], 'Undo clears the field and puts the card back');
+  await card(B).locator('[data-done]').click();
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1);
+  await page.click('#home [data-tab="completed"]');
+  eq([await cards(page), await card(B).locator('.hm-acts .hm-act').evaluateAll(xs => xs.map(x => [x.textContent, x.getAttribute('href')])), /^Outreach completed [A-Z][a-z]{2} \d{1,2}$/.test(await card(B).locator('.hm-next').innerText()), await page.isDisabled('#hmSort')],
+    [['Frisco retail'], [['Property report', `#/reports?project=${B}`], ['Share', `#/share?project=${B}`], ['Move back to active', null]], true, true], 'the Completed tab lists it with Property report, Share and Move back to active');
+  await page.reload();
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq(await page.locator('#home .hm-tab').allInnerTexts(), ['Active projects (1)', 'Completed (1)'], 'a completed outreach stays completed');
+  await page.click('#home [data-tab="completed"]');
+  await card(B).locator('[data-reopen]').click();
+  await page.waitForFunction(() => /Active projects \(2\)/.test(document.querySelector('#home .hm-tab').textContent));
+  await page.click('#home [data-tab="active"]');
+  eq([(await project(B)).outreachCompletedAt, await text(page, '#toastText'), await card(B).locator('.hm-next').innerText()], ['', '“Frisco retail” is back in Active projects.', 'Waiting on first replies'], 'Move back to active clears the field, and the card has its numbers again');
+
+  // Start Outreach, in the menu.
+  await page.click('#startBtn');
+  eq([await page.locator('#startPanel').isVisible(), await page.getAttribute('#startBtn', 'aria-expanded'), await page.locator('#startPanel .start-group').allInnerTexts().then(t => t.map(x => x.toLowerCase())),
+    await page.locator('#startPanel .start-opt').evaluateAll(as => as.map(x => [x.previousElementSibling.className === 'start-group' ? x.previousElementSibling.textContent : '', x.querySelector('.start-t').textContent, x.querySelector('.start-d').textContent, x.getAttribute('href')]))],
+    [true, 'true', ['market research', 'broker outreach'], [['Market research', 'Upload files', 'Generate emails from a property report or Excel list', '#/generate'], ['', 'Read mailbox', 'New project from outreach you already sent in Outlook', '#/review?new=mailbox'],
+      ['Broker outreach', 'Pipedrive connect', 'Email the people you own in Pipedrive', '#/generate?source=pipedrive']]], 'Start Outreach opens the three ways to start, under Market research and Broker outreach');
+  await page.keyboard.press('Escape');
+  eq([await page.locator('#startPanel').isVisible(), await page.evaluate(() => document.activeElement.id)], [false, 'startBtn'], 'Escape closes it');
+  await page.click('#startBtn');
+  await page.click('#startPanel [data-start="pipedrive"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.querySelector('#contactCard .option[data-smode="pipedrive"]').classList.contains('active'));
+  eq([await page.evaluate(() => location.hash), await page.locator('#wzStep1').evaluate(e => e.classList.contains('open')), await page.isChecked('input[name="srcMode"][value="pipedrive"]'), await page.locator('#startPanel').isVisible(),
+    await page.getAttribute('#startBtn', 'aria-current'), await text(page, '#pageH1')], ['#/generate', true, true, false, 'page', 'Generate Emails'], 'Pipedrive connect opens the wizard with Connect to Pipedrive chosen in step 1');
+  await page.click('#startBtn');
+  await page.click('#startPanel [data-start="mailbox"]');
+  await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('collectDialog').open);
+  eq(await page.evaluate(() => location.hash), '#/review', 'Read mailbox opens New project from my mailbox');
+  await page.keyboard.press('Escape');
+  await page.click('#startBtn');
+  await page.click('#startPanel [data-start="upload"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
+  eq(await page.evaluate(() => location.hash), '#/generate', 'Upload files opens the Generate Emails wizard');
+  eq(s.errors, [], 'no script errors on Home or from its links');
+  await s.close();
+
+  // An address with a project in it, opened cold; one that is gone; and one opened before signing in.
+  s = await open(4380, { hash: `#/reports?project=${A}`, signedIn: ANA, name: 'Ana Diaz' });
+  page = s.page.raw;
+  await page.waitForFunction(id => document.getElementById('reportsProject').value === id && document.getElementById('propsCard').style.display !== 'none', A);
+  eq(await page.evaluate(() => location.hash), '#/reports', 'a link to a project\'s Property Report opens it on a fresh page');
+  await page.goto(base(4380) + '/#/share?project=0000000000000-gone00');
+  await page.waitForFunction(() => !document.getElementById('toast').hidden);
+  eq([await text(page, '#toastText'), await page.locator('#sharingPicked .pick-chip[data-id="0000000000000-gone00"]').count(), await page.evaluate(() => location.hash)], ['That project is not among the saved projects any more.', 0, '#/share'], 'a project that is gone is said to be, and it is not chosen');
+  eq(s.errors, [], 'no script errors from a link to a project');
+  await s.close();
+  s = await open(4380, { hash: `#/reports?project=${A}`, login: ANA, name: 'Ana Diaz' });
+  page = s.page.raw;
+  await page.waitForFunction(() => !document.getElementById('signInBtn').hidden);
+  eq(await page.locator('#reportsProject').inputValue(), '', 'signed out, the link waits');
+  await page.click('#signInBtn');
+  await page.waitForFunction(id => document.getElementById('reportsProject').value === id && document.getElementById('propsCard').style.display !== 'none', A);
+  ok(true, 'and opens the project once the person has signed in');
+  await s.close();
+
+  // Follow-ups due, and a project whose numbers could not be worked out (the list as the API would send it).
+  s = await open(4380, { hash: '#/generate', signedIn: ANA, name: 'Ana Diaz' });
+  page = s.page.raw;
+  const sum = (over) => Object.assign({ landlords: 10, replied: 4, toReview: 0, followupsDue: 0, status: { affirmative: 2, possible: 1, nonAffirmative: 1, none: 6 }, properties: 10, latestReplyAt: '', replies: [] }, over);
+  const item = (id, name, summary, over) => Object.assign({ id, name, owner: ANA, createdAt: '2026-11-0' + id.slice(-1) + 'T15:00:00Z', draftCount: 10, openedCount: 0, propertyCount: 10, collected: false, survey: null, checklistCount: 0, anonymous: false, outreachCompletedAt: '', share: null, summary }, over);
+  await s.context.route(/\/api\/projects\?summary=1/, route => route.fulfill({ json: { ok: true, projects: [
+    item('1765300000000-aaaaa1', 'Waiting', sum({ replied: 0, status: { affirmative: 0, possible: 0, nonAffirmative: 0, none: 10 } })),
+    item('1765300000000-aaaaa2', 'Shared', sum({}), { share: { state: 'finished', at: '2026-12-01T00:00:00Z' }, collected: true }),
+    item('1765300000000-aaaaa3', 'Due', sum({ followupsDue: 6 })),
+    item('1765300000000-aaaaa4', 'No numbers'),
+    item('1765300000000-aaaaa5', 'To review', sum({ toReview: 2, followupsDue: 3 })),
+    item('1765300000000-aaaaa6', 'Due more', sum({ followupsDue: 8 }))] } }));
+  await page.click('#menuBar [data-nav="home"]');
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await cards(page), await page.locator('#hmGrid .hm-card .hm-next').evaluateAll(ns => ns.map(n => n.className.replace('hm-next ', '') + ': ' + n.textContent)), await text(page, '#pageSub'), /^Saved Nov 2/.test(await page.locator('#hmGrid .hm-card[data-id$="aaaaa2"] .hm-meta').innerText())],
+    [['To review', 'Due more', 'Due', 'Shared', 'No numbers', 'Waiting'],
+      ['replies: 2 replies to review', 'due: Follow-ups due for 8 landlords', 'due: Follow-ups due for 6 landlords', 'share: 4 of 10 replied — team finished making selections', 'wait: The reply numbers of this project are not available right now', 'wait: Waiting on first replies'],
+      'You have 2 replies to review and follow-ups due on 3 projects.', true],
+    'Needs attention first: replies to review, then follow-ups due (the most first), then those with replies, then the rest newest first; each card has one next step, and a project from the mailbox is dated the day it was saved');
+  await s.close();
+
+  // The first visit: no projects yet.
+  s = await open(4380, { hash: '#/', signedIn: 'cara@tsgtest.com', name: 'Cara Moss' });
+  page = s.page.raw;
+  await page.waitForSelector('#hmEmpty');
+  eq([await text(page, '#pageH1'), /Pick how you want to start\.$/.test(await text(page, '#pageSub')), await page.locator('#home .hm-start b').allInnerTexts(), await text(page, '#hmEmpty b'), await text(page, '#hmEmpty span'), await page.locator('#hmTutorial').isVisible(), await page.locator('#hmStats, #hmGrid, #hmSignIn').count()],
+    ['Welcome to Outreach, Cara', true, ['Upload files', 'Read mailbox', 'Pipedrive connect'], 'Your active projects will show up here', 'One card per project, with replies, next steps and quick links.', true, 0],
+    'a first visit shows the three ways to start as large cards, where the projects will be, and the Tutorial');
+  await shot(page, 'home-first-visit');
+  await page.click('#homeTeamBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 3);
+  ok(true, 'with a way to the whole team\'s projects');
+  await page.selectOption('#hmScope', 'mine');
+  await page.waitForSelector('#hmEmpty');
+  await page.click('#home .hm-start[data-start="upload"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
+  ok(true, 'a large card opens its way to start');
+  eq(s.errors, [], 'no script errors on a first visit');
+  await s.close();
+
+  // The projects cannot be read: Home says so softly, and Start Outreach still works.
+  s = await open(4380, { hash: '#/generate', signedIn: ANA, name: 'Ana Diaz' });
+  page = s.page.raw;
+  await page.waitForFunction(() => !document.getElementById('acctChip').hidden);
+  let down = true;
+  await s.context.route(/\/api\/projects(\?|$)/, route => down ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'Storage is not reachable.' }) }) : route.continue());
+  await page.click('#menuBar [data-nav="home"]');
+  await page.waitForSelector('#hmDown');
+  eq([await text(page, '#hmDown b'), await page.getAttribute('#hmDown', 'role'), await page.locator('#home .error, #home .status.error').count(), await page.locator('#home .hm-start').count(), /^Good (morning|afternoon|evening), Ana$/.test(await text(page, '#pageH1'))],
+    ['Your projects can’t be shown right now', 'status', 0, 3, true], 'when the saved projects cannot be read, Home says so softly and keeps the ways to start');
+  await page.click('#startBtn');
+  await page.click('#startPanel [data-start="upload"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.getElementById('wzStep1').classList.contains('open'));
+  ok(await page.locator('#contactCard .option[data-smode="pdf"]').isVisible(), 'and Start Outreach still opens the wizard');
+  down = false;
+  await page.click('#menuBar [data-nav="home"]');
+  await page.waitForSelector('#hmGrid .hm-card');
+  ok(true, 'Home reads the projects again the next time it is opened');
+  await s.close();
+  s = await open(4380, { hash: '#/', noApi: true });
+  page = s.page.raw;
+  await drawn(page);
+  eq([await page.locator('#home .hm-start').count(), await page.locator('#hmSignIn').isVisible()], [3, true], 'with no API at all, Home still draws and offers the ways to start');
+  await page.click('#home .hm-start[data-start="pipedrive"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.querySelector('#contactCard .option[data-smode="pipedrive"]').classList.contains('active'));
+  eq(s.errors, [], 'and nothing breaks');
+  await s.close();
+
+  // On a phone.
+  s = await open(4380, { hash: '#/', signedIn: ANA, name: 'Ana Diaz' });
+  page = s.page.raw;
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForSelector('#hmGrid .hm-card');
+  const phone = await page.evaluate(() => {
+    const seen = Array.from(document.querySelectorAll('#menuBar .tool-item')).filter(x => x.getClientRects().length);
+    return { fits: document.documentElement.scrollWidth <= innerWidth + 1, rows: new Set(seen.map(x => Math.round(x.getBoundingClientRect().top))).size, cut: seen.filter(x => x.scrollWidth > x.clientWidth + 1).length,
+      who: [document.getElementById('acctAv').getClientRects().length > 0, document.getElementById('acctName').getClientRects().length, document.getElementById('signOutBtn').getClientRects().length], out: !document.getElementById('mmSignOut').hidden, in: document.getElementById('mmSignIn').hidden };
+  });
+  eq(phone, { fits: true, rows: 1, cut: 0, who: [true, 0, 0], out: true, in: true }, 'on a phone Home fits the screen, the menu is one row with the person\'s initials at its end, and Sign out is in the phone menu');
+  await page.click('#startBtn');
+  const panel = await page.locator('#startPanel').evaluate(p => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 300; });
+  ok(panel, 'and Start Outreach opens within the screen');
+  await page.click('#burger');
+  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Dark mode', 'Sign out'],
+    'the phone menu has the three ways to start in place of Generate Emails');
+  await shot(page, 'home-phone');
+  eq(s.errors, [], 'no script errors on a phone');
+  await s.close();
+  await reset(4380);
+}
+
+async function savedBeforeSignIn() {
+  console.log('Projects saved before sign-in was required: found again, and added to the person\'s own');
+  await reset(4380);
+  const ANA = 'ana@tsgtest.com', BEN = 'ben@tsgtest.com';
+  const caller = async email => {
+    const tok = (await (await fetch(base(4380) + '/mock/token?email=' + email)).json()).token;
+    return (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  };
+  const ana = await caller(ANA), ben = await caller(BEN);
+  const make = async (as, name, address) => { await new Promise(r => setTimeout(r, 15)); return (await as('POST', '/api/projects', { name, subjects: [address], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: address }, { email: 'omar@stream.example', name: 'Omar', subject: address }] })).id; };
+  // Two projects from before sign-in was required (no owner), one saved since under Ana's sign-in.
+  const OLD1 = await make(ana, 'Old Dallas retail', '1 Main St'), OLD2 = await make(ana, 'Old Irving industrial', '2 Dock Rd'), MINE = await make(ana, 'Plano office', '5700 Granite Pkwy');
+  for (const id of [OLD1, OLD2]) await fetch(base(4380) + '/mock/unown?id=' + id);
+  const owner = async id => (await tables(4380)).OutreachProjects.find(e => e.rowKey === id).owner;
+  const mailbox = s => s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  const cards = page => page.locator('#hmGrid .hm-card .hm-name').allInnerTexts();
+  const tabs = page => page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? ' *' : '')));
+  const toast = (page, re) => page.waitForFunction(src => !document.getElementById('toast').hidden && new RegExp(src).test(document.getElementById('toastText').textContent), re.source);
+
+  // Ana's Home: her own project as before, and a note that two projects have no owner.
+  let s = await open(4380, { hash: '#/', signedIn: ANA, name: 'Ana Diaz' });
+  let page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await cards(page), await tabs(page), await page.locator('#hmStats .hm-stat .v').first().innerText(), await text(page, '#hmLoose b'), await page.locator('#hmLoose button').allInnerTexts()],
+    [['Plano office'], ['Active projects (1) *', 'Completed (0)', 'No owner yet (2)'], '1', '2 projects have no owner yet', ['Show them', 'Dismiss']],
+    'Home lists the person\'s own projects and counts only those; a note and a third tab say two projects have no owner yet');
+  ok(s.requests.some(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)), 'the projects with no owner are read with the person\'s own, in the one read');
+  await shot(page, 'no-owner-note');
+  await page.click('#homeLooseBtn');
+  await page.waitForSelector('#hmLooseAbout');
+  await shot(page, 'no-owner-tab');
+  const first = await page.locator('#hmGrid .hm-card').first().evaluate(c => ({ name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent.replace(/^Sent [A-Z][a-z]{2} \d{1,2}/, 'Sent'), next: c.querySelector('.hm-next').textContent,
+    acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+  eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
+    [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *'], 0, true,
+      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Check replies', `#/review?project=${OLD2}`, false], ['Property report', `#/reports?project=${OLD2}`, false]] }],
+    'Show them opens the tab: a card per project with no owner, newest first, each with Add to my projects');
+
+  // Add to my projects, and its Undo.
+  await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
+  await toast(page, /“Old Dallas retail” is in your projects now\./);
+  eq([await owner(OLD1), await tabs(page), await cards(page)], [ANA, ['Active projects (2)', 'Completed (0)', 'No owner yet (1) *'], ['Old Irving industrial']], 'Add to my projects makes the person its owner: it leaves the tab and is counted among their own');
+  await page.click('#toastUndo');
+  await toast(page, /back among the projects with no owner/);
+  eq([await owner(OLD1), await tabs(page)], ['', ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *']], 'Undo puts it back');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
+  await toast(page, /is in your projects now/);
+  await page.click('#home .hm-tab[data-tab="active"]');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
+  const mine = await page.locator(`#hmGrid .hm-card[data-id="${OLD1}"]`).evaluate(c => ({ count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => x.textContent) }));
+  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Check replies', 'Property report', 'Share', 'Outreach completed'] }, '1 project has no owner yet'],
+    'among the active projects it is a card like any other, with its numbers; the note is about the one that is left');
+  // Whole team: every project as before, with no tab for those with no owner.
+  await page.selectOption('#hmScope', 'team');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 3);
+  eq([await tabs(page), await page.locator('#hmLoose').count()], [['Active projects (3) *', 'Completed (0)'], 0], 'Whole team lists every project as it did, the one with no owner among them');
+  await page.selectOption('#hmScope', 'mine');
+  await page.waitForSelector('#hmLoose');
+  // Dismiss: the note goes and stays gone; the tab stays.
+  await page.click('#homeLooseHide');
+  eq([await page.locator('#hmLoose').count(), await tabs(page)], [0, ['Active projects (2) *', 'Completed (0)', 'No owner yet (1)']], 'Dismiss takes the note away and leaves the tab');
+  await page.reload();
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await page.locator('#hmLoose').count(), (await tabs(page)).length], [0, 3], 'and it stays away after a reload');
+  // A card with no owner opens the project like any other.
+  await page.click('#home .hm-tab[data-tab="loose"]');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD2}"] [data-act="check"]`);
+  await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id, OLD2, { timeout: 15000 });
+  ok(true, 'Check replies on a project with no owner opens it on Review Emails');
+
+  // Saved projects: the same projects are listed, with the same button; Not mine takes one off again.
+  await s.page.click('#projectsOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 3);
+  const rows = () => page.locator('#projectsList .proj-row').evaluateAll(rs => rs.map(r => [r.querySelector('.name').textContent, r.querySelector('.email').textContent.replace(/^.*?(?= — |$)/, ''), (r.querySelector('.proj-claim') || {}).textContent || '']));
+  eq(await rows(), [['Plano office', ' — ' + ANA, ''], ['Old Irving industrial', ' — no owner yet', 'Add to my projects'], ['Old Dallas retail', ' — ' + ANA, 'Not mine']],
+    'Saved projects lists the person\'s own and those with no owner: Add to my projects on one with no owner, Not mine on one they added');
+  await shot(page, 'no-owner-saved-projects');
+  eq(await page.locator('#respProject option').allInnerTexts(), ['Choose a project…', 'Plano office (2 drafts)', 'Old Irving industrial (2 drafts)', 'Old Dallas retail (2 drafts)'], 'and the project pickers offer them');
+  await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Add to my projects' && !b.disabled; }, OLD1);
+  eq(await owner(OLD1), '', 'Not mine puts a project the person added back among those with no owner');
+  await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Not mine'; }, OLD1);
+  eq(await owner(OLD1), ANA, 'Add to my projects in Saved projects does the same as on Home');
+  // A colleague adds the same project in the same moment: the first one keeps it, and the page says so.
+  await ben('PATCH', `/api/projects/${OLD2}`, { claim: true });
+  await page.click(`#projectsList .proj-claim[data-id="${OLD2}"]`);
+  await page.waitForFunction(() => /already on ben@tsgtest\.com’s list|already on ben@tsgtest\.com's list/.test(document.getElementById('projectsPopStatus').textContent));
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 2);
+  eq([await owner(OLD2), (await rows()).map(r => r[0])], [BEN, ['Plano office', 'Old Dallas retail']], 'a project a colleague took first stays theirs, and leaves the list');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Someone with no project of their own: the ways to start, with the note; the projects with no owner open from it.
+  const OLD3 = await make(ana, 'Old Frisco office', '9 Oak St');
+  await fetch(base(4380) + '/mock/unown?id=' + OLD3);
+  s = await open(4380, { hash: '#/', signedIn: 'cara@tsgtest.com', name: 'Cara Bell' });
+  page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmLoose');
+  eq([await text(page, '#pageH1'), await text(page, '#hmLoose b'), await page.locator('#home .hm-start').count(), await page.locator('#hmStats').count()], ['Welcome to Outreach, Cara', '1 project has no owner yet', 3, 0],
+    'with no project of their own, Home offers the ways to start, and the note about the project with no owner');
+  await page.click('#homeLooseBtn');
+  await page.waitForSelector('#hmLooseAbout');
+  eq([await cards(page), await tabs(page)], [['Old Frisco office'], ['Active projects (0)', 'Completed (0)', 'No owner yet (1) *']], 'Show it lists it');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD3}"] [data-claim]`);
+  await toast(page, /is in your projects now/);
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1 && !document.getElementById('hmLooseAbout'));
+  eq([await owner(OLD3), await tabs(page), await cards(page)], ['cara@tsgtest.com', ['Active projects (1) *', 'Completed (0)'], ['Old Frisco office']], 'once the last one is added the tab goes, and the project is among the person\'s own');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, generateWizard];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, generateWizard, homeDashboard, savesWaitForServer];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
+    suites.push(savedBeforeSignIn, keptAttachments);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

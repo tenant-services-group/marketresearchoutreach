@@ -3,6 +3,16 @@
  * /api/projects — outreach project store (phase 1 of response reporting).
  *
  *   GET    /api/projects        → list projects (newest first, summary fields)
+ *                                 ?owner=email narrows it to one person's projects.
+ *                                 &unclaimed=1 keeps, beside that person's, the projects that have no
+ *                                 owner: those saved before sign-in was required. Each is marked
+ *                                 `unclaimed: true`, and no summary is worked out for it there.
+ *                                 ?summary=1 adds, to each project whose outreach is not marked
+ *                                 completed, `summary`: what the Home page shows for it (landlords,
+ *                                 replied, toReview, followupsDue, status, properties, latestReplyAt,
+ *                                 replies), worked out from what is kept with the project
+ *                                 (shared/dashboard.js); &tz= is the browser's getTimezoneOffset(),
+ *                                 so "due today" is the person's own day.
  *   GET    /api/projects/{id}   → one project including its drafts
  *   POST   /api/projects        → save a project at generate time
  *                                 body: { name, subjects:[..], drafts:[{email,name,subject}],
@@ -51,6 +61,14 @@
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
  *                                 { anonymous:{names:[..], describe?} | null }   mark the outreach anonymous, or not
+ *                                 { claim: true | false }   true puts a project that has no owner (saved before
+ *                                     sign-in was required) on the signed-in person's list; a project that is
+ *                                     someone else's is refused (409). false takes it off again: only for the
+ *                                     person who added it that way. → also { owner, claimed }
+ *                                 { outreachCompletedAt: true | null }   the outreach is finished (Home's
+ *                                     "Outreach completed"): true stamps the time, null clears it (Move back
+ *                                     to active). This is NOT `completed`, which is the list of reply keys
+ *                                     marked completed on Review Emails. → also { outreachCompletedAt }
  *                                 { followups: { key: { sent:{n,kind,src,edited,v} } | { replied:{at} } | { call:{note}|null }
  *                                                      | { done:bool } | { read:{..}|null } } }
  *                                     the follow-up log by thread key (shared/followup.js applyLog);
@@ -74,6 +92,7 @@ const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
 const plan = require('../shared/plan');
 const followup = require('../shared/followup');
+const dashboard = require('../shared/dashboard');
 
 const LIMITS = {
   name: 120,
@@ -109,7 +128,7 @@ const keyHash = key => require('crypto').createHash('sha1').update(String(key)).
 const surveyHead = text => {
   const s = parseJson(text, null);
   if (!s) return null;
-  return { title: s.title || '', market: s.market || '', client: s.client || '', template: s.template ? s.template.name || '' : '' };
+  return { title: s.title || '', market: s.market || '', client: s.client || '', template: s.template ? s.template.name || '' : '', industry: s.template ? s.template.industry || '' : '' };
 };
 const parseList = text => { const v = parseJson(text, []); return Array.isArray(v) ? v : []; };
 
@@ -162,17 +181,28 @@ app.http('projects', {
 async function listProjects(request) {
   // ?owner=email narrows the list to projects saved while signed in as that user
   const owner = clean(request.query.get('owner') || '', LIMITS.email).toLowerCase();
+  const withSummary = request.query.get('summary') === '1';
+  // Saved before sign-in was required, a project has no owner, so it is on nobody's own list:
+  // &unclaimed=1 keeps those beside the person's own, for them to find theirs among.
+  const withUnclaimed = request.query.get('unclaimed') === '1';
   const client = getClient();
   const items = [];
+  const active = [];      // the rows of the projects a summary is worked out for
   const iter = client.listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'` } });
   for await (const e of iter) {
-    if (owner && (e.owner || '').toLowerCase() !== owner) continue;
+    const savedBy = String(e.owner || '').trim().toLowerCase();
+    if (owner && savedBy !== owner && !(withUnclaimed && !savedBy)) continue;
+    // Home's numbers are for the projects asked for: not for the unowned ones listed beside a person's own.
+    if (withSummary && !e.outreachCompletedAt && !(owner && !savedBy)) active.push(e);
     let opened = 0;
     try { opened = JSON.parse(e.draftsJson || '[]').filter(d => d.opened).length; } catch (err) {}
     items.push({
       id: e.rowKey,
       name: e.name || '(unnamed)',
       owner: e.owner || '',
+      // No owner: saved before sign-in was required. claimed: its owner took it from those.
+      unclaimed: !savedBy,
+      claimed: !!(savedBy && e.ownerClaimedAt),
       createdAt: e.createdAt || '',
       draftCount: e.draftCount || 0,
       openedCount: opened,
@@ -182,10 +212,19 @@ async function listProjects(request) {
       survey: surveyHead(e.surveyJson),
       checklistCount: parseJson(e.checklistJson, []).length || 0,
       anonymous: !!e.anonymousJson,
+      // The outreach is finished (Home's "Outreach completed"); empty while it is active.
+      outreachCompletedAt: e.outreachCompletedAt || '',
       // Shared with a broker: 'open' while they are choosing, 'finished' once they have marked it so.
       share: e.shareState ? { state: e.shareState, at: e.shareAt || '', by: e.shareBy || '', draftAt: e.shareDraftAt || '', draftBy: e.shareDraftBy || '' } : null,
     });
     if (items.length >= LIMITS.listTop) break;
+  }
+  // Home's numbers, from what is kept with each project. One that cannot be worked out is left
+  // without them: the project is listed all the same.
+  if (withSummary && active.length) {
+    const tz = parseInt(request.query.get('tz') || '0', 10);
+    const found = await dashboard.summaries(active, { now: Date.now(), offset: Number.isFinite(tz) && Math.abs(tz) <= 14 * 60 ? tz : 0 });
+    for (const item of items) if (found.has(item.id)) item.summary = found.get(item.id);
   }
   // RowKeys are reverse-chronological, so iteration order is already newest first
   return json(200, { ok: true, projects: items });
@@ -217,6 +256,7 @@ async function getProject(id) {
         anonymous: parseJson(e.anonymousJson, null),
         followups: parseJson(e.followupsJson, {}),
         offReply: parseJson(e.offReplyJson, {}),
+        outreachCompletedAt: e.outreachCompletedAt || '',
       },
     });
   } catch (err) {
@@ -432,9 +472,14 @@ async function patchProject(request, id, user) {
   if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
   const planning = Object.keys(planOf).length > 0;
   const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
+  // "Outreach completed" on Home. Its own field: `completed` (addCompleted / removeCompleted) is the
+  // reply keys marked completed on Review Emails, and is not touched by this.
+  const finishing = 'outreachCompletedAt' in body;
+  // A project with no owner taken onto the signed-in person's list, or put back.
+  const claiming = body.claim === true || body.claim === false;
 
-  if (!openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff or putBack.' });
+  if (!claiming && !openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !finishing) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, outreachCompletedAt or claim.' });
   }
 
   const client = getClient();
@@ -447,6 +492,34 @@ async function patchProject(request, id, user) {
   }
 
   const update = Object.assign({ partitionKey: PARTITION, rowKey: id }, planColumns(planOf));
+
+  // Whose project it is. One saved before sign-in was required has no owner and is on nobody's
+  // list: the person it belongs to takes it. Someone else's project is never taken, and only a
+  // project that was taken this way can be put back, by the person who took it.
+  let owned;
+  if (claiming) {
+    const savedBy = String(entity.owner || '').trim().toLowerCase();
+    if (body.claim) {
+      if (savedBy && savedBy !== user.email) return json(409, { ok: false, error: `This project is already on ${entity.owner}'s list.`, owner: entity.owner });
+      if (!savedBy) { update.owner = user.email; update.ownerClaimedAt = new Date().toISOString(); }
+      owned = { owner: user.email, claimed: !savedBy || !!entity.ownerClaimedAt };
+    } else {
+      if (savedBy && (savedBy !== user.email || !entity.ownerClaimedAt)) {
+        return json(savedBy === user.email ? 400 : 409, { ok: false, error: savedBy === user.email
+          ? 'This project was saved under your account, so it stays on your list.'
+          : `This project is on ${entity.owner}'s list.` });
+      }
+      if (savedBy) { update.owner = ''; update.ownerClaimedAt = ''; }
+      owned = { owner: '', claimed: false };
+    }
+  }
+
+  // The time is the server's, and a project already marked keeps the time it was marked at.
+  if (finishing) {
+    const on = body.outreachCompletedAt !== null && body.outreachCompletedAt !== false && body.outreachCompletedAt !== '';
+    update.outreachCompletedAt = on ? entity.outreachCompletedAt || new Date().toISOString() : '';
+    update.outreachCompletedBy = on ? entity.outreachCompletedBy || user.email : '';
+  }
 
   if (openedEmails.length) {
     let drafts = [];
@@ -610,7 +683,14 @@ async function patchProject(request, id, user) {
     if (followups) followups = log;
   }
 
-  await client.updateEntity(update, 'Merge');
+  // Taking a project is first come, first kept: if the row changed since it was read (a colleague
+  // took it in the same moment), nothing is written and the page is told to look again.
+  try {
+    await client.updateEntity(update, 'Merge', claiming ? { etag: entity.etag } : undefined);
+  } catch (err) {
+    if (claiming && err.statusCode === 412) return json(409, { ok: false, error: 'This project was changed by someone else just now. Refresh the list and try again.' });
+    throw err;
+  }
   // The readings kept for those threads (read with AI, for the team) go too. The threads are
   // already out of the project, so a failure here is not reported as a failed removal.
   for (const k of removeThreads) { try { await require('../shared/replyreads').remove(id, k); } catch (err) { /* left behind; removed with the project */ } }
@@ -620,5 +700,7 @@ async function patchProject(request, id, user) {
   if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
   if (followups) out.followups = followups;
   if (offReply) out.offReply = offReply;
+  if (finishing) out.outreachCompletedAt = update.outreachCompletedAt;
+  if (owned) Object.assign(out, owned);
   return json(200, out);
 }

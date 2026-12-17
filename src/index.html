@@ -77,7 +77,7 @@
 
   /* ── shell: one column, the width of the screen ── */
   .shell{display:flex;flex-direction:column;min-width:0;min-height:100vh;max-width:1920px;margin:0 auto;padding:0 var(--edge);}
-  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;background:none;border:0;padding:8px 0 0;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;background:none;border:0;padding:8px 0;}
   .topbar .brand{display:block;line-height:0;border-radius:var(--r);}
   .topbar .brand img{height:52px;width:auto;display:block;}
   .topbar-right{display:flex;align-items:center;gap:14px;margin-left:auto;}
@@ -89,28 +89,35 @@
   .burger[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
   main{flex:1;width:100%;min-width:0;padding:var(--sp-2) 0 var(--sp-6);}
 
-  /* ── hero: the navy block that heads every page ── */
-  .hero{position:relative;overflow:hidden;border-radius:var(--r-lg);background:var(--navy);box-shadow:0 18px 44px rgba(7,74,117,.20);margin-bottom:var(--sp-3);}
-  .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--primary-700) 0 58%,var(--accent) 58% 100%);}
-  .hero-in{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-2) var(--sp-4);padding:var(--sp-4) var(--sp-4) calc(var(--sp-3) + 6px);}
-  .hero-copy{min-width:0;flex:1 1 380px;}
-  .hero-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 14px;font-weight:600;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.7);}
-  .hero-eyebrow::before{content:"";width:28px;height:1px;background:var(--accent);flex:none;}
-  .hero-eyebrow a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.4);}
-  .hero-eyebrow a:hover{border-bottom-color:var(--accent);}
-  .hero h1{font-size:clamp(1.7rem,3.2vw,2.3rem);font-weight:700;color:var(--accent);letter-spacing:-.03em;line-height:1.08;overflow-wrap:anywhere;margin:0;}
-  .hero-sub{margin:12px 0 0;color:rgba(255,255,255,.86);max-width:68ch;font-size:.95rem;}
-  .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
-  .hero .link-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:none;}
-  .hero .link-btn:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5);color:#fff;}
-  /* who is signed in, with Sign in or Sign out beside it, on every page */
-  .hero .link-btn.sign-in{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;}
-  .hero .link-btn.sign-in:hover{background:#fff;border-color:#fff;color:var(--navy);}
-  .signed-as{font-size:12.5px;color:rgba(255,255,255,.9);overflow-wrap:anywhere;}
-  .signed-as b{color:#fff;font-weight:700;}
+  /* ── the title row: the page's name and one line about it ── */
+  .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-1) var(--sp-3);margin:var(--sp-1) 0 var(--sp-3);}
+  .page-head-copy{min-width:0;flex:1 1 380px;}
+  .page-head h1{font-size:clamp(1.45rem,2.4vw,1.8rem);font-weight:700;color:var(--primary);letter-spacing:-.025em;line-height:1.15;overflow-wrap:anywhere;margin:0;}
+  .page-sub{margin:4px 0 0;color:var(--text-soft);max-width:78ch;font-size:.92rem;}
+  .page-sub:empty{display:none;}
+  .page-sub b{color:var(--primary);font-weight:700;}
+  .page-sub b.hot{color:var(--accent-text);}
+  .page-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+  body.home .page-head{margin-top:var(--sp-2);}
+  body.home .page-head h1{font-size:clamp(1.6rem,3vw,2.15rem);}
+  body.home .page-sub{margin-top:6px;font-family:var(--display);font-size:clamp(1rem,1.5vw,1.2rem);}
+  /* who is signed in, at the end of the menu row: Sign in, or the person with Sign out beside them */
+  .acct{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0;}
+  .signed-as{font-size:12.5px;color:var(--text-soft);overflow-wrap:anywhere;}
+  .signed-as b{color:var(--text);font-weight:700;}
+  /* signed in, the initials and first name say who it is: the full line stays for screen readers */
+  .acct.ok .signed-as{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+  .acct-chip{display:inline-flex;align-items:center;gap:9px;min-width:0;font-family:var(--display);font-weight:600;font-size:14px;color:var(--text);}
+  .acct-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.02em;}
+  .acct-name{max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .acct .link-btn{white-space:nowrap;}
+  .acct .link-btn.sign-in{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700;box-shadow:none;}
+  .acct .link-btn.sign-in:hover{background:var(--navy-dark);border-color:var(--navy-dark);}
+  .acct .link-btn.acct-out{background:none;border-color:transparent;box-shadow:none;color:var(--text-soft);padding:7px 8px;}
+  .acct .link-btn.acct-out:hover{color:var(--accent-text);text-decoration:underline;}
   .signin-note.warn{background:var(--accent-50);color:var(--text);}
-  /* what went wrong with the sign-in, shown under the heading on whichever page the person is on */
-  .signin-note{display:none;margin:calc(-1 * var(--sp-2)) 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
+  /* what went wrong with the sign-in, shown under the title on whichever page the person is on */
+  .signin-note{display:none;margin:0 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
   .signin-note.visible{display:block;}
   /* the Errors list */
   .err-row{border:1px solid var(--glass-line);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;background:var(--glass-2);}
@@ -509,9 +516,20 @@
     letter-spacing:0.05em;
   }
   .note-save{ font-size:11.5px; color:var(--text-soft); }
+  .mbx-opt, .field-item label.mbx-opt{ display:inline-flex; align-items:center; gap:6px; margin:0; font-family:inherit; font-size:13px; font-weight:400; letter-spacing:normal; text-transform:none; color:var(--text-soft); white-space:nowrap; cursor:pointer; }
+  .field-item label.mbx-opt{ margin-top:6px; }
+  .mbx-opt input{ width:auto; margin:0; accent-color:var(--orange); }
   .note-save.ok{ color:var(--ok-t); }
   .note-save.error{ color:var(--err-t); }
   .note-save.warn{ color:var(--warn-t); }
+  /* Changes that wait for the server: a notice at the foot of the window, there only while it lasts. */
+  .save-wait{ display:none; position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:70; align-items:center; gap:14px;
+    width:max-content; max-width:min(720px, calc(100vw - 28px)); padding:11px 16px; border:1px solid var(--line-strong); border-left:4px solid var(--orange);
+    border-radius:var(--r); background:var(--paper); color:var(--text); font-size:13px; line-height:1.45; box-shadow:0 10px 30px rgba(7,74,117,.18); pointer-events:none; }
+  .save-wait.on{ display:flex; }
+  .save-wait.ok{ border-left-color:var(--ok-t); }
+  .save-wait.ok #saveWaitNow{ display:none; }
+  .save-wait .link-btn{ flex:none; white-space:nowrap; pointer-events:auto; }
   textarea.resp-note{
     width:100%;
     min-height:58px;
@@ -568,16 +586,16 @@
   .tool-item.tile:hover{ border-color:var(--orange); }
   @media (max-width:760px){ .tool-menu.tiles{ gap:10px; } .tool-item.tile{ width:136px; height:136px; padding:10px; } }
   .tool-item.tile[aria-pressed="true"]{ background:var(--flag-bg); border-color:var(--orange); box-shadow:inset 0 -3px 0 var(--orange), var(--sh-1); }
-  /* ---- the menu: a row of links under the heading, kept at the top of the screen while the page scrolls ---- */
+  /* ---- the menu: a row of links under the logo, kept at the top of the screen while the page scrolls ---- */
   .menu-mark{ height:1px; margin-bottom:-1px; }
-  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:8px 0; margin:calc(-1 * 8px) 0 8px; }
-  .menu-bar::before{ content:""; position:absolute; z-index:-1; top:0; bottom:0; left:calc(-1 * var(--edge)); right:calc(-1 * var(--edge)); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-bottom:1px solid var(--glass-line); box-shadow:var(--sh-1); opacity:0; transition:opacity .15s ease; pointer-events:none; }
-  .menu-bar.stuck::before{ opacity:1; }
+  .menu-bar{ position:sticky; top:0; z-index:26; display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:8px 0; margin:0; }
+  .menu-bar::before{ content:""; position:absolute; z-index:-1; top:0; bottom:0; left:calc(-1 * var(--edge)); right:calc(-1 * var(--edge)); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-top:1px solid var(--glass-line); border-bottom:1px solid var(--glass-line); transition:box-shadow .15s ease; pointer-events:none; }
+  .menu-bar.stuck::before{ box-shadow:var(--sh-1); }
   /* Each link is as wide as its own label: the row sits at the left and does not stretch across the page. */
   .menu-bar .tool-item{ flex:0 0 auto; flex-direction:row; gap:8px; min-height:40px; padding:8px 14px; font-size:13.5px; white-space:nowrap; border-color:transparent; border-radius:var(--r); background:transparent; box-shadow:none; }
   .menu-bar .tool-item svg{ width:18px; height:18px; }
   .menu-bar .tool-item:hover{ border-color:transparent; background:var(--inset-bg); box-shadow:none; color:var(--accent-text); }
-  .menu-bar .tool-item[aria-current="page"]{ border-color:transparent; background:var(--inset-bg); box-shadow:inset 0 -3px 0 var(--orange); }
+  .menu-bar .tool-item[aria-current="page"]{ border-color:transparent; background:var(--flag-bg); box-shadow:none; }
   .page-menu{ flex:0 1 auto; min-width:0; flex-wrap:wrap; gap:4px; margin:0; }
   @media (max-width:760px){
     .menu-bar{ flex-wrap:nowrap; align-items:stretch; gap:6px; padding:8px 0; }
@@ -588,6 +606,11 @@
     .menu-bar > .tool-item .tool-l{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
     .page-menu .tool-item{ flex:1 1 0; }
+    /* the Tutorial is in the phone menu; its place in the row goes to who is signed in */
+    .menu-bar #menuTutorial{ display:none; }
+    .acct{ gap:6px; }
+    .acct-name, .acct .link-btn.acct-out, .acct:not(.ok) .signed-as{ display:none; }
+    .acct .link-btn.sign-in{ align-self:center; padding:7px 10px; font-size:12px; }
   }
   /* ---- Generate Emails: four steps, one open at a time. The stepper follows the page down, under the menu ---- */
   .wz-steps{ position:sticky; top:var(--menu-h, 56px); z-index:25; margin:0 0 14px; padding:6px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--sh-1); }
@@ -1048,6 +1071,155 @@
   .pd-foot .note-save{ font-size:12px; }
   .pd-foot .pd-foot-end{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-left:auto; }
 
+  /* ---- Start Outreach: the ways to start, under their two kinds of outreach ---- */
+  .start-menu{ position:relative; display:flex; min-width:0; }
+  .start-menu .caret{ width:12px; height:12px; margin-left:-3px; transition:transform .15s ease; }
+  .start-menu .tool-item[aria-expanded="true"]{ background:var(--inset-bg); }
+  .start-menu .tool-item[aria-expanded="true"] .caret{ transform:rotate(180deg); }
+  .start-panel{ position:absolute; z-index:30; top:calc(100% + 8px); left:0; width:min(376px, calc(100vw - 2 * var(--edge))); padding:10px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--paper); box-shadow:var(--sh-3); }
+  .start-group{ margin:8px 10px 6px; font-family:var(--display); font-size:.68rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-soft); }
+  .start-sep{ height:1px; background:var(--line); margin:8px 6px; }
+  .start-opt{ display:flex; align-items:flex-start; gap:12px; padding:10px; border-radius:12px; color:var(--text); text-align:left; text-decoration:none; }
+  .start-opt:hover, .start-opt:focus-visible{ background:var(--inset-bg); }
+  .start-ico{ flex:none; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; background:var(--primary-100); color:var(--primary); }
+  .start-ico.broker{ background:var(--flag-bg); color:var(--accent-text); }
+  .start-ico svg{ width:18px; height:18px; }
+  .start-t{ display:block; font-family:var(--display); font-weight:700; font-size:14.5px; line-height:1.3; color:var(--text); }
+  .start-d{ display:block; margin-top:2px; font-size:12.5px; line-height:1.4; color:var(--text-soft); }
+
+  /* ---- Home: the project dashboard ---- */
+  .hm-note{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:0 0 var(--sp-3); padding:16px 20px; border:1px solid var(--glass-line); border-left:3px solid var(--accent); border-radius:12px; background:var(--glass-3); box-shadow:var(--sh-1); }
+  .hm-note p{ margin:0; flex:1 1 320px; min-width:0; }
+  .hm-note b{ display:block; font-family:var(--display); font-size:1rem; color:var(--text); }
+  .hm-note span{ font-size:13.5px; color:var(--text-soft); }
+  .hm-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 18px; border:1px solid var(--navy); border-radius:10px; background:var(--navy); color:#fff; font-family:var(--display); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; }
+  .hm-btn:hover{ background:var(--navy-dark); }
+  .hm-btn.quiet{ background:var(--paper); border-color:var(--line-strong); color:var(--primary); }
+  .hm-btn.quiet:hover{ border-color:rgba(244,125,72,.55); background:var(--paper); }
+  .hm-wait{ margin:var(--sp-3) 0; color:var(--text-soft); font-size:14px; }
+
+  .hm-stats{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--sp-2); margin:0 0 var(--sp-3); }
+  .hm-stat{ min-width:0; padding:18px 20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
+  .hm-stat .k{ display:block; font-family:var(--display); font-size:13px; font-weight:500; color:var(--text-soft); }
+  .hm-stat .v{ display:block; margin:2px 0; font-family:var(--display); font-size:2rem; font-weight:700; line-height:1.15; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:var(--primary); }
+  .hm-stat .s{ display:block; font-size:12.5px; color:var(--text-soft); }
+  .hm-stat.lead{ background:var(--navy); border-color:var(--navy); }
+  .hm-stat.lead .k, .hm-stat.lead .s{ color:rgba(255,255,255,.82); }
+  .hm-stat.lead .v{ color:#fff; }
+  .hm-stat.hot .v{ color:var(--accent-text); }
+
+  .hm-cols{ display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:var(--sp-3); align-items:start; }
+  .hm-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 var(--sp-2); }
+  .hm-tabs{ display:inline-flex; gap:2px; padding:4px; border-radius:12px; background:var(--inset-bg); }
+  .hm-tab{ padding:8px 14px; border:0; border-radius:9px; background:none; color:var(--text-soft); font-family:var(--display); font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  .hm-tab[aria-selected="true"]{ background:var(--paper); color:var(--primary); box-shadow:var(--sh-1); }
+  .hm-tools{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-left:auto; min-width:0; }
+  .hm-tools input[type=search]{ flex:1 1 180px; width:auto; min-width:0; max-width:240px; }
+  .hm-tools select{ flex:0 1 auto; width:auto; min-width:0; }
+
+  .hm-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:var(--sp-2); }
+  .hm-about{ grid-column:1 / -1; margin:0; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
+  .hm-none{ grid-column:1 / -1; margin:0; padding:28px 20px; border:1.5px dashed var(--line-strong); border-radius:var(--r-lg); text-align:center; color:var(--text-soft); font-size:14px; }
+  .hm-card{ display:flex; flex-direction:column; gap:12px; min-width:0; padding:20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
+  .hm-top{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 8px; }
+  .hm-top:empty{ display:none; }
+  .hm-chip{ display:inline-block; padding:3px 10px; border-radius:var(--r-pill); background:var(--primary-100); color:var(--primary); font-size:12px; font-weight:600; overflow-wrap:anywhere; }
+  .hm-anon{ display:inline-block; margin-left:auto; padding:2px 10px; border:1px solid var(--line-strong); border-radius:var(--r-pill); font-size:12px; color:var(--text-soft); }
+  .hm-name{ margin:0; font-family:var(--display); font-size:1.1rem; font-weight:700; line-height:1.25; color:var(--text); overflow-wrap:anywhere; }
+  .hm-meta{ margin:3px 0 0; font-size:13px; color:var(--text-soft); }
+  .hm-count{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 6px; }
+  .hm-count b{ font-family:var(--display); font-size:1.45rem; font-weight:700; line-height:1; color:var(--primary); font-variant-numeric:tabular-nums; }
+  .hm-count span{ font-size:14px; color:var(--text-soft); }
+  .hm-count .pct{ font-family:var(--display); font-size:14px; font-weight:700; color:var(--primary); }
+  .hm-track{ display:flex; height:8px; border-radius:var(--r-pill); background:var(--inset-bg); overflow:hidden; }
+  .hm-seg.a{ background:var(--primary); }
+  .hm-seg.p{ background:var(--accent); }
+  .hm-seg.n{ background:var(--gray); }
+  .hm-seg.u{ background:var(--line-strong); }
+  .hm-legend{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:8px 0 0; padding:0; list-style:none; font-size:12.5px; color:var(--text-soft); }
+  .hm-legend i{ display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; vertical-align:1px; }
+  .hm-legend b{ font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; }
+  .hm-next{ display:flex; align-items:center; gap:8px; margin:0; padding:9px 12px; border-radius:10px; font-family:var(--display); font-size:13.5px; font-weight:600; }
+  .hm-next svg{ flex:none; width:16px; height:16px; }
+  .hm-next.replies{ background:var(--flag-bg); color:var(--accent-text); }
+  .hm-next.due{ background:#FFF2C9; color:#6B4E00; }
+  .hm-next.share{ background:var(--ok-bg); color:var(--ok-t); }
+  .hm-next.wait{ background:var(--inset-bg); color:var(--text-soft); }
+  .hm-acts{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:auto; }
+  .hm-act{ display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:66px; padding:8px 6px; border:1px solid var(--line-strong); border-radius:10px; background:var(--paper); color:var(--text); font-family:var(--display); font-size:13px; font-weight:600; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease; }
+  .hm-act svg{ flex:none; width:17px; height:17px; }
+  .hm-act:hover{ border-color:rgba(244,125,72,.55); box-shadow:var(--glow); }
+  .hm-act:disabled{ opacity:.55; cursor:progress; box-shadow:none; }
+  .hm-act.go{ grid-column:1 / -1; flex-direction:row; gap:9px; min-height:44px; border-color:var(--navy); background:var(--navy); color:#fff; font-size:14px; }
+  .hm-act.go:hover{ background:var(--navy-dark); border-color:var(--navy-dark); box-shadow:0 0 0 1px rgba(7,74,117,.28), 0 10px 26px rgba(7,74,117,.28); }
+
+  .hm-side{ display:flex; flex-direction:column; gap:var(--sp-2); min-width:0; }
+  .hm-box{ padding:20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
+  .hm-box h2{ margin:0 0 12px; font-size:1.05rem; font-weight:700; color:var(--primary); }
+  .hm-box .start-opt{ margin-top:8px; border:1px solid var(--glass-line); }
+  .hm-box .start-opt:hover{ border-color:rgba(244,125,72,.55); background:var(--paper); }
+  .hm-latest{ margin:0; padding:0; list-style:none; }
+  .hm-latest li{ position:relative; padding:10px 0 10px 18px; border-bottom:1px solid var(--line); font-size:13px; line-height:1.4; color:var(--text-soft); }
+  .hm-latest li:first-child{ padding-top:0; }
+  .hm-latest li::before{ content:""; position:absolute; left:0; top:15px; width:8px; height:8px; border-radius:50%; background:var(--line-strong); }
+  .hm-latest li:first-child::before{ top:5px; }
+  .hm-latest li.affirmative::before{ background:var(--primary); }
+  .hm-latest li.possible::before{ background:var(--accent); }
+  .hm-latest li.non-affirmative::before{ background:var(--gray); }
+  .hm-latest b{ color:var(--text); font-weight:700; overflow-wrap:anywhere; }
+  .hm-latest span{ display:block; overflow-wrap:anywhere; }
+  .hm-more{ display:inline-block; margin-top:12px; font-size:13px; font-weight:600; color:var(--primary); }
+  .hm-tut{ padding:20px; border-radius:var(--r-lg); background:var(--navy); color:#fff; box-shadow:var(--sh-1); }
+  .hm-tut small{ display:block; font-size:12.5px; color:rgba(255,255,255,.8); }
+  .hm-tut p{ margin:6px 0 14px; font-family:var(--display); font-size:1rem; font-weight:700; line-height:1.35; }
+  .hm-tut a{ display:inline-block; padding:9px 16px; border-radius:10px; background:var(--accent); color:#2A1206; font-family:var(--display); font-size:14px; font-weight:700; text-decoration:none; }
+  .hm-tut a:hover{ background:#FF9463; }
+
+  /* the first visit: the three ways to start as large cards, and where the projects will be */
+  .hm-starts{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--sp-2); margin:0 0 var(--sp-3); }
+  .hm-start{ display:block; min-width:0; padding:24px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); color:var(--text); text-decoration:none; transition:border-color .15s ease, box-shadow .15s ease; }
+  .hm-start:hover{ border-color:rgba(244,125,72,.55); box-shadow:var(--glow); }
+  .hm-start .start-ico{ width:44px; height:44px; border-radius:12px; }
+  .hm-start .start-ico svg{ width:21px; height:21px; }
+  .hm-start small{ display:block; margin:16px 0 6px; font-family:var(--display); font-size:.68rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-soft); }
+  .hm-start b{ display:block; font-family:var(--display); font-size:1.15rem; font-weight:700; color:var(--text); }
+  .hm-start span.d{ display:block; margin-top:8px; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
+  .hm-first{ display:grid; grid-template-columns:minmax(0, 1fr) 328px; gap:var(--sp-2); align-items:stretch; }
+  .hm-empty{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-height:170px; padding:28px 20px; border:1.5px dashed var(--line-strong); border-radius:var(--r-lg); text-align:center; }
+  .hm-empty b{ font-family:var(--display); font-size:1rem; color:var(--text); }
+  .hm-empty span{ font-size:13.5px; color:var(--text-soft); }
+  .hm-empty button{ margin-top:10px; }
+  @media (max-width:1100px){
+    .hm-cols, .hm-first{ grid-template-columns:minmax(0, 1fr); }
+    .hm-stats{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width:760px){
+    /* Start Outreach shares the row with the other pages, and its choices open across the screen */
+    .start-menu{ position:static; flex:1 1 0; }
+    .start-menu .tool-item{ width:100%; }
+    .start-menu .caret{ display:none; }
+    .start-panel{ top:calc(100% + 4px); left:var(--edge); right:var(--edge); width:auto; }
+    .hm-starts{ grid-template-columns:minmax(0, 1fr); }
+    .hm-start{ padding:18px; }
+    .hm-grid{ grid-template-columns:minmax(0, 1fr); }
+    .hm-stat{ padding:14px 16px; }
+    .hm-stat .v{ font-size:1.6rem; }
+    .hm-tabs{ display:flex; width:100%; }
+    .hm-tab{ flex:1 1 0; padding:8px 6px; }
+    .hm-tools{ width:100%; margin-left:0; }
+    .hm-tools input[type=search]{ flex:1 1 100%; max-width:none; }
+    .hm-tools select{ flex:1 1 0; }
+  }
+
+  /* ---- a short message over the page, with Undo when what was done can be taken back ---- */
+  .toast{ position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:60; transform:translateX(-50%); display:flex; align-items:center; gap:12px; max-width:min(560px, calc(100vw - 32px)); padding:11px 12px 11px 18px; border-radius:12px; background:#0B2E45; color:#fff; box-shadow:var(--sh-3); font-size:14px; line-height:1.4; }
+  .toast span{ min-width:0; overflow-wrap:anywhere; }
+  .toast button{ flex:none; border:0; border-radius:8px; background:none; color:#fff; font:inherit; cursor:pointer; }
+  .toast .toast-undo{ padding:5px 10px; background:rgba(255,255,255,.14); color:#FFC2A3; font-weight:700; }
+  .toast .toast-undo:hover{ background:rgba(255,255,255,.24); }
+  .toast .toast-x{ width:30px; height:30px; font-size:1.2rem; line-height:1; color:rgba(255,255,255,.75); }
+  .toast .toast-x:hover{ color:#fff; }
+
   /* ── phone menu ── */
   .menu-scrim{position:fixed;inset:0;z-index:40;background:rgba(19,78,74,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
   .mobile-menu{position:fixed;top:0;right:0;bottom:0;z-index:41;width:min(84vw,330px);background:var(--glass-3);border-left:1px solid var(--glass-line);box-shadow:var(--sh-3);display:flex;flex-direction:column;padding:14px 14px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;}
@@ -1059,6 +1231,7 @@
   .mm-item svg{flex:none;color:var(--primary);}
   .mm-item[aria-current="page"]{color:var(--primary);background:var(--primary-100);}
   .mm-sep{height:1px;background:var(--glass-line);margin:10px 4px;flex:none;}
+  .mm-group{margin:10px 10px 2px;font-family:var(--display);font-weight:700;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft);}
 
   /* ── the bottom right corner: focus mode and dark mode ── */
   .corner-tools{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:8px;}
@@ -1079,16 +1252,20 @@
     .burger{display:flex;}
     .topbar .tagline{font-size:.68rem;letter-spacing:.1em;}
     main{padding:var(--sp-2) var(--sp-2) var(--sp-6);}
-    .hero{border-radius:0;margin:calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2)) var(--sp-3);}
+    .menu-bar{padding-left:var(--edge);padding-right:var(--edge);}
+    .menu-bar::before{left:0;right:0;border-top:0;}
   }
 
   /* ── dark theme ── */
   :root[data-theme="dark"]{color-scheme:dark;--primary:#9CC9EA;--primary-700:#063A5C;--primary-100:#12344B;--accent-50:#3A2418;--accent-text:#F6A27C;--bg:#071D2C;--paper:#071D2C;--text:#E8F1F6;--ink:#E8F1F6;--text-soft:#B4C8D4;--line:rgba(156,201,234,.16);--err-t:#F4A892;--err-bg:#3B1A12;--ok-t:#8FD3B6;--ok-bg:#12352B;--ok-line:rgba(143,211,182,.3);--warn-t:#F2C879;--glass-1:rgba(14,44,63,.72);--glass-2:rgba(16,48,69,.86);--glass-3:rgba(18,53,76,.96);--glass-line:rgba(156,201,234,.16);--line-strong:rgba(156,201,234,.32);--glass-hi:rgba(255,255,255,.05);--row-alt:rgba(156,201,234,.05);--inset-bg:rgba(156,201,234,.07);--flag-bg:#4A2B1A;--sh-1:0 1px 2px rgba(0,0,0,.30),0 2px 8px rgba(0,0,0,.24);--sh-2:0 4px 12px rgba(0,0,0,.30),0 14px 32px rgba(0,0,0,.32);--sh-3:0 20px 48px rgba(0,0,0,.55);}
   :root[data-theme="dark"] #mesh i{opacity:.34;}
   :root[data-theme="dark"] #meshVeil{background:linear-gradient(180deg,rgba(7,29,44,.78) 0%,rgba(7,29,44,.88) 55%,rgba(7,29,44,.94) 100%);}
-  :root[data-theme="dark"] .hero{background:linear-gradient(180deg,#123A53 0%,#0E2E42 100%);border:1px solid var(--glass-line);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);}
-  :root[data-theme="dark"] .hero::after{background:linear-gradient(90deg,#16405A 0 58%,var(--accent) 58% 100%);}
-  :root[data-theme="dark"] .hero h1{color:var(--accent);}
+  :root[data-theme="dark"] .acct-av, :root[data-theme="dark"] .hm-stat.lead, :root[data-theme="dark"] .hm-tut{background:#123A53;}
+  :root[data-theme="dark"] .hm-stat.lead{border-color:rgba(156,201,234,.25);}
+  :root[data-theme="dark"] .acct .link-btn.sign-in, :root[data-theme="dark"] .hm-btn:not(.quiet), :root[data-theme="dark"] .hm-act.go{background:#123A53;border-color:rgba(156,201,234,.25);}
+  :root[data-theme="dark"] .acct .link-btn.sign-in:hover, :root[data-theme="dark"] .hm-btn:not(.quiet):hover, :root[data-theme="dark"] .hm-act.go:hover{background:#16405A;}
+  :root[data-theme="dark"] .hm-next.due{background:#3A3010;color:var(--warn-t);}
+  :root[data-theme="dark"] .toast{background:#123A53;border:1px solid var(--glass-line);}
   :root[data-theme="dark"] .review-table th{background:#123A53;}
   :root[data-theme="dark"] .step-num{color:#2A1206;}
   :root[data-theme="dark"] button.primary{background:#123A53;border-color:rgba(156,201,234,.25);}
@@ -1200,6 +1377,7 @@
 <body>
 
 <a class="skip" href="#main">Skip to content</a>
+<div class="save-wait" id="saveWait" role="status" aria-live="polite"><span id="saveWaitText"></span><button type="button" class="link-btn" id="saveWaitNow">Try now</button></div>
 <div id="mesh" aria-hidden="true"><i class="m1"></i><i class="m2"></i><i class="m3"></i><i class="m4"></i></div>
 <div id="meshVeil" aria-hidden="true"></div>
 
@@ -1213,41 +1391,53 @@
   </div>
 </header>
 
-<main id="main" tabindex="-1">
-
-<!-- The navy block that heads every page -->
-<div class="hero">
-  <div class="hero-in">
-    <div class="hero-copy">
-      <p class="hero-eyebrow"><span id="heroHome">Tenant Services Group</span><a id="homeCrumb" href="#/" style="display:none;">Outreach</a></p>
-      <h1 id="pageH1">Outreach</h1>
-      <p class="hero-sub" id="pageSub">Two tools: build and send the outreach, then follow up on the replies.</p>
-    </div>
-    <div class="hero-actions">
-      <span class="signed-as" id="signedAs" hidden></span>
-      <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
-      <button type="button" class="link-btn" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
-      <button type="button" class="link-btn" id="resetPageBtn" title="Clear everything and start fresh" style="display:none;">Reset all</button>
-    </div>
-  </div>
-</div>
-<p class="signin-note" id="signInNote" role="alert"></p>
-
-
-<!-- The menu: every page in one row of links, each as wide as its label. It stays at the top of the
-     screen while the page scrolls. The four pages are in the order they are worked. -->
+<!-- The menu: every page in one row of links under the logo, each as wide as its label, with who is
+     signed in at its end. It stays at the top of the screen while the page scrolls. The pages are in
+     the order they are worked. -->
 <div class="menu-mark" id="menuMark" aria-hidden="true"></div>
 <nav class="menu-bar" id="menuBar" aria-label="Main">
   <a class="tool-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span class="tool-l">Home</span></a>
   <div class="tool-menu page-menu" id="pageMenu">
-    <a class="tool-item" data-nav="generate" href="#/generate" title="Turn a property report into outreach drafts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="tool-l">Generate Emails</span></a>
+    <!-- Start Outreach: the ways to start one, under the kind of outreach each belongs to. -->
+    <div class="start-menu" id="startMenu">
+      <button type="button" class="tool-item" data-nav="generate" id="startBtn" aria-haspopup="true" aria-expanded="false" aria-controls="startPanel" title="Start a market research or a broker outreach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4-7.5L3 9.5z"/></svg><span class="tool-l">Start Outreach</span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="start-panel" id="startPanel" hidden>
+        <p class="start-group">Market research</p>
+        <a class="start-opt" data-start="upload" href="#/generate"><span class="start-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span><span><span class="start-t">Upload files</span><span class="start-d">Generate emails from a property report or Excel list</span></span></a>
+        <a class="start-opt" data-start="mailbox" href="#/review?new=mailbox"><span class="start-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg></span><span><span class="start-t">Read mailbox</span><span class="start-d">New project from outreach you already sent in Outlook</span></span></a>
+        <div class="start-sep"></div>
+        <p class="start-group">Broker outreach</p>
+        <a class="start-opt" data-start="pipedrive" href="#/generate?source=pipedrive"><span class="start-ico broker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg></span><span><span class="start-t">Pipedrive connect</span><span class="start-d">Email the people you own in Pipedrive</span></span></a>
+      </div>
+    </div>
     <a class="tool-item" data-nav="followup" href="#/review" title="Work the replies that came back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
     <a class="tool-item" data-nav="reports" href="#/reports" title="What is on file for each property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" data-nav="sharing" href="#/share" title="Update Monday.com or share it with the team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
   <a class="tool-item" id="menuTutorial" href="/tutorial.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
+  <div class="acct" id="acct">
+    <span class="signed-as" id="signedAs" hidden></span>
+    <span class="acct-chip" id="acctChip" hidden><span class="acct-av" id="acctAv" aria-hidden="true"></span><span class="acct-name" id="acctName" aria-hidden="true"></span></span>
+    <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
+    <button type="button" class="link-btn acct-out" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
+  </div>
 </nav>
+
+<main id="main" tabindex="-1">
+
+<!-- The title row: the page's name and one line about it. On Home it greets the person. -->
+<div class="page-head">
+  <div class="page-head-copy">
+    <h1 id="pageH1">Outreach</h1>
+    <p class="page-sub" id="pageSub">Send the emails, read the replies, and keep every landlord&rsquo;s answer in one Property Report.</p>
+  </div>
+  <div class="page-head-actions">
+    <button type="button" class="link-btn" id="resetPageBtn" title="Clear everything and start fresh" style="display:none;">Reset all</button>
+  </div>
+</div>
+<p class="signin-note" id="signInNote" role="alert"></p>
+
 
 <!-- A file shown over the page: an attachment of a reply, or a file kept with a property. -->
 <dialog class="pop file" id="filePreviewDialog" aria-labelledby="fpH">
@@ -1258,8 +1448,8 @@
 </div>
 </dialog>
 
-<!-- The home page is the heading and the menu: nothing else is on it. -->
-<div class="view" id="viewHome"></div>
+<!-- Home: the project dashboard. It is drawn by the script (the last part of it), from what is saved with each project. -->
+<div class="view" id="viewHome"><div class="hm" id="home"></div></div>
 
 <div class="view" id="viewGenerate">
 
@@ -1699,7 +1889,7 @@
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
+    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need. A project saved before sign-in was required has no owner yet: <b>Add to my projects</b> puts it on your list.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
@@ -1719,7 +1909,7 @@
   <dialog class="pop" id="collectDialog" aria-labelledby="collectH">
   <div class="card" id="collectCard" style="display:none;">
     <div class="pop-head"><h2 id="collectH">New project from my mailbox</h2><button type="button" class="pop-x" data-close="collectDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox, and every shared mailbox you can open in Outlook, is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox, and the shared mailboxes you can open in Outlook when you tick <b>Also search shared mailboxes</b>, are searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="collectTarget">Save to</label>
@@ -1760,14 +1950,15 @@
     </div>
     <div class="collect-list-row" style="margin-top:0;">
       <span class="note-save" id="collectMbxNote" role="status"></span>
-      <button type="button" class="link-btn" id="collectMbxAddBtn" title="A shared mailbox you can open in Outlook that is not listed yet">Add a shared mailbox</button>
+      <label class="mbx-opt" title="Colleagues&rsquo; mailboxes that you can open in Outlook. Only your own mailbox is searched unless this is ticked. Remembered on this computer."><input type="checkbox" class="mbx-shared" id="collectMbxShared" disabled> Also search shared mailboxes</label>
+      <button type="button" class="link-btn" id="collectMbxAddBtn" title="A shared mailbox you can open in Outlook that is not listed yet" hidden>Add a shared mailbox</button>
     </div>
     <div class="collect-list-row" id="collectMbxAdd" style="display:none;">
       <input type="text" id="collectMbxInput" inputmode="email" autocomplete="off" placeholder="The mailbox&rsquo;s email address" maxlength="254" style="width:auto; flex:1; min-width:220px; max-width:360px;">
       <button type="button" class="link-btn" id="collectMbxGo">Add</button>
     </div>
     <div class="status" id="collectMbxStatus"></div>
-    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed. Your own mailbox and every shared mailbox you can open are searched, all folders, unless a mailbox or folder is chosen.</p>
+    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed. Your own mailbox is searched, all folders, unless a folder is chosen. Tick <b>Also search shared mailboxes</b> to search the shared mailboxes you can open as well.</p>
     <div class="btn-row">
       <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailboxes</button>
       <button type="button" class="link-btn" id="collectCloseBtn">Close</button>
@@ -1793,8 +1984,8 @@
     <details class="how" id="respHow">
       <summary>What each button does</summary>
       <dl>
-        <dt>Check for replies</dt><dd>Looks in your mailbox, and every shared mailbox you can open, for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox; attachments stay in your mailbox unless you keep them with a property. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
@@ -1815,6 +2006,7 @@
       <div class="field-item">
         <label>&nbsp;</label>
         <span class="hint" id="respSignInHint" style="display:block; padding-top:9px;">Sign in (top of the page) to see saved projects and search your mailbox.</span>
+        <label class="mbx-opt" title="Colleagues&rsquo; mailboxes that you can open in Outlook. Only your own mailbox is searched unless this is ticked. Remembered on this computer."><input type="checkbox" class="mbx-shared" id="respMbxShared" disabled> Also search shared mailboxes</label>
       </div>
     </div>
     <div class="btn-row" style="margin-top:4px;">
@@ -2096,7 +2288,11 @@
 <nav class="mobile-menu" id="mobileMenu" hidden aria-label="Menu">
   <div class="mm-head"><span class="mm-title">Menu</span><button class="mm-close" type="button" id="mmClose" aria-label="Close menu">&times;</button></div>
   <a class="mm-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
-  <a class="mm-item" data-nav="generate" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Generate Emails</a>
+  <p class="mm-group">Start Outreach</p>
+  <a class="mm-item" data-nav="generate" data-start="upload" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Upload files</a>
+  <a class="mm-item" data-start="mailbox" href="#/review?new=mailbox"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg>Read mailbox</a>
+  <a class="mm-item" data-start="pipedrive" href="#/generate?source=pipedrive"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg>Pipedrive connect</a>
+  <div class="mm-sep"></div>
   <a class="mm-item" data-nav="followup" href="#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
   <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
@@ -2104,7 +2300,12 @@
   <div class="mm-sep"></div>
   <a class="mm-item" href="/tutorial.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
   <button class="mm-item" type="button" id="mmTheme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark mode</button>
+  <button class="mm-item" type="button" id="mmSignIn" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/></svg><span>Sign in</span></button>
+  <button class="mm-item" type="button" id="mmSignOut" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M10 12h11"/><path d="m17 8 4 4-4 4"/></svg><span>Sign out</span></button>
 </nav>
+
+<!-- A short message over the page: what was just done, with Undo where it can be taken back. -->
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" class="toast-undo" id="toastUndo" hidden>Undo</button><button type="button" class="toast-x" id="toastClose" aria-label="Dismiss">&times;</button></div>
 
 <div class="corner-tools">
   <button class="corner-btn" type="button" id="btnFocus" aria-pressed="false" title="Focus mode" aria-label="Focus mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg><span class="corner-l">Exit focus mode</span></button>
@@ -3369,8 +3570,11 @@ async function readApiJson(res){
   const text = await res.text();
   try { return JSON.parse(text); } catch (err) {
     if (res.status === 413) throw new Error('The server rejected the upload as too large (HTTP 413). Remove or shrink large attachments and try again.');
-    throw new Error('The server returned an unexpected response (HTTP ' + res.status + ')' +
+    const bad = new Error('The server returned an unexpected response (HTTP ' + res.status + ')' +
       (res.status >= 500 ? ' \u2014 it may have timed out. Click the button again to continue where it left off.' : '.'));
+    bad.status = res.status;
+    bad.unavailable = res.status >= 500 || res.status === 408 || res.status === 429;
+    throw bad;
   }
 }
 
@@ -4732,7 +4936,7 @@ let projectsLoaded = false;
 
 function projectSearchText(pr){
   const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
-  return ((pr.name || '') + ' ' + (pr.owner || '') + ' ' + when).toLowerCase();
+  return ((pr.name || '') + ' ' + (pr.owner || (pr.unclaimed ? 'no owner yet' : '')) + ' ' + when).toLowerCase();
 }
 
 function renderProjects(){
@@ -4770,7 +4974,7 @@ function renderProjects(){
     const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
     row.innerHTML = '<div class="result-meta">' +
       '<div class="name">' + escapeHtml(pr.name) + (pr.anonymous ? '<span class="anon-chip" title="The client is not named in any email of this outreach">Anonymous</span>' : '') + '</div>' +
-      '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
+      '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : pr.unclaimed ? ' \u2014 no owner yet' : '') + '</div>' +
       '<div class="subj">' + (pr.collected
         ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
         : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
@@ -4784,6 +4988,8 @@ function renderProjects(){
         '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails and looks in your mailbox for its replies">Check replies</button>' +
         '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' +
         (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with the team">Share</button>' : '') +
+        (pr.unclaimed ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" data-on="1" title="Saved before sign-in was required, so it is on nobody\u2019s list. Puts it on yours.">Add to my projects</button>'
+          : pr.claimed && String(pr.owner || '').toLowerCase() === currentUser() ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" title="You added this project to your list. Takes it off again, back among the projects with no owner.">Not mine</button>' : '') +
         '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '" title="Deletes this project with its Property Report and files. Asks once more first.">Delete</button></div>';
     list.appendChild(row);
   });
@@ -4804,6 +5010,24 @@ function renderProjects(){
     btn.addEventListener('click', function(){
       const pr = allProjects.find(p => p.id === this.dataset.id);
       if (pr) openSharing(pr.id);
+    });
+  });
+
+  // Add to my projects / Not mine: a project with no owner goes on the signed-in person's list, or back.
+  list.querySelectorAll('.proj-claim').forEach(btn => {
+    btn.addEventListener('click', async function(){
+      this.disabled = true;
+      let said = '';
+      try {
+        await claimProject(this.dataset.id, this.dataset.on === '1');
+      } catch (err) {
+        said = err.message;
+        if (!err.taken){ setStatus('projectsPopStatus', said, 'error'); this.disabled = false; return; }
+      }
+      if (signedIn() && home.state === 'ready') homeLoad();
+      await (projectsWait = loadProjects());
+      // A colleague added it first: the list is read again without it, and the reason stays on screen.
+      if (said) setStatus('projectsPopStatus', said, 'error');
     });
   });
 
@@ -4849,6 +5073,27 @@ function renderProjects(){
   });
 }
 
+/**
+ * Puts a project that has no owner on the signed-in person's list (on), or takes it off again.
+ * A project saved before sign-in was required has no owner, so it is on nobody's own list.
+ * Throws with what to say; `taken` when a colleague got there first.
+ */
+async function claimProject(id, on){
+  let res, data = null;
+  try {
+    res = await apiFetch('/api/projects/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim: !!on }) });
+    data = await res.json().catch(() => null);
+  } catch (err) {
+    throw new Error('Couldn\u2019t save that. Check your connection and try again.');
+  }
+  if (!data || !data.ok){
+    const e = new Error(signInExpired ? 'Your sign-in has expired: sign in again, then try once more.' : (data && data.error) || 'The server did not save it.');
+    e.taken = res.status === 409;
+    throw e;
+  }
+  return data;
+}
+
 async function loadProjects(){
   setStatus('projectsStatus', 'Loading\u2026', '');
   try {
@@ -4861,7 +5106,8 @@ async function loadProjects(){
     }
     const showAll = document.getElementById('showAllProjects').checked;
     const me = currentUser();
-    const qs = (!showAll && me) ? ('?owner=' + encodeURIComponent(me)) : '';
+    // Your own, and the projects that have no owner (saved before sign-in was required): yours may be among them.
+    const qs = (!showAll && me) ? ('?owner=' + encodeURIComponent(me) + '&unclaimed=1') : '';
     const res = await apiFetch('/api/projects' + qs);
     const data = await res.json();
     if (!data.ok){
@@ -5127,8 +5373,21 @@ function renderSignIn(){
   btn.hidden = ok;
   btn.textContent = msalAccount ? 'Sign in again' : 'Sign in';
   document.getElementById('signOutBtn').hidden = !msalAccount;
-  if (ok) renderMailboxNotes();
-  else document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
+  // In the menu row the person shows as their initials and first name; the phone menu has the same two buttons.
+  const name = ok ? hmPerson() : '';
+  document.getElementById('acct').classList.toggle('ok', ok);
+  const chip = document.getElementById('acctChip');
+  chip.hidden = !ok;
+  chip.title = ok ? 'Signed in as ' + (who || 'your Microsoft account') : '';
+  document.getElementById('acctAv').textContent = hmInitials(name);
+  document.getElementById('acctName').textContent = firstNameOf(name);
+  document.getElementById('mmSignIn').hidden = ok;
+  document.querySelector('#mmSignIn span').textContent = btn.textContent;
+  document.getElementById('mmSignOut').hidden = !msalAccount;
+  renderMailboxNotes();
+  if (!ok) document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
+  // Home lists the signed-in person's projects, and a project an address asked for waits for the sign-in.
+  if (routeReady) authChanged();
 }
 const signedIn = () => !!msalAccount && !signInExpired;
 /** The sign-in no longer works (the server said so, or Microsoft would not renew it). Said once, where the person is. */
@@ -5158,12 +5417,12 @@ function setAccount(account, quiet){
   if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
-  if (projectsLoaded || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) loadProjects();
+  if (projectsLoaded || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) projectsWait = loadProjects();
   // A share link opened before signing in.
   if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid, brokerAt.sid);
 }
 
-// What went wrong with the sign-in, under the page heading: the Sign in button is on every
+// What went wrong with the sign-in, under the page title: the Sign in button is on every
 // page, so the reason is shown on every page too. An empty message takes the notice away.
 function signInNote(msg, err){
   const el = document.getElementById('signInNote');
@@ -5287,7 +5546,11 @@ async function apiFetch(url, opts){
   try {
     res = await fetch(url, o);
   } catch (err) {
-    if (!mine && !(err && err.name === 'AbortError')) reportApiFailure('No answer from the server: ' + what, String((err && err.message) || err));
+    if (!mine && !(err && err.name === 'AbortError')){
+      reportApiFailure('No answer from the server: ' + what, String((err && err.message) || err));
+      try { err.unavailable = true; } catch (e2) { /* the error is still thrown as it is */ }
+      serverSeenDown();
+    }
     throw err;
   }
   // The server did not take the sign-in although an account is remembered here: it has expired.
@@ -5298,10 +5561,124 @@ async function apiFetch(url, opts){
   if (res.status >= 500 && !mine){
     const said = await res.clone().json().then(d => (d && typeof d.error === 'string' && d.error.replace(/\s+/g, ' ').trim()) || '', () => '');
     if (said) errTrack.server = errTrack.server.slice(-9).concat({ text: said, at: Date.now() });
-    else reportApiFailure('The server answered ' + res.status + ' without saying why: ' + what);
+    else {
+      reportApiFailure('The server answered ' + res.status + ' without saying why: ' + what);
+      if (res.status === 502 || res.status === 503 || res.status === 504) serverSeenDown();
+    }
   }
   return res;
 }
+
+// ================= Changes that wait for the server =================
+// A change that saves on its own (a status, a note, a value in a Property Report, a choice in the
+// Team View) has no button to press again. When the server does not answer, the change is kept
+// here and sent again once it does. The page says so at the foot of the window, and asks before
+// it is closed with a change still waiting.
+const SAVE_WAIT_TEXT = 'Not saved yet \u2014 the server is not answering. It will be saved automatically when it is back.';
+const SAVE_WAIT_TRIES = 6;          // a change the server keeps refusing is not sent for ever
+const saveWait = { jobs: new Map(), timer: null, delay: 0, first: 4000, most: 30000, running: null, down: false, busy: false, hide: null, said: '' };
+/** The server gave no answer, or one that is not the API's own: it is down, restarting or timed out. */
+function serverDown(err){ return !!(err && err.unavailable); }
+/** Keeps a save to be made again when the server answers. False when it has been tried too often. */
+function saveLater(key, again){
+  const w = saveWait;
+  const tries = w.running && w.running.key === key ? w.running.tries + 1 : 0;
+  if (tries >= SAVE_WAIT_TRIES) return false;
+  w.jobs.delete(key);                 // the newest change of a thing is sent last
+  w.jobs.set(key, { again, tries });
+  serverSeenDown();
+  return true;
+}
+/** A change was saved, or there is nothing left of it to save. */
+function saveSettled(key){
+  if (saveWait.jobs.delete(key)) drawSaveWait();
+}
+function serverSeenDown(){
+  const w = saveWait;
+  w.down = true;
+  clearTimeout(w.hide);
+  w.said = '';
+  drawSaveWait();
+  if (!w.timer && !w.busy) w.timer = setTimeout(checkServer, saveWaitDelay());
+}
+function saveWaitDelay(){
+  const w = saveWait;
+  w.delay = w.delay ? Math.min(w.delay * 2, w.most) : w.first;      // 4 seconds, then longer, up to 30
+  return w.delay;
+}
+/** Asks the server whether it is there; when it is, every change that waited is sent, oldest first. */
+async function checkServer(){
+  const w = saveWait;
+  clearTimeout(w.timer);
+  w.timer = null;
+  if (w.busy || !w.down) return;
+  w.busy = true;
+  drawSaveWait();
+  let up = false;
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store' });
+    up = res.ok && !!(await res.json());
+  } catch (err) { up = false; }
+  if (!up){
+    w.busy = false;
+    w.timer = setTimeout(checkServer, saveWaitDelay());
+    drawSaveWait();
+    return;
+  }
+  const todo = Array.from(w.jobs);
+  w.jobs.clear();
+  let saved = 0, failed = 0;
+  for (const [key, job] of todo){
+    w.running = { key, tries: job.tries };
+    let ok = false;
+    try { ok = (await job.again()) === true; } catch (err) { ok = false; }
+    w.running = null;
+    if (ok) saved++; else if (!w.jobs.has(key)) failed++;
+  }
+  w.busy = false;
+  if (w.jobs.size){                   // the server is there, but some of them it did not take yet
+    w.timer = setTimeout(checkServer, saveWaitDelay());
+    drawSaveWait();
+    return;
+  }
+  w.down = false;
+  w.delay = 0;
+  const n = c => c + ' change' + (c === 1 ? '' : 's');
+  w.said = 'The server is back.' +
+    (saved ? ' ' + n(saved) + ' saved \u2713' : '') +
+    (failed ? ' ' + n(failed) + ' could not be saved: see the note beside ' + (failed === 1 ? 'it' : 'each') + '.' : '') +
+    (!saved && !failed ? ' If something did not go through, press its button again.' : '');
+  drawSaveWait();
+  w.hide = setTimeout(() => { w.said = ''; drawSaveWait(); }, failed ? 15000 : 8000);
+}
+function drawSaveWait(){
+  const box = document.getElementById('saveWait');
+  if (!box) return;
+  const w = saveWait, n = w.jobs.size;
+  const text = document.getElementById('saveWaitText'), now = document.getElementById('saveWaitNow');
+  if (w.down){
+    box.className = 'save-wait on';
+    text.textContent = 'The server is not answering. ' + (n
+      ? n + ' change' + (n === 1 ? '' : 's') + ' on this page ' + (n === 1 ? 'is' : 'are') + ' not saved yet and will be saved automatically when it is back. Keep this page open.'
+      : 'This notice goes away when it is back.');
+    now.disabled = w.busy;
+    now.textContent = w.busy ? 'Checking\u2026' : 'Try now';
+  } else if (w.said){
+    box.className = 'save-wait on ok';
+    text.textContent = w.said;
+  } else {
+    box.className = 'save-wait';
+    text.textContent = '';
+  }
+  try { if (brokerView) brokerAuto(); } catch (err) { /* the Team View is not set up yet */ }
+}
+document.getElementById('saveWaitNow').addEventListener('click', checkServer);
+window.addEventListener('online', () => { if (saveWait.down) checkServer(); });
+window.addEventListener('beforeunload', function(e){
+  if (!saveWait.jobs.size) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 // ================= The Errors list (for the people named in ADMIN_EMAILS) =================
 let errorsAdmin = false;
@@ -5534,17 +5911,42 @@ async function graphToken(){
   }
 }
 
-// ---- the mailboxes searched: your own, and every shared mailbox your sign-in can open ----
+// ---- the mailboxes searched: your own, and, when asked for, every shared mailbox your sign-in can open ----
+// Only your own mailbox is searched unless "Also search shared mailboxes" is ticked (Review Emails,
+// and New project from my mailbox). The choice is each person's, kept in this browser, and is off
+// until they tick it: while it is off no shared mailbox is asked for anything.
 // Outlook shows a shared mailbox (a colleague's, or that of someone who has left) beside your
-// own once you have access to it. Microsoft Graph offers no list of those, so the tool finds
-// them: the mailboxes of the people who saved projects, and any address added under "Add a
-// shared mailbox", are each asked once whether you can read them. Those that answer are
+// own once you have access to it. Microsoft Graph offers no list of those, so with the choice on
+// the tool finds them: the mailboxes of the people who saved projects, and any address added under
+// "Add a shared mailbox", are each asked once whether you can read them. Those that answer are
 // searched with your own, every folder. Reading them takes the delegated Mail.Read.Shared
 // permission (README: Shared mailboxes); without it only your own mailbox is searched.
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const MBX_KEY = 'tsg_outreach_mailboxes';      // addresses added by hand, per person signed in
 const MBX_ADDR = /^[^\s@<>"'|]{1,64}@[^\s@<>"'|]{1,190}\.[a-z]{2,}$/i;
-const mbxState = { who: '', list: null, promise: null, why: '', asked: false, tried: new Map() };
+const MBX_ON_KEY = 'tsg_outreach_shared_on';   // who has ticked "Also search shared mailboxes" in this browser
+const mbxState = { who: '', list: null, promise: null, why: '', asked: false, tried: new Map(), turn: 0 };
+
+/** Whether the signed-in person has asked for shared mailboxes to be searched too. Off until they do. */
+function sharedOn(){
+  const me = currentUser();
+  if (!me) return false;
+  try { return (JSON.parse(localStorage.getItem(MBX_ON_KEY) || '{}') || {})[me] === true; } catch (err) { return false; }
+}
+function setSharedOn(on){
+  const me = currentUser();
+  if (!me) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(MBX_ON_KEY) || '{}') || {};
+    if (on) all[me] = true; else delete all[me];
+    localStorage.setItem(MBX_ON_KEY, JSON.stringify(all));
+  } catch (err) { /* the choice then holds for nothing: only your own mailbox is searched */ }
+  // The mailboxes are worked out again, and a search that is still finding them is not taken.
+  Object.assign(mbxState, { list: null, promise: null, why: '', turn: mbxState.turn + 1 });
+  renderMailboxNotes();
+  collectState.foldersLoaded = false;
+  if (document.getElementById('collectDialog').open) loadCollectFolders();
+}
 
 function mbxBase(mbx){ return GRAPH + (mbx.own ? '/me' : '/users/' + encodeURIComponent(mbx.address)); }
 async function sharedToken(){
@@ -5591,12 +5993,18 @@ async function canReadMailbox(address, token){
 function mailboxes(){
   const me = currentUser();
   if (!me) return Promise.resolve([]);
-  if (mbxState.who !== me){ Object.assign(mbxState, { who: me, list: null, promise: null, why: '', asked: false, tried: new Map() }); }
+  if (mbxState.who !== me){ Object.assign(mbxState, { who: me, list: null, promise: null, why: '', asked: false, tried: new Map(), turn: mbxState.turn + 1 }); }
+  // Shared mailboxes are searched only for a person who has asked for them.
+  if (!sharedOn()) return Promise.resolve([{ address: me, own: true }]);
   if (mbxState.list) return Promise.resolve(mbxState.list);
   if (!mbxState.promise){
-    mbxState.promise = findMailboxes(me).then(
-      list => { mbxState.promise = null; if (mbxState.who === me) mbxState.list = list; renderMailboxNotes(); return list; },
-      err => { mbxState.promise = null; throw err; });
+    const turn = mbxState.turn;
+    const mine = mbxState.promise = findMailboxes(me).then(
+      list => {
+        if (mbxState.turn !== turn) return mailboxes();     // the choice changed while they were being found
+        mbxState.promise = null; mbxState.list = list; renderMailboxNotes(); return list;
+      },
+      err => { if (mbxState.promise === mine) mbxState.promise = null; throw err; });
   }
   return mbxState.promise;
 }
@@ -5628,6 +6036,7 @@ async function findMailboxes(me){
 async function includeMailbox(address){
   address = String(address || '').trim().toLowerCase();
   const list = await mailboxes();
+  if (!sharedOn()) return list;      // only your own mailbox, until shared mailboxes are asked for
   if (!MBX_ADDR.test(address) || list.some(m => m.address === address)) return list;
   if (mbxState.tried.has(address) && !mbxState.tried.get(address)) return list;
   let token;
@@ -5645,15 +6054,26 @@ function mailboxSummary(list){
   return 'your mailbox and ' + (shared.length === 1 ? 'the shared mailbox ' + shared[0] : shared.length + ' shared mailboxes (' + shared.join(', ') + ')');
 }
 function renderMailboxNotes(){
-  const list = mbxState.who === currentUser() ? mbxState.list : null;
+  const on = sharedOn();
+  const list = !signedIn() ? null : !on ? [{ address: currentUser(), own: true }] : mbxState.who === currentUser() ? mbxState.list : null;
+  document.querySelectorAll('input.mbx-shared').forEach(c => { c.checked = on; c.disabled = !signedIn(); });
+  document.getElementById('collectMbxAddBtn').hidden = !on;
+  if (!on) document.getElementById('collectMbxAdd').style.display = 'none';
   if (signedIn()){
     document.getElementById('respSignInHint').textContent = 'Signed in as ' + (msalAccount.username || '') + '.' +
       (list ? ' Replies are looked for in ' + mailboxSummary(list) + ', every folder.' : '');
   }
   const note = document.getElementById('collectMbxNote');
-  note.textContent = list ? 'Searches ' + mailboxSummary(list) + '.' + (mbxState.why ? ' ' + mbxState.why : '') : '';
-  note.className = 'note-save' + (mbxState.why ? ' warn' : '');
+  const why = list && on ? mbxState.why : '';       // why shared mailboxes are left out, when they were asked for
+  note.textContent = list ? 'Searches ' + mailboxSummary(list) + '.' + (why ? ' ' + why : '') : '';
+  note.className = 'note-save' + (why ? ' warn' : '');
 }
+// "Also search shared mailboxes": the same choice on Review Emails and in New project from my mailbox.
+document.querySelectorAll('input.mbx-shared').forEach(c => c.addEventListener('change', function(){
+  setSharedOn(this.checked);
+  setStatus('collectMbxStatus', '', '');
+  if (this.checked) mailboxes().catch(() => {});       // found now, so the page can name them
+}));
 document.getElementById('collectMbxAddBtn').addEventListener('click', function(){
   const box = document.getElementById('collectMbxAdd');
   box.style.display = box.style.display === 'none' ? '' : 'none';
@@ -6448,6 +6868,9 @@ async function fetchReplies(projectId){
         // Not in a mailbox of yours: a follow-up to this thread goes from the mailbox it is in.
         mbx: { own: false, address: k.readBy || '' },
         attachments: [], skippedAttachments: [], skippedWhy: {}, safeLinks: {},
+        // Its attachments: those kept with the reading are fetched below and open like any other; the
+        // names of the rest (kept before attachments were, too large, or another kind of file) are listed.
+        rid: k.id || '', teamFiles: (k.files || []).slice(),
         keptAttachments: (k.attachments || []).concat(k.skippedAttachments || [])
       });
     });
@@ -6473,6 +6896,8 @@ async function fetchReplies(projectId){
     // Attachments: names + file bytes (\u226410MB, \u22643 per reply) so PDFs can be
     // uploaded straight into the Monday item's File column
     for (const r of respReplies){
+      // A reply a colleague read: the attachments kept with the reading, from the project's own storage.
+      if (r.kept){ await loadTeamFiles(projectId, r); continue; }
       if (!r.hasAttachments || !r.id) continue;
       try {
         const ares = await fetch(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) +
@@ -6523,6 +6948,8 @@ async function fetchReplies(projectId){
       const r = respReplies.find(x => x.key === k.key);
       if (!r || (!r.kept && Math.abs(Date.parse(r.receivedAt) - Date.parse(k.receivedAt)) > SAME_EMAIL_MS)) return;
       r.readBy = k.readBy || ''; r.readByName = k.readByName || ''; r.readAt = k.readAt || '';
+      // The email is in a mailbox searched here: any attachment not yet kept with its reading is kept now, for the team.
+      if (!r.kept) keepTeamFiles(r, k.id, k.files);
       const have = respAi[r.key];
       if (have && (have.read || have.state === 'reading' || (have.entries || []).length)) return;
       respAi[r.key] = { state: 'done', msg: '', entries: coverReply(r, readingEntries(r, k, []), k.unassigned), unassigned: k.unassigned || [], listed: k.listed !== false,
@@ -6531,9 +6958,13 @@ async function fetchReplies(projectId){
     const teamNote = fromTeam ? ' ' + fromTeam + ' repl' + (fromTeam === 1 ? 'y is' : 'ies are') + ' not in your mailbox: ' + (fromTeam === 1 ? 'it was' : 'they were') + ' read by a colleague and ' + (fromTeam === 1 ? 'is' : 'are') + ' shown from the copy kept with the project.' : '';
 
     if (!respReplies.length){
+      // A colleague's project, with only your own mailbox searched: its replies went to their mailbox.
+      const savedBy = String(respProjectDetail.owner || '').toLowerCase();
+      const theirsNote = savedBy && savedBy !== currentUser() && !sharedOn()
+        ? ' This project was saved by ' + savedBy + ', so its replies may be in their mailbox. If you can open that mailbox in Outlook, tick \u201cAlso search shared mailboxes\u201d and check again.' : '';
       setStatus('respStatus', (collect
         ? 'None of this project\u2019s emails were found since ' + shortDate(since) + ' in ' + mailboxSummary(searched) + '.'
-        : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote, 'warn');
+        : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote + theirsNote, 'warn');
       document.getElementById('respFound').style.display = 'none';
       respFetched = projectId;
       fuAfterFetch().catch(() => {});
@@ -6701,6 +7132,105 @@ function readingEntries(r, data, texts){
   return entries.filter(e => !isOff(r.key, cardName(e)));
 }
 
+// ---- a reply's attachments, kept with its reading for the team ----
+// A reply is in the mailbox of whoever sent the outreach, and a colleague cannot open that mailbox.
+// When a reply is read with AI its reading is kept with the project; the attachments this page holds
+// are then sent to be kept with it (POST …/replies/{reading}/files), one at a time, behind the work
+// on screen. A reply read before this was done is caught up the next time someone who has the email
+// in their mailbox checks the project's replies. A colleague's page fetches them (loadTeamFiles), and
+// from there they open, download and go to a property like the attachments of any reply.
+function replyFileUrl(projectId, rid, fid){
+  return '/api/projects/' + encodeURIComponent(projectId) + '/replies/' + encodeURIComponent(rid) + '/files' + (fid ? '/' + encodeURIComponent(fid) : '');
+}
+const b64Size = b64 => Math.floor(b64.length * 3 / 4) - (b64.slice(-2) === '==' ? 2 : b64.slice(-1) === '=' ? 1 : 0);
+function bytesBase64(bytes){
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+let teamKeepQueue = Promise.resolve();
+function teamKeepText(r){
+  const k = r.teamKeep;
+  if (!k) return '';
+  if (k.state === 'saving') return 'Keeping ' + (k.total === 1 ? 'the attachment' : 'the attachments') + ' for the team\u2026';
+  if (k.failed.length) return 'Not kept for the team: ' + k.failed.join('; ') + '. A colleague will not see ' + (k.failed.length === 1 ? 'it' : 'them') + ' here.';
+  return k.total === 1 ? 'Attachment kept for the team.' : 'Attachments kept for the team.';
+}
+function drawTeamKeep(r){
+  const idx = respReplies.indexOf(r);
+  let el = document.querySelector('#respList .att-team[data-idx="' + idx + '"]');
+  if (!el){
+    // The reply was drawn before there was anything to say: the line goes under its attachments.
+    const list = document.querySelector('#respList .result-row[data-idx="' + idx + '"] .att-list');
+    if (!list) return;
+    el = document.createElement('div');
+    el.dataset.idx = idx;
+    el.setAttribute('role', 'status');
+    list.insertAdjacentElement('afterend', el);
+  }
+  el.textContent = teamKeepText(r);
+  el.className = 'subj note-save att-team' + (r.teamKeep && r.teamKeep.state === 'done' && r.teamKeep.failed.length ? ' warn' : '');
+}
+/** Sends the attachments of a reply that are not kept with its reading yet. `have`: the files kept already. */
+function keepTeamFiles(r, rid, have){
+  if (!filesReady() || !respProjectDetail || r.kept || !rid) return;
+  const projectId = respProjectDetail.id;
+  const storable = r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1);
+  if (!storable.length) return;
+  // A file is the same one when its size and kind are: the name is tidied where it is stored.
+  const mark = (size, name) => size + '|' + fileExt(name);
+  const has = {};
+  (have || []).forEach(f => { const m = mark(f.size, f.name); has[m] = (has[m] || 0) + 1; });
+  const todo = storable.filter(a => { const m = mark(b64Size(a.contentBytes), a.name); if (has[m]){ has[m]--; return false; } return true; });
+  r.teamKeep = { state: todo.length ? 'saving' : 'done', total: storable.length, failed: [] };
+  drawTeamKeep(r);
+  if (!todo.length) return;
+  teamKeepQueue = teamKeepQueue.then(async () => {
+    for (const a of todo){
+      try {
+        const res = await apiFetch(replyFileUrl(projectId, rid), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(a.name) },
+          body: base64Blob(a.contentBytes)
+        });
+        const data = await readApiJson(res);
+        if (!data.ok) throw new Error(data.error || 'the file could not be kept');
+      } catch (err) {
+        r.teamKeep.failed.push(a.name + ' (' + String((err && err.message) || 'not saved').replace(/\.$/, '') + ')');
+      }
+    }
+    r.teamKeep.state = 'done';
+    drawTeamKeep(r);
+  });
+}
+/** A reply a colleague read: its kept attachments are fetched, and held like those of a reply in your own mailbox. */
+async function loadTeamFiles(projectId, r){
+  if (!r.rid || !(r.teamFiles || []).length) return;
+  const got = [];
+  for (const f of r.teamFiles){
+    try {
+      const res = await apiFetch(replyFileUrl(projectId, r.rid, f.id));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      r.attachments.push({ name: f.name, contentBytes: bytesBase64(new Uint8Array(await res.arrayBuffer())) });
+      got.push(f);
+    } catch (err) { /* it stays listed by name, as in the colleague's mailbox */ }
+  }
+  // What is listed by name only: the attachments that are not held here.
+  const held = got.map(f => fileExt(f.name) + '|' + f.name.toLowerCase());
+  r.keptAttachments = (r.keptAttachments || []).filter(n => {
+    const at = held.indexOf(fileExt(n) + '|' + String(n).toLowerCase());
+    if (at === -1) return true;
+    held.splice(at, 1);
+    return false;
+  });
+  // A name is tidied where the file is stored, so one that differs is matched by how many of its kind were held.
+  if (held.length){
+    const byKind = {};
+    held.forEach(h => { const ext = h.split('|')[0]; byKind[ext] = (byKind[ext] || 0) + 1; });
+    r.keptAttachments = r.keptAttachments.filter(n => { const ext = fileExt(n); if (byKind[ext]){ byKind[ext]--; return false; } return true; });
+  }
+}
+
 async function readReply(idx, show){
   const r = respReplies[idx];
   if (!r || !respProjectDetail || r.kept) return;
@@ -6749,6 +7279,8 @@ async function readReply(idx, show){
       })
     });
     ai.entries = readingEntries(r, data, attachments);
+    // The reading is kept with the project: its attachments are kept with it, for the team.
+    if (data.kept && data.readId) keepTeamFiles(r, data.readId, data.files);
     try { await loadRespProps(); } catch (err) { /* the cards the reader gave are shown all the same */ }
     coverReply(r, ai.entries, data.unassigned);
     r.readBy = currentUser(); r.readByName = ''; r.readAt = new Date().toISOString();
@@ -7117,9 +7649,12 @@ function drawReplyAbout(idx, text, cls){
 // The status of a property is saved as soon as it is chosen: it is the person's own decision,
 // like a value corrected in the Property Report. A property that is not on file yet (added by
 // hand, or named by the reply) is added to the report with the status chosen for it.
-async function saveStatusNow(e, ind, r){
+const statusInds = new WeakMap();      // a card's entry -> where its status says it is saved, as drawn now
+const elimInds = new WeakMap();        // and where its elimination reason says so
+const statusWaiting = new WeakSet();   // entries whose status waits for the server
+async function saveStatusNow(e, ind, r, project){
   const say = (text, cls) => { if (ind){ ind.textContent = text; ind.className = 'note-save' + (cls ? ' ' + cls : ''); } };
-  if (!respProjectDetail) return;
+  if (!project && !respProjectDetail) return;
   if (!e.pid){
     // Not on file yet (added by hand, or named by the reply and not on the list): choosing its
     // status adds it to the Property Report with that status, so the choice is not lost.
@@ -7164,10 +7699,16 @@ async function saveStatusNow(e, ind, r){
     e.adding = false;
     return;
   }
+  const projectId = project || respProjectDetail.id;
+  const waitKey = 'status:' + projectId + ':' + e.pid;
   // The reason belongs to Non-affirmative: with any other status there is none to save.
   const wantElim = e.pick === 'non-affirmative' ? e.elimPick || '' : '';
-  if (e.pick === e.storedStatus && wantElim === (e.storedElimination || '')) return;
-  const want = e.pick, projectId = respProjectDetail.id;
+  if (e.pick === e.storedStatus && wantElim === (e.storedElimination || '')){
+    // Put back to what is on file while it waited for the server: there is nothing left to save.
+    if (statusWaiting.has(e)){ statusWaiting.delete(e); saveSettled(waitKey); say('', ''); }
+    return true;
+  }
+  const want = e.pick;
   const onlyReason = want === e.storedStatus;
   say('Saving…', '');
   try {
@@ -7180,6 +7721,10 @@ async function saveStatusNow(e, ind, r){
     e.storedStatus = data.property.status || '';
     e.storedElimination = data.property.elimination || '';
     e.statusProtected = true;
+    statusWaiting.delete(e);
+    saveSettled(waitKey);
+    // The status and its reason are saved together: neither is left saying that it waits.
+    [statusInds.get(e), elimInds.get(e)].forEach(el => { if (el && el !== ind && el.classList.contains('wait')){ el.textContent = ''; el.className = 'note-save'; } });
     if (respProps.list && respProps.id === projectId){
       const at = respProps.list.findIndex(x => x.pid === e.pid);
       if (at !== -1) respProps.list[at] = data.property;
@@ -7188,8 +7733,18 @@ async function saveStatusNow(e, ind, r){
     if (e.pick === want) say(onlyReason ? 'Reason saved ✓' : 'Status saved ✓', 'ok');
     renderRespMeta();
     fuStatusChanged();
+    return true;
   } catch (err) {
-    say('Status not saved — ' + err.message, 'error');
+    // Chosen, not pressed: there is no button to press again, so it is sent again when the server answers.
+    const again = () => saveStatusNow(e, ind && ind.isConnected ? ind : statusInds.get(e) || ind, r, projectId);
+    if (serverDown(err) && saveLater(waitKey, again)){
+      statusWaiting.add(e);
+      say(SAVE_WAIT_TEXT, 'error wait');
+    } else {
+      statusWaiting.delete(e);
+      say('Status not saved — ' + err.message, 'error');
+    }
+    return false;
   }
 }
 // A hand-added card pointed at a property on file: it shows what is on file, like any other card.
@@ -7412,6 +7967,8 @@ function drawReplyAi(idx){
     sel.value = e.pick || '';
     const stInd = document.createElement('span');
     stInd.className = 'note-save';
+    statusInds.set(e, stInd);
+    if (statusWaiting.has(e)){ stInd.textContent = SAVE_WAIT_TEXT; stInd.className = 'note-save error wait'; }
     let showElim = () => {};
     const choose = value => {
       e.pick = value; e.pickedByHand = true;
@@ -7570,6 +8127,7 @@ function drawReplyAi(idx){
       pick.value = e.elimPick || '';
       const ind = document.createElement('span');
       ind.className = 'note-save';
+      elimInds.set(e, ind);
       lab.appendChild(l);
       lab.appendChild(pick);
       line.appendChild(lab);
@@ -8143,20 +8701,38 @@ async function flushNoteSave(idx){
   delete noteSaveTimers[idx];
   const r = respReplies[idx];
   if (!r || !respProjectDetail) return;
-  const value = r.note;
-  setNoteInd(idx, 'Saving\u2026', '');
+  return sendNote(respProjectDetail.id, r);
+}
+const noteWaiting = new WeakSet();     // replies whose note waits for the server
+/** Saves a reply's note as it stands now. It is said beside the note while that reply is on the page. */
+async function sendNote(projectId, r){
+  const value = r.note, waitKey = 'note:' + projectId + ':' + r.key;
+  const say = (text, cls) => {
+    const at = respProjectDetail && respProjectDetail.id === projectId ? respReplies.indexOf(r) : -1;
+    if (at !== -1) setNoteInd(at, text, cls);
+  };
+  say('Saving\u2026', '');
   try {
-    const res = await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id), {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ notes: { [r.key]: value } })
-    });
-    const data = await res.json();
+    }));
     if (!data.ok) throw new Error(data.error || 'save failed');
+    noteWaiting.delete(r);
+    saveSettled(waitKey);
     // if the user kept typing, a newer save is queued \u2014 leave its indicator alone
-    if (r.note === value) setNoteInd(idx, 'Saved \u2713', 'ok');
+    if (r.note === value) say('Saved \u2713', 'ok');
+    return true;
   } catch (err) {
-    setNoteInd(idx, 'Not saved \u2014 it will retry on your next edit', 'error');
+    if (serverDown(err) && saveLater(waitKey, () => sendNote(projectId, r))){
+      noteWaiting.add(r);
+      say(SAVE_WAIT_TEXT, 'error wait');
+    } else {
+      noteWaiting.delete(r);
+      say('Not saved \u2014 it will retry on your next edit', 'error');
+    }
+    return false;
   }
 }
 
@@ -8325,7 +8901,9 @@ function renderRespList(){
     const who = r.readByName || r.readBy || 'a colleague';
     const keptNote = r.kept
       ? '<div class="reply-kept"><b>Read by ' + escapeHtml(who) + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '.</b> This email is in their mailbox, not yours: you see the copy kept when it was read, and what was read from it. ' +
-        'Check the values, set the status and add them to the Property Report as usual. ' + (r.keptAttachments && r.keptAttachments.length ? 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.' : '') + '</div>'
+        'Check the values, set the status and add them to the Property Report as usual. ' +
+        (r.attachments.length ? 'Its attachments were kept with it: they open below, and can be added to a property.' + (r.keptAttachments && r.keptAttachments.length ? ' The ones named without a link stay in their mailbox.' : '')
+          : r.keptAttachments && r.keptAttachments.length ? 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.' : '') + '</div>'
       : r.readBy && r.readBy !== currentUser() && respAi[r.key] && respAi[r.key].read
         ? '<div class="reply-kept">Read with AI by <b>' + escapeHtml(who) + '</b>' + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '. <b>Read again</b> reads it afresh.</div>' : '';
     row.innerHTML =
@@ -8359,6 +8937,8 @@ function renderRespList(){
       (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
         '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
         '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button></span>').join('') + '</div>' : '') +
+      // Whether this reply's attachments are kept with its reading, for a colleague who cannot open this mailbox.
+      (r.teamKeep ? '<div class="subj note-save att-team' + (r.teamKeep.state === 'done' && r.teamKeep.failed.length ? ' warn' : '') + '" data-idx="' + idx + '" role="status">' + escapeHtml(teamKeepText(r)) + '</div>' : '') +
       (r.kept && r.keptAttachments && r.keptAttachments.length ? '<div class="subj">&#128206; In ' + escapeHtml(who) + '’s mailbox: ' + escapeHtml(r.keptAttachments.join(', ')) + '</div>' : '') +
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) +
         (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
@@ -8371,7 +8951,7 @@ function renderRespList(){
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
         '<div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span>' +
-        '<span class="note-save" data-idx="' + idx + '"></span></div>' +
+        (noteWaiting.has(r) ? '<span class="note-save error wait" data-idx="' + idx + '">' + SAVE_WAIT_TEXT + '</span>' : '<span class="note-save" data-idx="' + idx + '"></span>') + '</div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
       '</div>' +
@@ -9555,8 +10135,9 @@ function queuePropSave(rec, part, key, input, mark, item){
   const run = () => savePropValue(rec, part, key, input, mark, item);
   rec._queue = (rec._queue || Promise.resolve()).then(run, run);
 }
-async function savePropValue(rec, part, key, input, mark, item){
+async function savePropValue(rec, part, key, input, mark, item, project){
   const ind = item.querySelector('.note-save');
+  const projectId = project || propsProject.id, waitKey = 'prop:' + projectId + ':' + rec.pid + ':' + part + ':' + (key || '');
   ind.textContent = 'Saving…';
   ind.className = 'note-save';
   try {
@@ -9564,7 +10145,7 @@ async function savePropValue(rec, part, key, input, mark, item){
     if (part === 'status') change.status = input.value;
     else if (part === 'elimination') change.elimination = input.value;
     else { change[part] = {}; change[part][key] = input.value; }
-    const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties/' + encodeURIComponent(rec.pid), {
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(rec.pid), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(change)
@@ -9584,12 +10165,20 @@ async function savePropValue(rec, part, key, input, mark, item){
     setPropMark(rec, key, mark);
     fillPropSummary(rec, item.querySelector('summary'));
     item.querySelector('.pd-source').textContent = propFootText(rec);
+    saveSettled(waitKey);
     ind.textContent = 'Saved ✓';
     ind.className = 'note-save ok';
+    return true;
   } catch (err) {
-    ind.textContent = 'Not saved — ' + err.message;
-    ind.className = 'note-save error';
+    propNotSaved(ind, err, waitKey, () => savePropValue(rec, part, key, input, mark, item, projectId));
+    return false;
   }
+}
+/** A value of a Property Report that did not save: it waits for the server, or says what went wrong. */
+function propNotSaved(ind, err, waitKey, again){
+  const waits = serverDown(err) && saveLater(waitKey, again);
+  ind.textContent = waits ? SAVE_WAIT_TEXT : 'Not saved — ' + err.message;
+  ind.className = 'note-save error' + (waits ? ' wait' : '');
 }
 
 function buildPropBody(rec, item){
@@ -11114,15 +11703,17 @@ function brokerAuto(){
   const el = document.getElementById('bvAuto');
   if (!el) return;
   const failed = !!document.querySelector('#bvTable .note-save.error');
+  const waits = !!document.querySelector('#bvTable .note-save.wait');
   el.className = 'bv-auto' + (failed ? ' error' : brokerSaving.size ? '' : brokerSavedAt ? ' ok' : '');
   el.textContent = brokerLocked() ? ''
+    : waits ? 'Waiting for the server: your changes are saved when it is back'
     : failed ? 'A change did not save: see the note under its address'
     : brokerSaving.size ? 'Saving…'
     : brokerSavedAt ? 'All changes saved ✓ ' + brokerSavedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : 'Changes save automatically';
 }
-function saveBroker(pid, change){
-  const job = saveBrokerNow(pid, change);
+function saveBroker(pid, change, from){
+  const job = saveBrokerNow(pid, change, from);
   brokerSaving.add(job);
   brokerAuto();
   const done = () => { brokerSaving.delete(job); brokerSavedAt = new Date(); brokerAuto(); };
@@ -11135,16 +11726,23 @@ async function brokerSettled(){
   while (brokerSaving.size) await Promise.all(Array.from(brokerSaving));
   return !document.querySelector('#bvTable .note-save.error');
 }
-async function saveBrokerNow(pid, change){
-  const v = brokerView;
+async function saveBrokerNow(pid, change, from){
+  // A change that waited for the server is sent to the Team View it was made in, open or not.
+  const at = from || brokerAt;
+  const here = !!brokerAt && brokerAt.pid === at.pid && brokerAt.sid === at.sid;
+  const v = here ? brokerView : null;
   const p = v && v.properties.find(x => x.pid === pid);
-  if (!p) return;
-  brokerInd(pid, 'Saving…', '');
+  if (!p && !from) return;
+  const say = (text, cls) => { if (p && brokerView === v) brokerInd(pid, text, cls); };
+  const waitKey = 'team:' + at.pid + ':' + at.sid + ':' + pid + ':' + Object.keys(change).sort().join(',');
+  say('Saving…', '');
   try {
-    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(brokerAt.pid) + '/shares/' + encodeURIComponent(brokerAt.sid) + '/properties/' + encodeURIComponent(pid), {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(at.pid) + '/shares/' + encodeURIComponent(at.sid) + '/properties/' + encodeURIComponent(pid), {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change)
     }));
     if (!data.ok) throw new Error(data.error || 'That could not be saved.');
+    saveSettled(waitKey);
+    if (!p) return true;
     p.broker = data.broker;
     // The row shows what is now kept: a choice that was cleared falls back to what the reply said.
     const tr = brokerView === v ? document.querySelector('#bvTable tr[data-pid="' + pid + '"]') : null;
@@ -11162,8 +11760,13 @@ async function saveBrokerNow(pid, change){
       brokerInd(pid, 'Saved ✓', 'ok');
     }
     if (brokerView === v) renderBrokerCount(document.querySelectorAll('#bvTable tbody tr[data-pid]').length);
+    return true;
   } catch (err) {
-    brokerInd(pid, err.message, 'error');
+    // Sent again through saveBroker while this Team View is open, so Save Draft and Finished wait for it.
+    const again = () => (brokerAt && brokerAt.pid === at.pid && brokerAt.sid === at.sid ? saveBroker(pid, change, at) : saveBrokerNow(pid, change, at));
+    if (serverDown(err) && saveLater(waitKey, again)) say(SAVE_WAIT_TEXT, 'error wait');
+    else say(err.message, 'error');
+    return false;
   }
 }
 document.getElementById('bvTable').addEventListener('change', function(e){
@@ -11386,13 +11989,14 @@ document.getElementById('bvReopenBtn').addEventListener('click', async function(
 
 // ================= Pages (home / generate / review emails / team view) =================
 // Everything lives in this one file, so the pages are separate hash routes over the same
-// document: #/generate, #/review, #/reports and #/share, with the menu at #/ and at the
-// top of each of the four. The link of a Team View is #/share/<project>/<share>.
+// document: Home at #/, then #/generate, #/review, #/reports and #/share, with the menu over
+// each of them. The link of a Team View is #/share/<project>/<share>. An address can ask for more
+// than its page (#/review?project=<id>, #/generate?source=pipedrive): see routeAsk, with Home.
 const PAGES = {
   home: {
     view: 'viewHome',
     title: 'Outreach',
-    sub: 'Build and send the outreach, work the replies, keep what they say in a Property Report, and share it.',
+    sub: 'Send the emails, read the replies, and keep every landlord’s answer in one Property Report.',
     doc: 'TSG Outreach'
   },
   generate: {
@@ -11434,21 +12038,21 @@ const PAGES = {
 };
 
 function showPage(){
-  const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
+  const asked = (location.hash || '').replace(/^#\/?/, '').split('?');
+  const parts = asked[0].split('/');
   // #/share is the Share page; #/share/<project>/<share> is the Team View a share email links to
   // (a link cut short still opens the Team View, which says it is incomplete).
   // #/review is Review Emails; #/followup, its earlier address, still opens it.
   const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0] === 'review' ? 'followup' : parts[0];
   const name = PAGES[key] ? key : 'home';
   const page = PAGES[name];
+  routeAsk(name, asked.slice(1).join('?'));
   Object.keys(PAGES).forEach(k => {
     document.getElementById(PAGES[k].view).classList.toggle('active', k === name);
   });
   document.getElementById('pageH1').textContent = page.title;
   document.getElementById('pageSub').textContent = page.sub;
   document.title = page.doc;
-  document.getElementById('homeCrumb').style.display = name === 'home' ? 'none' : '';
-  document.getElementById('heroHome').style.display = name === 'home' ? '' : 'none';
   document.querySelectorAll('[data-nav]').forEach(el => {
     if (el.dataset.nav === name) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
@@ -11459,9 +12063,11 @@ function showPage(){
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
   // Saved projects load themselves the first time a page that works a project is opened.
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
-    if (!projectsLoaded) loadProjects(); else syncProjectPages();
+    if (!projectsLoaded) projectsWait = loadProjects(); else syncProjectPages();
   }
   if (name === 'errors') loadErrors();
+  if (name === 'home') homeShow();
+  routeRun();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', showPage);
@@ -11719,8 +12325,8 @@ function wzDraw(){
   }
   wzDraw();
 })();
-// The menu stays at the top of the screen. Once the page has scrolled under it, it gets a backing so
-// what passes beneath does not show between its cards; what sticks below it is told how tall it is.
+// The menu stays at the top of the screen. Once the page has scrolled under it, it gets a shadow;
+// what sticks below it is told how tall it is.
 (function(){
   const bar = document.getElementById('menuBar'), mark = document.getElementById('menuMark');
   const tall = () => document.documentElement.style.setProperty('--menu-h', bar.offsetHeight + 'px');
@@ -11734,8 +12340,527 @@ function wzDraw(){
 document.getElementById('burger').addEventListener('click', function(){ document.getElementById('mobileMenu').hidden ? openMenu() : closeMenu(); });
 document.getElementById('menuScrim').addEventListener('click', closeMenu);
 document.getElementById('mmClose').addEventListener('click', closeMenu);
-document.querySelectorAll('.mm-item[data-nav]').forEach(a => a.addEventListener('click', closeMenu));
+document.querySelectorAll('a.mm-item').forEach(a => a.addEventListener('click', closeMenu));
 applyTheme();
+
+// ================= Home: the project dashboard =================
+// Home lists the saved projects as cards, with what is known about each from what is saved with it
+// (GET /api/projects?summary=1): no mailbox is searched and nothing is read with AI to draw it.
+// This part also carries what the menu's Start Outreach opens, and what a card's links ask of the
+// project pages: #/review?project=<id> opens the project and checks for replies, #/reports?project=<id>
+// and #/share?project=<id> open their page on it.
+// Declared with `var` and no value: showPage runs once before this line is reached, and may already have set one.
+var routeReady, pendingRoute, projectsWait;
+const hmIcon = paths => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+const HM_ICONS = {
+  upload: hmIcon('<path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>'),
+  mailbox: hmIcon('<path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/>'),
+  pipedrive: hmIcon('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/>'),
+  replies: hmIcon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h10M7 14h6"/>'),
+  report: hmIcon('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/>'),
+  share: hmIcon('<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="m8.2 10.8 6.6-3.6M8.2 13.2l6.6 3.6"/>'),
+  done: hmIcon('<circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>'),
+  clock: hmIcon('<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>'),
+  back: hmIcon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')
+};
+// The three ways to start an outreach: the same three the menu's Start Outreach offers.
+const HM_STARTS = [
+  { key: 'upload', href: '#/generate', kind: 'Market research', title: 'Upload files', short: 'Market research from a report or list',
+    long: 'Turn a property report or Excel list into one draft email per leasing contact.' },
+  { key: 'mailbox', href: '#/review?new=mailbox', kind: 'Market research', title: 'Read mailbox', short: 'Outreach already sent from Outlook',
+    long: 'Already sent the emails from Outlook? Start a project from your mailbox and track the replies here.' },
+  { key: 'pipedrive', href: '#/generate?source=pipedrive', kind: 'Broker outreach', title: 'Pipedrive connect', short: 'Broker outreach to your contacts',
+    long: 'Email the people you own in Pipedrive, written with their name and company.' }
+];
+const HM_INDUSTRY = { office: 'Office', retail: 'Retail', industrial: 'Industrial', healthcare: 'Healthcare', land: 'Land' };
+const HM_LEAD = 'Send the emails, read the replies, and keep every landlord’s answer in one Property Report.';
+const HM_LATEST = 5;
+// state: boot (who is signed in is not known yet), out (nobody is), loading, ready, down (the projects could not be read)
+// loose: the projects that have no owner (saved before sign-in was required), listed beside the person's
+// own under "My projects" in a tab of their own, for them to add theirs to their list. They are not counted in Home's numbers.
+const home = { state: 'boot', projects: [], loose: [], tab: 'active', q: '', sort: 'attention', scope: store.get('home_scope') === 'team' ? 'team' : 'mine', who: null, seq: 0,
+  looseSeen: store.get('home_loose_seen') === '1' };
+const hmLooseOpen = () => home.tab === 'loose' && home.loose.length > 0;
+
+const hmCount = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const hmOpen = () => document.getElementById('viewHome').classList.contains('active');
+/** The signed-in person's name as Microsoft gives it, or one made from their address. */
+function hmPerson(){
+  const n = String((msalAccount && msalAccount.name) || '').trim();
+  return n && n.indexOf('@') === -1 ? n : nameFromEmail(currentUser());
+}
+/** "Vanessa Willis" and "Willis, Vanessa" → "Vanessa W." */
+function hmShortName(name){
+  const first = firstNameOf(name);
+  if (!first) return '';
+  const rest = String(name).replace(/,\s*[A-Z][A-Z.]+(\s.*)?$/, '').split(/[\s,]+/).filter(w => w && w !== first);
+  const last = rest.length ? rest[rest.length - 1] : '';
+  return first + (last ? ' ' + last.charAt(0).toUpperCase() + '.' : '');
+}
+function hmInitials(name){
+  const short = hmShortName(name).split(' ');
+  return ((short[0] || '').charAt(0) + (short[1] || '').charAt(0)).toUpperCase();
+}
+/** Who saved a project. Only the address is kept with it: the signed-in person's own name is known, a colleague's is read from the address. */
+function hmOwner(p){
+  const owner = String(p.owner || '').toLowerCase();
+  if (!owner) return '';
+  return hmShortName(owner === currentUser() ? hmPerson() : nameFromEmail(owner)) || owner;
+}
+function hmDay(iso){
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function hmAgo(iso){
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  const mins = Math.floor((Date.now() - t) / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return mins + 'm ago';
+  if (mins < 24 * 60) return Math.floor(mins / 60) + 'h ago';
+  const day = ms => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000; };
+  const days = day(Date.now()) - day(t);
+  if (days <= 1) return 'Yesterday';
+  if (days < 7) return new Date(t).toLocaleDateString(undefined, { weekday: 'short' });
+  return hmDay(iso);
+}
+function hmChip(p){
+  const sv = p.survey || {};
+  return [HM_INDUSTRY[String(sv.industry || '').toLowerCase()] || '', String(sv.market || '').trim()].filter(Boolean).join(' · ');
+}
+const hmSearchText = p => [p.name, p.owner, hmOwner(p), hmChip(p), p.survey && p.survey.client, p.survey && p.survey.title, hmDay(p.createdAt)].filter(Boolean).join(' ').toLowerCase();
+
+/** The one line that says what a project needs next, from what is saved with it. */
+function hmNext(p){
+  const s = p.summary;
+  if (!s) return null;
+  if (s.toReview) return { cls: 'replies', icon: 'clock', text: hmCount(s.toReview, 'reply', 'replies') + ' to review' };
+  if (s.followupsDue) return { cls: 'due', icon: 'clock', text: 'Follow-ups due for ' + hmCount(s.followupsDue, 'landlord', 'landlords') };
+  if (s.replied){
+    const sh = p.share;
+    return { cls: 'share', icon: 'done', text: s.replied + ' of ' + s.landlords + ' replied — ' +
+      (!sh ? 'ready to share' : sh.state === 'finished' ? 'team finished making selections' : sh.draftAt ? 'team saved a draft' : 'shared with the team') };
+  }
+  return { cls: 'wait', icon: 'clock', text: 'Waiting on first replies' };
+}
+/** What Home adds up over the active projects. A project whose numbers could not be worked out adds nothing. */
+function hmTotals(list){
+  const t = { review: 0, reviewIn: 0, due: 0, affirmative: 0, replied: 0, landlords: 0 };
+  list.forEach(p => {
+    const s = p.summary;
+    if (!s) return;
+    t.review += s.toReview;
+    if (s.toReview) t.reviewIn++;
+    if (s.followupsDue) t.due++;
+    t.affirmative += s.status.affirmative;
+    t.replied += s.replied;
+    t.landlords += s.landlords;
+  });
+  return t;
+}
+
+function hmCard(p){
+  const s = p.summary, id = encodeURIComponent(p.id), chip = hmChip(p), finished = !!p.outreachCompletedAt;
+  const when = hmDay(p.createdAt);
+  // A project made from the mailbox is dated the day it was saved: its emails went out before that.
+  const meta = [when ? (p.collected ? 'Saved ' : 'Sent ') + when : '', hmOwner(p)].filter(Boolean).join(' · ');
+  let h = '<article class="hm-card" data-id="' + escapeHtml(p.id) + '">';
+  if (chip || p.anonymous) h += '<div class="hm-top">' + (chip ? '<span class="hm-chip">' + escapeHtml(chip) + '</span>' : '') + (p.anonymous ? '<span class="hm-anon">Anonymous</span>' : '') + '</div>';
+  h += '<div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>';
+  const links = '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a>' +
+    '<a class="hm-act" data-act="share" href="#/share?project=' + id + '">' + HM_ICONS.share + 'Share</a>';
+  if (finished){
+    const at = hmDay(p.outreachCompletedAt);
+    return h + '<p class="hm-next share">' + HM_ICONS.done + '<span>Outreach completed' + (at ? ' ' + escapeHtml(at) : '') + '</span></p>' +
+      '<div class="hm-acts">' + links + '<button type="button" class="hm-act" data-reopen="' + escapeHtml(p.id) + '">' + HM_ICONS.back + 'Move back to active</button></div></article>';
+  }
+  if (s && s.landlords){
+    // The bar is as long as the share of landlords who replied, split the way the project's properties stand.
+    const st = s.status, known = st.affirmative + st.possible + st.nonAffirmative, fill = Math.min(100, 100 * s.replied / s.landlords);
+    const seg = (cls, n) => n ? '<span class="hm-seg ' + cls + '" style="width:' + (fill * n / known).toFixed(2) + '%"></span>' : '';
+    const item = (cls, key, n) => '<li><i class="hm-seg ' + cls + '"></i>' + STATUS_LABELS[key] + ' <b>' + n + '</b></li>';
+    h += '<div><p class="hm-count"><span><b>' + s.replied + '</b> of ' + s.landlords + ' replied</span><span class="pct">' + Math.round(100 * s.replied / s.landlords) + '%</span></p>' +
+      '<div class="hm-track">' + (!s.replied ? '' : known ? seg('a', st.affirmative) + seg('p', st.possible) + seg('n', st.nonAffirmative) : '<span class="hm-seg u" style="width:' + fill.toFixed(2) + '%"></span>') + '</div>' +
+      (s.properties ? '<ul class="hm-legend" aria-label="Properties by status"><li>Properties</li>' + item('a', 'affirmative', st.affirmative) + item('p', 'possible', st.possible) + item('n', 'non-affirmative', st.nonAffirmative) + '</ul>' : '') + '</div>';
+  }
+  const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'The reply numbers of this project are not available right now' };
+  h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
+  return h + '<div class="hm-acts"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Check replies</a>' + links +
+    '<button type="button" class="hm-act" data-done="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Outreach completed</button></div></article>';
+}
+
+/** A project with no owner: what it is, and the button that puts it on the signed-in person's list. */
+function hmLooseCard(p){
+  const id = encodeURIComponent(p.id), when = hmDay(p.createdAt);
+  const meta = [when ? 'Sent ' + when : '', hmCount(p.draftCount || 0, 'email', 'emails')].filter(Boolean).join(' · ');
+  return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
+    '<p class="hm-next wait">' + HM_ICONS.clock + '<span>No owner yet</span></p>' +
+    '<div class="hm-acts"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Add to my projects</button>' +
+    '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Check replies</a>' +
+    '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a></div></article>';
+}
+/** The note that says there are projects with no owner, until it is dismissed or they are opened. */
+function hmLooseNote(){
+  const n = home.loose.length;
+  if (!n || home.looseSeen || home.tab === 'loose') return '';
+  return '<div class="hm-note" id="hmLoose"><p><b>' + (n === 1 ? '1 project has' : n + ' projects have') + ' no owner yet</b><span>Saved before sign-in was required, so ' + (n === 1 ? 'it is' : 'they are') +
+    ' on nobody’s list. If ' + (n === 1 ? 'it is yours, add it' : 'any are yours, add them') + ' to your projects.</span></p>' +
+    '<button type="button" class="hm-btn" id="homeLooseBtn">Show ' + (n === 1 ? 'it' : 'them') + '</button><button type="button" class="hm-btn quiet" id="homeLooseHide">Dismiss</button></div>';
+}
+
+/** The cards of the tab that is open, searched and sorted; and how many each tab holds. */
+function hmList(){
+  const grid = document.getElementById('hmGrid');
+  if (!grid) return;
+  const active = home.projects.filter(p => !p.outreachCompletedAt), finished = home.projects.filter(p => p.outreachCompletedAt);
+  const q = home.q.trim().toLowerCase();
+  const loose = home.tab === 'loose';
+  const list = (loose ? home.loose : home.tab === 'completed' ? finished : active).filter(p => !q || hmSearchText(p).indexOf(q) !== -1);
+  const newest = (a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+  if (loose) list.sort(newest);
+  else if (home.tab === 'completed') list.sort((a, b) => String(b.outreachCompletedAt).localeCompare(String(a.outreachCompletedAt)));
+  else if (home.sort === 'newest') list.sort(newest);
+  else {
+    // Needs attention first: replies to review, then follow-ups due, each by how many; then those with replies, then the rest, newest first.
+    const tier = p => { const s = p.summary; return !s ? 3 : s.toReview ? 0 : s.followupsDue ? 1 : s.replied ? 2 : 3; };
+    const size = p => { const s = p.summary; return !s ? 0 : s.toReview || s.followupsDue || 0; };
+    list.sort((a, b) => tier(a) - tier(b) || size(b) - size(a) || newest(a, b));
+  }
+  document.querySelectorAll('#home .hm-tab').forEach(b => {
+    const mine = b.dataset.tab === home.tab;
+    b.setAttribute('aria-selected', String(mine));
+    b.textContent = (b.dataset.tab === 'loose' ? 'No owner yet' : b.dataset.tab === 'completed' ? 'Completed' : 'Active projects') +
+      ' (' + (b.dataset.tab === 'loose' ? home.loose : b.dataset.tab === 'completed' ? finished : active).length + ')';
+  });
+  document.getElementById('hmSort').disabled = home.tab !== 'active';
+  if (loose){
+    grid.innerHTML = '<p class="hm-about" id="hmLooseAbout">These projects were saved before sign-in was required, so they have no owner and are on nobody’s list. Add the ones that are yours to your projects. The rest stay here for the colleague they belong to.</p>' +
+      (list.map(hmLooseCard).join('') || '<p class="hm-none">' + escapeHtml('No project with no owner matches “' + home.q.trim() + '”.') + '</p>');
+    return;
+  }
+  grid.innerHTML = list.map(hmCard).join('') || '<p class="hm-none">' + escapeHtml(
+    q ? 'No ' + (home.tab === 'completed' ? 'completed' : 'active') + ' project matches “' + home.q.trim() + '”.'
+      : home.tab === 'completed' ? 'No completed projects yet. “Outreach completed” on a project moves it here.'
+      : 'No active projects. Start one from Start Outreach, or move one back from Completed.') + '</p>';
+}
+
+/** The title row on Home: a greeting, and one line about what is waiting. */
+function homeHead(){
+  if (!hmOpen()) return;
+  const h1 = document.getElementById('pageH1'), sub = document.getElementById('pageSub');
+  const first = signedIn() ? firstNameOf(hmPerson()) : '';
+  const hour = new Date().getHours();
+  const hello = (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + first : '');
+  if (home.state === 'boot' || home.state === 'out'){ h1.textContent = 'Outreach'; sub.textContent = HM_LEAD; return; }
+  if (home.state === 'ready' && !home.projects.length && !hmLooseOpen()){
+    h1.textContent = 'Welcome to Outreach' + (first ? ', ' + first : '');
+    sub.textContent = HM_LEAD + ' Pick how you want to start.';
+    return;
+  }
+  h1.textContent = hello;
+  if (home.state !== 'ready'){ sub.textContent = home.state === 'down' ? 'Your projects can’t be shown right now.' : ''; return; }
+  const t = hmTotals(home.projects.filter(p => !p.outreachCompletedAt));
+  const review = '<b class="hot">' + hmCount(t.review, 'reply', 'replies') + ' to review</b>', due = '<b>' + hmCount(t.due, 'project', 'projects') + '</b>';
+  sub.innerHTML = t.review && t.due ? 'You have ' + review + ' and follow-ups due on ' + due + '.'
+    : t.review ? 'You have ' + review + '. No follow-ups are due.'
+    : t.due ? 'No replies to review. Follow-ups are due on ' + due + '.'
+    : 'No replies to review, and no follow-ups are due.';
+}
+
+function homeDraw(){
+  const box = document.getElementById('home');
+  homeHead();
+  const typing = document.activeElement && document.activeElement.id === 'hmSearch';
+  const start = (o, big) => big
+    ? '<a class="hm-start" data-start="' + o.key + '" href="' + o.href + '"><span class="start-ico' + (o.key === 'pipedrive' ? ' broker' : '') + '">' + HM_ICONS[o.key] + '</span><small>' + o.kind + '</small><b>' + o.title + '</b><span class="d">' + escapeHtml(o.long) + '</span></a>'
+    : '<a class="start-opt" data-start="' + o.key + '" href="' + o.href + '"><span class="start-ico' + (o.key === 'pipedrive' ? ' broker' : '') + '">' + HM_ICONS[o.key] + '</span><span><span class="start-t">' + o.title + '</span><span class="start-d">' + escapeHtml(o.short) + '</span></span></a>';
+  const tutorial = '<div class="hm-tut" id="hmTutorial"><small>New to Outreach?</small><p>Practice a full outreach with sample data. Nothing is sent.</p><a href="/tutorial.html">Open the tutorial</a></div>';
+  // Nothing to list: the three ways to start as large cards, where the projects will be, and the Tutorial.
+  const opening = (note, empty) => note + '<div class="hm-starts">' + HM_STARTS.map(o => start(o, true)).join('') + '</div>' +
+    '<div class="hm-first"><div class="hm-empty" id="hmEmpty"><b>Your active projects will show up here</b><span>One card per project, with replies, next steps and quick links.</span>' + empty + '</div>' + tutorial + '</div>';
+  if (home.state === 'boot' || home.state === 'loading'){
+    box.innerHTML = '<p class="hm-wait" role="status">' + (home.state === 'loading' ? 'Loading your projects…' : 'Loading…') + '</p>';
+    return;
+  }
+  if (home.state === 'out'){
+    const expired = !!msalAccount;
+    box.innerHTML = opening('<div class="hm-note" id="hmSignIn"><p><b>' + (expired ? 'Your sign-in has expired' : 'Sign in to see your projects') + '</b><span>' +
+      (expired ? 'Sign in again to see your projects and carry on where you were.' : 'Use your work Microsoft account. Your projects, replies and reports are kept under it.') +
+      '</span></p><button type="button" class="hm-btn" id="homeSignInBtn">' + (expired ? 'Sign in again' : 'Sign in') + '</button></div>', '');
+    return;
+  }
+  if (home.state === 'down'){
+    box.innerHTML = opening('<div class="hm-note" id="hmDown" role="status"><p><b>Your projects can’t be shown right now</b><span>The saved projects did not load. You can still start an outreach below; anything you generate is kept in this browser.</span></p>' +
+      '<button type="button" class="hm-btn quiet" id="homeRetryBtn">Try again</button></div>', '');
+    return;
+  }
+  if (!home.projects.length && !hmLooseOpen()){
+    // None of their own. Projects with no owner are said in a note, and stay within reach once it is dismissed.
+    const n = home.loose.length;
+    box.innerHTML = opening(hmLooseNote(), (home.scope === 'mine' ? '<button type="button" class="link-btn" id="homeTeamBtn">Show the whole team’s projects</button>' : '<button type="button" class="link-btn" id="homeMineBtn">Show my projects only</button>') +
+      (n && home.looseSeen ? '<button type="button" class="link-btn" id="homeLooseLink">Show the ' + (n === 1 ? 'project' : n + ' projects') + ' with no owner yet</button>' : ''));
+    return;
+  }
+  const active = home.projects.filter(p => !p.outreachCompletedAt), finished = home.projects.length - active.length;
+  const t = hmTotals(active);
+  const stat = (cls, k, v, s) => '<div class="hm-stat' + (cls ? ' ' + cls : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + s + '</span></div>';
+  // The newest replies kept with the active projects.
+  const latest = [];
+  active.forEach(p => ((p.summary && p.summary.replies) || []).forEach(r => latest.push({ r, p })));
+  latest.sort((a, b) => String(b.r.at).localeCompare(String(a.r.at)));
+  const reply = x => {
+    const label = STATUS_LABELS[x.r.status] || '';
+    return '<li class="' + (label ? x.r.status : '') + '"><span><b>' + escapeHtml(x.r.company || x.r.from || 'A reply') + '</b>' + (label ? ' · ' + label : '') + '</span>' +
+      '<span>' + escapeHtml(x.p.name) + ' · ' + escapeHtml(hmAgo(x.r.at)) + '</span></li>';
+  };
+  box.innerHTML = hmLooseNote() +
+    '<div class="hm-stats" id="hmStats">' +
+      stat('lead', 'Active projects', active.length, finished + ' completed') +
+      stat(t.review ? 'hot' : '', 'Replies to review', t.review, t.review ? 'across ' + hmCount(t.reviewIn, 'project', 'projects') : 'nothing waiting') +
+      stat('', 'Affirmative properties', t.affirmative, 'in active projects') +
+      stat('', 'Reply rate', t.landlords ? Math.round(100 * t.replied / t.landlords) + '%' : '–', t.landlords ? t.replied + ' of ' + hmCount(t.landlords, 'landlord', 'landlords') : 'no emails on file yet') +
+    '</div>' +
+    '<div class="hm-cols"><div class="hm-main">' +
+      '<div class="hm-bar"><div class="hm-tabs" role="tablist" aria-label="Projects">' +
+        '<button type="button" class="hm-tab" role="tab" data-tab="active"></button><button type="button" class="hm-tab" role="tab" data-tab="completed"></button>' +
+        (home.loose.length ? '<button type="button" class="hm-tab" role="tab" data-tab="loose"></button>' : '') + '</div>' +
+        '<div class="hm-tools"><input type="search" id="hmSearch" placeholder="Search projects" aria-label="Search projects" autocomplete="off">' +
+          '<select id="hmSort" aria-label="Sort"><option value="attention">Needs attention first</option><option value="newest">Newest first</option></select>' +
+          '<select id="hmScope" aria-label="Whose projects"><option value="mine">My projects</option><option value="team">Whole team</option></select></div></div>' +
+      '<div class="hm-grid" id="hmGrid"></div>' +
+    '</div><div class="hm-side">' +
+      '<div class="hm-box" id="hmStart"><h2>Start something new</h2>' + HM_STARTS.map(o => start(o, false)).join('') + '</div>' +
+      '<div class="hm-box" id="hmLatest"><h2>Latest replies</h2>' +
+        (latest.length ? '<ul class="hm-latest">' + latest.slice(0, HM_LATEST).map(reply).join('') + '</ul>' : '<p class="hint" style="margin:0;">No replies are saved with your active projects yet.</p>') +
+        '<a class="hm-more" href="#/review">Open Review Emails</a></div>' +
+      tutorial +
+    '</div></div>';
+  const search = document.getElementById('hmSearch');
+  search.value = home.q;
+  document.getElementById('hmSort').value = home.sort;
+  document.getElementById('hmScope').value = home.scope;
+  hmList();
+  if (typing){ search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+}
+
+/** Reads the projects with their numbers. What is on screen stays until the answer is in. */
+async function homeLoad(){
+  const seq = ++home.seq;
+  if (!signedIn()){ home.state = 'out'; home.projects = []; homeDraw(); return; }
+  if (home.state !== 'ready'){ home.state = 'loading'; homeDraw(); }
+  try {
+    const me = currentUser();
+    // "My projects" also asks for the projects that have no owner (saved before sign-in was required): they are kept apart, in home.loose.
+    const mine = home.scope === 'mine' && !!me;
+    const res = await apiFetch('/api/projects?summary=1&tz=' + new Date().getTimezoneOffset() + (mine ? '&owner=' + encodeURIComponent(me) + '&unclaimed=1' : ''));
+    const data = await res.json();
+    if (seq !== home.seq) return;
+    if (!data || !data.ok || !Array.isArray(data.projects)) throw new Error('projects');
+    home.loose = mine ? data.projects.filter(p => p.unclaimed) : [];
+    home.projects = mine ? data.projects.filter(p => !p.unclaimed) : data.projects;
+    if (home.tab === 'loose' && !home.loose.length) home.tab = 'active';
+    home.state = 'ready';
+  } catch (err) {
+    if (seq !== home.seq) return;
+    // The page still works without the saved projects: Home says so, and the ways to start stay.
+    home.projects = [];
+    home.loose = [];
+    home.state = signedIn() ? 'down' : 'out';
+  }
+  homeDraw();
+}
+/** Home is opened: what is known is drawn at once, and read again. */
+function homeShow(){
+  if (!routeReady) return;
+  if (home.state === 'boot') homeDraw(); else homeLoad();
+}
+/** Whose projects Home lists: the signed-in person's own, or the whole team's. */
+function homeScope(scope){
+  home.scope = scope === 'team' ? 'team' : 'mine';
+  store.set('home_scope', home.scope);
+  homeLoad();
+}
+/** Who is signed in has been worked out, or has changed (called by renderSignIn). */
+function authChanged(){
+  const who = signedIn() ? currentUser() : msalAccount ? 'expired' : '';
+  if (home.state === 'boot' || who !== home.who){
+    home.who = who;
+    home.projects = [];
+    home.loose = [];
+    home.state = signedIn() ? 'loading' : 'out';
+    if (hmOpen()) homeLoad();
+  }
+  // A project the address asked for waits for the sign-in. After setAccount has finished: it reads the projects again.
+  setTimeout(routeRun, 0);
+}
+
+/** "Outreach completed" and "Move back to active": the project's outreachCompletedAt is set, or cleared. */
+async function homeFinish(id, on, button){
+  const p = home.projects.find(x => x.id === id);
+  if (!p) return;
+  if (button) button.disabled = true;
+  try {
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outreachCompletedAt: on ? true : null }) });
+    const data = await res.json().catch(() => null);
+    if (!data || !data.ok) throw new Error((data && data.error) || 'The server did not save it.');
+    p.outreachCompletedAt = data.outreachCompletedAt || '';
+  } catch (err) {
+    if (button) button.disabled = false;
+    showToast('Couldn’t save that for “' + p.name + '”. ' + (signInExpired ? 'Your sign-in has expired: sign in again, then try once more.' : 'Check your connection and try again.'));
+    return;
+  }
+  // A project that comes back with no numbers (it was completed when Home was read) gets them from a fresh read.
+  if (!on && !p.summary) await homeLoad(); else homeDraw();
+  if (on) showToast('“' + p.name + '” moved to Completed.', () => homeFinish(id, false));
+  else showToast('“' + p.name + '” is back in Active projects.');
+}
+
+/** "Add to my projects" on a project with no owner, and its undo. */
+async function homeClaim(id, on, button){
+  const p = (on ? home.loose : home.projects).find(x => x.id === id);
+  if (!p) return;
+  if (button) button.disabled = true;
+  try {
+    await claimProject(id, on);
+  } catch (err) {
+    if (button) button.disabled = false;
+    showToast(err.message);
+    if (err.taken) homeLoad();      // a colleague added it first: the list is read again
+    return;
+  }
+  await homeLoad();                 // with its numbers, among the person's own
+  if (projectsLoaded) projectsWait = loadProjects();
+  if (on) showToast('“' + p.name + '” is in your projects now.', () => homeClaim(id, false));
+  else showToast('“' + p.name + '” is back among the projects with no owner.');
+}
+/** The projects with no owner are opened: their tab, over whatever Home was showing. */
+function homeLoose(){
+  if (!home.loose.length) return;
+  home.tab = 'loose';
+  homeDraw();
+}
+
+// ---- a short message over the page ----
+let toastTimer = 0, toastUndo = null;
+function showToast(text, undo){
+  const box = document.getElementById('toast');
+  document.getElementById('toastText').textContent = text;
+  toastUndo = typeof undo === 'function' ? undo : null;
+  document.getElementById('toastUndo').hidden = !toastUndo;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, toastUndo ? 10000 : 6000);
+}
+function hideToast(){
+  clearTimeout(toastTimer);
+  toastUndo = null;
+  document.getElementById('toast').hidden = true;
+}
+document.getElementById('toastClose').addEventListener('click', hideToast);
+document.getElementById('toastUndo').addEventListener('click', function(){
+  const undo = toastUndo;
+  hideToast();
+  if (undo) undo();
+});
+
+document.getElementById('home').addEventListener('click', function(e){
+  const hit = sel => e.target.closest(sel);
+  let b;
+  if ((b = hit('[data-tab]'))){
+    // Leaving the projects with no owner, for someone who has none of their own, goes back to the ways to start.
+    const redraw = (home.tab === 'loose') !== (b.dataset.tab === 'loose');
+    home.tab = b.dataset.tab;
+    if (redraw) homeDraw(); else hmList();
+  }
+  else if ((b = hit('[data-claim]'))) homeClaim(b.dataset.claim, true, b);
+  else if (hit('#homeLooseBtn') || hit('#homeLooseLink')) homeLoose();
+  else if (hit('#homeLooseHide')){ home.looseSeen = true; store.set('home_loose_seen', '1'); homeDraw(); }
+  else if ((b = hit('[data-done]'))) homeFinish(b.dataset.done, true, b);
+  else if ((b = hit('[data-reopen]'))) homeFinish(b.dataset.reopen, false, b);
+  else if (hit('#homeSignInBtn')) document.getElementById('signInBtn').click();
+  else if (hit('#homeRetryBtn')) homeLoad();
+  else if (hit('#homeTeamBtn')) homeScope('team');
+  else if (hit('#homeMineBtn')) homeScope('mine');
+});
+document.getElementById('home').addEventListener('input', function(e){
+  if (e.target.id === 'hmSearch'){ home.q = e.target.value; hmList(); }
+});
+document.getElementById('home').addEventListener('change', function(e){
+  if (e.target.id === 'hmSort'){ home.sort = e.target.value; hmList(); }
+  else if (e.target.id === 'hmScope') homeScope(e.target.value);
+});
+
+// ---- Start Outreach, in the menu: a button that opens the three ways to start ----
+function startMenu(open){
+  const btn = document.getElementById('startBtn'), panel = document.getElementById('startPanel');
+  panel.hidden = !open;
+  btn.setAttribute('aria-expanded', String(!!open));
+}
+document.getElementById('startBtn').addEventListener('click', function(){ startMenu(document.getElementById('startPanel').hidden); });
+document.getElementById('startPanel').addEventListener('click', function(e){ if (e.target.closest('a')) startMenu(false); });
+document.addEventListener('click', function(e){ if (!e.target.closest('#startMenu')) startMenu(false); });
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape' || document.getElementById('startPanel').hidden) return;
+  startMenu(false);
+  document.getElementById('startBtn').focus();
+});
+// The sign-in, from the phone menu: the same buttons as in the menu row.
+document.getElementById('mmSignIn').addEventListener('click', function(){ closeMenu(); document.getElementById('signInBtn').click(); });
+document.getElementById('mmSignOut').addEventListener('click', function(){ closeMenu(); document.getElementById('signOutBtn').click(); });
+
+// ---- what an address asks for beyond its page ----
+/** Called by showPage with the page and the part of the address after "?". What is asked is kept for routeRun, and taken off the address. */
+function routeAsk(name, query){
+  if (!query){
+    if (pendingRoute && pendingRoute.page !== name) pendingRoute = null;    // the person has gone elsewhere
+    return;
+  }
+  const q = new URLSearchParams(query);
+  const project = String(q.get('project') || '').trim();
+  let ask = null;
+  if (/^[\w-]{1,80}$/.test(project) && ['followup', 'reports', 'sharing'].indexOf(name) !== -1) ask = { page: name, project };
+  else if (name === 'followup' && q.get('new') === 'mailbox') ask = { page: name, start: 'mailbox' };
+  else if (name === 'generate' && q.get('source') === 'pipedrive') ask = { page: name, start: 'pipedrive' };
+  if (!ask) return;
+  pendingRoute = ask;
+  try { history.replaceState(null, '', location.pathname + location.search + '#/' + (name === 'followup' ? 'review' : name === 'sharing' ? 'share' : name)); } catch (err) {}
+}
+/** Does what the address asked for, once the page can: at once for a way to start; for a project, once someone is signed in and the saved projects are read. */
+async function routeRun(){
+  const r = pendingRoute;
+  if (!routeReady || !r || r.busy) return;
+  if (r.start){
+    pendingRoute = null;
+    if (r.start === 'mailbox') openCollect();
+    // Pipedrive connect: step 1 is opened and its Pipedrive choice is pressed, as the person would press it.
+    else if (wzGo(1) !== false) document.querySelector('#contactCard .option[data-smode="pipedrive"]').click();
+    return;
+  }
+  if (!signedIn()) return;
+  const found = () => allProjects.find(p => p.id === r.project);
+  r.busy = true;
+  try {
+    await (projectsWait || Promise.resolve());
+    if (!found() && !projectsLoaded) await (projectsWait = loadProjects());
+    // A colleague's project (Home's "Whole team"): the saved projects are read with everyone's in them, as "Show everyone's projects" does.
+    const everyone = document.getElementById('showAllProjects');
+    if (!found() && projectsLoaded && !everyone.checked){ everyone.checked = true; await (projectsWait = loadProjects()); }
+  } catch (err) { /* said below */ }
+  r.busy = false;
+  if (pendingRoute !== r) return;
+  pendingRoute = null;
+  const p = found();
+  if (!p){ if (projectsLoaded) showToast('That project is not among the saved projects any more.'); return; }
+  if (r.page === 'followup') checkRepliesFor(p.id);
+  else if (r.page === 'reports') openProps(p.id, p.name);
+  else openSharing(p.id);
+}
+
+routeReady = true;
+if (hmOpen()) homeShow();
+routeRun();
 </script>
 
 </body>
