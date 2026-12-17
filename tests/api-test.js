@@ -2024,6 +2024,55 @@ async function readDocument(file, name, token) {
     eq((await api('PATCH', base, {})).status, 400, 'a PATCH with nothing in it is still refused');
   }
 
+  console.log('projects saved before sign-in was required');
+  {
+    // Before sign-in was required a project was saved with no owner, so "my projects" (?owner=) leaves it out.
+    const make = async (name, token) => (await api('POST', '/api/projects', { name, subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }] }, { token })).data.id;
+    const old = await make('Saved before sign-in'), old2 = await make('Also saved before sign-in'), theirs = await make('A colleague\'s project', TEAMMATE), own = await make('Saved signed in');
+    for (const id of [old, old2]) eq((await fetch(`${BASE}/mock/unown?id=${id}`)).status, 200, 'a project is made as one saved before sign-in');
+    const me = 'dev.user@tsgnational.com';
+    const ids = async (q, token) => ((await api('GET', '/api/projects' + q, null, { token })).data.projects || []).filter(x => [old, old2, theirs, own].includes(x.id));
+    const names = list => list.map(x => x.name).sort();
+    eq(names(await ids(`?owner=${me}`)), ['Saved signed in'], '?owner= alone lists the person\'s own projects, as before: a project with no owner is on nobody\'s list');
+    let list = await ids(`?owner=${me}&unclaimed=1`);
+    eq([names(list), names(list.filter(x => x.unclaimed)), list.every(x => x.claimed === false)], [['Also saved before sign-in', 'Saved before sign-in', 'Saved signed in'], ['Also saved before sign-in', 'Saved before sign-in'], true],
+      '&unclaimed=1 lists the projects with no owner beside the person\'s own, each marked unclaimed; a colleague\'s project is not among them');
+    eq(names(await ids('?owner=second.user@tsgnational.com&unclaimed=1', TEAMMATE)), ['A colleague\'s project', 'Also saved before sign-in', 'Saved before sign-in'], 'every person is offered the projects with no owner');
+    eq(names((await ids('')).filter(x => x.unclaimed)), ['Also saved before sign-in', 'Saved before sign-in'], 'the whole team\'s list marks them too');
+    list = await ids(`?summary=1&owner=${me}&unclaimed=1`);
+    eq([list.filter(x => x.summary).map(x => x.name), list.length], [['Saved signed in'], 3], 'Home\'s numbers are worked out for the person\'s own projects, not for those with no owner listed beside them');
+    ok((await ids('?summary=1')).every(x => x.summary), 'the whole team\'s list still has the numbers of every active project');
+    ok((await api('GET', `/api/projects/${old}`)).data.project.name === 'Saved before sign-in', 'a project with no owner opens as any other');
+
+    // Add to my projects.
+    eq([(await api('PATCH', `/api/projects/${old}`, { claim: true }, { token: '' })).status, (await api('PATCH', '/api/projects/0000000000000-zzzzzz', { claim: true })).status], [401, 404], 'taking a project needs the sign-in and a project');
+    let r = await api('PATCH', `/api/projects/${old}`, { claim: true });
+    eq([r.status, r.data.ok, r.data.owner, r.data.claimed], [200, true, me, true], 'a project with no owner goes on the list of the person who takes it', r.data);
+    const row = async id => (await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects.find(e => e.rowKey === id);
+    ok((await row(old)).owner === me && /^\d{4}-\d\d-\d\dT/.test((await row(old)).ownerClaimedAt) && JSON.parse((await row(old)).draftsJson).length === 1, 'the owner is kept with the project, with when it was taken; nothing else in it changes', await row(old));
+    list = await ids(`?summary=1&owner=${me}&unclaimed=1`);
+    eq([names(list.filter(x => !x.unclaimed)), list.find(x => x.id === old).claimed, !!list.find(x => x.id === old).summary], [['Saved before sign-in', 'Saved signed in'], true, true], 'it is among the person\'s own from then on, with its numbers');
+    eq(names(await ids(`?owner=${me}`)), ['Saved before sign-in', 'Saved signed in'], 'and on the plain list of their own');
+    eq(names(await ids('?owner=second.user@tsgnational.com&unclaimed=1', TEAMMATE)), ['A colleague\'s project', 'Also saved before sign-in'], 'a colleague is no longer offered it');
+    eq((await api('PATCH', `/api/projects/${old}`, { claim: true })).status, 200, 'taking it again changes nothing');
+    r = await api('PATCH', `/api/projects/${old}`, { claim: true }, { token: TEAMMATE });
+    ok(r.status === 409 && /dev\.user@tsgnational\.com/.test(r.data.error) && (await row(old)).owner === me, 'a colleague cannot take a project that has an owner', r.data);
+    r = await api('PATCH', `/api/projects/${own}`, { claim: true }, { token: TEAMMATE });
+    ok(r.status === 409 && (await row(own)).owner === me, 'nor one that was saved signed in', r.data);
+
+    // Not mine: only what was taken, by who took it.
+    eq([(await api('PATCH', `/api/projects/${old}`, { claim: false }, { token: TEAMMATE })).status, (await row(old)).owner], [409, me], 'a colleague cannot take it off the person\'s list');
+    eq([(await api('PATCH', `/api/projects/${own}`, { claim: false })).status, (await row(own)).owner], [400, me], 'a project saved under the person\'s own sign-in stays theirs');
+    r = await api('PATCH', `/api/projects/${old}`, { claim: false });
+    eq([r.status, r.data.owner, r.data.claimed, (await row(old)).owner, (await row(old)).ownerClaimedAt], [200, '', false, '', ''], 'the person who took a project can put it back');
+    eq(names((await ids(`?owner=${me}&unclaimed=1`)).filter(x => x.unclaimed)), ['Also saved before sign-in', 'Saved before sign-in'], 'it is offered to everyone again');
+    eq((await api('PATCH', `/api/projects/${old}`, { claim: false })).status, 200, 'putting back a project that has no owner changes nothing');
+    // Taken together with another change, and by a colleague this time.
+    r = await api('PATCH', `/api/projects/${old2}`, { claim: true, outreachCompletedAt: true }, { token: TEAMMATE });
+    eq([r.status, r.data.owner, !!r.data.outreachCompletedAt, (await row(old2)).owner], [200, 'second.user@tsgnational.com', true, 'second.user@tsgnational.com'], 'a colleague takes the one that is theirs', r.data);
+    eq((await api('PATCH', `/api/projects/${old}`, { claim: 'yes' })).status, 400, 'claim is true or false, nothing else');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

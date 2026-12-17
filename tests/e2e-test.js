@@ -3432,7 +3432,7 @@ async function previews() {
 }
 
 async function sharedMailboxes() {
-  console.log('Shared mailboxes: every folder of each mailbox the person can open');
+  console.log('Shared mailboxes: searched only when asked for; then every folder of each mailbox the person can open');
   await reset(4380);
   const tokFor = async email => (await (await fetch(base(4380) + '/mock/token?email=' + encodeURIComponent(email))).json()).token;
   const callAs = async (email, method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': await tokFor(email) }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
@@ -3469,11 +3469,23 @@ async function sharedMailboxes() {
   });
   await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [] } }));
 
-  // Their project, from everyone's projects: Check replies finds the reply in the shared mailbox.
+  // Their project, from everyone's projects. Shared mailboxes are not searched unless Ben asks for them: only his own is.
   await page.click('#projectsOpenBtn');
   await page.check('#showAllProjects');
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
   await page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  await page.waitForFunction(() => /No replies found/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
+  eq([asked.some(u => u.includes('/me/messages?')), asked.filter(u => u.includes('/users/')), (await page.evaluate(() => window.__msal.asked)).includes('Mail.Read.Shared'), await page.isChecked('#respMbxShared'), await page.isEnabled('#respMbxShared')],
+    [true, [], false, false, true], 'by default only Ben\'s own mailbox is searched: no shared mailbox is asked for anything, and the permission to read them is not asked for');
+  ok(/in your mailbox\. This project was saved by former@tsgtest\.com, so its replies may be in their mailbox\. .*tick “Also search shared mailboxes” and check again\.$/.test(await text(page, '#respStatus')),
+    'a colleague\'s project with no replies in Ben\'s mailbox says where they may be, and how to look there', await text(page, '#respStatus'));
+  ok(/Replies are looked for in your mailbox, every folder\.$/.test(await text(page, '#respSignInHint')), 'the page says only his own mailbox is searched', await text(page, '#respSignInHint'));
+  await shot(page, 'shared-mailboxes-off');
+  // Ticked: the shared mailbox he can open is searched too, and the choice is remembered on this computer.
+  await page.check('#respMbxShared');
+  await page.waitForFunction(who => document.getElementById('respSignInHint').textContent.includes(who), left);
+  eq(await page.evaluate(() => JSON.parse(localStorage.getItem('tsg_outreach_shared_on'))), { 'ben@tsgtest.com': true }, 'the choice is kept in this browser, for the person signed in');
+  await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 15000 });
   ok(asked.some(u => u.includes('/users/' + left + '/messages?')) && asked.some(u => u.includes('/me/messages?')), 'the shared mailbox is searched, and Ben\'s own too');
   ok(asked.some(u => u.includes('/users/' + left + '/messages/f1?$select=body')) && !asked.some(u => u.includes('/me/messages/f1')), 'the reply is read from the mailbox it was found in');
@@ -3490,6 +3502,8 @@ async function sharedMailboxes() {
   // New project from my mailbox: every mailbox's folders, and the outreach sent from it left out.
   await page.click('#collectOpenBtn');
   await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 2);
+  eq([await page.isChecked('#collectMbxShared'), await page.isVisible('#collectMbxAddBtn')], [true, true], 'the card has the same choice, ticked, and with it Add a shared mailbox');
+  await shot(page, 'shared-mailboxes-on-collect');
   eq(await page.$$eval('#collectFolder optgroup', gs => gs.map(g => g.label)), ['Your mailbox (ben@tsgtest.com)', left + ' (shared)'], 'the folders of each mailbox are offered under its name');
   eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders, every mailbox', 'All folders', 'Inbox', 'All folders', 'Inbox', 'Sent Items'], 'with a choice of all of them, or all of one mailbox');
   ok(/Searches your mailbox and the shared mailbox former@tsgtest\.com\./.test(await text(page, '#collectMbxNote')), 'the card says which mailboxes are searched');
@@ -3513,6 +3527,19 @@ async function sharedMailboxes() {
   await page.fill('#collectMbxInput', left);
   await page.click('#collectMbxGo');
   await page.waitForFunction(() => /already searched/.test(document.getElementById('collectMbxStatus').textContent));
+
+  // Unticked again: back to his own mailbox only, here and on Review Emails, and after a reload.
+  await page.uncheck('#collectMbxShared');
+  await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 0 && document.querySelectorAll('#collectFolder option').length === 2);
+  eq([await text(page, '#collectMbxNote'), await page.isVisible('#collectMbxAddBtn'), await page.isVisible('#collectMbxInput'), await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), await page.evaluate(() => document.getElementById('respMbxShared').checked)],
+    ['Searches your mailbox.', false, false, ['All folders', 'Inbox'], false], 'unticked, only his own mailbox and its folders are offered, and Add a shared mailbox is put away');
+  const mark = asked.length;
+  await page.click('#collectSearchBtn');
+  await page.waitForFunction(() => !document.getElementById('collectSearchBtn').disabled);
+  ok(asked.length > mark && !asked.slice(mark).some(u => u.includes('/users/')), 'and a search asks only his own mailbox', asked.slice(mark));
+  await page.reload();
+  await page.waitForFunction(() => /Signed in as/.test(document.getElementById('respSignInHint').textContent));
+  eq([await page.evaluate(() => document.getElementById('respMbxShared').checked), /in your mailbox, every folder\.$/.test(await text(page, '#respSignInHint'))], [false, true], 'the choice holds after a reload');
   eq(s.errors, [], 'no script errors');
   await s.close();
 
@@ -3527,6 +3554,9 @@ async function sharedMailboxes() {
   await s2.page.click('#projectsOpenBtn');
   await s2.page.check('#showAllProjects');
   await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
+  await s2.page.evaluate(() => document.getElementById('projectsDialog').close());
+  await s2.page.check('#respMbxShared');                 // Ben asks for shared mailboxes, which Microsoft does not allow here
+  await s2.page.click('#projectsOpenBtn');
   await s2.page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
   await s2.page.waitForFunction(() => /Mail\.Read\.Shared/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
   ok(!asked2.some(u => u.includes('/users/')), 'no shared mailbox is asked for anything');
@@ -4594,7 +4624,7 @@ async function homeDashboard() {
     ['You have 1 reply to review. No follow-ups are due.', 'AD', 'Ana', 'Signed in as ' + ANA, true, true], 'one line says what is waiting, and the menu row shows who is signed in, with Sign out');
   eq(await page.locator('#hmStats .hm-stat').evaluateAll(ts => ts.map(t => Array.from(t.children).map(c => c.textContent))),
     [['Active projects', '2', '0 completed'], ['Replies to review', '1', 'across 1 project'], ['Affirmative properties', '1', 'in active projects'], ['Reply rate', '25%', '1 of 4 landlords']], 'the four numbers at the top');
-  eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com$/.test(u)).length >= 1],
+  eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)).length >= 1],
     [0, 0, true], 'Home is drawn from one read of the saved projects: no mailbox is searched');
   eq(await page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => [b.textContent, b.getAttribute('aria-selected')])), [['Active projects (2)', 'true'], ['Completed (0)', 'false']], 'two tabs: Active projects and Completed');
   eq([await cards(page), await page.locator('#hmSort').inputValue(), await page.locator('#hmSort option').allInnerTexts(), await page.locator('#hmScope option').allInnerTexts(), await page.locator('#hmScope').inputValue()],
@@ -4808,12 +4838,128 @@ async function homeDashboard() {
   await reset(4380);
 }
 
+async function savedBeforeSignIn() {
+  console.log('Projects saved before sign-in was required: found again, and added to the person\'s own');
+  await reset(4380);
+  const ANA = 'ana@tsgtest.com', BEN = 'ben@tsgtest.com';
+  const caller = async email => {
+    const tok = (await (await fetch(base(4380) + '/mock/token?email=' + email)).json()).token;
+    return (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  };
+  const ana = await caller(ANA), ben = await caller(BEN);
+  const make = async (as, name, address) => { await new Promise(r => setTimeout(r, 15)); return (await as('POST', '/api/projects', { name, subjects: [address], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: address }, { email: 'omar@stream.example', name: 'Omar', subject: address }] })).id; };
+  // Two projects from before sign-in was required (no owner), one saved since under Ana's sign-in.
+  const OLD1 = await make(ana, 'Old Dallas retail', '1 Main St'), OLD2 = await make(ana, 'Old Irving industrial', '2 Dock Rd'), MINE = await make(ana, 'Plano office', '5700 Granite Pkwy');
+  for (const id of [OLD1, OLD2]) await fetch(base(4380) + '/mock/unown?id=' + id);
+  const owner = async id => (await tables(4380)).OutreachProjects.find(e => e.rowKey === id).owner;
+  const mailbox = s => s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  const cards = page => page.locator('#hmGrid .hm-card .hm-name').allInnerTexts();
+  const tabs = page => page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? ' *' : '')));
+  const toast = (page, re) => page.waitForFunction(src => !document.getElementById('toast').hidden && new RegExp(src).test(document.getElementById('toastText').textContent), re.source);
+
+  // Ana's Home: her own project as before, and a note that two projects have no owner.
+  let s = await open(4380, { hash: '#/', signedIn: ANA, name: 'Ana Diaz' });
+  let page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await cards(page), await tabs(page), await page.locator('#hmStats .hm-stat .v').first().innerText(), await text(page, '#hmLoose b'), await page.locator('#hmLoose button').allInnerTexts()],
+    [['Plano office'], ['Active projects (1) *', 'Completed (0)', 'No owner yet (2)'], '1', '2 projects have no owner yet', ['Show them', 'Dismiss']],
+    'Home lists the person\'s own projects and counts only those; a note and a third tab say two projects have no owner yet');
+  ok(s.requests.some(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)), 'the projects with no owner are read with the person\'s own, in the one read');
+  await shot(page, 'no-owner-note');
+  await page.click('#homeLooseBtn');
+  await page.waitForSelector('#hmLooseAbout');
+  await shot(page, 'no-owner-tab');
+  const first = await page.locator('#hmGrid .hm-card').first().evaluate(c => ({ name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent.replace(/^Sent [A-Z][a-z]{2} \d{1,2}/, 'Sent'), next: c.querySelector('.hm-next').textContent,
+    acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+  eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
+    [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *'], 0, true,
+      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Check replies', `#/review?project=${OLD2}`, false], ['Property report', `#/reports?project=${OLD2}`, false]] }],
+    'Show them opens the tab: a card per project with no owner, newest first, each with Add to my projects');
+
+  // Add to my projects, and its Undo.
+  await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
+  await toast(page, /“Old Dallas retail” is in your projects now\./);
+  eq([await owner(OLD1), await tabs(page), await cards(page)], [ANA, ['Active projects (2)', 'Completed (0)', 'No owner yet (1) *'], ['Old Irving industrial']], 'Add to my projects makes the person its owner: it leaves the tab and is counted among their own');
+  await page.click('#toastUndo');
+  await toast(page, /back among the projects with no owner/);
+  eq([await owner(OLD1), await tabs(page)], ['', ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *']], 'Undo puts it back');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
+  await toast(page, /is in your projects now/);
+  await page.click('#home .hm-tab[data-tab="active"]');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
+  const mine = await page.locator(`#hmGrid .hm-card[data-id="${OLD1}"]`).evaluate(c => ({ count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => x.textContent) }));
+  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Check replies', 'Property report', 'Share', 'Outreach completed'] }, '1 project has no owner yet'],
+    'among the active projects it is a card like any other, with its numbers; the note is about the one that is left');
+  // Whole team: every project as before, with no tab for those with no owner.
+  await page.selectOption('#hmScope', 'team');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 3);
+  eq([await tabs(page), await page.locator('#hmLoose').count()], [['Active projects (3) *', 'Completed (0)'], 0], 'Whole team lists every project as it did, the one with no owner among them');
+  await page.selectOption('#hmScope', 'mine');
+  await page.waitForSelector('#hmLoose');
+  // Dismiss: the note goes and stays gone; the tab stays.
+  await page.click('#homeLooseHide');
+  eq([await page.locator('#hmLoose').count(), await tabs(page)], [0, ['Active projects (2) *', 'Completed (0)', 'No owner yet (1)']], 'Dismiss takes the note away and leaves the tab');
+  await page.reload();
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await page.locator('#hmLoose').count(), (await tabs(page)).length], [0, 3], 'and it stays away after a reload');
+  // A card with no owner opens the project like any other.
+  await page.click('#home .hm-tab[data-tab="loose"]');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD2}"] [data-act="check"]`);
+  await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id, OLD2, { timeout: 15000 });
+  ok(true, 'Check replies on a project with no owner opens it on Review Emails');
+
+  // Saved projects: the same projects are listed, with the same button; Not mine takes one off again.
+  await s.page.click('#projectsOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 3);
+  const rows = () => page.locator('#projectsList .proj-row').evaluateAll(rs => rs.map(r => [r.querySelector('.name').textContent, r.querySelector('.email').textContent.replace(/^.*?(?= — |$)/, ''), (r.querySelector('.proj-claim') || {}).textContent || '']));
+  eq(await rows(), [['Plano office', ' — ' + ANA, ''], ['Old Irving industrial', ' — no owner yet', 'Add to my projects'], ['Old Dallas retail', ' — ' + ANA, 'Not mine']],
+    'Saved projects lists the person\'s own and those with no owner: Add to my projects on one with no owner, Not mine on one they added');
+  await shot(page, 'no-owner-saved-projects');
+  eq(await page.locator('#respProject option').allInnerTexts(), ['Choose a project…', 'Plano office (2 drafts)', 'Old Irving industrial (2 drafts)', 'Old Dallas retail (2 drafts)'], 'and the project pickers offer them');
+  await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Add to my projects' && !b.disabled; }, OLD1);
+  eq(await owner(OLD1), '', 'Not mine puts a project the person added back among those with no owner');
+  await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Not mine'; }, OLD1);
+  eq(await owner(OLD1), ANA, 'Add to my projects in Saved projects does the same as on Home');
+  // A colleague adds the same project in the same moment: the first one keeps it, and the page says so.
+  await ben('PATCH', `/api/projects/${OLD2}`, { claim: true });
+  await page.click(`#projectsList .proj-claim[data-id="${OLD2}"]`);
+  await page.waitForFunction(() => /already on ben@tsgtest\.com’s list|already on ben@tsgtest\.com's list/.test(document.getElementById('projectsPopStatus').textContent));
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 2);
+  eq([await owner(OLD2), (await rows()).map(r => r[0])], [BEN, ['Plano office', 'Old Dallas retail']], 'a project a colleague took first stays theirs, and leaves the list');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Someone with no project of their own: the ways to start, with the note; the projects with no owner open from it.
+  const OLD3 = await make(ana, 'Old Frisco office', '9 Oak St');
+  await fetch(base(4380) + '/mock/unown?id=' + OLD3);
+  s = await open(4380, { hash: '#/', signedIn: 'cara@tsgtest.com', name: 'Cara Bell' });
+  page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmLoose');
+  eq([await text(page, '#pageH1'), await text(page, '#hmLoose b'), await page.locator('#home .hm-start').count(), await page.locator('#hmStats').count()], ['Welcome to Outreach, Cara', '1 project has no owner yet', 3, 0],
+    'with no project of their own, Home offers the ways to start, and the note about the project with no owner');
+  await page.click('#homeLooseBtn');
+  await page.waitForSelector('#hmLooseAbout');
+  eq([await cards(page), await tabs(page)], [['Old Frisco office'], ['Active projects (0)', 'Completed (0)', 'No owner yet (1) *']], 'Show it lists it');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD3}"] [data-claim]`);
+  await toast(page, /is in your projects now/);
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1 && !document.getElementById('hmLooseAbout'));
+  eq([await owner(OLD3), await tabs(page), await cards(page)], ['cara@tsgtest.com', ['Active projects (1) *', 'Completed (0)'], ['Old Frisco office']], 'once the last one is added the tab goes, and the project is among the person\'s own');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, generateWizard, homeDashboard, savesWaitForServer];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
+    suites.push(savedBeforeSignIn);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

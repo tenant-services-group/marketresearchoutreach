@@ -516,6 +516,9 @@
     letter-spacing:0.05em;
   }
   .note-save{ font-size:11.5px; color:var(--text-soft); }
+  .mbx-opt, .field-item label.mbx-opt{ display:inline-flex; align-items:center; gap:6px; margin:0; font-family:inherit; font-size:13px; font-weight:400; letter-spacing:normal; text-transform:none; color:var(--text-soft); white-space:nowrap; cursor:pointer; }
+  .field-item label.mbx-opt{ margin-top:6px; }
+  .mbx-opt input{ width:auto; margin:0; accent-color:var(--orange); }
   .note-save.ok{ color:var(--ok-t); }
   .note-save.error{ color:var(--err-t); }
   .note-save.warn{ color:var(--warn-t); }
@@ -1096,6 +1099,7 @@
   .hm-tools select{ flex:0 1 auto; width:auto; min-width:0; }
 
   .hm-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:var(--sp-2); }
+  .hm-about{ grid-column:1 / -1; margin:0; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
   .hm-none{ grid-column:1 / -1; margin:0; padding:28px 20px; border:1.5px dashed var(--line-strong); border-radius:var(--r-lg); text-align:center; color:var(--text-soft); font-size:14px; }
   .hm-card{ display:flex; flex-direction:column; gap:12px; min-width:0; padding:20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
   .hm-top{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 8px; }
@@ -1866,7 +1870,7 @@
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need.</p>
+    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need. A project saved before sign-in was required has no owner yet: <b>Add to my projects</b> puts it on your list.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
@@ -1886,7 +1890,7 @@
   <dialog class="pop" id="collectDialog" aria-labelledby="collectH">
   <div class="card" id="collectCard" style="display:none;">
     <div class="pop-head"><h2 id="collectH">New project from my mailbox</h2><button type="button" class="pop-x" data-close="collectDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox, and every shared mailbox you can open in Outlook, is searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
+    <p class="hint">For outreach that was not sent from this tool. Give the property list, tick the emails that belong to the project, and save. This step only finds the emails: it looks for the addresses on the list, whenever they were received, and nothing is read with AI here. The saved project then opens in the response report, like any other. Your mailbox, and the shared mailboxes you can open in Outlook when you tick <b>Also search shared mailboxes</b>, are searched from this browser, and only the sender and subject of each ticked email are kept with the project.</p>
     <div class="fields-grid">
       <div class="field-item">
         <label for="collectTarget">Save to</label>
@@ -1927,14 +1931,15 @@
     </div>
     <div class="collect-list-row" style="margin-top:0;">
       <span class="note-save" id="collectMbxNote" role="status"></span>
-      <button type="button" class="link-btn" id="collectMbxAddBtn" title="A shared mailbox you can open in Outlook that is not listed yet">Add a shared mailbox</button>
+      <label class="mbx-opt" title="Colleagues&rsquo; mailboxes that you can open in Outlook. Only your own mailbox is searched unless this is ticked. Remembered on this computer."><input type="checkbox" class="mbx-shared" id="collectMbxShared" disabled> Also search shared mailboxes</label>
+      <button type="button" class="link-btn" id="collectMbxAddBtn" title="A shared mailbox you can open in Outlook that is not listed yet" hidden>Add a shared mailbox</button>
     </div>
     <div class="collect-list-row" id="collectMbxAdd" style="display:none;">
       <input type="text" id="collectMbxInput" inputmode="email" autocomplete="off" placeholder="The mailbox&rsquo;s email address" maxlength="254" style="width:auto; flex:1; min-width:220px; max-width:360px;">
       <button type="button" class="link-btn" id="collectMbxGo">Add</button>
     </div>
     <div class="status" id="collectMbxStatus"></div>
-    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed. Your own mailbox and every shared mailbox you can open are searched, all folders, unless a mailbox or folder is chosen.</p>
+    <p class="fields-note">An email is listed when it mentions an address on the list, or contains one of the words, whenever it was received. Dates and a folder only narrow that down. With no list and no words, every email received in the date range is listed. Your own mailbox is searched, all folders, unless a folder is chosen. Tick <b>Also search shared mailboxes</b> to search the shared mailboxes you can open as well.</p>
     <div class="btn-row">
       <button type="button" class="primary" id="collectSearchBtn" style="width:auto;">Search my mailboxes</button>
       <button type="button" class="link-btn" id="collectCloseBtn">Close</button>
@@ -1960,7 +1965,7 @@
     <details class="how" id="respHow">
       <summary>What each button does</summary>
       <dl>
-        <dt>Check for replies</dt><dd>Looks in your mailbox, and every shared mailbox you can open, for the replies to this project. Nothing is read with AI and nothing is saved.</dd>
+        <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
         <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox; attachments stay in your mailbox unless you keep them with a property. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
@@ -1980,6 +1985,7 @@
       <div class="field-item">
         <label>&nbsp;</label>
         <span class="hint" id="respSignInHint" style="display:block; padding-top:9px;">Sign in (top of the page) to see saved projects and search your mailbox.</span>
+        <label class="mbx-opt" title="Colleagues&rsquo; mailboxes that you can open in Outlook. Only your own mailbox is searched unless this is ticked. Remembered on this computer."><input type="checkbox" class="mbx-shared" id="respMbxShared" disabled> Also search shared mailboxes</label>
       </div>
     </div>
     <div class="btn-row" style="margin-top:4px;">
@@ -4909,7 +4915,7 @@ let projectsLoaded = false;
 
 function projectSearchText(pr){
   const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
-  return ((pr.name || '') + ' ' + (pr.owner || '') + ' ' + when).toLowerCase();
+  return ((pr.name || '') + ' ' + (pr.owner || (pr.unclaimed ? 'no owner yet' : '')) + ' ' + when).toLowerCase();
 }
 
 function renderProjects(){
@@ -4947,7 +4953,7 @@ function renderProjects(){
     const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
     row.innerHTML = '<div class="result-meta">' +
       '<div class="name">' + escapeHtml(pr.name) + (pr.anonymous ? '<span class="anon-chip" title="The client is not named in any email of this outreach">Anonymous</span>' : '') + '</div>' +
-      '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : '') + '</div>' +
+      '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : pr.unclaimed ? ' \u2014 no owner yet' : '') + '</div>' +
       '<div class="subj">' + (pr.collected
         ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
         : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
@@ -4961,6 +4967,8 @@ function renderProjects(){
         '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails and looks in your mailbox for its replies">Check replies</button>' +
         '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' +
         (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with the team">Share</button>' : '') +
+        (pr.unclaimed ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" data-on="1" title="Saved before sign-in was required, so it is on nobody\u2019s list. Puts it on yours.">Add to my projects</button>'
+          : pr.claimed && String(pr.owner || '').toLowerCase() === currentUser() ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" title="You added this project to your list. Takes it off again, back among the projects with no owner.">Not mine</button>' : '') +
         '<button type="button" class="copy-btn proj-del" data-id="' + escapeHtml(pr.id) + '" title="Deletes this project with its Property Report and files. Asks once more first.">Delete</button></div>';
     list.appendChild(row);
   });
@@ -4981,6 +4989,24 @@ function renderProjects(){
     btn.addEventListener('click', function(){
       const pr = allProjects.find(p => p.id === this.dataset.id);
       if (pr) openSharing(pr.id);
+    });
+  });
+
+  // Add to my projects / Not mine: a project with no owner goes on the signed-in person's list, or back.
+  list.querySelectorAll('.proj-claim').forEach(btn => {
+    btn.addEventListener('click', async function(){
+      this.disabled = true;
+      let said = '';
+      try {
+        await claimProject(this.dataset.id, this.dataset.on === '1');
+      } catch (err) {
+        said = err.message;
+        if (!err.taken){ setStatus('projectsPopStatus', said, 'error'); this.disabled = false; return; }
+      }
+      if (signedIn() && home.state === 'ready') homeLoad();
+      await (projectsWait = loadProjects());
+      // A colleague added it first: the list is read again without it, and the reason stays on screen.
+      if (said) setStatus('projectsPopStatus', said, 'error');
     });
   });
 
@@ -5026,6 +5052,27 @@ function renderProjects(){
   });
 }
 
+/**
+ * Puts a project that has no owner on the signed-in person's list (on), or takes it off again.
+ * A project saved before sign-in was required has no owner, so it is on nobody's own list.
+ * Throws with what to say; `taken` when a colleague got there first.
+ */
+async function claimProject(id, on){
+  let res, data = null;
+  try {
+    res = await apiFetch('/api/projects/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ claim: !!on }) });
+    data = await res.json().catch(() => null);
+  } catch (err) {
+    throw new Error('Couldn\u2019t save that. Check your connection and try again.');
+  }
+  if (!data || !data.ok){
+    const e = new Error(signInExpired ? 'Your sign-in has expired: sign in again, then try once more.' : (data && data.error) || 'The server did not save it.');
+    e.taken = res.status === 409;
+    throw e;
+  }
+  return data;
+}
+
 async function loadProjects(){
   setStatus('projectsStatus', 'Loading\u2026', '');
   try {
@@ -5038,7 +5085,8 @@ async function loadProjects(){
     }
     const showAll = document.getElementById('showAllProjects').checked;
     const me = currentUser();
-    const qs = (!showAll && me) ? ('?owner=' + encodeURIComponent(me)) : '';
+    // Your own, and the projects that have no owner (saved before sign-in was required): yours may be among them.
+    const qs = (!showAll && me) ? ('?owner=' + encodeURIComponent(me) + '&unclaimed=1') : '';
     const res = await apiFetch('/api/projects' + qs);
     const data = await res.json();
     if (!data.ok){
@@ -5315,8 +5363,8 @@ function renderSignIn(){
   document.getElementById('mmSignIn').hidden = ok;
   document.querySelector('#mmSignIn span').textContent = btn.textContent;
   document.getElementById('mmSignOut').hidden = !msalAccount;
-  if (ok) renderMailboxNotes();
-  else document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
+  renderMailboxNotes();
+  if (!ok) document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
   // Home lists the signed-in person's projects, and a project an address asked for waits for the sign-in.
   if (routeReady) authChanged();
 }
@@ -5842,17 +5890,42 @@ async function graphToken(){
   }
 }
 
-// ---- the mailboxes searched: your own, and every shared mailbox your sign-in can open ----
+// ---- the mailboxes searched: your own, and, when asked for, every shared mailbox your sign-in can open ----
+// Only your own mailbox is searched unless "Also search shared mailboxes" is ticked (Review Emails,
+// and New project from my mailbox). The choice is each person's, kept in this browser, and is off
+// until they tick it: while it is off no shared mailbox is asked for anything.
 // Outlook shows a shared mailbox (a colleague's, or that of someone who has left) beside your
-// own once you have access to it. Microsoft Graph offers no list of those, so the tool finds
-// them: the mailboxes of the people who saved projects, and any address added under "Add a
-// shared mailbox", are each asked once whether you can read them. Those that answer are
+// own once you have access to it. Microsoft Graph offers no list of those, so with the choice on
+// the tool finds them: the mailboxes of the people who saved projects, and any address added under
+// "Add a shared mailbox", are each asked once whether you can read them. Those that answer are
 // searched with your own, every folder. Reading them takes the delegated Mail.Read.Shared
 // permission (README: Shared mailboxes); without it only your own mailbox is searched.
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const MBX_KEY = 'tsg_outreach_mailboxes';      // addresses added by hand, per person signed in
 const MBX_ADDR = /^[^\s@<>"'|]{1,64}@[^\s@<>"'|]{1,190}\.[a-z]{2,}$/i;
-const mbxState = { who: '', list: null, promise: null, why: '', asked: false, tried: new Map() };
+const MBX_ON_KEY = 'tsg_outreach_shared_on';   // who has ticked "Also search shared mailboxes" in this browser
+const mbxState = { who: '', list: null, promise: null, why: '', asked: false, tried: new Map(), turn: 0 };
+
+/** Whether the signed-in person has asked for shared mailboxes to be searched too. Off until they do. */
+function sharedOn(){
+  const me = currentUser();
+  if (!me) return false;
+  try { return (JSON.parse(localStorage.getItem(MBX_ON_KEY) || '{}') || {})[me] === true; } catch (err) { return false; }
+}
+function setSharedOn(on){
+  const me = currentUser();
+  if (!me) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(MBX_ON_KEY) || '{}') || {};
+    if (on) all[me] = true; else delete all[me];
+    localStorage.setItem(MBX_ON_KEY, JSON.stringify(all));
+  } catch (err) { /* the choice then holds for nothing: only your own mailbox is searched */ }
+  // The mailboxes are worked out again, and a search that is still finding them is not taken.
+  Object.assign(mbxState, { list: null, promise: null, why: '', turn: mbxState.turn + 1 });
+  renderMailboxNotes();
+  collectState.foldersLoaded = false;
+  if (document.getElementById('collectDialog').open) loadCollectFolders();
+}
 
 function mbxBase(mbx){ return GRAPH + (mbx.own ? '/me' : '/users/' + encodeURIComponent(mbx.address)); }
 async function sharedToken(){
@@ -5899,12 +5972,18 @@ async function canReadMailbox(address, token){
 function mailboxes(){
   const me = currentUser();
   if (!me) return Promise.resolve([]);
-  if (mbxState.who !== me){ Object.assign(mbxState, { who: me, list: null, promise: null, why: '', asked: false, tried: new Map() }); }
+  if (mbxState.who !== me){ Object.assign(mbxState, { who: me, list: null, promise: null, why: '', asked: false, tried: new Map(), turn: mbxState.turn + 1 }); }
+  // Shared mailboxes are searched only for a person who has asked for them.
+  if (!sharedOn()) return Promise.resolve([{ address: me, own: true }]);
   if (mbxState.list) return Promise.resolve(mbxState.list);
   if (!mbxState.promise){
-    mbxState.promise = findMailboxes(me).then(
-      list => { mbxState.promise = null; if (mbxState.who === me) mbxState.list = list; renderMailboxNotes(); return list; },
-      err => { mbxState.promise = null; throw err; });
+    const turn = mbxState.turn;
+    const mine = mbxState.promise = findMailboxes(me).then(
+      list => {
+        if (mbxState.turn !== turn) return mailboxes();     // the choice changed while they were being found
+        mbxState.promise = null; mbxState.list = list; renderMailboxNotes(); return list;
+      },
+      err => { if (mbxState.promise === mine) mbxState.promise = null; throw err; });
   }
   return mbxState.promise;
 }
@@ -5936,6 +6015,7 @@ async function findMailboxes(me){
 async function includeMailbox(address){
   address = String(address || '').trim().toLowerCase();
   const list = await mailboxes();
+  if (!sharedOn()) return list;      // only your own mailbox, until shared mailboxes are asked for
   if (!MBX_ADDR.test(address) || list.some(m => m.address === address)) return list;
   if (mbxState.tried.has(address) && !mbxState.tried.get(address)) return list;
   let token;
@@ -5953,15 +6033,26 @@ function mailboxSummary(list){
   return 'your mailbox and ' + (shared.length === 1 ? 'the shared mailbox ' + shared[0] : shared.length + ' shared mailboxes (' + shared.join(', ') + ')');
 }
 function renderMailboxNotes(){
-  const list = mbxState.who === currentUser() ? mbxState.list : null;
+  const on = sharedOn();
+  const list = !signedIn() ? null : !on ? [{ address: currentUser(), own: true }] : mbxState.who === currentUser() ? mbxState.list : null;
+  document.querySelectorAll('input.mbx-shared').forEach(c => { c.checked = on; c.disabled = !signedIn(); });
+  document.getElementById('collectMbxAddBtn').hidden = !on;
+  if (!on) document.getElementById('collectMbxAdd').style.display = 'none';
   if (signedIn()){
     document.getElementById('respSignInHint').textContent = 'Signed in as ' + (msalAccount.username || '') + '.' +
       (list ? ' Replies are looked for in ' + mailboxSummary(list) + ', every folder.' : '');
   }
   const note = document.getElementById('collectMbxNote');
-  note.textContent = list ? 'Searches ' + mailboxSummary(list) + '.' + (mbxState.why ? ' ' + mbxState.why : '') : '';
-  note.className = 'note-save' + (mbxState.why ? ' warn' : '');
+  const why = list && on ? mbxState.why : '';       // why shared mailboxes are left out, when they were asked for
+  note.textContent = list ? 'Searches ' + mailboxSummary(list) + '.' + (why ? ' ' + why : '') : '';
+  note.className = 'note-save' + (why ? ' warn' : '');
 }
+// "Also search shared mailboxes": the same choice on Review Emails and in New project from my mailbox.
+document.querySelectorAll('input.mbx-shared').forEach(c => c.addEventListener('change', function(){
+  setSharedOn(this.checked);
+  setStatus('collectMbxStatus', '', '');
+  if (this.checked) mailboxes().catch(() => {});       // found now, so the page can name them
+}));
 document.getElementById('collectMbxAddBtn').addEventListener('click', function(){
   const box = document.getElementById('collectMbxAdd');
   box.style.display = box.style.display === 'none' ? '' : 'none';
@@ -6835,9 +6926,13 @@ async function fetchReplies(projectId){
     const teamNote = fromTeam ? ' ' + fromTeam + ' repl' + (fromTeam === 1 ? 'y is' : 'ies are') + ' not in your mailbox: ' + (fromTeam === 1 ? 'it was' : 'they were') + ' read by a colleague and ' + (fromTeam === 1 ? 'is' : 'are') + ' shown from the copy kept with the project.' : '';
 
     if (!respReplies.length){
+      // A colleague's project, with only your own mailbox searched: its replies went to their mailbox.
+      const savedBy = String(respProjectDetail.owner || '').toLowerCase();
+      const theirsNote = savedBy && savedBy !== currentUser() && !sharedOn()
+        ? ' This project was saved by ' + savedBy + ', so its replies may be in their mailbox. If you can open that mailbox in Outlook, tick \u201cAlso search shared mailboxes\u201d and check again.' : '';
       setStatus('respStatus', (collect
         ? 'None of this project\u2019s emails were found since ' + shortDate(since) + ' in ' + mailboxSummary(searched) + '.'
-        : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote, 'warn');
+        : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote + theirsNote, 'warn');
       document.getElementById('respFound').style.display = 'none';
       respFetched = projectId;
       fuAfterFetch().catch(() => {});
@@ -11836,7 +11931,11 @@ const HM_INDUSTRY = { office: 'Office', retail: 'Retail', industrial: 'Industria
 const HM_LEAD = 'Send the emails, read the replies, and keep every landlord’s answer in one Property Report.';
 const HM_LATEST = 5;
 // state: boot (who is signed in is not known yet), out (nobody is), loading, ready, down (the projects could not be read)
-const home = { state: 'boot', projects: [], tab: 'active', q: '', sort: 'attention', scope: store.get('home_scope') === 'team' ? 'team' : 'mine', who: null, seq: 0 };
+// loose: the projects that have no owner (saved before sign-in was required), listed beside the person's
+// own under "My projects" in a tab of their own, for them to add theirs to their list. They are not counted in Home's numbers.
+const home = { state: 'boot', projects: [], loose: [], tab: 'active', q: '', sort: 'attention', scope: store.get('home_scope') === 'team' ? 'team' : 'mine', who: null, seq: 0,
+  looseSeen: store.get('home_loose_seen') === '1' };
+const hmLooseOpen = () => home.tab === 'loose' && home.loose.length > 0;
 
 const hmCount = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const hmOpen = () => document.getElementById('viewHome').classList.contains('active');
@@ -11947,15 +12046,36 @@ function hmCard(p){
     '<button type="button" class="hm-act" data-done="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Outreach completed</button></div></article>';
 }
 
+/** A project with no owner: what it is, and the button that puts it on the signed-in person's list. */
+function hmLooseCard(p){
+  const id = encodeURIComponent(p.id), when = hmDay(p.createdAt);
+  const meta = [when ? 'Sent ' + when : '', hmCount(p.draftCount || 0, 'email', 'emails')].filter(Boolean).join(' · ');
+  return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
+    '<p class="hm-next wait">' + HM_ICONS.clock + '<span>No owner yet</span></p>' +
+    '<div class="hm-acts"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Add to my projects</button>' +
+    '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Check replies</a>' +
+    '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a></div></article>';
+}
+/** The note that says there are projects with no owner, until it is dismissed or they are opened. */
+function hmLooseNote(){
+  const n = home.loose.length;
+  if (!n || home.looseSeen || home.tab === 'loose') return '';
+  return '<div class="hm-note" id="hmLoose"><p><b>' + (n === 1 ? '1 project has' : n + ' projects have') + ' no owner yet</b><span>Saved before sign-in was required, so ' + (n === 1 ? 'it is' : 'they are') +
+    ' on nobody’s list. If ' + (n === 1 ? 'it is yours, add it' : 'any are yours, add them') + ' to your projects.</span></p>' +
+    '<button type="button" class="hm-btn" id="homeLooseBtn">Show ' + (n === 1 ? 'it' : 'them') + '</button><button type="button" class="hm-btn quiet" id="homeLooseHide">Dismiss</button></div>';
+}
+
 /** The cards of the tab that is open, searched and sorted; and how many each tab holds. */
 function hmList(){
   const grid = document.getElementById('hmGrid');
   if (!grid) return;
   const active = home.projects.filter(p => !p.outreachCompletedAt), finished = home.projects.filter(p => p.outreachCompletedAt);
   const q = home.q.trim().toLowerCase();
-  const list = (home.tab === 'completed' ? finished : active).filter(p => !q || hmSearchText(p).indexOf(q) !== -1);
+  const loose = home.tab === 'loose';
+  const list = (loose ? home.loose : home.tab === 'completed' ? finished : active).filter(p => !q || hmSearchText(p).indexOf(q) !== -1);
   const newest = (a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
-  if (home.tab === 'completed') list.sort((a, b) => String(b.outreachCompletedAt).localeCompare(String(a.outreachCompletedAt)));
+  if (loose) list.sort(newest);
+  else if (home.tab === 'completed') list.sort((a, b) => String(b.outreachCompletedAt).localeCompare(String(a.outreachCompletedAt)));
   else if (home.sort === 'newest') list.sort(newest);
   else {
     // Needs attention first: replies to review, then follow-ups due, each by how many; then those with replies, then the rest, newest first.
@@ -11966,9 +12086,15 @@ function hmList(){
   document.querySelectorAll('#home .hm-tab').forEach(b => {
     const mine = b.dataset.tab === home.tab;
     b.setAttribute('aria-selected', String(mine));
-    b.textContent = (b.dataset.tab === 'completed' ? 'Completed' : 'Active projects') + ' (' + (b.dataset.tab === 'completed' ? finished : active).length + ')';
+    b.textContent = (b.dataset.tab === 'loose' ? 'No owner yet' : b.dataset.tab === 'completed' ? 'Completed' : 'Active projects') +
+      ' (' + (b.dataset.tab === 'loose' ? home.loose : b.dataset.tab === 'completed' ? finished : active).length + ')';
   });
-  document.getElementById('hmSort').disabled = home.tab === 'completed';
+  document.getElementById('hmSort').disabled = home.tab !== 'active';
+  if (loose){
+    grid.innerHTML = '<p class="hm-about" id="hmLooseAbout">These projects were saved before sign-in was required, so they have no owner and are on nobody’s list. Add the ones that are yours to your projects. The rest stay here for the colleague they belong to.</p>' +
+      (list.map(hmLooseCard).join('') || '<p class="hm-none">' + escapeHtml('No project with no owner matches “' + home.q.trim() + '”.') + '</p>');
+    return;
+  }
   grid.innerHTML = list.map(hmCard).join('') || '<p class="hm-none">' + escapeHtml(
     q ? 'No ' + (home.tab === 'completed' ? 'completed' : 'active') + ' project matches “' + home.q.trim() + '”.'
       : home.tab === 'completed' ? 'No completed projects yet. “Outreach completed” on a project moves it here.'
@@ -11983,7 +12109,7 @@ function homeHead(){
   const hour = new Date().getHours();
   const hello = (hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + first : '');
   if (home.state === 'boot' || home.state === 'out'){ h1.textContent = 'Outreach'; sub.textContent = HM_LEAD; return; }
-  if (home.state === 'ready' && !home.projects.length){
+  if (home.state === 'ready' && !home.projects.length && !hmLooseOpen()){
     h1.textContent = 'Welcome to Outreach' + (first ? ', ' + first : '');
     sub.textContent = HM_LEAD + ' Pick how you want to start.';
     return;
@@ -12025,8 +12151,11 @@ function homeDraw(){
       '<button type="button" class="hm-btn quiet" id="homeRetryBtn">Try again</button></div>', '');
     return;
   }
-  if (!home.projects.length){
-    box.innerHTML = opening('', home.scope === 'mine' ? '<button type="button" class="link-btn" id="homeTeamBtn">Show the whole team’s projects</button>' : '<button type="button" class="link-btn" id="homeMineBtn">Show my projects only</button>');
+  if (!home.projects.length && !hmLooseOpen()){
+    // None of their own. Projects with no owner are said in a note, and stay within reach once it is dismissed.
+    const n = home.loose.length;
+    box.innerHTML = opening(hmLooseNote(), (home.scope === 'mine' ? '<button type="button" class="link-btn" id="homeTeamBtn">Show the whole team’s projects</button>' : '<button type="button" class="link-btn" id="homeMineBtn">Show my projects only</button>') +
+      (n && home.looseSeen ? '<button type="button" class="link-btn" id="homeLooseLink">Show the ' + (n === 1 ? 'project' : n + ' projects') + ' with no owner yet</button>' : ''));
     return;
   }
   const active = home.projects.filter(p => !p.outreachCompletedAt), finished = home.projects.length - active.length;
@@ -12041,7 +12170,7 @@ function homeDraw(){
     return '<li class="' + (label ? x.r.status : '') + '"><span><b>' + escapeHtml(x.r.company || x.r.from || 'A reply') + '</b>' + (label ? ' · ' + label : '') + '</span>' +
       '<span>' + escapeHtml(x.p.name) + ' · ' + escapeHtml(hmAgo(x.r.at)) + '</span></li>';
   };
-  box.innerHTML =
+  box.innerHTML = hmLooseNote() +
     '<div class="hm-stats" id="hmStats">' +
       stat('lead', 'Active projects', active.length, finished + ' completed') +
       stat(t.review ? 'hot' : '', 'Replies to review', t.review, t.review ? 'across ' + hmCount(t.reviewIn, 'project', 'projects') : 'nothing waiting') +
@@ -12050,7 +12179,8 @@ function homeDraw(){
     '</div>' +
     '<div class="hm-cols"><div class="hm-main">' +
       '<div class="hm-bar"><div class="hm-tabs" role="tablist" aria-label="Projects">' +
-        '<button type="button" class="hm-tab" role="tab" data-tab="active"></button><button type="button" class="hm-tab" role="tab" data-tab="completed"></button></div>' +
+        '<button type="button" class="hm-tab" role="tab" data-tab="active"></button><button type="button" class="hm-tab" role="tab" data-tab="completed"></button>' +
+        (home.loose.length ? '<button type="button" class="hm-tab" role="tab" data-tab="loose"></button>' : '') + '</div>' +
         '<div class="hm-tools"><input type="search" id="hmSearch" placeholder="Search projects" aria-label="Search projects" autocomplete="off">' +
           '<select id="hmSort" aria-label="Sort"><option value="attention">Needs attention first</option><option value="newest">Newest first</option></select>' +
           '<select id="hmScope" aria-label="Whose projects"><option value="mine">My projects</option><option value="team">Whole team</option></select></div></div>' +
@@ -12077,16 +12207,21 @@ async function homeLoad(){
   if (home.state !== 'ready'){ home.state = 'loading'; homeDraw(); }
   try {
     const me = currentUser();
-    const res = await apiFetch('/api/projects?summary=1&tz=' + new Date().getTimezoneOffset() + (home.scope === 'mine' && me ? '&owner=' + encodeURIComponent(me) : ''));
+    // "My projects" also asks for the projects that have no owner (saved before sign-in was required): they are kept apart, in home.loose.
+    const mine = home.scope === 'mine' && !!me;
+    const res = await apiFetch('/api/projects?summary=1&tz=' + new Date().getTimezoneOffset() + (mine ? '&owner=' + encodeURIComponent(me) + '&unclaimed=1' : ''));
     const data = await res.json();
     if (seq !== home.seq) return;
     if (!data || !data.ok || !Array.isArray(data.projects)) throw new Error('projects');
-    home.projects = data.projects;
+    home.loose = mine ? data.projects.filter(p => p.unclaimed) : [];
+    home.projects = mine ? data.projects.filter(p => !p.unclaimed) : data.projects;
+    if (home.tab === 'loose' && !home.loose.length) home.tab = 'active';
     home.state = 'ready';
   } catch (err) {
     if (seq !== home.seq) return;
     // The page still works without the saved projects: Home says so, and the ways to start stay.
     home.projects = [];
+    home.loose = [];
     home.state = signedIn() ? 'down' : 'out';
   }
   homeDraw();
@@ -12108,6 +12243,7 @@ function authChanged(){
   if (home.state === 'boot' || who !== home.who){
     home.who = who;
     home.projects = [];
+    home.loose = [];
     home.state = signedIn() ? 'loading' : 'out';
     if (hmOpen()) homeLoad();
   }
@@ -12136,6 +12272,31 @@ async function homeFinish(id, on, button){
   else showToast('“' + p.name + '” is back in Active projects.');
 }
 
+/** "Add to my projects" on a project with no owner, and its undo. */
+async function homeClaim(id, on, button){
+  const p = (on ? home.loose : home.projects).find(x => x.id === id);
+  if (!p) return;
+  if (button) button.disabled = true;
+  try {
+    await claimProject(id, on);
+  } catch (err) {
+    if (button) button.disabled = false;
+    showToast(err.message);
+    if (err.taken) homeLoad();      // a colleague added it first: the list is read again
+    return;
+  }
+  await homeLoad();                 // with its numbers, among the person's own
+  if (projectsLoaded) projectsWait = loadProjects();
+  if (on) showToast('“' + p.name + '” is in your projects now.', () => homeClaim(id, false));
+  else showToast('“' + p.name + '” is back among the projects with no owner.');
+}
+/** The projects with no owner are opened: their tab, over whatever Home was showing. */
+function homeLoose(){
+  if (!home.loose.length) return;
+  home.tab = 'loose';
+  homeDraw();
+}
+
 // ---- a short message over the page ----
 let toastTimer = 0, toastUndo = null;
 function showToast(text, undo){
@@ -12162,7 +12323,15 @@ document.getElementById('toastUndo').addEventListener('click', function(){
 document.getElementById('home').addEventListener('click', function(e){
   const hit = sel => e.target.closest(sel);
   let b;
-  if ((b = hit('[data-tab]'))){ home.tab = b.dataset.tab; hmList(); }
+  if ((b = hit('[data-tab]'))){
+    // Leaving the projects with no owner, for someone who has none of their own, goes back to the ways to start.
+    const redraw = (home.tab === 'loose') !== (b.dataset.tab === 'loose');
+    home.tab = b.dataset.tab;
+    if (redraw) homeDraw(); else hmList();
+  }
+  else if ((b = hit('[data-claim]'))) homeClaim(b.dataset.claim, true, b);
+  else if (hit('#homeLooseBtn') || hit('#homeLooseLink')) homeLoose();
+  else if (hit('#homeLooseHide')){ home.looseSeen = true; store.set('home_loose_seen', '1'); homeDraw(); }
   else if ((b = hit('[data-done]'))) homeFinish(b.dataset.done, true, b);
   else if ((b = hit('[data-reopen]'))) homeFinish(b.dataset.reopen, false, b);
   else if (hit('#homeSignInBtn')) document.getElementById('signInBtn').click();
