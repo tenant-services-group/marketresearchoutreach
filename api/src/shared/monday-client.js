@@ -227,7 +227,7 @@ async function addFileToItem(itemId, columnId, filename, buffer) {
 // "Broker Choice" column, and a board whose column is titled "Team Choice" is understood as well.
 const CHOICES = [
   { key: 'affirmatives',      title: 'Affirmatives',
-    labels: ['*Affirmative', 'Possible Affirmative', '* Non-Affirmative', 'No Response', '*NEW', '*Tour Schedule', '*Not Touring', 'Need Information', '? Confirm', 'Circle Back'] },
+    labels: ['*Affirmative', 'Possible Affirmative', '* Non-Affirmative', 'No Response', '*NEW', '*Tour Schedule', '*Not Touring', 'Need Information', '? Confirm', 'Circle Back', 'Pending'] },
   { key: 'brokerChoice',      title: 'Team Choice',        column: 'Broker Choice', labels: ['Yes', 'Maybe', 'No', 'Pending'] },
   { key: 'eliminationReason', title: 'Elimination Reason',
     labels: ['Landlord Constraints', 'Physical Constraints', 'Market Mismatch', 'Availability Issues', 'Use Restrictions', 'Parking Issues', 'Pending', 'Broker Removed', 'N/A'] },

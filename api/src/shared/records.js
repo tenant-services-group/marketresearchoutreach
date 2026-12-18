@@ -54,7 +54,7 @@ const TABLE = process.env.PROPERTIES_TABLE || 'OutreachProperties';
 const PID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const JSON_BUDGET = 30000;          // Table Storage holds about 32,000 characters in one text property
 const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual', 'reply'];
-const STATUSES = ['', 'affirmative', 'possible', 'non-affirmative'];
+const STATUSES = ['', 'affirmative', 'possible', 'pending', 'non-affirmative'];
 const KEEP = new Set(['edit', 'reply']);     // sources a re-send does not overwrite
 
 const newPid = () => crypto.randomBytes(9).toString('base64url');
@@ -195,6 +195,13 @@ function noteReviewed(rec, raw) {
   return changed;
 }
 
+/** The addresses a property had before `next`, oldest first: what is already remembered, then the one it has now. */
+function earlierAddresses(rec, next) {
+  const key = a => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const kept = rec.meta && rec.meta.address && Array.isArray(rec.meta.address.was) ? rec.meta.address.was : [];
+  const all = kept.concat(rec.row.address || '').map(a => sanitizeText(a, ROW_LIMITS.address)).filter(a => a && key(a) !== key(next));
+  return all.filter((a, i) => all.findIndex(b => key(b) === key(a)) === i).slice(-5);
+}
 function toRecord(e) {
   const row = cleanRow(parse(e.rowJson, {}));
   const data = parse(e.dataJson, {});
@@ -253,6 +260,16 @@ async function listOrdered(projectId) {
     out.push(Object.assign(toRecord(e), { order: Number(e.order) || 0 }));
   }
   out.sort((a, b) => a.order - b.order || (a.createdAt < b.createdAt ? -1 : 1));
+  return out;
+}
+
+/** Every project's records, as little of each as a search needs: → [{ projectId, pid, row, status }] */
+async function listAll() {
+  const client = await store.table(TABLE);
+  const out = [];
+  for await (const e of client.listEntities({ queryOptions: { select: ['partitionKey', 'rowKey', 'rowJson', 'status'] } })) {
+    out.push({ projectId: e.partitionKey, pid: e.rowKey, row: cleanRow(parse(e.rowJson, {})), status: e.status || '' });
+  }
   return out;
 }
 
@@ -390,7 +407,10 @@ async function patch(projectId, pid, change, user) {
     if (!(k in rowIn)) continue;
     const v = sanitizeText(rowIn[k], ROW_LIMITS[k]);
     if (v === rec.row[k]) continue;
-    rec.row[k] = v; rec.meta[k] = mark; changed++;
+    // An address corrected by hand keeps the ones it had (`was`, with its mark): a reply, and a
+    // reading kept with the project, names the property by the address it had then.
+    const was = k === 'address' ? earlierAddresses(rec, v) : [];
+    rec.row[k] = v; rec.meta[k] = was.length ? Object.assign({ was }, mark) : mark; changed++;
   }
   const dataIn = change && change.data && typeof change.data === 'object' ? change.data : {};
   for (const key of Object.keys(dataIn)) {
@@ -495,6 +515,10 @@ async function applyReply(projectId, items, source, user) {
             createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
             order: all.reduce((m, r) => Math.max(m, r.order || 0), 0) + 1,
           };
+          // The address was corrected on the card before it was saved: the one the reply gave is
+          // remembered with it, as for a correction made later (see patch).
+          const was = sanitizeText(item.create.was, ROW_LIMITS.address);
+          if (was && row.address && addressKey({ address: was }) !== addressKey({ address: row.address })) rec.meta.address = { was: [was], src: 'edit', by: user.email, at: now };
           created = true;
           all.push(rec);
         }
@@ -686,4 +710,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, listAll, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };

@@ -697,7 +697,7 @@ const REPLIES = [
     ],
     quoted: 'On Dec 7, 2026 you wrote: We represent a tenant looking for 8,000 to 12,000 SF of office space in Plano. …', flyerText: '' },
 ];
-const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'non-affirmative': 'Non-affirmative' };
+const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'pending': 'Pending', 'non-affirmative': 'Non-affirmative' };
 // What reading each reply returns: one entry per property, every value with the words it came from.
 const AI = {
   jane: { unassigned: [{ what: 'Parking $75 per space per month', quote: 'Parking runs $75 per space per month', q: 'un' }],
@@ -1409,7 +1409,7 @@ function renderUpdate(stage){
 
 /* ───────────────────────── chapter 7: share with the team ───────────────────────── */
 const SHR_CHOICES = [
-  ['affirmatives', 'Affirmatives', [['*Affirmative', '#00c875'], ['Possible Affirmative', '#fdab3d'], ['* Non-Affirmative', '#df2f4a'], ['No Response', '#8d8680']]],
+  ['affirmatives', 'Affirmatives', [['*Affirmative', '#00c875'], ['Possible Affirmative', '#fdab3d'], ['* Non-Affirmative', '#df2f4a'], ['No Response', '#8d8680'], ['Pending', '#8d8680']]],
   ['brokerChoice', 'Team Choice', [['Yes', '#00c875'], ['Maybe', '#fdab3d'], ['No', '#df2f4a'], ['Pending', '#8d8680']]],
   ['eliminationReason', 'Elimination Reason', [['Landlord Constraints', '#fdab3d'], ['Physical Constraints', '#579bfc'], ['Market Mismatch', '#a25ddc'], ['Availability Issues', '#df2f4a'], ['Pending', '#8d8680'], ['N/A', '#5d7f95']]],
 ];
@@ -1446,7 +1446,7 @@ function renderShare(stage){
     const cols = shown.filter(c => c[0] !== 'propertyName').map(c => c[0] === 'leasingCompany' ? ['leasingCompany', 'Leasing Contact'] : c);
     const dis = st.finished ? ' disabled' : '';
     // Affirmatives starts from the status each property was given while the replies were reviewed.
-    const FROM_STATUS = { 'affirmative': '*Affirmative', 'possible': 'Possible Affirmative', 'non-affirmative': '* Non-Affirmative' };
+    const FROM_STATUS = { 'affirmative': '*Affirmative', 'possible': 'Possible Affirmative', 'pending': 'Pending', 'non-affirmative': '* Non-Affirmative' };
     // The reply email kept with a property when the project was shared: the latest email of its thread.
     const mailOf = r => REPLIES.find(rp => rp.addresses.includes(r.address));
     const fromReply = r => { const e = Object.keys(S.read.by).reduce((all, k) => all.concat(S.read.by[k].entries), []).find(x => !x.isNew && x.address === r.address); return e ? FROM_STATUS[e.pick] || '' : ''; };
@@ -1616,7 +1616,7 @@ function renderFields(stage){
       '<li>People, not properties. There is no address, so the email is written with NAME and COMPANY, one subject line is used for every draft, and there is no Monday.com sync.</li>' +
       '<li>Read only: nothing is written to Pipedrive.</li></ul>'],
     ['reply', 'Reply email', '<h3>Read, for each property the reply talks about</h3>' +
-      '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible or Non-affirmative</span><span class="fchip core">Space / Square Footage, a row per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
+      '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible, Pending or Non-affirmative</span><span class="fchip core">Space / Square Footage, a row per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
       '<p>Those are the usual ones. A reply can fill any detail field a record holds:</p>' + all +
       '<h3>Rules</h3><ul><li><b>One entry per property.</b> A reply about three buildings gives three cards; one building’s rate is never put on the others.</li>' +
       '<li><b>Nothing is guessed.</b> A value the reply does not tie to a property is listed apart as <i>Not assigned to a property</i>.</li>' +

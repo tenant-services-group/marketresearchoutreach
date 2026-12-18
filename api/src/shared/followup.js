@@ -347,7 +347,7 @@ const { BY_KEY } = require('./fields');
 const LOG = { keys: 300, key: 800, sent: 12, note: 500, quote: 240, pids: 40, heardPerPid: 30, budget: 60000 };
 const cleanText = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const isoOf = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
-const STATUS_SET = new Set(['', 'affirmative', 'possible', 'non-affirmative']);
+const STATUS_SET = new Set(['', 'affirmative', 'possible', 'pending', 'non-affirmative']);
 
 function cleanRead(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
