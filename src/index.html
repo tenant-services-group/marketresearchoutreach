@@ -5466,6 +5466,8 @@ function setAccount(account, quiet){
   // The client templates are listed again after a sign-in: the try made before it was refused.
   if (!quiet) surveyTried = false;
   renderSurveyTemplates();
+  // Attachments of replies this person read that are not kept for the team yet.
+  scheduleTeamSweep();
   if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
@@ -6930,7 +6932,7 @@ async function fetchReplies(projectId){
         attachments: [], skippedAttachments: [], skippedWhy: {}, safeLinks: {},
         // Its attachments: those kept with the reading are fetched below and open like any other; the
         // names of the rest (kept before attachments were, too large, or another kind of file) are listed.
-        rid: k.id || '', teamFiles: (k.files || []).slice(),
+        rid: k.id || '', teamFiles: (k.files || []).slice(), filesPending: !!k.filesPending,
         keptAttachments: (k.attachments || []).concat(k.skippedAttachments || [])
       });
     });
@@ -7232,37 +7234,115 @@ function drawTeamKeep(r){
   el.textContent = teamKeepText(r);
   el.className = 'subj note-save att-team' + (r.teamKeep && r.teamKeep.state === 'done' && r.teamKeep.failed.length ? ' warn' : '');
 }
-/** Sends the attachments of a reply that are not kept with its reading yet. `have`: the files kept already. */
-function keepTeamFiles(r, rid, have){
-  if (!filesReady() || !respProjectDetail || r.kept || !rid) return;
-  const projectId = respProjectDetail.id;
-  const storable = r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1);
-  if (!storable.length) return;
+/** Of a reply's attachments, the kinds that are kept, less the ones kept already (`have`). → { storable, todo } */
+function teamFilesTodo(attachments, have){
+  const storable = attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1);
   // A file is the same one when its size and kind are: the name is tidied where it is stored.
   const mark = (size, name) => size + '|' + fileExt(name);
   const has = {};
   (have || []).forEach(f => { const m = mark(f.size, f.name); has[m] = (has[m] || 0) + 1; });
   const todo = storable.filter(a => { const m = mark(b64Size(a.contentBytes), a.name); if (has[m]){ has[m]--; return false; } return true; });
+  return { storable, todo };
+}
+/** One attachment sent to be kept with a reading. Throws with the reason; `refused` when the server will not take this file at all. */
+async function postTeamFile(projectId, rid, a){
+  const res = await apiFetch(replyFileUrl(projectId, rid), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(a.name) },
+    body: base64Blob(a.contentBytes)
+  });
+  const data = await readApiJson(res);
+  if (!data.ok){
+    const err = new Error(data.error || 'the file could not be kept');
+    err.refused = [400, 404, 413, 415].indexOf(res.status) !== -1;
+    throw err;
+  }
+  return data;
+}
+/** Sends the attachments of a reply that are not kept with its reading yet. `have`: the files kept already. */
+function keepTeamFiles(r, rid, have){
+  if (!filesReady() || !respProjectDetail || r.kept || !rid) return;
+  const projectId = respProjectDetail.id;
+  const { storable, todo } = teamFilesTodo(r.attachments, have);
+  if (!storable.length) return;
   r.teamKeep = { state: todo.length ? 'saving' : 'done', total: storable.length, failed: [] };
   drawTeamKeep(r);
   if (!todo.length) return;
   teamKeepQueue = teamKeepQueue.then(async () => {
     for (const a of todo){
-      try {
-        const res = await apiFetch(replyFileUrl(projectId, rid), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(a.name) },
-          body: base64Blob(a.contentBytes)
-        });
-        const data = await readApiJson(res);
-        if (!data.ok) throw new Error(data.error || 'the file could not be kept');
-      } catch (err) {
+      try { await postTeamFile(projectId, rid, a); }
+      catch (err) {
         r.teamKeep.failed.push(a.name + ' (' + String((err && err.message) || 'not saved').replace(/\.$/, '') + ')');
       }
     }
     r.teamKeep.state = 'done';
     drawTeamKeep(r);
   });
+}
+
+// ---- replies read earlier: their attachments are kept without anyone opening the project ----
+// A reply read before attachments were kept (or whose page was left before they were sent) names
+// attachments that are not with its reading. A colleague cannot fetch them: the email is in the
+// reader's mailbox. So the reader's own page does it, once, a moment after they are signed in, on
+// whichever page they opened: the server lists their readings that are short of files
+// (GET /api/replies/pending), each email is looked up in their own mailbox by when it arrived, who
+// sent it and its subject, and what is missing is sent. Nothing is shown, no sign-in window is
+// opened for it, and an email that was looked up is not looked up again (…/files/checked): one
+// that failed part way (the connection dropped) is tried again on the next visit.
+const SWEEP_DELAY = 6000;
+let sweepWho = '';
+function scheduleTeamSweep(){
+  const me = currentUser();
+  if (!me || sweepWho === me) return;
+  sweepWho = me;
+  setTimeout(() => { sweepTeamFiles().catch(() => {}); }, SWEEP_DELAY);
+}
+async function sweepTeamFiles(){
+  const done = { looked: 0, kept: 0 };
+  const me = currentUser();
+  await loadConfig();
+  if (!me || !filesReady()) return done;
+  const data = await readApiJson(await apiFetch('/api/replies/pending'));
+  const list = (data.ok && data.replies) || [];
+  if (!list.length) return done;
+  let token;
+  // Work nobody asked for never opens a sign-in window: without a token it waits for another visit.
+  try { token = (await msalApp.acquireTokenSilent({ scopes: ['Mail.Read'], account: msalAccount })).accessToken; }
+  catch (err) { return done; }
+  for (const p of list){
+    if (currentUser() !== me) break;
+    try {
+      const at = Date.parse(p.receivedAt);
+      let retry = false;
+      if (Number.isFinite(at)){
+        const iso = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
+        const found = await graphJson(GRAPH + '/me/messages?$select=id,from,subject,receivedDateTime,hasAttachments&$top=50&$filter=' +
+          encodeURIComponent('receivedDateTime ge ' + iso(at - SAME_EMAIL_MS) + ' and receivedDateTime le ' + iso(at + SAME_EMAIL_MS)), token);
+        const subject = normalizeSubject(p.subject);
+        const m = (found.value || []).find(x => ((x.from && x.from.emailAddress && x.from.emailAddress.address) || '').toLowerCase() === p.fromEmail &&
+          normalizeSubject(x.subject) === subject);
+        if (m && m.hasAttachments){
+          const adata = await graphJson(GRAPH + '/me/messages/' + encodeURIComponent(m.id) + '/attachments', token);
+          // Held as Check for replies holds them: the first three, 20 MB each and together.
+          const held = [];
+          let used = 0;
+          (adata.value || []).forEach(a => {
+            if (a.isInline || !a.contentBytes) return;
+            if (b64Size(a.contentBytes) > ATTACH_MAX || held.length >= ATTACH_PER_REPLY || used + a.contentBytes.length > ATTACH_HOLD_B64) return;
+            used += a.contentBytes.length;
+            held.push({ name: a.name || 'attachment', contentBytes: a.contentBytes });
+          });
+          for (const a of teamFilesTodo(held, p.files).todo){
+            try { await postTeamFile(p.projectId, p.rid, a); done.kept++; }
+            catch (err) { if (!err.refused) retry = true; }
+          }
+        }
+      }
+      done.looked++;
+      if (!retry) await apiFetch(replyFileUrl(p.projectId, p.rid) + '/checked', { method: 'POST' });
+    } catch (err) { /* this one is looked up again on the next visit */ }
+  }
+  return done;
 }
 /** A reply a colleague read: its kept attachments are fetched, and held like those of a reply in your own mailbox. */
 async function loadTeamFiles(projectId, r){
@@ -8994,7 +9074,9 @@ function renderRespList(){
       ? '<div class="reply-kept"><b>Read by ' + escapeHtml(who) + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '.</b> This email is in their mailbox, not yours: you see the copy kept when it was read, and what was read from it. ' +
         'Check the values, set the status and add them to the Property Report as usual. ' +
         (r.attachments.length ? 'Its attachments were kept with it: they open below, and can be added to a property.' + (r.keptAttachments && r.keptAttachments.length ? ' The ones named without a link stay in their mailbox.' : '')
-          : r.keptAttachments && r.keptAttachments.length ? 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.' : '') + '</div>'
+          : r.keptAttachments && r.keptAttachments.length ? (r.filesPending
+            ? 'Its attachments are not kept here yet: they are copied from ' + escapeHtml(who) + '’s mailbox the next time ' + escapeHtml(who) + ' opens this tool. Check for replies again after that.'
+            : 'Its attachments stay in their mailbox; the ones kept with a property are in the Property Report.') : '') + '</div>'
       : r.readBy && r.readBy !== currentUser() && respAi[r.key] && respAi[r.key].read
         ? '<div class="reply-kept">Read with AI by <b>' + escapeHtml(who) + '</b>' + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '. <b>Read again</b> reads it afresh.</div>' : '';
     row.innerHTML =

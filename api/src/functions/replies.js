@@ -24,7 +24,7 @@
  *     reading's id, and the attachments already kept with it (the page sends the others).
  *
  *   GET /api/projects/{id}/replies
- *     → { ok, replies: [{ id, files: [{ id, name, size, by, at }], key, fromEmail, fromName, subject, receivedAt, addresses, attachments: [name],
+ *     → { ok, replies: [{ id, files: [{ id, name, size, by, at }], filesPending, key, fromEmail, fromName, subject, receivedAt, addresses, attachments: [name],
  *                         skippedAttachments: [name], bodyText, readAt, readBy, readByName,
  *                         entries, unassigned, listed, reply, notes }] }
  *     The readings kept for the project, the latest reply first, each set against the property
@@ -40,6 +40,13 @@
  *     the raw bytes as the body, the file's name in x-file-name → { ok, file, files, already }
  *     Keeps an attachment of a reply with its reading, for the team. `rid` is the reading's id.
  *   GET  /api/projects/{id}/replies/{rid}/files/{fid}      the file, as a download
+ *
+ *   GET  /api/replies/pending
+ *     the readings the signed-in person made whose attachments are not all kept yet
+ *     → { ok, replies: [{ projectId, rid, fromEmail, subject, receivedAt, attachments: [name], files }] }
+ *     Their page looks each email up in their own mailbox and sends what is missing (POST …/files).
+ *   POST /api/projects/{id}/replies/{rid}/files/checked
+ *     that email was looked up (found or not): it is not listed as pending again → { ok }
  *
  * A reply read with AI is kept with the project, as text, with what was read from it. Its
  * attachments are kept with it too: the page of whoever has the email in their mailbox sends
@@ -169,6 +176,28 @@ app.http('replyFiles', {
     const file = { id: files.newId(), name, type: files.TYPES[ext], size: buf.length, hash, by: user.email, at: new Date().toISOString() };
     const out = await replyReads.addFile(project.id, rid, file, buf);
     return json(200, { ok: true, file: out.file, files: out.files, already: out.already });
+  }),
+});
+
+app.http('repliesPending', {
+  route: 'replies/pending',
+  methods: ['GET'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    const user = await requireUser(request);
+    return json(200, { ok: true, replies: await replyReads.pendingFor(user.email) });
+  }),
+});
+
+app.http('replyFilesChecked', {
+  route: 'projects/{id}/replies/{rid}/files/checked',
+  methods: ['POST'],
+  authLevel: 'anonymous',
+  handler: handle(async request => {
+    await requireUser(request);
+    const project = await projectOf(request.params.id);
+    if (!await replyReads.markChecked(project.id, request.params.rid)) throw new HttpError(404, 'That reply is not kept with the project.');
+    return json(200, { ok: true });
   }),
 });
 

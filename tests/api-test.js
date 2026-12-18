@@ -2275,6 +2275,50 @@ async function readDocument(file, name, token) {
     eq(Object.keys((await api('GET', base)).data.project.removedReplies).length, 150, 'and nothing is written by the refused request');
   }
 
+  console.log('Attachments of replies read earlier: listed for the person who read them, until they are kept or looked up');
+  {
+    await fetch(BASE + '/mock/reset');
+    const id = (await api('POST', '/api/projects', { name: 'Flyers', subjects: ['1 Main St', '2 Oak Ave', '3 Elm St'], drafts: [{ email: 'lee@cw.example', name: 'Lee Park', subject: '1 Main St' }] })).data.id;
+    const base = `/api/projects/${id}`;
+    const read = (street, at, attachments, opts) => api('POST', base + '/replies/read', { reply: { key: `lee@cw.example|${street.toLowerCase()}`, fromEmail: 'lee@cw.example', fromName: 'Lee Park',
+      receivedAt: at, subject: 'RE: ' + street, bodyText: street + ': 5,000 SF available.', addresses: [street], attachments } }, opts);
+    const pending = async opts => (await api('GET', '/api/replies/pending', null, opts)).data.replies;
+    eq([(await api('GET', '/api/replies/pending', null, { token: null })).status, await pending()], [401, []], 'the list needs the sign-in, and starts empty');
+    const one = (await read('1 Main St', '2026-12-02T15:00:00Z', ['Flyer.pdf', 'Plan.png', 'notes.zip'])).data;
+    await read('2 Oak Ave', '2026-12-03T15:00:00Z', ['notes.zip']);                 // nothing of a kind that is kept
+    await read('3 Elm St', '2026-12-04T15:00:00Z', []);                             // no attachment
+    const theirs = (await read('4 Pine Rd', '2026-12-05T15:00:00Z', ['Other.pdf'], { token: TEAMMATE })).data;
+    let list = await pending();
+    eq(list.map(r => [r.projectId, r.rid, r.fromEmail, r.subject, r.receivedAt, r.attachments, r.files]), [[id, one.readId, 'lee@cw.example', 'RE: 1 Main St', '2026-12-02T15:00:00Z', ['Flyer.pdf', 'Plan.png', 'notes.zip'], []]],
+      'a person is given their own readings that name attachments of a kind that is kept, and no file yet');
+    eq((await pending({ token: TEAMMATE })).map(r => r.rid), [theirs.readId], 'a colleague is given theirs, not this one');
+    const kept = async () => (await api('GET', base + '/replies')).data.replies.find(r => r.id === one.readId);
+    eq((await kept()).filesPending, true, 'the reading says its attachments are still to come');
+
+    // One of the two is kept: the reading is still short of a file, and says what it has.
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);
+    const up = (buf, name) => api('POST', `${base}/replies/${one.readId}/files`, buf, { headers: { 'x-file-name': encodeURIComponent(name) } });
+    await up(flyer, 'Flyer.pdf');
+    list = await pending();
+    eq([list.length, list[0].files.map(f => [f.name, f.size])], [1, [['Flyer.pdf', flyer.length]]], 'with one of two kept it is still listed, with the file it has');
+    await up(png, 'Plan.png');
+    eq([await pending(), (await kept()).filesPending], [[], false], 'with both kept it is no longer listed');
+
+    // An email that was looked up and had nothing to give is not listed again.
+    const gone = (await read('5 Ash Ln', '2026-12-06T15:00:00Z', ['Gone.pdf'])).data;
+    eq((await pending()).map(r => r.rid), [gone.readId], 'a reading short of a file is listed');
+    eq([(await api('POST', `${base}/replies/${gone.readId}/files/checked`, null, { token: null })).status, (await api('POST', `${base}/replies/0123456789abcdef01234567/files/checked`)).status,
+      (await api('POST', `/api/projects/0000000000000-zzzz/replies/${gone.readId}/files/checked`)).status], [401, 404, 404], 'marking it looked up needs the sign-in, the reading and the project');
+    eq([(await api('POST', `${base}/replies/${gone.readId}/files/checked`)).data.ok, await pending()], [true, []], 'once looked up it is not listed again');
+    const still = (await api('GET', base + '/replies')).data.replies.find(r => r.id === gone.readId);
+    eq([still.attachments, still.files, still.filesPending], [['Gone.pdf'], [], false], 'its reading keeps the attachment\'s name, and no longer says it is to come');
+    // A file can still be kept with it afterwards (Check for replies does that), and reading it again starts afresh.
+    eq((await api('POST', `${base}/replies/${gone.readId}/files`, flyer, { headers: { 'x-file-name': 'Gone.pdf' } })).data.files.length, 1, 'a file is still accepted for a reading that was looked up');
+    await read('5 Ash Ln', '2026-12-09T15:00:00Z', ['Later.pdf']);
+    eq((await pending()).map(r => [r.rid, r.attachments]), [[gone.readId, ['Later.pdf']]], 'a later email on the thread, read, is listed again for its own attachment');
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -4537,7 +4537,7 @@ async function keptAttachments() {
   ];
   const att = (name, buf) => ({ name, isInline: false, size: buf.length, contentBytes: buf.toString('base64') });
   const sent = [];
-  const openReplies = async (who, mail, rows) => {
+  const openReplies = async (who, mail, rows, project) => {
     const s = await open(4380, { signedIn: who, hash: '#/followup' });
     await s.context.route('https://graph.microsoft.com/**', route => {
       const u = route.request().url();
@@ -4550,7 +4550,7 @@ async function keptAttachments() {
     page.on('request', q => { if (q.method() === 'POST' && /\/replies\/[0-9a-f]{24}\/files$/.test(q.url())) sent.push(decodeURIComponent(q.headers()['x-file-name'] || '')); });
     if (who !== BEN) await s.page.check('#showAllProjects');      // a colleague's project
     await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
-    await s.page.selectOption('#respProject', pr);
+    await s.page.selectOption('#respProject', project || pr);
     await s.page.click('#respFetchBtn');
     await page.waitForFunction(n => document.querySelectorAll('#respList .result-row').length === n && !document.getElementById('respFetchBtn').disabled, rows, { timeout: 30000 });
     const row = name => page.locator('#respList .result-row', { hasText: name });
@@ -4617,6 +4617,67 @@ async function keptAttachments() {
   await show('Omar Reyes');
   eq(await row('Omar Reyes').locator('.att-open').allInnerTexts(), ['42 Lake Rd - Floor Plan.pdf'], 'the attachment of the reply Ben read with AI is there for her as well');
   eq([sent.length, await page.evaluate(() => window.__msal.asked.filter(x => /Shared/.test(x)).length)], [2, 0], 'her page sends nothing to be kept, and asks for no access to another mailbox');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- Replies read earlier are caught up without anyone opening their project: the reader only has to open the tool. ----
+  await reset(4380);
+  sent.length = 0;
+  const pr2 = (await call('POST', '/api/projects', { name: 'Earlier', subjects: ['5700 Granite Pkwy', '42 Lake Rd', '9 Hill St'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }, { email: 'kim@jll.example', name: 'Kim', subject: '9 Hill St' }] })).id;
+  const earlier = (key, from, name, at, subject, attachments) => call('POST', `/api/projects/${pr2}/replies/read`, { reply: { key, fromEmail: from, fromName: name, receivedAt: at, subject,
+    bodyText: subject.replace(/^RE: /, '') + ': 4,000 SF available. Flyer attached.', addresses: [subject.replace(/^RE: /, '')], attachments }, attachments: [] });
+  const r1 = await earlier('jane@cw.example|5700 granite pkwy', 'jane@cw.example', 'Jane Smith', '2026-12-02T15:00:00Z', 'RE: 5700 Granite Pkwy', ['Granite Flyer.pdf', 'site notes.zip']);
+  const r2 = await earlier('omar@stream.example|42 lake rd', 'omar@stream.example', 'Omar Reyes', '2026-12-03T10:00:00Z', 'RE: 42 Lake Rd', ['42 Lake Rd - Floor Plan.pdf']);
+  // Kim's email is no longer in Ben's mailbox.
+  const r3 = await earlier('kim@jll.example|9 hill st', 'kim@jll.example', 'Kim Lee', '2026-12-04T09:00:00Z', 'RE: 9 Hill St', ['Hill Flyer.pdf']);
+  const pendingNow = async () => (await call('GET', '/api/replies/pending')).replies.map(r => r.rid);
+  eq([(await pendingNow()).length, (await blobsNow()).length], [3, 0], 'three replies read earlier name attachments that are not kept');
+
+  // Ana opens one first: she is told the attachments are still to come.
+  ({ s, page, row, show } = await openReplies(ANA, [], 3, pr2));
+  await show('Omar Reyes');
+  ok(/Its attachments are not kept here yet: they are copied from Ben’s mailbox the next time Ben opens this tool\. Check for replies again after that\./.test(await row('Omar Reyes').locator('.reply-kept').innerText()),
+    'before: a colleague is told the attachments come once the reader opens the tool', await row('Omar Reyes').locator('.reply-kept').innerText());
+  eq(await row('Omar Reyes').locator('.att-open').count(), 0, 'and there is nothing to open yet');
+  eq(await page.evaluate(() => sweepTeamFiles()), { looked: 0, kept: 0 }, 'her own page has nothing to catch up: she read none of them');
+  await s.close();
+
+  // Ben opens the tool. He opens no project and presses nothing.
+  s = await open(4380, { signedIn: BEN });
+  const asked = [];
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    asked.push(decodeURIComponent(u));
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [att('Granite Flyer.pdf', flyer), att('site notes.zip', zip)] } });
+    if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [att('42 Lake Rd - Floor Plan.pdf', plan)] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  page = s.page.raw || s.page;
+  page.on('request', q => { if (q.method() === 'POST' && /\/replies\/[0-9a-f]{24}\/files$/.test(q.url())) sent.push(decodeURIComponent(q.headers()['x-file-name'] || '')); });
+  for (let i = 0; i < 120 && (await pendingNow()).length; i++) await new Promise(done => setTimeout(done, 250));
+  eq([await pendingNow(), sent.slice().sort(), (await blobsNow()).map(b => b.name.split('/').slice(0, 2).join('/')).sort()],
+    [[], ['42 Lake Rd - Floor Plan.pdf', 'Granite Flyer.pdf'], [`${pr2}/replies.${r1.readId}`, `${pr2}/replies.${r2.readId}`].sort()],
+    'a moment after he opens the tool the attachments are kept, each with its own reading, with no project opened');
+  ok(asked.some(u => /\/me\/messages\?/.test(u) && /receivedDateTime ge 2026-12-02T14:58:00Z and receivedDateTime le 2026-12-02T15:02:00Z/.test(u)) && !asked.some(u => /\/users\//.test(u)),
+    'each email is looked up in his own mailbox by when it arrived', asked.filter(u => /\/messages\?/.test(u)));
+  eq([await page.evaluate(() => window.__msal.asked.filter(x => /Shared|Popup/i.test(x)).length), await page.evaluate(() => [document.getElementById('viewFollowup').classList.contains('active'), document.getElementById('respProject').value])], [0, [false, '']],
+    'no sign-in window and no other mailbox is asked for, and Review Emails was never opened');
+  const k3 = (await call('GET', `/api/projects/${pr2}/replies`)).replies.find(r => r.id === r3.readId);
+  eq([k3.files, k3.filesPending], [[], false], 'the email that is no longer in his mailbox is looked up once and left');
+  const n = sent.length;
+  eq([await page.evaluate(() => sweepTeamFiles()), sent.length], [{ looked: 0, kept: 0 }, n], 'a second pass finds nothing to do and sends nothing twice');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Ana checks again: the flyers open for her.
+  ({ s, page, row, show } = await openReplies(ANA, [], 3, pr2));
+  await show('Omar Reyes');
+  eq([await row('Omar Reyes').locator('.att-open').allInnerTexts(), /Its attachments were kept with it/.test(await row('Omar Reyes').locator('.reply-kept').innerText())], [['42 Lake Rd - Floor Plan.pdf'], true],
+    'after: the attachment opens for the colleague');
+  await show('Kim Lee');
+  ok(/Its attachments stay in their mailbox/.test(await row('Kim Lee').locator('.reply-kept').innerText()), 'the one that could not be found says it stays in his mailbox');
   eq(s.errors, [], 'no script errors');
   await s.close();
 }
