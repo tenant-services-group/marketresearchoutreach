@@ -87,6 +87,8 @@ function summarize(e, recs, reads, opts) {
   const doneAt = parse(e.completedAtJson, {});
   const notes = parse(e.notesJson, {});
   const log = parse(e.followupsJson, {});
+  // An email taken off the project's response report (not about this project) is not a reply to it.
+  const removed = parse(e.removedRepliesJson, {}) || {};
 
   // The landlords: one per email and subject, as the Follow-ups card lists them.
   const threads = [];
@@ -113,6 +115,7 @@ function summarize(e, recs, reads, opts) {
     return mine.find(t => t.subject && subject.indexOf(t.subject) !== -1) || (mine.length === 1 ? mine[0] : null);
   };
   const heard = (key, at) => {
+    if (Object.prototype.hasOwnProperty.call(removed, key)) return null;
     const t = threadOf(key);
     if (!t) return null;
     t.replyKeys.add(key);
@@ -128,7 +131,7 @@ function summarize(e, recs, reads, opts) {
     const read = (log[r.key] && log[r.key].read) || (t && log[t.key] && log[t.key].read) || null;
     return !!(read && read.ooo && Math.abs(time(read.at) - time(r.receivedAt)) <= SAME_EMAIL_MS);
   };
-  const kept = (reads || []).filter(r => r && r.key && !auto(r));
+  const kept = (reads || []).filter(r => r && r.key && !Object.prototype.hasOwnProperty.call(removed, r.key) && !auto(r));
   kept.forEach(r => { readByKey.set(r.key, r); heard(r.key, time(r.receivedAt)); });
   completed.forEach(k => heard(k, time(doneAt[keyHash(k)])));
   Object.keys(notes).forEach(k => { if (notes[k]) heard(k, 0); });
