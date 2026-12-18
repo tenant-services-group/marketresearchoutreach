@@ -54,7 +54,7 @@ const TABLE = process.env.PROPERTIES_TABLE || 'OutreachProperties';
 const PID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const JSON_BUDGET = 30000;          // Table Storage holds about 32,000 characters in one text property
 const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual', 'reply'];
-const STATUSES = ['', 'affirmative', 'possible', 'non-affirmative'];
+const STATUSES = ['', 'affirmative', 'possible', 'pending', 'non-affirmative'];
 const KEEP = new Set(['edit', 'reply']);     // sources a re-send does not overwrite
 
 const newPid = () => crypto.randomBytes(9).toString('base64url');

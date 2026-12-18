@@ -1257,6 +1257,10 @@ async function readDocument(file, name, token) {
     eq(view.properties.map(p => [p.broker.affirmatives, p.broker.suggested]), [['*Affirmative', ['affirmatives']], ['Possible Affirmative', ['affirmatives']], ['* Non-Affirmative', ['affirmatives']], [undefined, undefined]],
       'Affirmatives shows what the reply said about each property, marked as coming from the reply; a property with no reply is blank');
     eq((await api('GET', base + '/properties')).data.properties.map(x => x.broker), [{}, {}, {}, {}], 'and that is shown, not written down as a broker\'s choice');
+    const mills = (await api('GET', base + '/properties')).data.properties[3].pid;
+    await api('PATCH', `${base}/properties/${mills}`, { status: 'pending' });
+    eq((await api('GET', `${base}/shares/${sid}`, null, B)).data.properties.map(p => [p.broker.affirmatives, p.broker.suggested])[3], ['Pending', ['affirmatives']], 'a property marked Pending on a reply shows Pending under Affirmatives');
+    await api('PATCH', `${base}/properties/${mills}`, { status: '' });
     let sel = await api('PATCH', `${base}/shares/${sid}/properties/${aloma}`, { brokerChoice: 'Yes' }, B);
     eq([sel.data.broker.brokerChoice, sel.data.broker.affirmatives, sel.data.broker.suggested], ['Yes', '*Affirmative', ['affirmatives']], 'another choice leaves the Affirmatives from the reply in place');
     sel = await api('PATCH', `${base}/shares/${sid}/properties/${virginia}`, { affirmatives: '*Affirmative' }, B);
@@ -1866,6 +1870,9 @@ async function readDocument(file, name, token) {
     const patch = body => api('PATCH', `${base}/properties/${pidOf('1 Main St')}`, body);
     eq([(await patch({ elimination: 'parking issues' })).data.property.elimination, (await patch({ elimination: 'Because' })).data.property.elimination, (await patch({ elimination: '' })).data.property.elimination], ['Parking Issues', 'Parking Issues', ''], 'the reason is one of the list (any capitals), anything else changes nothing, and it can be cleared');
     await patch({ elimination: 'Use Restrictions' });
+    let pend = (await patch({ status: 'pending' })).data.property;
+    eq([pend.status, pend.elimination, (await patch({ status: 'on hold' })).data.property.status], ['pending', '', 'pending'], 'Pending is a status of its own: it holds no reason, and a word that is not a status changes nothing');
+    await patch({ status: 'non-affirmative', elimination: 'Use Restrictions' });
     eq([(await patch({ status: 'possible' })).data.property.elimination, (await patch({ status: 'non-affirmative' })).data.property.elimination], ['', ''], 'a property that comes back in loses its reason, and does not get it back by itself');
     eq((await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { elimination: 'Market Mismatch' })).data.property.elimination, '', 'a property that is in holds no reason');
 
@@ -2062,7 +2069,9 @@ async function readDocument(file, name, token) {
     const at = (iso, offset) => ({ now: Date.parse(iso), offset: offset === undefined ? 360 : offset });      // 360: Central time
     let s = summarize(row(), recs, [], at('2026-12-07T22:00:00Z'));
     eq([s.landlords, s.replied, s.toReview, s.followupsDue, s.status, s.properties, s.latestReplyAt, s.replies],
-      [3, 0, 0, 0, { affirmative: 1, possible: 1, nonAffirmative: 1, none: 1 }, 4, '', []], 'a landlord is one email and subject; on the day it is sent nothing is due, and the properties are counted by status');
+      [3, 0, 0, 0, { affirmative: 1, possible: 1, pending: 0, nonAffirmative: 1, none: 1 }, 4, '', []], 'a landlord is one email and subject; on the day it is sent nothing is due, and the properties are counted by status');
+    eq(summarize(row(), recs.concat({ pid: 'q1', status: 'pending', email: 'c@x.example', company: 'Pine Co' }), [], at('2026-12-07T22:00:00Z')).status,
+      { affirmative: 1, possible: 1, pending: 1, nonAffirmative: 1, none: 1 }, 'a Pending property is counted on its own');
     eq([summarize(row(), recs, [], at('2026-12-08T16:00:00Z')).followupsDue, summarize(row(), recs, [], at('2026-12-12T16:00:00Z')).followupsDue, summarize(row(), recs, [], at('2026-12-08T03:00:00Z')).followupsDue],
       [3, 0, 0], 'follow-ups are due from the next business day, never on a weekend, and the day is the person\'s own (9pm Monday in Dallas is Tuesday in UTC)');
     eq([summarize(row({ createdAt: '2026-12-24T15:00:00Z' }), recs, [], at('2026-12-25T16:00:00Z')).followupsDue, summarize(row({ createdAt: '2026-12-24T15:00:00Z' }), recs, [], at('2026-12-28T16:00:00Z')).followupsDue],
@@ -2101,7 +2110,7 @@ async function readDocument(file, name, token) {
     const mine = async q => ((await api('GET', '/api/projects' + q)).data.projects || []).find(x => x.id === pr);
     let item = await mine('?summary=1&tz=360');
     eq([item.summary, item.outreachCompletedAt, item.anonymous, item.survey.industry, item.survey.market],
-      [{ landlords: 2, replied: 0, toReview: 0, followupsDue: 0, status: { affirmative: 1, possible: 0, nonAffirmative: 1, none: 1 }, properties: 3, latestReplyAt: '', replies: [] }, '', true, 'office', 'Plano, TX'],
+      [{ landlords: 2, replied: 0, toReview: 0, followupsDue: 0, status: { affirmative: 1, possible: 0, pending: 0, nonAffirmative: 1, none: 1 }, properties: 3, latestReplyAt: '', replies: [] }, '', true, 'office', 'Plano, TX'],
       'the list asked with ?summary=1 carries each active project\'s numbers, with its asset type, market and whether it is anonymous');
     ok(!('summary' in (await mine(''))) && (await api('GET', '/api/projects?summary=1', null, { token: '' })).status === 401, 'the plain list is as it was, without the numbers; the list needs the sign-in either way');
     const read = await api('POST', base + '/replies/read', { reply: { key: 'jane@cw.example|5700 granite pkwy, 1 main st', fromEmail: 'Jane@CW.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z',

@@ -1143,7 +1143,7 @@ async function propertyTable() {
 
   // ---- The toolbar and the table as they open. ----
   const teamLabels = Array.from(new Set([bc[0], bc[1]])).sort((a, b) => a.localeCompare(b));
-  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Non-affirmative 2', 'No status 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
+  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
     'the chips count every status, and each Team Choice label in use');
   eq(await oneLine(page.locator('#propsTable thead tr').first().locator('th')), ['Property', 'Our status▲', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Leasing contact', 'Files', ''],
     'the table opens with the default columns, sorted by Our status');
@@ -1318,7 +1318,7 @@ async function propertyTable() {
   await page.locator('#propsElimPop button', { hasText: reasons[1] }).click();
   await st.locator('.pr-reason', { hasText: reasons[1] }).waitFor();
   let r1 = await rec('1780 Commerce Row');
-  eq([r1.status, r1.elimination, await st.locator('select').getAttribute('class'), await page.locator('#propsElimPop').isVisible(), (await oneLine(page.locator('#propsChips .pr-chip'))).slice(3, 5)], ['non-affirmative', reasons[1], 'pr-status non-affirmative', false, ['Non-affirmative 3', 'No status 1']],
+  eq([r1.status, r1.elimination, await st.locator('select').getAttribute('class'), await page.locator('#propsElimPop').isVisible(), (await oneLine(page.locator('#propsChips .pr-chip'))).slice(4, 6)], ['non-affirmative', reasons[1], 'pr-status non-affirmative', false, ['Non-affirmative 3', 'No status 1']],
     'the status and the reason are saved, the cell takes the status\'s colour, and the chips count again');
   await st.locator('.pr-reason').click();
   await page.locator('#propsElimPop button', { hasText: reasons[0] }).click();
@@ -1328,8 +1328,16 @@ async function propertyTable() {
   await page.waitForFunction(() => /Affirmative 3/.test(document.getElementById('propsChips').textContent));
   r1 = await rec('1780 Commerce Row');
   eq([r1.status, await st.locator('.pr-reason').count(), await page.locator('#propsElimPop').isVisible(), await st.locator('select').getAttribute('class')], ['affirmative', 0, false, 'pr-status affirmative'], 'another status asks nothing and shows no reason');
-  const colours = await page.evaluate(() => ['affirmative', 'possible', 'non-affirmative'].map(c => getComputedStyle(document.querySelector('#propsTable select.pr-status.' + c)).backgroundColor));
-  eq(new Set(colours).size, 3, 'each status has a colour of its own');
+  await st.locator('select').selectOption('pending');
+  await page.waitForFunction(() => /Pending 1/.test(document.getElementById('propsChips').textContent));
+  for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'pending'; i++) await page.waitForTimeout(100);
+  eq([(await rec('1780 Commerce Row')).status, await st.locator('select').getAttribute('class'), await page.locator('#propsElimPop').isVisible(), await st.locator('select option').allInnerTexts()],
+    ['pending', 'pr-status pending', false, ['No status', 'Affirmative', 'Possible', 'Pending', 'Non-affirmative']], 'Pending is a status of its own: it is saved, counted by its chip, and asks for no reason');
+  const colours = await page.evaluate(() => ['affirmative', 'possible', 'pending', 'non-affirmative'].map(c => getComputedStyle(document.querySelector('#propsTable select.pr-status.' + c)).backgroundColor));
+  eq(new Set(colours).size, 4, 'each status has a colour of its own');
+  await st.locator('select').selectOption('affirmative');
+  await page.waitForFunction(() => /Pending 0/.test(document.getElementById('propsChips').textContent));
+  for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'affirmative'; i++) await page.waitForTimeout(100);
 
   // ---- Open: the whole property in a panel beside the table. ----
   const panel = page.locator('#propsPanel');
@@ -3391,6 +3399,15 @@ async function reviewFlow() {
   eq([(await progress()).slice(0, 2), await page.locator('#respProgress .st-chip').allInnerTexts(), await jane.locator('.rh-chips .st-chip').allInnerTexts()],
     [['50%', '1 of 2 replies have a status — 0 marked completed. A reply counts once every property on it has a status.'], ['Affirmative 1', 'No status 1'], ['Affirmative']], 'with one reply given a status the completion rate is 50%, and the reply\'s line shows it');
   eq((await records()).find(r => r.address === '6065 Sports Village Rd').status, 'affirmative', 'the status is saved on the property as it is set');
+  await card.locator('.rr-status').selectOption('');
+  await page.waitForFunction(() => document.querySelector('#respProgress .rp-pct').textContent === '0%');
+  // Pending is a status the person can give a property on a reply.
+  eq(await card.locator('.rr-status option').allInnerTexts(), ['No status', 'Affirmative', 'Possible', 'Pending', 'Non-affirmative'], 'the status list on a reply offers Pending beside the others');
+  await card.locator('.rr-status').selectOption('pending');
+  await page.waitForFunction(() => document.querySelector('#respProgress .rp-pct').textContent === '50%');
+  for (let i = 0; i < 40 && (await records()).find(r => r.address === '6065 Sports Village Rd').status !== 'pending'; i++) await page.waitForTimeout(100);
+  eq([await page.locator('#respProgress .st-chip').allInnerTexts(), await jane.locator('.rh-chips .st-chip').allInnerTexts(), (await records()).find(r => r.address === '6065 Sports Village Rd').status],
+    [['Pending 1', 'No status 1'], ['Pending'], 'pending'], 'Pending is saved on the property and counts as the reply\'s status');
   await card.locator('.rr-status').selectOption('');
   await page.waitForFunction(() => document.querySelector('#respProgress .rp-pct').textContent === '0%');
   await card.locator('.rr-status').selectOption('possible');
@@ -5520,7 +5537,7 @@ async function homeDashboard() {
   ok(/^Sent [A-Z][a-z]{2} \d{1,2} · Ana D\.$/.test(a.meta), 'a card says when the outreach was sent and whose it is', a.meta);
   delete a.meta;
   eq(a, { chip: 'Office · Plano, TX', anon: 'Anonymous', name: 'Kelly Services: Plano office', count: '1 of 2 replied50%', bar: ['a 25', 'n 25'],
-    legend: ['Properties', 'Affirmative 1', 'Possible 0', 'Non-affirmative 1'], next: ['hm-next replies', '1 reply to review'],
+    legend: ['Properties', 'Affirmative 1', 'Possible 0', 'Pending 0', 'Non-affirmative 1'], next: ['hm-next replies', '1 reply to review'],
     acts: [['Check replies', `#/review?project=${A}`, true], ['Property report', `#/reports?project=${A}`, false], ['Share', `#/share?project=${A}`, false], ['Outreach completed', null, false]] },
     'the card: asset type and market, Anonymous, the name, how many replied with the bar split by status, what is next, and its four buttons');
   eq(await card(B).evaluate(c => [!!c.querySelector('.hm-chip'), !!c.querySelector('.hm-anon'), c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), c.querySelectorAll('.hm-track .hm-seg').length, !!c.querySelector('.hm-legend'), c.querySelector('.hm-next').textContent]),
@@ -5633,10 +5650,10 @@ async function homeDashboard() {
   // Follow-ups due, and a project whose numbers could not be worked out (the list as the API would send it).
   s = await open(4380, { hash: '#/generate', signedIn: ANA, name: 'Ana Diaz' });
   page = s.page.raw;
-  const sum = (over) => Object.assign({ landlords: 10, replied: 4, toReview: 0, followupsDue: 0, status: { affirmative: 2, possible: 1, nonAffirmative: 1, none: 6 }, properties: 10, latestReplyAt: '', replies: [] }, over);
+  const sum = (over) => Object.assign({ landlords: 10, replied: 4, toReview: 0, followupsDue: 0, status: { affirmative: 2, possible: 1, pending: 0, nonAffirmative: 1, none: 6 }, properties: 10, latestReplyAt: '', replies: [] }, over);
   const item = (id, name, summary, over) => Object.assign({ id, name, owner: ANA, createdAt: '2026-11-0' + id.slice(-1) + 'T15:00:00Z', draftCount: 10, openedCount: 0, propertyCount: 10, collected: false, survey: null, checklistCount: 0, anonymous: false, outreachCompletedAt: '', share: null, summary }, over);
   await s.context.route(/\/api\/projects\?summary=1/, route => route.fulfill({ json: { ok: true, projects: [
-    item('1765300000000-aaaaa1', 'Waiting', sum({ replied: 0, status: { affirmative: 0, possible: 0, nonAffirmative: 0, none: 10 } })),
+    item('1765300000000-aaaaa1', 'Waiting', sum({ replied: 0, status: { affirmative: 0, possible: 0, pending: 0, nonAffirmative: 0, none: 10 } })),
     item('1765300000000-aaaaa2', 'Shared', sum({}), { share: { state: 'finished', at: '2026-12-01T00:00:00Z' }, collected: true }),
     item('1765300000000-aaaaa3', 'Due', sum({ followupsDue: 6 })),
     item('1765300000000-aaaaa4', 'No numbers'),

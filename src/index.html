@@ -25,7 +25,7 @@
     --primary:#074A75; --navy:#074A75; --navy-dark:#063A5C; --primary-700:#063A5C; --primary-100:#E4EEF5;
     --accent:#F47D48; --orange:#F47D48; --orange-dark:#DA6631; --accent-50:#FFF4EE; --accent-ink:#0E3B38; --accent-text:#A8481A;
     --bg:#FFFFFF; --paper:#FFFFFF; --text:#134E4A; --ink:#134E4A; --text-soft:#2F5A56;
-    --gray:#bab3ad; --line:rgba(7,74,117,.14);
+    --gray:#bab3ad; --pend:#7FA6BF; --line:rgba(7,74,117,.14);
     --ok-t:#1F5F4B; --ok-bg:#E6F4EE; --ok-line:rgba(31,95,75,.3); --warn-t:#9a5a00; --err-t:#8F2F12; --err-bg:#FBEDE8;
     --glass-1:rgba(255,255,255,.66); --glass-2:rgba(255,255,255,.80); --glass-3:rgba(255,255,255,.92);
     --glass-line:rgba(7,74,117,.12); --line-strong:rgba(7,74,117,.22); --glass-hi:rgba(255,255,255,.55);
@@ -666,6 +666,7 @@
   .find-pill{ flex:none; padding:2px 9px; border-radius:var(--r-pill); font-size:11.5px; font-weight:600; background:var(--inset-bg); color:var(--text-soft); }
   .find-pill.affirmative{ background:var(--primary); color:#fff; }
   .find-pill.possible{ background:var(--flag-bg); color:var(--accent-text); }
+  .find-pill.pending{ background:var(--primary-100); color:var(--primary); }
   .find-none{ margin:0; padding:18px 12px; font-size:13.5px; color:var(--text-soft); text-align:center; }
   .find-foot{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 14px; border-top:1px solid var(--line); font-size:12px; color:var(--text-soft); }
   .find-foot .find-say{ margin-left:auto; }
@@ -713,6 +714,7 @@
   .st-chip{ display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--primary); white-space:nowrap; }
   .st-chip.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
   .st-chip.possible{ color:var(--warn-t); border-color:var(--warn-t); }
+  .st-chip.pending{ color:var(--primary); background:var(--primary-100); border-color:var(--line-strong); }
   .st-chip.non-affirmative{ color:var(--text-soft); }
   .st-chip.none{ color:var(--accent-text); border-color:rgba(244,125,72,.55); border-style:dashed; }
   .resp-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
@@ -1137,6 +1139,7 @@
   .hm-track{ display:flex; height:8px; border-radius:var(--r-pill); background:var(--inset-bg); overflow:hidden; }
   .hm-seg.a{ background:var(--primary); }
   .hm-seg.p{ background:var(--accent); }
+  .hm-seg.d{ background:var(--pend); }
   .hm-seg.n{ background:var(--gray); }
   .hm-seg.u{ background:var(--line-strong); }
   .hm-legend{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:8px 0 0; padding:0; list-style:none; font-size:12.5px; color:var(--text-soft); }
@@ -1168,6 +1171,7 @@
   .hm-latest li:first-child::before{ top:5px; }
   .hm-latest li.affirmative::before{ background:var(--primary); }
   .hm-latest li.possible::before{ background:var(--accent); }
+  .hm-latest li.pending::before{ background:var(--pend); }
   .hm-latest li.non-affirmative::before{ background:var(--gray); }
   .hm-latest b{ color:var(--text); font-weight:700; overflow-wrap:anywhere; }
   .hm-latest span{ display:block; overflow-wrap:anywhere; }
@@ -1404,6 +1408,7 @@
   .pr-chip:hover{ border-color:rgba(244,125,72,.55); }
   .pr-chip i{ flex:none; width:7px; height:7px; border-radius:50%; background:var(--navy); }
   .pr-chip i.possible{ background:var(--orange); }
+  .pr-chip i.pending{ background:var(--pend); }
   .pr-chip i.non-affirmative{ background:var(--gray); }
   .pr-chip i.none{ background:transparent; box-shadow:inset 0 0 0 1px var(--gray); }
   .pr-chip b{ font-weight:500; color:var(--text-soft); }
@@ -1473,6 +1478,7 @@
   select.pr-status{ width:100%; padding:7px 8px 7px 12px; border-radius:var(--r-pill); background-color:var(--paper); font-size:13px; font-weight:600; cursor:pointer; }
   select.pr-status.affirmative{ background-color:var(--navy); border-color:var(--navy); color:#fff; }
   select.pr-status.possible{ background-color:var(--flag-bg); border-color:rgba(244,125,72,.6); color:var(--accent-text); }
+  select.pr-status.pending{ background-color:var(--primary-100); border-color:var(--pend); color:var(--primary); }
   select.pr-status.non-affirmative{ background-color:color-mix(in srgb, var(--bg) 62%, var(--gray)); border-color:var(--gray); color:var(--text); }
   :root[data-theme="dark"] select.pr-status.affirmative{ background-color:#16405A; border-color:rgba(156,201,234,.4); }
   :root[data-theme="dark"] select.pr-status.possible{ background-color:var(--accent-50); }
@@ -2067,7 +2073,7 @@
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
         <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
-        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
+        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible, Pending or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it (it never suggests Pending). For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
@@ -7488,7 +7494,7 @@ async function fetchReplies(projectId){
 // Monday step then writes each address its own Square footage and Flyer Link.
 const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
 let respAiProject = '';
-const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'non-affirmative': 'Non-affirmative' };
+const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'pending': 'Pending', 'non-affirmative': 'Non-affirmative' };
 
 function replyReaderReady(){
   return !!(appConfig && appConfig.features && appConfig.features.sheetAi);
@@ -9359,7 +9365,7 @@ function statusSet(r){ return replyStatuses(r).every(Boolean); }
 function statusChips(list){
   const n = {};
   list.forEach(st => { n[st] = (n[st] || 0) + 1; });
-  return ['affirmative', 'possible', 'non-affirmative', ''].filter(k => n[k]).map(k =>
+  return ['affirmative', 'possible', 'pending', 'non-affirmative', ''].filter(k => n[k]).map(k =>
     '<span class="st-chip ' + (k || 'none') + '">' + (k ? STATUS_LABELS[k] : 'No status') + (n[k] > 1 || list.length > 1 ? ' ' + n[k] : '') + '</span>').join('');
 }
 let respDrawing = false;      // the whole list is being drawn: the summary is drawn once, at the end
@@ -10909,7 +10915,7 @@ function propConflict(err){
 // other field a record can hold (appConfig.fields) is in the Columns menu.
 const PR_DEFAULT_COLS = ['status', 'b.affirmatives', 'b.brokerChoice', 'd.sf', 'd.rate', 'd.expenses', 'd.availdate', 'd.term', 'd.ti', 'd.notes', '~contact', '~files'];
 const PR_LABELS = { sf: 'SF Available', rate: 'Rate', expenses: 'NNN Est.', ti: 'TI Allowance', notes: 'Notes' };
-const PR_STATUS_ORDER = ['affirmative', 'possible', 'non-affirmative', ''];
+const PR_STATUS_ORDER = ['affirmative', 'possible', 'pending', 'non-affirmative', ''];
 const PR_CONTACT = [['firstName', 'First name', 100], ['lastName', 'Last name', 100], ['leasingCompany', 'Company', 255], ['email', 'Email', 254]];
 const PR_ROW_MAX = { city: 100, state: 40, zip: 12 };
 const PR_COLLATE = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -11040,7 +11046,7 @@ function propRows(){
 function renderPropChips(){
   const choices = Array.from(new Set(propsRecords.map(r => (r.broker || {}).brokerChoice || '').filter(Boolean))).sort(PR_COLLATE.compare);
   if (propsUi.filter.slice(0, 2) === 't:' && choices.indexOf(propsUi.filter.slice(2)) === -1) propsUi.filter = 'all';
-  const chips = [['all', 'All', ''], ['s:affirmative', 'Affirmative', 'affirmative'], ['s:possible', 'Possible', 'possible'], ['s:non-affirmative', 'Non-affirmative', 'non-affirmative'], ['s:', 'No status', 'none']]
+  const chips = [['all', 'All', ''], ['s:affirmative', 'Affirmative', 'affirmative'], ['s:possible', 'Possible', 'possible'], ['s:pending', 'Pending', 'pending'], ['s:non-affirmative', 'Non-affirmative', 'non-affirmative'], ['s:', 'No status', 'none']]
     .concat(choices.map(l => ['t:' + l, 'Team Choice: ' + l, 'team']));
   document.getElementById('propsChips').innerHTML = chips.map(c =>
     '<button type="button" class="pr-chip" data-filter="' + escapeHtml(c[0]) + '" aria-pressed="' + (propsUi.filter === c[0]) + '"><i class="' + c[2] + '" aria-hidden="true"></i>' +
@@ -13827,12 +13833,12 @@ function hmCard(p){
   }
   if (s && s.landlords){
     // The bar is as long as the share of landlords who replied, split the way the project's properties stand.
-    const st = s.status, known = st.affirmative + st.possible + st.nonAffirmative, fill = Math.min(100, 100 * s.replied / s.landlords);
+    const st = s.status, pend = st.pending || 0, known = st.affirmative + st.possible + pend + st.nonAffirmative, fill = Math.min(100, 100 * s.replied / s.landlords);
     const seg = (cls, n) => n ? '<span class="hm-seg ' + cls + '" style="width:' + (fill * n / known).toFixed(2) + '%"></span>' : '';
     const item = (cls, key, n) => '<li><i class="hm-seg ' + cls + '"></i>' + STATUS_LABELS[key] + ' <b>' + n + '</b></li>';
     h += '<div><p class="hm-count"><span><b>' + s.replied + '</b> of ' + s.landlords + ' replied</span><span class="pct">' + Math.round(100 * s.replied / s.landlords) + '%</span></p>' +
-      '<div class="hm-track">' + (!s.replied ? '' : known ? seg('a', st.affirmative) + seg('p', st.possible) + seg('n', st.nonAffirmative) : '<span class="hm-seg u" style="width:' + fill.toFixed(2) + '%"></span>') + '</div>' +
-      (s.properties ? '<ul class="hm-legend" aria-label="Properties by status"><li>Properties</li>' + item('a', 'affirmative', st.affirmative) + item('p', 'possible', st.possible) + item('n', 'non-affirmative', st.nonAffirmative) + '</ul>' : '') + '</div>';
+      '<div class="hm-track">' + (!s.replied ? '' : known ? seg('a', st.affirmative) + seg('p', st.possible) + seg('d', pend) + seg('n', st.nonAffirmative) : '<span class="hm-seg u" style="width:' + fill.toFixed(2) + '%"></span>') + '</div>' +
+      (s.properties ? '<ul class="hm-legend" aria-label="Properties by status"><li>Properties</li>' + item('a', 'affirmative', st.affirmative) + item('p', 'possible', st.possible) + item('d', 'pending', pend) + item('n', 'non-affirmative', st.nonAffirmative) + '</ul>' : '') + '</div>';
   }
   const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'The reply numbers of this project are not available right now' };
   h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
