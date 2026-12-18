@@ -1876,6 +1876,23 @@ async function readDocument(file, name, token) {
     eq([(await patch({ status: 'possible' })).data.property.elimination, (await patch({ status: 'non-affirmative' })).data.property.elimination], ['', ''], 'a property that comes back in loses its reason, and does not get it back by itself');
     eq((await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { elimination: 'Market Mismatch' })).data.property.elimination, '', 'a property that is in holds no reason');
 
+    // An address corrected by hand: the property remembers the ones it had, so a reply still finds it.
+    {
+      const made = (await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', date: '2026-12-01T15:00:00Z' }, items: [{ create: { row: { address: '77 Alias Way', city: 'Plano', state: 'TX' }, was: 'Alias Tower' }, status: 'possible' }] })).data.results[0];
+      const alias = made.property.pid;
+      eq([made.created, made.property.row.address, made.property.meta.address.was, made.property.meta.address.src], [true, '77 Alias Way', ['Alias Tower'], 'edit'], 'a property saved under an address corrected on its card keeps the one the reply gave');
+      const move = async address => (await api('PATCH', `${base}/properties/${alias}`, { row: { address } })).data.property;
+      eq([(await move('79 Alias Way')).meta.address.was, (await move('77 alias way')).meta.address.was, (await move('77 Alias Way')).meta.address.was],
+        [['Alias Tower', '77 Alias Way'], ['Alias Tower', '79 Alias Way'], ['Alias Tower', '79 Alias Way']], 'each correction adds the address it replaced; the one it has now is never among them');
+      const { findRecord } = require('../api/src/shared/replymap');
+      const all = (await api('GET', base + '/properties')).data.properties;
+      eq([(findRecord(all, { address: 'Alias Tower' }) || {}).pid, (findRecord(all, { address: '79 Alias Way, Suite 2', zip: '75001' }) || {}).pid, findRecord(all, { address: 'Other Tower' })], [alias, alias, null],
+        'the reader finds the property by an address it had before, and by no other');
+      const other = (await api('PATCH', `${base}/properties/${alias}`, { row: { city: 'Frisco' } })).data.property;
+      eq([other.row.city, other.meta.city.was, other.meta.address.was], ['Frisco', undefined, ['Alias Tower', '79 Alias Way']], 'only the address is remembered this way');
+      eq((await api('DELETE', `${base}/properties/${alias}`)).status, 200, 'and the property is removed like any other added from a reply');
+    }
+
     // The reply's attachments are kept with its reading, for the team: whoever has the email sends them.
     const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
     const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);

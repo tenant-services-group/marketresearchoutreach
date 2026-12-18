@@ -898,6 +898,19 @@
   .rr-left{ display:flex; flex-direction:column; gap:2px; min-width:0; }
   .rr-where{ font-size:11px; font-weight:600; letter-spacing:.02em; color:var(--accent-text); }
   .rr-where.on{ color:var(--ok-t); }
+  .rr-top{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; min-width:0; }
+  .rr-fix{ padding:2px 10px; font-size:12px; font-weight:600; flex:none; }
+  .rr-fixbox{ margin:8px 0 4px; padding:10px 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--inset-bg); }
+  .rr-fixbox p{ margin:0 0 8px; font-size:12px; line-height:1.45; color:var(--text-soft); }
+  .rr-fixgrid{ display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }
+  .rr-fixgrid input{ grid-column:span 3; }
+  .rr-fixgrid input[data-row="state"]{ grid-column:span 1; }
+  .rr-fixgrid input[data-row="zip"]{ grid-column:span 2; }
+  .rr-fixgrid input{ padding:6px 9px; font-size:13px; min-width:0; }
+  .rr-fixacts{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; }
+  .rr-fixacts .copy-btn, .rr-fixacts .link-btn{ padding:4px 11px; font-size:12px; flex:none; }
+  .rr-fixacts .note-save{ min-height:0; }
+  @media (max-width:640px){ .rr-fixgrid input, .rr-fixgrid input[data-row="zip"]{ grid-column:span 6; } .rr-fixgrid input[data-row="state"]{ grid-column:span 6; } }
   .rr-out{ margin:8px 0 4px; padding:10px 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--inset-bg); display:flex; flex-direction:column; gap:8px; }
   .rr-out-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--text-soft); line-height:1.45; }
   .rr-out-row > span{ flex:1 1 220px; min-width:0; }
@@ -2080,6 +2093,7 @@
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Remove from project</dt><dd>On a project sent from Generate Emails: takes an email that is not about the project off the report for everyone. It asks once more first. The email stays in your mailbox, the Property Report is not changed, and <b>Put back</b> under “Removed from this project” lists it again with its note and its reading.</dd>
         <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
+        <dt>Edit address</dt><dd>Beside the title of a property the reader found or you added by hand. Use it when the title is not the street address (a building&rsquo;s name read from a flyer, for instance): correct the street, property name, city, state and zip. The property keeps its values, status and files, and no second property is made. For a property already on the Property Report the change is saved at once; otherwise it is saved when the property is added. A property from the project&rsquo;s own list has no Edit address here, because its replies are found by that address.</dd>
         <dt>Remove (on a property)</dt><dd>On each property card of a reply, and as the small &times; next to each address under the sender. <b>Take off this reply</b>: the reply stops listing that property &mdash; another broker handles it, or it was placed there by mistake. The property stays on the Property Report, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: takes a duplicate, or a property added by mistake, off the Property Report as well. It asks once more first and cannot be undone; a property that came with the project&rsquo;s list cannot be deleted.</dd>
         <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Add to Property Report</b>.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
@@ -8121,6 +8135,128 @@ async function deleteFromReply(r, rec){
   redrawReply(r, 'Deleted ' + rowLine(rec.row) + ' from the Property Report.', 'ok');
 }
 /** What "Remove" offers for a property of a reply: `name` as the reply shows it, `pid` when its card is on file. */
+/**
+ * Whether a card's address can be corrected on the reply: a property the reader found or one
+ * added by hand, saved or not. One from the project's own list, or one the email was sent about,
+ * is found on its replies by that address, so it is left as it is here.
+ */
+function addressFixable(r, e){
+  if (e.pid){
+    const rec = (respProps.list || []).find(p => p.pid === e.pid);
+    return !!rec && propRemovable(rec);
+  }
+  return !!cardName(e) && !addressOnReply(r, e.row.address || '');
+}
+/** The box under a card's title where its address is corrected: saved at once for a property on file, with the card for one that is not. */
+function addressBox(r, e, redraw, close){
+  const box = document.createElement('div');
+  box.className = 'rr-fixbox';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Edit the address of ' + rowLine(e.row));
+  const hint = document.createElement('p');
+  hint.textContent = e.pid ? 'Correct the address. The property keeps its values, status and files; the change is saved to the Property Report.'
+    : 'Correct the address. It is saved with the property when it is added to the Property Report.';
+  box.appendChild(hint);
+  const grid = document.createElement('div');
+  grid.className = 'rr-fixgrid';
+  const inputs = {};
+  [['address', 'Street address', 255, 'wide'], ['propertyName', 'Property name', 255, ''], ['city', 'City', 100, ''], ['state', 'State', 40, ''], ['zip', 'Zip', 12, '']].forEach(x => {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = x[1];
+    input.maxLength = x[2];
+    input.value = e.row[x[0]] || '';
+    input.className = x[3];
+    input.dataset.row = x[0];
+    input.setAttribute('aria-label', x[1]);
+    input.addEventListener('input', () => { if (say.textContent){ say.textContent = ''; say.className = 'note-save'; } });
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); save.click(); } else if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); close(); } });
+    inputs[x[0]] = input;
+    grid.appendChild(input);
+  });
+  box.appendChild(grid);
+  const acts = document.createElement('div');
+  acts.className = 'rr-fixacts';
+  const save = document.createElement('button');
+  save.type = 'button'; save.className = 'copy-btn rr-fix-save'; save.textContent = 'Save address';
+  const cancel = document.createElement('button');
+  cancel.type = 'button'; cancel.className = 'link-btn'; cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', close);
+  const say = document.createElement('span');
+  say.className = 'note-save';
+  say.setAttribute('role', 'status');
+  const fail = text => { save.disabled = false; save.textContent = 'Save address'; say.textContent = text; say.className = 'note-save error'; };
+  save.addEventListener('click', async function(){
+    const row = {};
+    Object.keys(inputs).forEach(k => { row[k] = inputs[k].value.replace(/\s+/g, ' ').trim(); });
+    if (!row.address){ fail('Type the street address.'); inputs.address.focus(); return; }
+    if (Object.keys(row).every(k => row[k] === (e.row[k] || ''))){ close(); return; }
+    const list = (respProps.list || []);
+    // Replies are matched to a property by its street, so one street is one property on a report.
+    const twin = list.find(p => p.pid !== e.pid && looseAddr(p.row.address) === looseAddr(row.address));
+    const ai = respAi[r.key] || { entries: [] };
+    if (!e.pid){
+      // Not on file yet: the card takes the address. Where it is one the report already has, the card becomes that property's.
+      if (twin && ai.entries.some(x => x !== e && x.pid === twin.pid)){ fail(rowLine(twin.row) + ' already has a card on this reply.'); return; }
+      if (twin){ handEntryOnFile(e, twin); e.include = true; }
+      else { if (!e.readAddress) e.readAddress = e.row.address || ''; e.row = Object.assign({}, e.row, row); }
+      e.flash = twin ? 'This is ' + (twin.row.address || 'a property') + ' on the Property Report' : 'Address changed';
+      redraw();
+      renderRespNav();
+      return;
+    }
+    if (twin){ fail('Another property on the Property Report already has that address: ' + rowLine(twin.row) + '.'); return; }
+    const projectId = respProjectDetail.id, was = e.row.address || '';
+    save.disabled = true; save.textContent = 'Saving\u2026'; say.textContent = ''; say.className = 'note-save';
+    try {
+      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(e.pid), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ row })
+      }));
+      if (!data.ok) throw new Error(data.error || 'The address was not saved.');
+      addressChanged(projectId, data.property, was);
+      e.flash = 'Address saved \u2713';
+      redraw();
+      renderRespNav();
+      renderRespMeta();
+    } catch (err) {
+      fail('Not saved \u2014 ' + (err.message || 'the site did not answer'));
+    }
+  });
+  acts.appendChild(save);
+  acts.appendChild(cancel);
+  acts.appendChild(say);
+  box.appendChild(acts);
+  return box;
+}
+/** A property on file has a new address: every card of it, and every reply listed under the old one, follows. */
+function addressChanged(projectId, rec, was){
+  if (respProps.list && respProps.id === projectId){
+    const at = respProps.list.findIndex(x => x.pid === rec.pid);
+    if (at !== -1) respProps.list[at] = rec;
+  }
+  const old = looseAddr(was), now = rec.row.address || '';
+  const swap = list => (list || []).map(a => (old && looseAddr(a) === old ? now : a)).filter((a, i, all) => a && all.findIndex(b => looseAddr(b) === looseAddr(a)) === i);
+  // What the reply holds for the board is kept under the address: it moves with it.
+  const rekey = fields => {
+    const from = was.trim().toLowerCase(), to = now.trim().toLowerCase();
+    if (fields && from && to && from !== to && fields[from] && !fields[to]){ fields[to] = fields[from]; delete fields[from]; }
+  };
+  respReplies.forEach((x, idx) => {
+    const before = x.addresses.join('|');
+    x.addresses = swap(x.addresses);
+    if (x.addresses.join('|') !== before) drawReplyAbout(idx);
+    rekey(x.fields);
+    const ai = respAi[x.key];
+    if (!ai) return;
+    (ai.entries || []).forEach(c => { if (c.pid === rec.pid) c.row = rec.row; });
+    if (ai.addAddresses) ai.addAddresses = swap(ai.addAddresses);
+    if (ai.fields !== x.fields) rekey(ai.fields);
+  });
+  fuThreads.forEach(t => (t.props || []).forEach(x => { if (x.pid === rec.pid){ x.address = now; x.rec = rec; } }));
+  if (propsProject && propsProject.id === projectId) loadProps();
+}
 function removeChoice(r, name, pid, close){
   const rec = replyRecord(name, pid);
   const box = document.createElement('div');
@@ -8267,7 +8403,7 @@ async function saveStatusNow(e, ind, r, project){
       ['address', 'city', 'state', 'zip'].forEach(k => { e.row[k] = (e.row[k] || '').trim(); });
       const fill = placeToFill(r, e.row);
       if (fill) Object.assign(e.row, fill);
-      const item = { create: { row: e.row }, likePid: ((ai.entries || []).find(x => x.pid) || {}).pid || '', status: e.pick };
+      const item = { create: { row: e.row, was: e.readAddress || '' }, likePid: ((ai.entries || []).find(x => x.pid) || {}).pid || '', status: e.pick };
       if (e.pick === 'non-affirmative' && e.elimPick){ item.elimination = e.elimPick; item.force = ['elimination']; }
       const data = await aiJson('/api/projects/' + encodeURIComponent(projectId) + '/replies/apply', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -8588,7 +8724,28 @@ function drawReplyAi(idx){
     where.textContent = saved ? 'On the Property Report' : 'Not on the Property Report yet';
     where.title = saved ? 'This property is in the project\u2019s Property Report.'
       : 'It is added to the Property Report when you choose its status, or tick it and press Add to Property Report.';
-    left.appendChild(addr);
+    // The address as the reader took it can be wrong (a building's name where the street belongs):
+    // it is corrected on the card. A property the email itself was sent about keeps its address
+    // here, since the reply is found by it.
+    const top = document.createElement('span');
+    top.className = 'rr-top';
+    top.appendChild(addr);
+    if (!typing && addressFixable(r, e)){
+      const fix = document.createElement('button');
+      fix.type = 'button';
+      fix.className = 'link-btn rr-fix';
+      fix.textContent = 'Edit address';
+      fix.setAttribute('aria-label', 'Edit the address of ' + rowLine(e.row));
+      fix.addEventListener('click', function(){
+        const open = card.querySelector('.rr-fixbox');
+        if (open){ open.remove(); return; }
+        const box = addressBox(r, e, redraw, () => { const b = card.querySelector('.rr-fixbox'); if (b) b.remove(); fix.focus(); });
+        head.insertAdjacentElement('afterend', box);
+        box.querySelector('input').focus();
+      });
+      top.appendChild(fix);
+    }
+    left.appendChild(top);
     left.appendChild(where);
     head.appendChild(left);
     const tools = document.createElement('span');
@@ -9113,7 +9270,7 @@ async function saveReplyAi(idx, btn, ind){
       const fill = placeToFill(r, e.row);
       if (fill) Object.assign(e.row, fill);
     }
-    const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
+    const item = e.pid ? { pid: e.pid } : { create: { row: e.row, was: e.readAddress || '' }, likePid };
     if (Object.keys(data).length) item.data = data;
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
     if (e.pick === 'non-affirmative' && e.elimPick && e.elimPick !== (e.storedElimination || '')){ item.elimination = e.elimPick; force.push('elimination'); }

@@ -1511,6 +1511,35 @@ async function replies() {
   const oak = card(0, 2);
   ok(/900 Oak Ave, Irving, TX 75038/.test(await oak.innerText()) && /Not on this project/.test(await oak.innerText()), 'a property the broker added is flagged as not on the list');
   ok(!(await oak.locator('.rr-new input').isChecked()), 'and is not added until ticked');
+
+  // The address the reader took can be corrected on the card, before the property is saved.
+  const fixBox = c => c.locator('.rr-fixbox');
+  const fixIn = (c, k) => fixBox(c).locator(`input[data-row="${k}"]`);
+  eq([await oak.locator('.rr-fix').innerText(), await g.locator('.rr-fix').count(), await mainSt.locator('.rr-fix').count()], ['Edit address', 0, 0],
+    'a property the reader found has Edit address beside its title; one from the project\'s own list does not');
+  await oak.locator('.rr-fix').click();
+  eq(await fixBox(oak).locator('input').evaluateAll(xs => xs.map(x => [x.placeholder, x.value])), [['Street address', '900 Oak Ave'], ['Property name', ''], ['City', 'Irving'], ['State', 'TX'], ['Zip', '75038']],
+    'it opens the address as it was read: street, property name, city, state and zip');
+  await fixIn(oak, 'address').fill('');
+  await fixBox(oak).locator('.rr-fix-save').click();
+  eq(await fixBox(oak).locator('.note-save').innerText(), 'Type the street address.', 'an empty street is not taken');
+  await fixIn(oak, 'address').fill('1 Main St');
+  await fixBox(oak).locator('.rr-fix-save').click();
+  ok(/1 Main St.* already has a card on this reply\./.test(await fixBox(oak).locator('.note-save').innerText()), 'nor the address of a property that already has a card on this reply', await fixBox(oak).locator('.note-save').innerText());
+  await fixIn(oak, 'address').fill('  902   Oak Ave ');
+  await fixIn(oak, 'propertyName').fill('Oak Tower');
+  await fixIn(oak, 'zip').press('Enter');
+  await page.waitForFunction(() => /902 Oak Ave/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
+  eq([await oak.locator('.rr-addr').innerText(), await fixBox(oak).count(), (await tables(4380)).OutreachProperties.length, /Not on this project/.test(await oak.innerText())], ['902 Oak Ave, Irving, TX 75038', 0, 4, true],
+    'the card takes the corrected address; nothing is saved until the property is added');
+  await oak.locator('.rr-fix').click();
+  await fixIn(oak, 'address').press('Escape');
+  eq([await fixBox(oak).count(), await oak.locator('.rr-addr').innerText()], [0, '902 Oak Ave, Irving, TX 75038'], 'Esc closes the box and changes nothing');
+  await oak.locator('.rr-fix').click();
+  await fixIn(oak, 'address').fill('900 Oak Ave');
+  await fixIn(oak, 'propertyName').fill('');
+  await fixBox(oak).locator('.rr-fix-save').click();
+  await page.waitForFunction(() => /900 Oak Ave/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
   ok(/Not assigned to a property/.test(await row(0).locator('.rr-unassigned').innerText()) && /\$28\.00/.test(await row(0).locator('.rr-unassigned').innerText()), 'a value with no clear owner is listed apart, not guessed');
   let t = await tables(4380);
   eq(t.OutreachProperties.length, 4, 'reading stores nothing');
@@ -1544,6 +1573,40 @@ async function replies() {
   eq([od.sf, od.availdate, orow.email, orow.leasingCompany, parse(rec('900 Oak Ave'), 'sourceJson').kind], ['20,000 SF', '2027-03-01', 'jane@cw.example', 'C&W', 'reply'], 'the added property is created with its own values and the sender\'s contact');
   ok(/900 Oak Ave/.test(await row(0).locator('.result-meta .subj').first().innerText()), 'the added property joins the reply\'s addresses', await row(0).locator('.result-meta .subj').first().innerText());
   ok(/5 properties on file/.test(await text(page, '#projectsList')), 'the saved project\'s count follows');
+
+  // Once the property is on file, the same link saves the corrected address to the Property Report.
+  const oakRow = async () => { const e = (await tables(4380)).OutreachProperties.find(x => x.rowKey === rec('900 Oak Ave').rowKey); return Object.assign({ status: e.status, data: parse(e, 'dataJson'), meta: parse(e, 'metaJson') }, parse(e, 'rowJson')); };
+  eq([await oak.locator('.rr-fix').count(), await g.locator('.rr-fix').count()], [1, 0], 'the added property still has Edit address; the listed one still does not');
+  await oak.locator('.rr-fix').click();
+  await fixIn(oak, 'address').fill('1 Main St');
+  await fixBox(oak).locator('.rr-fix-save').click();
+  ok(/^Another property on the Property Report already has that address: 1 Main St/.test(await fixBox(oak).locator('.note-save').innerText()), 'an address another property on the report has is refused');
+  await fixIn(oak, 'address').fill('904 Oak Ave');
+  await fixIn(oak, 'propertyName').fill('Oak Tower');
+  await fixBox(oak).locator('.rr-fix-save').click();
+  await page.waitForFunction(() => /Address saved/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].textContent));
+  let fixed = await oakRow();
+  eq([await oak.locator('.rr-addr').innerText(), fixed.address, fixed.propertyName, fixed.city, fixed.meta.address.src, fixed.meta.address.by, fixed.status, fixed.data.sf, (await tables(4380)).OutreachProperties.length],
+    ['904 Oak Ave, Irving, TX 75038', '904 Oak Ave', 'Oak Tower', 'Irving', 'edit', 'ben@tsgtest.com', rec('900 Oak Ave').status, '20,000 SF', 5],
+    'the address is saved on the same property, marked as changed by hand: its values and status stay, and no property is added');
+  ok(/904 Oak Ave/.test(await row(0).locator('.result-meta .subj').first().innerText()) && !/900 Oak Ave/.test(await row(0).locator('.result-meta .subj').first().innerText()), 'the reply lists it under its new address', await row(0).locator('.result-meta .subj').first().innerText());
+  {
+    // Another visit: the reply still shows the property, under its corrected address.
+    const s2 = await openFollowup(4380);
+    await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await s2.page.selectOption('#respProject', pr);
+    await s2.page.click('#respFetchBtn');
+    await s2.page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3);
+    await s2.page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length >= 3, null, { timeout: 20000 }).catch(() => {});
+    eq((await s2.page.locator('#respList .result-row').first().locator('.rr-prop .rr-addr').allInnerTexts()).map(a => a.split(',')[0]), ['5700 Granite Pkwy', '1 Main St', '904 Oak Ave'], 'on a later visit the reply shows the property under the corrected address, once');
+    await s2.close();
+  }
+  await oak.locator('.rr-fix').click();
+  await fixIn(oak, 'address').fill('900 Oak Ave');
+  await fixIn(oak, 'propertyName').fill('');
+  await fixBox(oak).locator('.rr-fix-save').click();
+  await page.waitForFunction(() => /900 Oak Ave/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
+  eq((await oakRow()).address, '900 Oak Ave', 'and it can be changed again');
   eq(await row(0).locator('.rr-val').count(), 0, 'after saving, nothing is left to confirm on that reply');
 
   // The rest in one go; an attached flyer is read with its reply.

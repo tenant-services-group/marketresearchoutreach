@@ -195,6 +195,13 @@ function noteReviewed(rec, raw) {
   return changed;
 }
 
+/** The addresses a property had before `next`, oldest first: what is already remembered, then the one it has now. */
+function earlierAddresses(rec, next) {
+  const key = a => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const kept = rec.meta && rec.meta.address && Array.isArray(rec.meta.address.was) ? rec.meta.address.was : [];
+  const all = kept.concat(rec.row.address || '').map(a => sanitizeText(a, ROW_LIMITS.address)).filter(a => a && key(a) !== key(next));
+  return all.filter((a, i) => all.findIndex(b => key(b) === key(a)) === i).slice(-5);
+}
 function toRecord(e) {
   const row = cleanRow(parse(e.rowJson, {}));
   const data = parse(e.dataJson, {});
@@ -400,7 +407,10 @@ async function patch(projectId, pid, change, user) {
     if (!(k in rowIn)) continue;
     const v = sanitizeText(rowIn[k], ROW_LIMITS[k]);
     if (v === rec.row[k]) continue;
-    rec.row[k] = v; rec.meta[k] = mark; changed++;
+    // An address corrected by hand keeps the ones it had (`was`, with its mark): a reply, and a
+    // reading kept with the project, names the property by the address it had then.
+    const was = k === 'address' ? earlierAddresses(rec, v) : [];
+    rec.row[k] = v; rec.meta[k] = was.length ? Object.assign({ was }, mark) : mark; changed++;
   }
   const dataIn = change && change.data && typeof change.data === 'object' ? change.data : {};
   for (const key of Object.keys(dataIn)) {
@@ -505,6 +515,10 @@ async function applyReply(projectId, items, source, user) {
             createdAt: now, createdBy: user.email, updatedAt: now, updatedBy: user.email,
             order: all.reduce((m, r) => Math.max(m, r.order || 0), 0) + 1,
           };
+          // The address was corrected on the card before it was saved: the one the reply gave is
+          // remembered with it, as for a correction made later (see patch).
+          const was = sanitizeText(item.create.was, ROW_LIMITS.address);
+          if (was && row.address && addressKey({ address: was }) !== addressKey({ address: row.address })) rec.meta.address = { was: [was], src: 'edit', by: user.email, at: now };
           created = true;
           all.push(rec);
         }
