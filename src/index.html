@@ -1474,7 +1474,8 @@
   .pr-addr{ display:block; max-width:100%; background:none; border:0; padding:0; font:inherit; font-size:13.5px; font-weight:700; color:var(--text); text-align:left; overflow-wrap:anywhere; cursor:pointer; }
   .pr-addr:hover{ color:var(--accent-text); text-decoration:underline; }
   .pr-name{ font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; margin-top:2px; }
-  .pr-tag{ display:inline-block; margin-top:6px; padding:1px 8px; border:1px solid rgba(244,125,72,.4); border-radius:var(--r-pill); background:var(--accent-50); color:var(--accent-text); font-size:11px; font-weight:700; white-space:nowrap; }
+  .bv-mail-btn.pr-read{ margin-top:6px; padding:3px 10px; font-size:11.5px; gap:5px; }
+  .bv-mail-btn.pr-read svg{ width:12px; height:12px; }
   .pr-none{ color:var(--text-soft); opacity:.55; }
   .pr-pill{ display:inline-block; padding:3px 10px; border-radius:var(--r-pill); background:var(--primary-100); color:var(--primary); font-size:12.5px; font-weight:600; overflow-wrap:anywhere; }
   .pr-val{ display:block; min-height:46px; padding:13px 22px 13px 12px; white-space:pre-line; overflow-wrap:anywhere; cursor:text; border-radius:6px; }
@@ -11451,13 +11452,31 @@ function propCellHtml(rec, c){
     (bad ? ' title="' + escapeHtml(bad.waits ? bad.why : 'Not saved \u2014 ' + bad.why + ' Click to try again.') + '"' : '') +
     ' aria-label="' + escapeHtml(c.label + ' for ' + street + ': ' + (show || 'nothing yet') + '. Edit') + '">' + (show ? escapeHtml(show) : PR_DASH) + '</div>' + link + dot(meta[c.k]);
 }
+// Read Email, under the address: the reply the property's values came from, where a copy of it is kept.
+function propReadHtml(rec){
+  const mail = propsMail.get(rec.pid);
+  if (!mail) return '';
+  return '<button type="button" class="bv-mail-btn pr-read" title="' + escapeHtml('Read the reply' + (mail.fromName ? ' from ' + mail.fromName : '') + (mail.receivedAt ? ', ' + shortDate(mail.receivedAt) : '')) +
+    '" aria-label="' + escapeHtml('Read the reply email for ' + propStreet(rec)) + '">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Read Email</button>';
+}
+// The kept emails come in after the table is drawn: each line gets its button then.
+function propReadPaint(){
+  document.querySelectorAll('#propsTable tbody tr[data-pid]').forEach(tr => {
+    const rec = propOf(tr.dataset.pid), td = tr.querySelector('td.pr-prop');
+    if (!rec || !td) return;
+    const had = td.querySelector('.pr-read');
+    if (!!had === propsMail.has(rec.pid)) return;
+    if (had) had.remove(); else td.insertAdjacentHTML('beforeend', propReadHtml(rec));
+  });
+}
 function propRowHtml(rec, cols){
   const r = rec.row || {};
   const name = r.address ? (r.propertyName || '') : '';
   return '<tr data-pid="' + escapeHtml(rec.pid) + '"><td class="pr-prop">' +
     '<button type="button" class="pr-addr" title="' + escapeHtml('Open ' + propAddress(rec)) + '">' + escapeHtml(propStreet(rec)) + '</button>' +
     '<div class="pr-name">' + (name ? escapeHtml(name) : PR_DASH) + '</div>' +
-    ((rec.source || {}).kind === 'reply' ? '<span class="pr-tag" title="This property was not on the project\u2019s list. It was added from a broker\u2019s reply.">Added from a reply</span>' : '') + '</td>' +
+    propReadHtml(rec) + '</td>' +
     cols.map(c => '<td class="' + propCellClass(c) + '" data-col="' + escapeHtml(c.key) + '">' + propCellHtml(rec, c) + '</td>').join('') +
     '<td class="pr-open"><button type="button" class="pr-btn sm pr-open-btn" aria-label="' + escapeHtml('Open ' + propStreet(rec)) + '">Open</button></td></tr>';
 }
@@ -11710,6 +11729,7 @@ document.getElementById('propsTable').addEventListener('click', async function(e
   if (!tr) return;
   const rec = propOf(tr.dataset.pid);
   if (!rec) return;
+  if (hit('.pr-read')){ openPropMail(rec); return; }
   if (hit('.pr-addr') || hit('.pr-open-btn')){ openPropPanel(rec.pid); return; }
   if (hit('.pr-reason')){ propElimAsk(rec, hit('.pr-reason')); return; }
   if ((b = hit('.pr-file'))){
@@ -11957,7 +11977,7 @@ function propOriginsHtml(rec){
   const mail = propsMail.get(rec.pid);
   if (mail){
     html += '<button type="button" class="bv-mail-btn pr-mail" title="' + escapeHtml('Read the reply' + (mail.fromName ? ' from ' + mail.fromName : '') + (mail.receivedAt ? ', ' + shortDate(mail.receivedAt) : '')) + '">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>View email</button>';
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Read Email</button>';
   } else if (replies.size){
     html += '<p class="pr-origin-note">The reply email itself can be read here once the project is shared or its Team View is opened: that is when a copy of it is kept.</p>';
   }
@@ -12644,16 +12664,17 @@ async function loadPropsShared(){
 }
 document.getElementById('propsSharedList').addEventListener('click', shareLinkClick);
 
-// Which properties have a reply email kept (for "View email" beside the table). The report does not wait for it.
+// Which properties have a reply email kept (for Read Email under each address, and in the panel). The report does not wait for it.
 async function loadPropsMail(){
   const pr = propsProject;
   try {
     const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(pr.id) + '/emails'));
     if (propsProject !== pr || !data.ok) return;
     propsMail = new Map((data.emails || []).map(m => [m.pid, m]));
+    propReadPaint();
     const rec = propOf(propsOpenPid), o = document.querySelector('#propsPanel .pr-origins');
     if (rec && o) o.innerHTML = propOriginsHtml(rec);
-  } catch (err) { /* no View email link, nothing else lost */ }
+  } catch (err) { /* no Read Email button, nothing else lost */ }
 }
 
 async function loadProps(){
