@@ -85,7 +85,6 @@ const letters = s => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim
 const STATUS_LABEL = {
   'affirmative': l => l === 'affirmative',
   'possible': l => /^possible\b/.test(l),
-  'pending': l => l === 'pending',
   'non-affirmative': l => l === 'non affirmative' || l === 'nonaffirmative',
 };
 function labelForStatus(status, choices) {

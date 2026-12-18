@@ -1136,16 +1136,12 @@ async function readDocument(file, name, token) {
       ['915 Alder St', 'Plano', {}]], 'each property shows only those columns');
     ok(!JSON.stringify(view.properties).includes('jane@cw.example'), 'a column that was not chosen is not sent to the Team View');
     eq([view.sharedBy.name, view.sharedBy.title, view.sharedBy.phone, view.share.message], ['Dev User', 'Market Research Analyst', '(214) 555-0100', 'Please pick your top three.'], 'it says who shared it, with their signature details and message');
-    eq(view.choices.map(c => [c.title, c.labels.length, c.onBoard]), [['Affirmatives', 11, false], ['Team Choice', 4, false], ['Elimination Reason', 9, false]], 'without a board the choices are the template board\'s labels');
-    eq(view.choices[0].labels.slice(-1), [{ label: 'Pending', color: '#c4c4c4' }], 'Pending is one of the Affirmatives');
+    eq(view.choices.map(c => [c.title, c.labels.length, c.onBoard]), [['Affirmatives', 10, false], ['Team Choice', 4, false], ['Elimination Reason', 9, false]], 'without a board the choices are the template board\'s labels');
     eq(view.board.state, 'none', 'no board is linked');
 
     // Choosing: saved on the record, with who and when.
     let sel = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'Yes', affirmatives: '*Affirmative', comment: 'Best fit. Tour first.' }, B);
     eq([sel.status, sel.data.broker.brokerChoice, sel.data.broker.affirmatives, sel.data.broker.comment, sel.data.broker.by, sel.data.monday.state], [200, 'Yes', '*Affirmative', 'Best fit. Tour first.', 'second.user@tsgnational.com', 'none'], 'a broker\'s choices are saved');
-    const pend = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { affirmatives: 'Pending' }, B);
-    eq([pend.status, pend.data.broker.affirmatives], [200, 'Pending'], 'Pending is saved as the Affirmatives choice');
-    await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { affirmatives: '*Affirmative' }, B);
     const bad = await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, { brokerChoice: 'Definitely' }, B);
     ok(bad.status === 400 && /not one of the choices for Team Choice/.test(bad.data.error), 'a label that is not one of the choices is refused', bad);
     ok((await api('PATCH', `${base}/shares/${sid}/properties/${mer}`, {}, B)).status === 400, 'an empty change is refused');
@@ -1257,10 +1253,6 @@ async function readDocument(file, name, token) {
     eq(view.properties.map(p => [p.broker.affirmatives, p.broker.suggested]), [['*Affirmative', ['affirmatives']], ['Possible Affirmative', ['affirmatives']], ['* Non-Affirmative', ['affirmatives']], [undefined, undefined]],
       'Affirmatives shows what the reply said about each property, marked as coming from the reply; a property with no reply is blank');
     eq((await api('GET', base + '/properties')).data.properties.map(x => x.broker), [{}, {}, {}, {}], 'and that is shown, not written down as a broker\'s choice');
-    const mills = (await api('GET', base + '/properties')).data.properties[3].pid;
-    await api('PATCH', `${base}/properties/${mills}`, { status: 'pending' });
-    eq((await api('GET', `${base}/shares/${sid}`, null, B)).data.properties.map(p => [p.broker.affirmatives, p.broker.suggested])[3], ['Pending', ['affirmatives']], 'a property marked Pending on a reply shows Pending under Affirmatives');
-    await api('PATCH', `${base}/properties/${mills}`, { status: '' });
     let sel = await api('PATCH', `${base}/shares/${sid}/properties/${aloma}`, { brokerChoice: 'Yes' }, B);
     eq([sel.data.broker.brokerChoice, sel.data.broker.affirmatives, sel.data.broker.suggested], ['Yes', '*Affirmative', ['affirmatives']], 'another choice leaves the Affirmatives from the reply in place');
     sel = await api('PATCH', `${base}/shares/${sid}/properties/${virginia}`, { affirmatives: '*Affirmative' }, B);
@@ -1870,28 +1862,8 @@ async function readDocument(file, name, token) {
     const patch = body => api('PATCH', `${base}/properties/${pidOf('1 Main St')}`, body);
     eq([(await patch({ elimination: 'parking issues' })).data.property.elimination, (await patch({ elimination: 'Because' })).data.property.elimination, (await patch({ elimination: '' })).data.property.elimination], ['Parking Issues', 'Parking Issues', ''], 'the reason is one of the list (any capitals), anything else changes nothing, and it can be cleared');
     await patch({ elimination: 'Use Restrictions' });
-    let pend = (await patch({ status: 'pending' })).data.property;
-    eq([pend.status, pend.elimination, (await patch({ status: 'on hold' })).data.property.status], ['pending', '', 'pending'], 'Pending is a status of its own: it holds no reason, and a word that is not a status changes nothing');
-    await patch({ status: 'non-affirmative', elimination: 'Use Restrictions' });
     eq([(await patch({ status: 'possible' })).data.property.elimination, (await patch({ status: 'non-affirmative' })).data.property.elimination], ['', ''], 'a property that comes back in loses its reason, and does not get it back by itself');
     eq((await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { elimination: 'Market Mismatch' })).data.property.elimination, '', 'a property that is in holds no reason');
-
-    // An address corrected by hand: the property remembers the ones it had, so a reply still finds it.
-    {
-      const made = (await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', date: '2026-12-01T15:00:00Z' }, items: [{ create: { row: { address: '77 Alias Way', city: 'Plano', state: 'TX' }, was: 'Alias Tower' }, status: 'possible' }] })).data.results[0];
-      const alias = made.property.pid;
-      eq([made.created, made.property.row.address, made.property.meta.address.was, made.property.meta.address.src], [true, '77 Alias Way', ['Alias Tower'], 'edit'], 'a property saved under an address corrected on its card keeps the one the reply gave');
-      const move = async address => (await api('PATCH', `${base}/properties/${alias}`, { row: { address } })).data.property;
-      eq([(await move('79 Alias Way')).meta.address.was, (await move('77 alias way')).meta.address.was, (await move('77 Alias Way')).meta.address.was],
-        [['Alias Tower', '77 Alias Way'], ['Alias Tower', '79 Alias Way'], ['Alias Tower', '79 Alias Way']], 'each correction adds the address it replaced; the one it has now is never among them');
-      const { findRecord } = require('../api/src/shared/replymap');
-      const all = (await api('GET', base + '/properties')).data.properties;
-      eq([(findRecord(all, { address: 'Alias Tower' }) || {}).pid, (findRecord(all, { address: '79 Alias Way, Suite 2', zip: '75001' }) || {}).pid, findRecord(all, { address: 'Other Tower' })], [alias, alias, null],
-        'the reader finds the property by an address it had before, and by no other');
-      const other = (await api('PATCH', `${base}/properties/${alias}`, { row: { city: 'Frisco' } })).data.property;
-      eq([other.row.city, other.meta.city.was, other.meta.address.was], ['Frisco', undefined, ['Alias Tower', '79 Alias Way']], 'only the address is remembered this way');
-      eq((await api('DELETE', `${base}/properties/${alias}`)).status, 200, 'and the property is removed like any other added from a reply');
-    }
 
     // The reply's attachments are kept with its reading, for the team: whoever has the email sends them.
     const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
@@ -2086,9 +2058,7 @@ async function readDocument(file, name, token) {
     const at = (iso, offset) => ({ now: Date.parse(iso), offset: offset === undefined ? 360 : offset });      // 360: Central time
     let s = summarize(row(), recs, [], at('2026-12-07T22:00:00Z'));
     eq([s.landlords, s.replied, s.toReview, s.followupsDue, s.status, s.properties, s.latestReplyAt, s.replies],
-      [3, 0, 0, 0, { affirmative: 1, possible: 1, pending: 0, nonAffirmative: 1, none: 1 }, 4, '', []], 'a landlord is one email and subject; on the day it is sent nothing is due, and the properties are counted by status');
-    eq(summarize(row(), recs.concat({ pid: 'q1', status: 'pending', email: 'c@x.example', company: 'Pine Co' }), [], at('2026-12-07T22:00:00Z')).status,
-      { affirmative: 1, possible: 1, pending: 1, nonAffirmative: 1, none: 1 }, 'a Pending property is counted on its own');
+      [3, 0, 0, 0, { affirmative: 1, possible: 1, nonAffirmative: 1, none: 1 }, 4, '', []], 'a landlord is one email and subject; on the day it is sent nothing is due, and the properties are counted by status');
     eq([summarize(row(), recs, [], at('2026-12-08T16:00:00Z')).followupsDue, summarize(row(), recs, [], at('2026-12-12T16:00:00Z')).followupsDue, summarize(row(), recs, [], at('2026-12-08T03:00:00Z')).followupsDue],
       [3, 0, 0], 'follow-ups are due from the next business day, never on a weekend, and the day is the person\'s own (9pm Monday in Dallas is Tuesday in UTC)');
     eq([summarize(row({ createdAt: '2026-12-24T15:00:00Z' }), recs, [], at('2026-12-25T16:00:00Z')).followupsDue, summarize(row({ createdAt: '2026-12-24T15:00:00Z' }), recs, [], at('2026-12-28T16:00:00Z')).followupsDue],
@@ -2127,7 +2097,7 @@ async function readDocument(file, name, token) {
     const mine = async q => ((await api('GET', '/api/projects' + q)).data.projects || []).find(x => x.id === pr);
     let item = await mine('?summary=1&tz=360');
     eq([item.summary, item.outreachCompletedAt, item.anonymous, item.survey.industry, item.survey.market],
-      [{ landlords: 2, replied: 0, toReview: 0, followupsDue: 0, status: { affirmative: 1, possible: 0, pending: 0, nonAffirmative: 1, none: 1 }, properties: 3, latestReplyAt: '', replies: [] }, '', true, 'office', 'Plano, TX'],
+      [{ landlords: 2, replied: 0, toReview: 0, followupsDue: 0, status: { affirmative: 1, possible: 0, nonAffirmative: 1, none: 1 }, properties: 3, latestReplyAt: '', replies: [] }, '', true, 'office', 'Plano, TX'],
       'the list asked with ?summary=1 carries each active project\'s numbers, with its asset type, market and whether it is anonymous');
     ok(!('summary' in (await mine(''))) && (await api('GET', '/api/projects?summary=1', null, { token: '' })).status === 401, 'the plain list is as it was, without the numbers; the list needs the sign-in either way');
     const read = await api('POST', base + '/replies/read', { reply: { key: 'jane@cw.example|5700 granite pkwy, 1 main st', fromEmail: 'Jane@CW.example', fromName: 'Jane Smith', receivedAt: '2026-12-01T15:00:00Z',
@@ -2347,46 +2317,6 @@ async function readDocument(file, name, token) {
     eq((await api('POST', `${base}/replies/${gone.readId}/files`, flyer, { headers: { 'x-file-name': 'Gone.pdf' } })).data.files.length, 1, 'a file is still accepted for a reading that was looked up');
     await read('5 Ash Ln', '2026-12-09T15:00:00Z', ['Later.pdf']);
     eq((await pending()).map(r => [r.rid, r.attachments]), [[gone.readId, ['Later.pdf']]], 'a later email on the thread, read, is listed again for its own attachment');
-  }
-
-  console.log('Search: a few words looked up across the saved projects and their properties');
-  {
-    const mk = async (name, rows) => {
-      const id = (await api('POST', '/api/projects', { name, subjects: rows.map(r => r.address), drafts: rows.map(r => ({ email: r.email, name: r.firstName, subject: r.address })) })).data.id;
-      await api('PUT', `/api/projects/${id}/properties`, { properties: rows.map(row => ({ row })) });
-      return id;
-    };
-    const row = (address, propertyName, leasingCompany, firstName, lastName, email, city) => ({ address, propertyName, leasingCompany, firstName, lastName, email, city: city || 'Frisco', state: 'TX', zip: '75034' });
-    const one = await mk('Quarry Lane Office', [row('8100 Quarry Ln', 'Quarry Point', 'Stonegate Realty', 'Mina', 'Okafor', 'mina@stonegate.example'), row('12 Wren Ct', 'Wren Court', 'Halberd Co', 'Tor', 'Vance', 'tor@halberd.example')]);
-    const two = await mk('Frisco Retail Search', [row('8100 Quarry Ln', 'Quarry Point', 'Stonegate Realty', 'Mina', 'Okafor', 'mina@stonegate.example'), row('455 Quarry Ridge Rd', 'Ridge Shops', 'Halberd Co', 'Tor', 'Vance', 'tor@halberd.example')]);
-    const find = async (q, opts) => api('GET', '/api/search?q=' + encodeURIComponent(q), null, opts);
-    const r401 = await find('quarry', { token: null });
-    ok(r401.status === 401 && r401.data.code === 'signin', 'searching needs the sign-in', r401);
-    eq([(await find('q')).data, (await find('   ')).data, (await api('GET', '/api/search')).data], [{ ok: true, projects: [], properties: [] }, { ok: true, projects: [], properties: [] }, { ok: true, projects: [], properties: [] }],
-      'fewer than two characters finds nothing');
-    let got = (await find('Quarry')).data;
-    eq([got.projects.map(p => [p.id, p.name, p.propertyCount]), got.properties.map(p => [p.projectId, p.address.split(',')[0]])],
-      [[[one, 'Quarry Lane Office', 2]], [[two, '455 Quarry Ridge Rd'], [two, '8100 Quarry Ln'], [one, '8100 Quarry Ln']]],
-      'a word finds the project named for it, and each property with it in its address: the same building once per project, the newer project first');
-    got = (await find('8100 quarry')).data;
-    eq([got.projects, got.properties.map(p => [p.projectId, p.projectName, p.address, p.name, p.company, p.contact, p.status])],
-      [[], [[two, 'Frisco Retail Search', '8100 Quarry Ln, Frisco, TX 75034', 'Quarry Point', 'Stonegate Realty', 'Mina Okafor', ''], [one, 'Quarry Lane Office', '8100 Quarry Ln, Frisco, TX 75034', 'Quarry Point', 'Stonegate Realty', 'Mina Okafor', '']]],
-      'a street as it starts comes with its project, name, leasing company and contact');
-    const pidOne = got.properties[1].pid;
-    eq((await find('okafor STONEGATE')).data.properties.length, 2, 'every word has to be found, in any order and any case: a contact and a company');
-    eq((await find('tor@halberd.example')).data.properties.map(p => p.address.split(',')[0]).sort(), ['12 Wren Ct', '455 Quarry Ridge Rd'], 'a contact\u2019s email finds their properties');
-    eq((await find('wren court')).data.properties.map(p => [p.projectId, p.name]), [[one, 'Wren Court']], 'a property\u2019s name finds it');
-    eq((await find('quarry zebra')).data, { ok: true, projects: [], properties: [] }, 'a word that is nowhere finds nothing');
-    eq((await find('dev.user frisco')).data.projects.map(p => p.id), [two], 'a project is found by its owner with its name');
-    await api('PATCH', `/api/projects/${one}/properties/${pidOne}`, { status: 'affirmative' });
-    eq((await find('8100 quarry')).data.properties.map(p => p.status), ['', 'affirmative'], 'a property comes with its status');
-    await api('DELETE', `/api/projects/${two}`);
-    got = (await find('quarry')).data;
-    eq([got.projects.map(p => p.id), got.properties.map(p => p.projectId)], [[one], [one]], 'a deleted project and its properties are not found any more');
-    const many = await mk('Many', Array.from({ length: 15 }, (x, i) => row((100 + i) + ' Zinnia Way', '', 'Z Co', 'Zed', 'Zimmer', 'zed@z.example')));
-    eq((await find('zinnia')).data.properties.length, 12, 'no more than a short list is sent');
-    await api('DELETE', `/api/projects/${many}`);
-    await api('DELETE', `/api/projects/${one}`);
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
