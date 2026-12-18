@@ -8546,38 +8546,6 @@ function addHandDetail(e, key){
     wide: f.type === 'textarea' });
   return v;
 }
-/**
- * The space never shows alone: a card that shows Space / Square Footage shows Rate and NNN Est.
- * with it, filled or not, so each is typed where its suite is. One the reply did not give starts
- * from what is on file and is saved only once it is typed in.
- */
-function spaceTogether(e){
-  const shown = v => !!v && (v.state !== 'same' || v.byHand) && !setAside(v);
-  const sf = e.values.find(v => v.key === 'sf');
-  if (!shown(sf)){
-    // The space left the card (it was saved, or set aside): a box that came with it and was not typed in goes too.
-    e.values.slice().forEach(v => {
-      if (!v.auto || !v.byHand || v.tick) return;
-      const was = v.autoWas;
-      if (!was){ e.values.splice(e.values.indexOf(v), 1); return; }
-      Object.keys(v).forEach(k => { delete v[k]; });
-      Object.assign(v, was);
-    });
-    return;
-  }
-  ['rate', 'expenses'].forEach(key => {
-    const have = e.values.find(v => v.key === key);
-    if (shown(have)) return;
-    const was = have ? Object.assign({}, have) : null;      // what the reader gave, as it was: on file already, or set aside
-    const v = addHandDetail(e, key);
-    if (v) Object.assign(v, { tick: false, auto: true, autoWas: was });
-  });
-  // The three sit together on the card, in that order.
-  const trio = SUITE_KEYS.map(k => e.values.find(v => v.key === k)).filter(shown);
-  const at = e.values.slice(0, e.values.indexOf(sf)).filter(v => trio.indexOf(v) === -1).length;
-  const rest = e.values.filter(v => trio.indexOf(v) === -1);
-  e.values.splice(0, e.values.length, ...rest.slice(0, at), ...trio, ...rest.slice(at));
-}
 
 // ---- Several suites at one property ----
 // A property's size, rate and NNN estimate are kept a line per suite ("Suite 100 | 2,000 SF",
@@ -8821,7 +8789,6 @@ function drawReplyAi(idx){
   if (ai.state === 'error'){ msg(ai.msg, 'error'); if (!entries.length){ slot.appendChild(box); return; } }
 
   const redraw = () => renderReplyAi(respReplies.indexOf(r));
-  entries.forEach(spaceTogether);
   const open = e => e.values.filter(v => v.state !== 'same' && !setAside(v));
   const anything = entries.some(e => open(e).length || e.isNew || (e.pick && e.pick !== e.storedStatus)) || (ai.unassigned || []).length;
   const reviewedBefore = entries.some(e => e.values.some(setAside) || (e.notesReviewed || []).length);
@@ -12187,10 +12154,8 @@ function buildPropBody(rec, item){
 
   const data = rec.data || {};
   const shown = { notes: true };       // under Notes, above
-  // A property that holds a space, a rate or an NNN estimate shows all three, filled or not: each is typed by its suite.
-  const spaceOn = SUITE_KEYS.some(k => data[k] !== undefined);
   cats.forEach(c => {
-    const here = fields.filter(f => f.cat === c[0] && (data[f.key] !== undefined || (spaceOn && SUITE_KEYS.indexOf(f.key) !== -1)) && !shown[f.key]);
+    const here = fields.filter(f => f.cat === c[0] && data[f.key] !== undefined && !shown[f.key]);
     if (!here.length) return;
     const g = group(c[1]);
     here.forEach(f => { shown[f.key] = true; g.appendChild(propField(rec, 'data', f.key, f.label, data[f.key], f.type, item)); });
@@ -12205,7 +12170,7 @@ function buildPropBody(rec, item){
   }
 
   // A detail the report didn't have can be added from the same list of fields.
-  const open = fields.filter(f => data[f.key] === undefined && !shown[f.key] && f.key !== 'suite');      // the suite or floor is typed with its size
+  const open = fields.filter(f => data[f.key] === undefined && f.key !== 'notes' && f.key !== 'suite');      // the suite or floor is typed with its size
   if (open.length){
     const add = document.createElement('div');
     add.className = 'pd-add';
@@ -12229,16 +12194,9 @@ function buildPropBody(rec, item){
         body.insertBefore(h, add);
         body.insertBefore(addGrid, add);
       }
-      // The space, the rate and the NNN estimate come together: each is typed by its suite.
-      const keys = SUITE_KEYS.indexOf(f.key) !== -1 ? SUITE_KEYS.filter(k => this.querySelector('option[value="' + k + '"]')) : [f.key];
-      let field = null;
-      keys.forEach(k => {
-        const g = fields.find(x => x.key === k);
-        const one = propField(rec, 'data', k, g.label, '', g.type, item);
-        addGrid.appendChild(one);
-        this.querySelector('option[value="' + k + '"]').remove();
-        if (k === f.key) field = one;
-      });
+      const field = propField(rec, 'data', f.key, f.label, '', f.type, item);
+      addGrid.appendChild(field);
+      this.querySelector('option[value="' + f.key + '"]').remove();
       this.value = '';
       field.querySelector('input, textarea').focus();
     });

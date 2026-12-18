@@ -1002,8 +1002,6 @@ async function propertyData() {
   ok(/Report read with AI — blocks\.pdf, page 1\..*by ben@tsgtest\.com/.test(await first.locator('.pd-source').innerText()), 'the source line says where and who', await first.locator('.pd-source').innerText());
   await shot(page, 'followup-property-data');
 
-  eq([await field('sf').count(), await field('rate').count(), await field('expenses').count(), await first.locator('.pd-add select option[value="expenses"], .pd-add select option[value="sf"]').count()], [1, 1, 1, 0],
-    'a property that holds a rate shows Space / Square Footage and NNN Est. with it, to type in, not under Add a detail');
   await firstBox(field('rate')).fill('41.25');
   await firstBox(field('rate')).blur();
   await prSaved(page);
@@ -1509,9 +1507,7 @@ async function replies() {
   const card = (i, j) => row(i).locator('.rr-prop').nth(j);
   ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await card(0, 0).locator('.rr-addr').innerText()), 'the first property has its own card');
   const g = card(0, 0);
-  eq([await g.locator('.rr-val').count(), await g.locator('.rr-val .rr-label').allInnerTexts().then(a => a.slice(0, 3)), await cardValue(g, 'NNN Est.'), await g.locator('.rr-val', { hasText: 'NNN Est.' }).locator('input[type=checkbox]').isChecked()],
-    [5, ['Space / Square Footage', 'Rate ($/SF/Yr)', 'NNN Est. ($/SF/Yr)'], '', false],
-    'its card lists the three values found for it and its notes, and NNN Est. sits with the space and the rate, empty and not ticked, to be typed in');
+  eq(await g.locator('.rr-val').count(), 4, 'its card lists the three values found for it, and its notes');
   eq([await cardValue(g, 'Space / Square Footage'), await g.locator('.rr-val [data-detail="sf"] .su-row').evaluateAll(rows => rows.map(r => Array.from(r.querySelectorAll('input'), x => x.value)))],
     ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', [['Suite 300', '6,167 SF'], ['Suite 450', '2,100 SF']]], 'two suites are one property, a row each: the suite, and its size');
   const notes = g.locator('.rr-val', { hasText: 'Notes' });
@@ -1634,13 +1630,7 @@ async function replies() {
   await page.waitForFunction(() => /^Read 2 replies/.test(document.getElementById('respReadStatus').textContent), null, { timeout: 40000 });
   const lake = row(1).locator('.rr-prop', { hasText: '42 Lake Rd' }), pine = row(1).locator('.rr-prop', { hasText: '88 Pine St' });
   ok(/42 Lake Rd/.test(await lake.locator('.rr-addr').innerText()), 'the reply with a flyer is about its property');
-  eq(await lake.locator('.rr-val').count(), 5, 'the flyer\'s values are read (size, rate, year built, parking), and NNN Est. is there to type in');
-  // The flyer gives no NNN estimate: it is typed where the space and the rate are, and is ticked to be saved once it is.
-  eq([await cardValue(lake, 'NNN Est.'), await lake.locator('.rr-val', { hasText: 'NNN Est.' }).locator('input[type=checkbox]').isChecked(), await lake.locator('select.rr-add-detail option', { hasText: 'NNN Est.' }).count()],
-    ['', false, 0], 'NNN Est. shows empty and unticked beside the space and the rate, not under Add a detail');
-  await firstBox(lake.locator('[data-detail="expenses"]')).fill('9.25');
-  await firstBox(lake.locator('[data-detail="expenses"]')).blur();
-  eq([await cardValue(lake, 'NNN Est.'), await lake.locator('.rr-val', { hasText: 'NNN Est.' }).locator('input[type=checkbox]').isChecked()], ['$9.25', true], 'an NNN estimate typed there is written in dollars and ticked to be saved');
+  eq(await lake.locator('.rr-val').count(), 4, 'the flyer\'s values are read (size, rate, year built, parking)');
   ok(/terms\.docx was not read/.test(await row(1).innerText()), 'an attachment that is not a PDF or image is named as not read');
 
   // The attachments can be kept with a property: the flyer goes with the one it names.
@@ -1659,7 +1649,7 @@ async function replies() {
   await row(1).locator('.rr-save').click();
   await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
-  ok(/Added ✓ 5 values to the Property Report, 2 files kept\. 1 property in this reply is not on the project’s list and was not added to the Property Report: 88 Pine St\. Tick “Tick to add it to the Property Report” on its card and press Add to Property Report again\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg),
+  ok(/Added ✓ 4 values to the Property Report, 2 files kept\. 1 property in this reply is not on the project’s list and was not added to the Property Report: 88 Pine St\. Tick “Tick to add it to the Property Report” on its card and press Add to Property Report again\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg),
     'saving keeps the ticked files, says which one could not be kept, and which property of the reply was not added', savedMsg);
   ok(/flyer\.pdf is kept with this property ✓/.test(await lake.innerText()) && (await lake.locator('.rr-keep').count()) === 1, 'a kept file shows as kept; the one that failed can be tried again');
   t = await tables(4380);
@@ -1669,7 +1659,7 @@ async function replies() {
   eq((await blobsNow()).map(b => [b.name, b.size]), lakeFiles.map(f => [`${pr}/${lakeRec.rowKey}/${f.id}`, f.size]), 'the files themselves are in file storage, under the project and property');
   eq([lakeFiles.map(f => f.label), /flyer\.pdf is kept with this property ✓, listed as Flyer/.test(await lake.innerText())], [['Flyer', 'Lease Terms'], true], 'each file is kept under the name it was given');
   ok(!t.OutreachProperties.some(e => e.address === '88 Pine St'), 'a property that was not ticked gets nothing');
-  eq(parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd'), 'dataJson'), { sf: '3,000 SF', rate: '$24.00 + NNN', expenses: '$9.25', yearbuilt: '1999', parking: '5/1,000 SF' }, 'the flyer\'s values, and the NNN estimate typed on the card, are on the property\'s record');
+  eq(parse(t.OutreachProperties.find(e => e.address === '42 Lake Rd'), 'dataJson'), { sf: '3,000 SF', rate: '$24.00 + NNN', yearbuilt: '1999', parking: '5/1,000 SF' }, 'the flyer\'s values are on the property\'s record');
 
   // The Monday step: each address its own values; a reply that was not saved goes as before.
   await page.click('#respGoBtn');
@@ -4906,7 +4896,7 @@ async function suitesAndTeamView() {
   eq([await val(main, 'sf'), await boxes(main, 'rate')], ['Suite A | 4,200 SF\nSuite B |', [['Suite A', '$28.00 + NNN'], ['Suite B', '$28.00 + NNN']]],
     'with two suites the rate has a box for each, named as the suites are; a suite added to a property with one rate has that rate until it is given its own');
   await field(main, 'sf').locator('.su-sf').nth(1).fill('1800');
-  eq([await val(main, 'sf'), await val(main, 'rate'), await val(main, 'expenses')], ['Suite A | 4,200 SF\nSuite B | 1,800 SF', '$28.00 + NNN', ''], 'two suites at one rate: a line each for the size (a number typed is written as SF), the rate said once; NNN Est. is there to type in, empty');
+  eq([await val(main, 'sf'), await val(main, 'rate'), await val(main, 'expenses')], ['Suite A | 4,200 SF\nSuite B | 1,800 SF', '$28.00 + NNN', null], 'two suites at one rate: a line each for the size (a number typed is written as SF), the rate said once');
   // A row added by mistake is taken off again, and takes nothing with it.
   await field(main, 'sf').locator('.su-add').click();
   await field(main, 'sf').locator('.su-name').nth(2).fill('Suite C');
