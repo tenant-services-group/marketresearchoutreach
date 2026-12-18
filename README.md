@@ -387,7 +387,7 @@ Board *sharing* is a visibility setting and is unrelated to any of this — maki
 
 ## Follow-ups
 
-Under the response report, once **Check for replies** has run, the **Follow-ups** card lists every landlord the project emailed (one per email thread: the address and subject the draft went to) with where they stand. **No email is ever sent automatically**, and the card says so: "due" means a follow-up is ready to be drafted. The only code that sends is `fuSend`, run by the **Send** button of a draft or by **Send all drafted**; Check for replies and Run today's check read and draft only.
+Under the response report, once **Check for replies** has run, the **Follow-ups** card lists every landlord the project emailed (one per email thread: the address and subject the draft went to) with where they stand. **No email is ever sent automatically**, and the card says so: "due" means a follow-up is ready to be drafted. The only code that sends is `fuSend`, run by the **Send** button of a draft or by **Send all drafted**; Check for replies and Run today's check read and draft only. A landlord who has not replied has no reply card, so each of their properties on file has an **Our status** control on their row (`fuStatusHtml`, `fuSaveStatus`): it saves as it is chosen, with the elimination reason for Non-affirmative, through the same request and wait key as a reply card's status.
 
 **What it works from.**
 
