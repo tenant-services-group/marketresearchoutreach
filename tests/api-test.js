@@ -346,6 +346,39 @@ async function readDocument(file, name, token) {
     ok((await sheet([['Nothing'], ['here']])).status === 422, 'a sheet with no table of properties: 422');
   }
 
+  console.log('reading a reply about a property that is not on file');
+  {
+    await fetch(BASE + '/mock/reset');
+    // Sent from the tool, with nothing on file: the streets of the subject are all the project knows.
+    const pr = (await api('POST', '/api/projects', { name: 'No list', subjects: ['77 Ghost Ln'], drafts: [{ email: 'cory@sv.example', name: 'Cory', subject: '77 Ghost Ln' }] })).data.id;
+    const base = `/api/projects/${pr}`;
+    const read = (subject, bodyText, addresses) => api('POST', base + '/replies/read', { reply: { fromEmail: 'cory@sv.example', fromName: 'Cory', receivedAt: '2026-12-01T15:00:00Z', subject, bodyText, addresses } });
+    const brief = r => r.data.entries.map(e => [e.row.address, e.isNew, e.pid, e.status, e.elimination]);
+
+    let r = await read('RE: 77 Ghost Ln', 'Hi,\nNothing available, the center is fully leased.', ['77 Ghost Ln']);
+    eq([brief(r), r.data.listed], [[['77 Ghost Ln', true, '', 'non-affirmative', 'Availability Issues']], false],
+      'an answer that names no property goes to the street the email was sent about, as a property to add', r.data);
+    const sent = (await (await fetch(BASE + '/mock/log')).json()).filter(x => x.svc === 'aoai').length;
+    ok(sent >= 1, 'the reader was asked');
+
+    r = await read('RE: 77 Ghost Ln', 'Hi,\nNothing available, the center is fully leased.\n9 Other Way, Plano, TX 75024: we have 2,000 SF available.', ['77 Ghost Ln']);
+    eq(brief(r).map(x => [x[0], x[3]]), [['77 Ghost Ln', 'non-affirmative'], ['9 Other Way', 'affirmative']],
+      'a property offered instead is an entry of its own, and the refusal stays with the one asked about', r.data);
+
+    r = await read('RE: 77 Ghost Lane', '77 Ghost Lane, Plano, TX 75024: nothing available, fully leased.', ['77 Ghost Ln']);
+    eq(r.data.entries.map(e => [e.row.address, e.row.city, e.row.zip, e.status]), [['77 Ghost Lane', 'Plano', '75024', 'non-affirmative']],
+      'the street written out in the reply is the same property, once, with the place the reply gives', r.data);
+
+    r = await read('RE: Space for our client', 'Hi,\nNothing available, the center is fully leased.', ['Space for our client']);
+    eq(brief(r), [], 'a subject that is not a street address is never taken for a property', r.data);
+
+    // On file: the record is used, and nothing is made up beside it.
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '77 Ghost Ln', email: 'cory@sv.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+    r = await read('RE: 77 Ghost Ln', 'Hi,\nNothing available, the center is fully leased.', ['77 Ghost Ln']);
+    eq(r.data.entries.map(e => [e.row.address, e.isNew, !!e.pid, e.status]), [['77 Ghost Ln', false, true, 'non-affirmative']], 'once the property is on file, the answer goes to its record', r.data);
+    await api('DELETE', base);
+  }
+
   console.log('reading replies');
   {
     await fetch(BASE + '/mock/reset');
@@ -1810,7 +1843,7 @@ async function readDocument(file, name, token) {
     eq([list.length, k.fromEmail, k.fromName, k.subject, k.bodyText, k.readBy, k.readByName, k.attachments, k.skippedAttachments, k.notes, k.entries.length, k.listed],
       [2, 'jane@cw.example', 'Jane Smith', 'RE: 5700 Granite Pkwy, 1 Main St', TEXT, 'dev.user@tsgnational.com', 'Dev User', ['Flyer.pdf'], ['Big.pdf (21.0 MB: over the 20 MB limit)'], ['Scan.pdf could not be read.'], 2, true],
       'a teammate gets the reading: the email\'s text, who read it, the names of its attachments, what could not be read and a card a property');
-    ok(!JSON.stringify(list).includes('contentBytes'), 'no attachment is kept with a reading: only its name');
+    ok(!JSON.stringify(list).includes('contentBytes') && /^[0-9a-f]{24}$/.test(k.id) && k.files.length === 0, 'the reading has an id, and holds no attachment until one is sent to be kept with it');
 
     // The person's choice is saved on the property, and the reading follows what is on file.
     const applied = (await api('POST', base + '/replies/apply', { source: { from: 'jane@cw.example', receivedAt: '2026-12-01T15:00:00Z' }, items: [
@@ -1832,12 +1865,53 @@ async function readDocument(file, name, token) {
     eq([(await patch({ status: 'possible' })).data.property.elimination, (await patch({ status: 'non-affirmative' })).data.property.elimination], ['', ''], 'a property that comes back in loses its reason, and does not get it back by itself');
     eq((await api('PATCH', `${base}/properties/${pidOf('5700 Granite Pkwy')}`, { elimination: 'Market Mismatch' })).data.property.elimination, '', 'a property that is in holds no reason');
 
-    // A reading that is read again replaces the one kept; deleting the project takes the readings with it.
-    await api('POST', base + '/replies/read', { reply: reply({ bodyText: TEXT + '\nThanks.' }) }, { token: TEAMMATE });
+    // The reply's attachments are kept with its reading, for the team: whoever has the email sends them.
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);
+    const upTo = (rid, buf, name, opts = {}) => api('POST', `${base}/replies/${rid}/files`, buf, Object.assign({ headers: { 'x-file-name': encodeURIComponent(name) } }, opts));
+    const up = (buf, name, opts) => upTo(k.id, buf, name, opts);
+    const blobsNow = async () => (await fetch(BASE + '/mock/blobs')).json();
+    eq([r1.readId, r1.files], [k.id, []], 'reading a reply says which reading it was kept as, and which attachments are kept with it already');
+    ok((await up(flyer, 'Flyer.pdf', { token: '' })).status === 401, 'keeping an attachment needs the sign-in');
+    ok((await up(flyer, 'page.html')).status === 415 && (await up(flyer, 'run.exe')).status === 415, 'only documents and images are kept, nothing a browser would run');
+    ok((await up(Buffer.from('<html><script>1</script></html>'), 'Flyer.pdf')).status === 415, 'a file that is not what its name says is refused');
+    ok((await up(Buffer.alloc(20 * 1024 * 1024 + 1, 1), 'big.pdf')).status === 413, 'a file over 20 MB is refused');
+    ok((await upTo('0123456789abcdef01234567', flyer, 'Flyer.pdf')).status === 404 && (await upTo('nosuchreading', flyer, 'Flyer.pdf')).status === 404, 'a reading that is not kept: 404');
+    eq((await blobsNow()).length, 0, 'none of those stored anything');
+
+    let f1 = await up(flyer, '../Granite Flyer (final).pdf');
+    eq([f1.status, f1.data.file.name, f1.data.file.size, f1.data.file.by, f1.data.already, f1.data.files.length], [200, 'Granite Flyer (final).pdf', flyer.length, 'dev.user@tsgnational.com', false, 1], 'an attachment is kept with the reading, under a tidied name, with who sent it', f1.data);
+    let stored = await blobsNow();
+    eq([stored.length, stored[0].name, stored[0].size, stored[0].contentType], [1, `${pr}/replies.${k.id}/${f1.data.file.id}`, flyer.length, 'application/pdf'], 'its bytes are stored under the project, apart from any property\'s files');
+    const dup = await up(flyer, 'Same again.pdf', { token: TEAMMATE });
+    eq([dup.status, dup.data.already, dup.data.file.id, (await blobsNow()).length], [200, true, f1.data.file.id, 1], 'the same file sent twice is kept once');
+    const f2 = await up(png, 'photo.png', { token: TEAMMATE });
+    eq([f2.status, f2.data.files.map(x => x.name), f2.data.file.by], [200, ['Granite Flyer (final).pdf', 'photo.png'], 'second.user@tsgnational.com'], 'a second attachment is listed after the first');
+    list = (await api('GET', base + '/replies', null, { token: TEAMMATE })).data.replies;
+    eq(list.find(x => x.key === k.key).files.map(x => [x.id, x.name, x.size]), [[f1.data.file.id, 'Granite Flyer (final).pdf', flyer.length], [f2.data.file.id, 'photo.png', png.length]], 'a teammate is told which attachments are kept with the reading');
+    ok(list.every(x => (x.files || []).every(y => y.hash === undefined && y.type === undefined)), 'and nothing about how they are stored');
+    const dl = await fetch(`${BASE}${base}/replies/${k.id}/files/${f1.data.file.id}`, { headers: { 'X-TSG-Auth': TEAMMATE } });
+    const got = Buffer.from(await dl.arrayBuffer());
+    eq([dl.status, dl.headers.get('content-type'), /^attachment; filename="Granite Flyer \(final\)\.pdf"$/.test(dl.headers.get('content-disposition')), dl.headers.get('x-content-type-options'), got.equals(flyer)],
+      [200, 'application/pdf', true, 'nosniff', true], 'the teammate downloads it: the same bytes, always as a download');
+    eq([(await fetch(`${BASE}${base}/replies/${k.id}/files/${f1.data.file.id}`)).status, (await api('GET', `${base}/replies/${k.id}/files/zzzzzzzz`)).status, (await api('GET', `${base}/replies/0123456789abcdef01234567/files/${f1.data.file.id}`)).status],
+      [401, 404, 404], 'a download needs the sign-in; a file or a reading that is not there: 404');
+    for (let i = 0; i < 8; i++) await up(Buffer.concat([png, Buffer.from([i])]), `more ${i}.png`);
+    const over = await up(Buffer.concat([png, Buffer.from('x')]), 'eleventh.png');
+    eq([over.status, /up to 10/.test(over.data.error || ''), (await blobsNow()).length], [400, true, 10], 'a reading holds up to ten attachments; one more is refused and not stored', over.data);
+
+    // A reading that is read again replaces the one kept, and keeps the attachments of the same email.
+    const reread = (await api('POST', base + '/replies/read', { reply: reply({ bodyText: TEXT + '\nThanks.' }) }, { token: TEAMMATE })).data;
     list = (await api('GET', base + '/replies')).data.replies;
     eq([list.length, list.find(x => x.key === k.key).readBy, /Thanks\.$/.test(list.find(x => x.key === k.key).bodyText)], [2, 'second.user@tsgnational.com', true], 'reading a reply again replaces what was kept for it');
+    eq([reread.readId, reread.files.length, list.find(x => x.key === k.key).files.length, (await blobsNow()).length], [k.id, 10, 10, 10], 'the attachments kept for that email stay with it, and the page is told so it does not send them again');
+    // A later email in the thread is another email: its reading starts with no attachments.
+    const later = (await api('POST', base + '/replies/read', { reply: reply({ receivedAt: '2026-12-05T10:00:00Z', bodyText: TEXT + '\nUpdate.' }) })).data;
+    eq([later.readId, later.files, (await api('GET', base + '/replies')).data.replies.find(x => x.key === k.key).files, (await blobsNow()).length], [k.id, [], [], 0], 'when a later email replaces the reading, the earlier email\'s attachments go with it');
+    eq((await up(flyer, 'Flyer.pdf')).status, 200, 'and the later email\'s own can be kept');
+    // Deleting the project takes the readings and their attachments with it.
     await api('DELETE', '/api/projects/' + pr);
-    eq(((await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyReads || []).length, 0, 'deleting the project removes its kept readings');
+    eq([((await (await fetch(BASE + '/mock/tables')).json()).OutreachReplyReads || []).length, (await blobsNow()).length], [0, 0], 'deleting the project removes its kept readings and their attachments');
   }
 
   console.log('removing: an email from a collected project, and a property added by hand from the report');
@@ -1855,8 +1929,10 @@ async function readDocument(file, name, token) {
     await api('PATCH', base, { addCompleted: [kJane, kNews], completedAt: { [kJane]: '2026-12-01T15:00:00Z', [kNews]: '2026-12-02T15:00:00Z' },
       notes: { [kJane]: '6,167 SF', [kNews]: 'not ours' }, followups: { [kJane]: { done: true }, [kNews]: { done: true } } });
     const reading = key => api('POST', base + '/replies/read', { reply: { key, fromEmail: key.split('|')[0], fromName: 'X', receivedAt: '2026-12-02T15:00:00Z', subject: key.split('|')[1], bodyText: '5700 Granite Pkwy: Suite 300, 6,167 SF.', addresses: [], attachments: [] } });
-    await reading(kJane); await reading(kNews);
+    await reading(kJane); const newsRead = (await reading(kNews)).data;
     eq((await api('GET', base + '/replies')).data.replies.map(x => x.key).sort(), [kJane, kNews], 'two replies were read and their readings kept');
+    const newsFile = await api('POST', `${base}/replies/${newsRead.readId}/files`, fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf')), { headers: { 'x-file-name': 'report.pdf' } });
+    eq([newsFile.status, (await (await fetch(BASE + '/mock/blobs')).json()).length], [200, 1], 'one of them has an attachment kept with it');
 
     ok((await api('PATCH', base, { removeThreads: [kNews] }, { token: '' })).status === 401, 'taking an email out needs the sign-in');
     let r = await api('PATCH', base, { removeThreads: [kNews, 'nobody@x.example|never there'] });
@@ -1865,6 +1941,7 @@ async function readDocument(file, name, token) {
     eq([p.drafts.map(d => d.email), p.completed, p.completedAt, p.notes, Object.keys(p.followups)], [['jane@cw.example', 'omar@stream.example'], [kJane], { [kJane]: '2026-12-01T15:00:00.000Z' }, { [kJane]: '6,167 SF' }, [kJane]],
       'its completed mark, note and follow-up log go with it; the other threads keep theirs', p);
     eq((await api('GET', base + '/replies')).data.replies.map(x => x.key), [kJane], 'so does the reading kept for it');
+    eq((await (await fetch(BASE + '/mock/blobs')).json()).length, 0, 'and the attachment kept with that reading');
     eq((await api('GET', '/api/projects')).data.projects.find(x => x.id === id).draftCount, 2, 'the project\'s thread count follows');
     r = await api('PATCH', base, { addThreads: [threads[2]] });
     p = (await api('GET', base)).data.project;
@@ -1911,6 +1988,32 @@ async function readDocument(file, name, token) {
     ok(r.status === 400 && /came with the list/.test(r.data.error) && (await api('GET', `/api/projects/${sent}/properties`)).data.properties.length === 2, 'a property that came with the project\'s list stays on the report', r.data);
     r = await api('DELETE', `/api/projects/${sent}/properties/${byHand}`);
     eq([r.status, r.data.propertyCount, (await api('GET', `/api/projects/${sent}/properties`)).data.properties.map(x => x.row.address)], [200, 1, ['1 Main St']], 'a row added by hand to that list can be removed');
+  }
+
+  console.log('a property taken off a reply, and put back');
+  {
+    await fetch(BASE + '/mock/reset');
+    const id = (await api('POST', '/api/projects', { name: 'Spokane search', collect: { since: '2026-11-01T06:00:00Z' }, drafts: [
+      { email: 'tim@kh.example', name: 'Tim Kestell', subject: '1005 N Pines Rd' }, { email: 'andy@nai.example', name: 'Andy Butler', subject: '424 S Sullivan Rd' }] })).data.id;
+    const base = `/api/projects/${id}`;
+    const kTim = 'tim@kh.example|1005 n pines rd', kAndy = 'andy@nai.example|424 s sullivan rd';
+    await api('POST', base + '/properties', { properties: [{ row: { address: '1005 N Pines Rd' }, source: { kind: 'manual' } }, { row: { address: '424 S Sullivan Rd' }, source: { kind: 'manual' } }] });
+    eq((await api('GET', base)).data.project.offReply, {}, 'a project starts with nothing taken off its replies');
+    ok((await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan Rd' }] }, { token: '' })).status === 401, 'taking a property off a reply needs the sign-in');
+    let r = await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan Rd' }, { key: kTim, address: '424 s. sullivan rd' }, { key: kTim, address: '' }, { key: '', address: '1 Main St' }] });
+    eq([r.status, r.data.offReply], [200, { [kTim]: ['424 S Sullivan Rd'] }], 'a property another broker handles is taken off a reply: kept by reply, once however it is spelled', r.data);
+    r = await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan' }, { key: kAndy, address: '1005 N Pines Rd' }] }, { token: TEAMMATE });
+    eq(r.data.offReply, { [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, 'each reply keeps its own, and anyone on the team can do it');
+    eq([(await api('GET', base)).data.project.offReply, (await api('GET', base + '/properties')).data.properties.map(x => x.row.address)],
+      [{ [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, ['1005 N Pines Rd', '424 S Sullivan Rd']], 'the project hands it back, and the Property Report is not touched');
+    r = await api('PATCH', base, { putBack: [{ key: kTim, address: '424 s sullivan RD' }, { key: kTim, address: 'never taken off' }] });
+    eq(r.data.offReply, { [kTim]: ['424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, 'put back, it is on the reply again; one that was never taken off changes nothing');
+    r = await api('PATCH', base, { putBack: [{ key: kAndy, address: '1005 N Pines Rd' }], takeOff: [{ key: kAndy, address: '9 Other St' }] });
+    eq(r.data.offReply[kAndy], ['9 Other St'], 'one call can take one off and put another back');
+    r = await api('PATCH', base, { removeThreads: [kTim] });
+    eq([r.data.removed, (await api('GET', base)).data.project.offReply], [1, { [kAndy]: ['9 Other St'] }], 'an email taken out of the project takes its list with it');
+    r = await api('PATCH', base, {});
+    ok(r.status === 400 && /takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim/.test(r.data.error), 'an empty update still says what can be sent', r.data);
   }
 
   console.log('the layout the Market Survey tool reads');
@@ -2083,6 +2186,194 @@ async function readDocument(file, name, token) {
     eq([r.data.outreachCompletedAt, (await api('GET', base)).data.project.outreachCompletedAt, (await stored()).outreachCompletedBy, item.outreachCompletedAt, item.summary.toReview], ['', '', '', '', 1],
       'Move back to active clears the field, and the project has its numbers again');
     eq((await api('PATCH', base, {})).status, 400, 'a PATCH with nothing in it is still refused');
+  }
+
+  console.log('projects saved before sign-in was required');
+  {
+    // Before sign-in was required a project was saved with no owner, so "my projects" (?owner=) leaves it out.
+    const make = async (name, token) => (await api('POST', '/api/projects', { name, subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }] }, { token })).data.id;
+    const old = await make('Saved before sign-in'), old2 = await make('Also saved before sign-in'), theirs = await make('A colleague\'s project', TEAMMATE), own = await make('Saved signed in');
+    for (const id of [old, old2]) eq((await fetch(`${BASE}/mock/unown?id=${id}`)).status, 200, 'a project is made as one saved before sign-in');
+    const me = 'dev.user@tsgnational.com';
+    const ids = async (q, token) => ((await api('GET', '/api/projects' + q, null, { token })).data.projects || []).filter(x => [old, old2, theirs, own].includes(x.id));
+    const names = list => list.map(x => x.name).sort();
+    eq(names(await ids(`?owner=${me}`)), ['Saved signed in'], '?owner= alone lists the person\'s own projects, as before: a project with no owner is on nobody\'s list');
+    let list = await ids(`?owner=${me}&unclaimed=1`);
+    eq([names(list), names(list.filter(x => x.unclaimed)), list.every(x => x.claimed === false)], [['Also saved before sign-in', 'Saved before sign-in', 'Saved signed in'], ['Also saved before sign-in', 'Saved before sign-in'], true],
+      '&unclaimed=1 lists the projects with no owner beside the person\'s own, each marked unclaimed; a colleague\'s project is not among them');
+    eq(names(await ids('?owner=second.user@tsgnational.com&unclaimed=1', TEAMMATE)), ['A colleague\'s project', 'Also saved before sign-in', 'Saved before sign-in'], 'every person is offered the projects with no owner');
+    eq(names((await ids('')).filter(x => x.unclaimed)), ['Also saved before sign-in', 'Saved before sign-in'], 'the whole team\'s list marks them too');
+    list = await ids(`?summary=1&owner=${me}&unclaimed=1`);
+    eq([list.filter(x => x.summary).map(x => x.name), list.length], [['Saved signed in'], 3], 'Home\'s numbers are worked out for the person\'s own projects, not for those with no owner listed beside them');
+    ok((await ids('?summary=1')).every(x => x.summary), 'the whole team\'s list still has the numbers of every active project');
+    ok((await api('GET', `/api/projects/${old}`)).data.project.name === 'Saved before sign-in', 'a project with no owner opens as any other');
+
+    // Add to my projects.
+    eq([(await api('PATCH', `/api/projects/${old}`, { claim: true }, { token: '' })).status, (await api('PATCH', '/api/projects/0000000000000-zzzzzz', { claim: true })).status], [401, 404], 'taking a project needs the sign-in and a project');
+    let r = await api('PATCH', `/api/projects/${old}`, { claim: true });
+    eq([r.status, r.data.ok, r.data.owner, r.data.claimed], [200, true, me, true], 'a project with no owner goes on the list of the person who takes it', r.data);
+    const row = async id => (await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects.find(e => e.rowKey === id);
+    ok((await row(old)).owner === me && /^\d{4}-\d\d-\d\dT/.test((await row(old)).ownerClaimedAt) && JSON.parse((await row(old)).draftsJson).length === 1, 'the owner is kept with the project, with when it was taken; nothing else in it changes', await row(old));
+    list = await ids(`?summary=1&owner=${me}&unclaimed=1`);
+    eq([names(list.filter(x => !x.unclaimed)), list.find(x => x.id === old).claimed, !!list.find(x => x.id === old).summary], [['Saved before sign-in', 'Saved signed in'], true, true], 'it is among the person\'s own from then on, with its numbers');
+    eq(names(await ids(`?owner=${me}`)), ['Saved before sign-in', 'Saved signed in'], 'and on the plain list of their own');
+    eq(names(await ids('?owner=second.user@tsgnational.com&unclaimed=1', TEAMMATE)), ['A colleague\'s project', 'Also saved before sign-in'], 'a colleague is no longer offered it');
+    eq((await api('PATCH', `/api/projects/${old}`, { claim: true })).status, 200, 'taking it again changes nothing');
+    r = await api('PATCH', `/api/projects/${old}`, { claim: true }, { token: TEAMMATE });
+    ok(r.status === 409 && /dev\.user@tsgnational\.com/.test(r.data.error) && (await row(old)).owner === me, 'a colleague cannot take a project that has an owner', r.data);
+    r = await api('PATCH', `/api/projects/${own}`, { claim: true }, { token: TEAMMATE });
+    ok(r.status === 409 && (await row(own)).owner === me, 'nor one that was saved signed in', r.data);
+
+    // Not mine: only what was taken, by who took it.
+    eq([(await api('PATCH', `/api/projects/${old}`, { claim: false }, { token: TEAMMATE })).status, (await row(old)).owner], [409, me], 'a colleague cannot take it off the person\'s list');
+    eq([(await api('PATCH', `/api/projects/${own}`, { claim: false })).status, (await row(own)).owner], [400, me], 'a project saved under the person\'s own sign-in stays theirs');
+    r = await api('PATCH', `/api/projects/${old}`, { claim: false });
+    eq([r.status, r.data.owner, r.data.claimed, (await row(old)).owner, (await row(old)).ownerClaimedAt], [200, '', false, '', ''], 'the person who took a project can put it back');
+    eq(names((await ids(`?owner=${me}&unclaimed=1`)).filter(x => x.unclaimed)), ['Also saved before sign-in', 'Saved before sign-in'], 'it is offered to everyone again');
+    eq((await api('PATCH', `/api/projects/${old}`, { claim: false })).status, 200, 'putting back a project that has no owner changes nothing');
+    // Taken together with another change, and by a colleague this time.
+    r = await api('PATCH', `/api/projects/${old2}`, { claim: true, outreachCompletedAt: true }, { token: TEAMMATE });
+    eq([r.status, r.data.owner, !!r.data.outreachCompletedAt, (await row(old2)).owner], [200, 'second.user@tsgnational.com', true, 'second.user@tsgnational.com'], 'a colleague takes the one that is theirs', r.data);
+    eq((await api('PATCH', `/api/projects/${old}`, { claim: 'yes' })).status, 400, 'claim is true or false, nothing else');
+  }
+
+  console.log('the space and its rate: one form for this tool and the Market Survey tool');
+  {
+    const { alignSuites } = require('../api/src/shared/suites');
+    const al = (sf, rate) => { const o = alignSuites({ sf, rate }); return [o.sf, o.rate]; };
+    const TWO = 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF';
+    eq(al(TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate already a line per suite, in the suites\' order, is left as it is');
+    eq(al(TWO + '\nSuite 400 | 5,100 SF', 'Suite 400 | $29.50 + NNN\nSuite 100 | $32.00 + NNN'), [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | —\nSuite 400 | $29.50 + NNN'],
+      'rates given in another order, or for some suites only, are put under their suites in the suites\' order, with a dash where a suite has none (the survey reads the lines by their place)');
+    eq(al(TWO, '100 | $32.00\nSte. 250 | $30.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | $30.00'], '"100" and "Ste. 250" are Suite 100 and Suite 250');
+    eq(al(TWO, '$32.00\n$30.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | $30.00'], 'rates that name no suite go by their place');
+    eq(al(TWO, '$28.00 + NNN'), [TWO, '$28.00 + NNN'], 'one rate for every suite stays one figure');
+    eq(al(TWO, 'Suite 100 | $32.00\nSuite 900 | $28.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | —\nSuite 900 | $28.00'], 'a rate for a suite the list does not have is kept, after the others');
+    eq(al('Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00/SF NNN', ''), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate written on a size line is moved to the rate: SF Available holds the suite and its size only');
+    eq(al('2,000 SF at $32.00/SF NNN', ''), ['2,000 SF', '$32.00 + NNN'], 'the same for one space');
+    eq(al('Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF', 'Suite 100 | $33.00 + NNN\nSuite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | $33.00 + NNN\nSuite 250 | $30.00 + NNN'], 'where the rate field has that suite\'s rate already, it stands');
+    eq(al('5,000 SF | $1,250,000', ''), ['5,000 SF | $1,250,000', ''], 'a price on a size line is not a rate, and is left where it is');
+    eq(al('1st Floor | 15,000-41,807 SF', '$24.00 MG'), ['1st Floor | 15,000-41,807 SF', '$24.00 MG'], 'one space and one rate are left as they are');
+    eq(al('', 'Suite 100 | $32.00\nSuite 250 | $30.00'), ['', 'Suite 100 | $32.00\nSuite 250 | $30.00'], 'rates with no sizes on file are left as they are');
+
+    // What is saved is in that form, however it arrives.
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Spaces', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5700 Granite Pkwy' }, data: { sf: 'Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00 NNN' }, source: { kind: 'ai' } },
+      { row: { address: '1 Main St' }, data: { sf: TWO + '\nSuite 400 | 5,100 SF', rate: 'Suite 400 | $29.50 NNN\nSuite 100 | $32.00 NNN' }, source: { kind: 'ai' } }] });
+    let recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    eq(recs.map(r => [r.data.sf, r.data.rate]), [[TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 NNN\nSuite 250 | —\nSuite 400 | $29.50 NNN']],
+      'a list saved with a rate on its size lines, or with its rates out of order, is stored with the size in Space / Square Footage and a rate line per suite');
+    let p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { rate: 'Suite 250 | $31.00 NNN\nSuite 100 | $33.00 NNN' } })).data.property;
+    eq(p.data.rate, 'Suite 100 | $33.00 + NNN\nSuite 250 | $31.00 + NNN', 'a rate corrected by hand is kept in the suites\' order');
+    p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { sf: 'Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF' } })).data.property;
+    eq([p.data.sf, p.data.rate, p.meta.rate.src], ['Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF', 'Suite 250 | $31.00 + NNN\nSuite 100 | $33.00 + NNN', 'edit'], 'when the suites are put in another order, the rate lines follow them');
+    const r = await api('POST', `/api/projects/${pr}/replies/apply`, { source: { from: 'jane@cw.example', date: '2026-12-02T15:00:00Z' }, items: [{ pid: recs[1].pid, data: { rate: 'Suite 250 | $30.00 NNN\nSuite 100 | $32.50 NNN' } }] });
+    eq(r.data.results[0].property.data.rate, 'Suite 100 | $32.50 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | —', 'a rate added from a reply is stored under the suites on file, in their order');
+
+    // What the reader hands to the card is in that form too.
+    const { cleanReply } = require('../api/src/shared/replymap');
+    const said = 'Suite 100 is 2,000 SF at $32.00 NNN and Suite 250 is 3,500 SF at $30.00 NNN.';
+    const rec = { pid: 'p1', row: { address: '5700 Granite Pkwy' }, data: {}, meta: {} };
+    const read = data => cleanReply({ properties: [{ known: 1, status: 'affirmative', status_quote: null, notes: [], data: data.map(d => ({ key: d[0], value: d[1], quote: said })) }], unassigned: [] }, { records: [rec], known: [rec], text: said }).entries[0].values.map(v => [v.key, v.value, v.state]);
+    eq(read([['sf', 'Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00 NNN']]), [['sf', TWO, 'new'], ['rate', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'new']],
+      'a reading that puts the rate on the size lines gives the card a size and a rate, each in its own field');
+    eq(read([['sf', TWO], ['rate', 'Suite 250 | $30.00 NNN\nSuite 100 | $32.00 NNN']]), [['sf', TWO, 'new'], ['rate', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'new']], 'and rates read in another order are under their suites');
+  }
+
+  console.log('An email that is not about the project: taken off its response report, and put back');
+  {
+    await fetch(BASE + '/mock/reset');
+    const id = (await api('POST', '/api/projects', { name: 'Sent list', subjects: ['1 Main St'], drafts: [{ email: 'lee@cw.example', name: 'Lee Park', subject: '1 Main St' }] })).data.id;
+    const base = `/api/projects/${id}`;
+    const kOurs = 'lee@cw.example|1 main st', kOther = 'lee@cw.example|lunch on friday?';
+    eq((await api('GET', base)).data.project.removedReplies, {}, 'a project starts with no email removed');
+    // What the project keeps for the stray email: a note, a completed mark, a reading.
+    await api('PATCH', base, { addCompleted: [kOther], completedAt: { [kOther]: '2026-12-03T15:00:00Z' }, notes: { [kOther]: 'not ours' } });
+    await api('POST', base + '/replies/read', { reply: { key: kOther, fromEmail: 'lee@cw.example', fromName: 'Lee Park', receivedAt: '2026-12-03T15:00:00Z', subject: 'Lunch on Friday?', bodyText: 'Are you free on Friday?', addresses: [], attachments: [] } });
+    const home = async () => (await api('GET', '/api/projects?summary=1&tz=360')).data.projects.find(x => x.id === id).summary;
+    let h = await home();
+    eq([h.landlords, h.replied, h.replies.map(x => x.key)], [1, 1, [kOther]], 'before: Home counts the stray email as the landlord\'s reply');
+
+    ok((await api('PATCH', base, { removeReplies: [{ key: kOther }] }, { token: '' })).status === 401, 'taking an email off needs the sign-in');
+    let r = await api('PATCH', base, { removeReplies: [{ key: kOther, fromEmail: 'Lee@CW.example', fromName: 'Lee Park', subject: 'Lunch on Friday?', receivedAt: '2026-12-03T15:00:00Z' }, { fromEmail: 'nokey@x.example' }] });
+    const kept = r.data.removedReplies[kOther] || {};
+    eq([r.status, Object.keys(r.data.removedReplies), kept.from, kept.name, kept.subject, kept.at, kept.by, /^\d{4}-\d\d-\d\dT/.test(kept.on || '')],
+      [200, [kOther], 'lee@cw.example', 'Lee Park', 'Lunch on Friday?', '2026-12-03T15:00:00.000Z', 'dev.user@tsgnational.com', true],
+      'the email is marked removed, with who it is from, its subject, and who removed it when; one with no key is ignored');
+    const p = (await api('GET', base)).data.project;
+    eq([Object.keys(p.removedReplies), p.completed, p.notes[kOther], (await api('GET', base + '/replies')).data.replies.map(x => x.key)], [[kOther], [kOther], 'not ours', [kOther]],
+      'the project carries the mark; its note, its completed mark and its reading are kept for when it is put back');
+    h = await home();
+    eq([h.replied, h.toReview, h.replies], [0, 0, []], 'Home no longer counts it as a reply, or lists it');
+    // Removing it again changes nothing (the first removal's name and time stay).
+    r = await api('PATCH', base, { removeReplies: [{ key: kOther, fromName: 'Someone Else' }] });
+    eq([r.data.removedReplies[kOther].name, r.data.removedReplies[kOther].on], ['Lee Park', kept.on], 'removing it twice keeps the first record');
+    // The landlord's real reply is still counted.
+    await api('PATCH', base, { notes: { [kOurs]: '6,000 SF' } });
+    eq((await home()).replied, 1, 'a reply that is about the project still counts');
+
+    r = await api('PATCH', base, { restoreReplies: [kOther, 'never@x.example|removed'] });
+    eq([r.status, r.data.removedReplies], [200, {}], 'Put back clears the mark; a key that was never removed is ignored');
+    h = await home();
+    eq([h.replied, h.replies.map(x => x.key)], [1, [kOther]], 'and Home counts and lists it again');
+
+    // Not for a project collected from a mailbox: that one has Remove from project (removeThreads).
+    const col = (await api('POST', '/api/projects', { name: 'Collected', drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 'Tenant requirement' }], collect: { since: '2026-11-01T06:00:00Z' } })).data.id;
+    r = await api('PATCH', `/api/projects/${col}`, { removeReplies: [{ key: 'jane@cw.example|tenant requirement' }] });
+    ok(r.status === 400 && /collected from a mailbox/.test(r.data.error), 'a collected project is told to use its own removal', r.data);
+    // A limit, so the list cannot outgrow what one project row holds.
+    const many = Array.from({ length: 150 }, (x, i) => ({ key: `lee@cw.example|other ${i}`, subject: 'Other ' + i }));
+    r = await api('PATCH', base, { removeReplies: many });
+    eq([r.status, Object.keys(r.data.removedReplies).length], [200, 150], 'up to 150 emails can be removed from a project');
+    r = await api('PATCH', base, { removeReplies: [{ key: 'lee@cw.example|one more' }] });
+    ok(r.status === 400 && /put some back first/.test(r.data.error), 'one more is refused, in words', r.data);
+    eq(Object.keys((await api('GET', base)).data.project.removedReplies).length, 150, 'and nothing is written by the refused request');
+  }
+
+  console.log('Attachments of replies read earlier: listed for the person who read them, until they are kept or looked up');
+  {
+    await fetch(BASE + '/mock/reset');
+    const id = (await api('POST', '/api/projects', { name: 'Flyers', subjects: ['1 Main St', '2 Oak Ave', '3 Elm St'], drafts: [{ email: 'lee@cw.example', name: 'Lee Park', subject: '1 Main St' }] })).data.id;
+    const base = `/api/projects/${id}`;
+    const read = (street, at, attachments, opts) => api('POST', base + '/replies/read', { reply: { key: `lee@cw.example|${street.toLowerCase()}`, fromEmail: 'lee@cw.example', fromName: 'Lee Park',
+      receivedAt: at, subject: 'RE: ' + street, bodyText: street + ': 5,000 SF available.', addresses: [street], attachments } }, opts);
+    const pending = async opts => (await api('GET', '/api/replies/pending', null, opts)).data.replies;
+    eq([(await api('GET', '/api/replies/pending', null, { token: null })).status, await pending()], [401, []], 'the list needs the sign-in, and starts empty');
+    const one = (await read('1 Main St', '2026-12-02T15:00:00Z', ['Flyer.pdf', 'Plan.png', 'notes.zip'])).data;
+    await read('2 Oak Ave', '2026-12-03T15:00:00Z', ['notes.zip']);                 // nothing of a kind that is kept
+    await read('3 Elm St', '2026-12-04T15:00:00Z', []);                             // no attachment
+    const theirs = (await read('4 Pine Rd', '2026-12-05T15:00:00Z', ['Other.pdf'], { token: TEAMMATE })).data;
+    let list = await pending();
+    eq(list.map(r => [r.projectId, r.rid, r.fromEmail, r.subject, r.receivedAt, r.attachments, r.files]), [[id, one.readId, 'lee@cw.example', 'RE: 1 Main St', '2026-12-02T15:00:00Z', ['Flyer.pdf', 'Plan.png', 'notes.zip'], []]],
+      'a person is given their own readings that name attachments of a kind that is kept, and no file yet');
+    eq((await pending({ token: TEAMMATE })).map(r => r.rid), [theirs.readId], 'a colleague is given theirs, not this one');
+    const kept = async () => (await api('GET', base + '/replies')).data.replies.find(r => r.id === one.readId);
+    eq((await kept()).filesPending, true, 'the reading says its attachments are still to come');
+
+    // One of the two is kept: the reading is still short of a file, and says what it has.
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(40, 7)]);
+    const up = (buf, name) => api('POST', `${base}/replies/${one.readId}/files`, buf, { headers: { 'x-file-name': encodeURIComponent(name) } });
+    await up(flyer, 'Flyer.pdf');
+    list = await pending();
+    eq([list.length, list[0].files.map(f => [f.name, f.size])], [1, [['Flyer.pdf', flyer.length]]], 'with one of two kept it is still listed, with the file it has');
+    await up(png, 'Plan.png');
+    eq([await pending(), (await kept()).filesPending], [[], false], 'with both kept it is no longer listed');
+
+    // An email that was looked up and had nothing to give is not listed again.
+    const gone = (await read('5 Ash Ln', '2026-12-06T15:00:00Z', ['Gone.pdf'])).data;
+    eq((await pending()).map(r => r.rid), [gone.readId], 'a reading short of a file is listed');
+    eq([(await api('POST', `${base}/replies/${gone.readId}/files/checked`, null, { token: null })).status, (await api('POST', `${base}/replies/0123456789abcdef01234567/files/checked`)).status,
+      (await api('POST', `/api/projects/0000000000000-zzzz/replies/${gone.readId}/files/checked`)).status], [401, 404, 404], 'marking it looked up needs the sign-in, the reading and the project');
+    eq([(await api('POST', `${base}/replies/${gone.readId}/files/checked`)).data.ok, await pending()], [true, []], 'once looked up it is not listed again');
+    const still = (await api('GET', base + '/replies')).data.replies.find(r => r.id === gone.readId);
+    eq([still.attachments, still.files, still.filesPending], [['Gone.pdf'], [], false], 'its reading keeps the attachment\'s name, and no longer says it is to come');
+    // A file can still be kept with it afterwards (Check for replies does that), and reading it again starts afresh.
+    eq((await api('POST', `${base}/replies/${gone.readId}/files`, flyer, { headers: { 'x-file-name': 'Gone.pdf' } })).data.files.length, 1, 'a file is still accepted for a reading that was looked up');
+    await read('5 Ash Ln', '2026-12-09T15:00:00Z', ['Later.pdf']);
+    eq((await pending()).map(r => [r.rid, r.attachments]), [[gone.readId, ['Later.pdf']]], 'a later email on the thread, read, is listed again for its own attachment');
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

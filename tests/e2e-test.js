@@ -4,7 +4,6 @@
    from tests/node_modules, and Microsoft sign-in by a small stand-in that hands out test tokens. */
 const fs = require('fs');
 const os = require('os');
-const crypto = require('crypto');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const XLSX = require('xlsx');
@@ -246,7 +245,7 @@ async function currentProcessUnchanged() {
 }
 
 async function collectPlan() {
-  console.log('What to collect from each landlord, and the survey it is for (step 3)');
+  console.log('What to collect from each landlord, and the survey it is for (step 5)');
   await reset(4380);
   const rows = page => page.$$eval('#checklistRows .ck-row', rs => rs.map(r => ({
     text: r.querySelector('.ck-text').value,
@@ -258,11 +257,11 @@ async function collectPlan() {
   let s = await open(4380, { signedIn: 'dana.broker@tsgnational.com' });
   let page = s.page;
   await page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as '));
-  ok(await page.locator('#planBox').isVisible() && await page.locator('#surveyBox').isVisible(), 'step 3 shows what to collect and, once asked for, the survey');
+  ok(await page.locator('#planBox').isVisible() && await page.locator('#surveyBox').isVisible(), 'step 5 shows what to collect and the survey');
   ok(/Choose the email template first/.test(await text(page, '#checklistRows')), 'before a template is chosen the list says where it comes from');
   await layoutExtract(page, 'layout.pdf', 3);
   await page.click('#finalizeBtn');
-  await page.selectOption('#industrySelect', 'Office');
+  await page.selectOption('#tplSelect', 'industry:Office');
   await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
   let list = await rows(page);
   eq(list.map(r => r.text), ['Suite number/floor/location in the building', 'Rental Rate and estimate of any additional expenses', 'Floor plan', 'Flyer (if available)', 'Parking Ratio: (? /1,000 SF)', 'Surface or Covered parking?', 'Building Amenities: Include whether there is a shared conference room, deli, reserved parking, storage, fitness center, security, etc.', 'Building/Pylon/Monument signage', 'Square footage of the space'], 'the list is read from the bullets under "please reply with the following information", sub-bullet joined to its item');
@@ -676,7 +675,6 @@ async function errorTracking() {
   page = s.page;
   await page.click('#signInBtn');
   await page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as ana@'));
-  await page.click('#genSteps .wz-tab[data-go="4"]');     // the step the message is written in is the one on screen
   await page.evaluate(() => setStatus('genStatus', 'Could not build the drafts: the template has no NAME placeholder.', 'error'));
   g = await waitKept(e => /template has no NAME placeholder/.test(e.message), 'an error message on the page is tracked');
   eq([g.kind, g.lastWho, g.lastPage, g.lastWhere], ['message', 'ana@tsgtest.com', 'generate', 'genStatus'], 'an error message is tracked with who saw it and where');
@@ -765,7 +763,6 @@ async function errorTracking() {
   s = await open(4381, { login: 'boss@tsgtest.com' });
   await s.page.click('#signInBtn');
   await s.page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as boss@'));
-  await s.page.click('#genSteps .wz-tab[data-go="4"]');
   await s.page.evaluate(() => setStatus('genStatus', 'Kept without an email.', 'error'));
   for (let i = 0; i < 60 && !((await tables(4381)).OutreachErrors || []).length; i++) await new Promise(r => setTimeout(r, 50));
   ok(((await tables(4381)).OutreachErrors || []).some(e => e.message === 'Kept without an email.') && !(await s.page.locator('#menuBar [data-nav="errors"]').isVisible()), 'where it is not set up, errors are kept and no Errors link is shown');
@@ -1193,8 +1190,9 @@ async function replies() {
   await lake.locator('.rr-keep-row', { hasText: 'terms.docx' }).locator('.rr-keep-as input').fill('Lease Terms');
   await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
   await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
-  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
-  eq((await blobsNow()).length, 0, 'nothing is stored before Save');
+  // The files kept with a property. (A reply's attachments are also kept with its reading, for the team: keptAttachments.)
+  const blobsNow = async () => (await (await fetch(base(4380) + '/mock/blobs')).json()).filter(b => !/\/replies\./.test(b.name));
+  eq((await blobsNow()).length, 0, 'nothing is kept with a property before Save');
   await row(1).locator('.rr-save').click();
   await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
@@ -1993,12 +1991,19 @@ async function tutorial() {
   // 3. Sending: one draft per email address, opened in (a stand-in for) Outlook.
   await page.click('#coachNext');
   eq(await page.$$eval('#sendPlan .ck-row', rs => rs.map(r => [r.querySelector('.ck-text').textContent, !!r.querySelector('.ck-auto')])),
-    [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 3 shows what to collect from each landlord, with the two the email does not ask for added');
+    [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 5 shows what to collect from each landlord, with the two the email does not ask for added');
   ok(/Survey for this outreach/.test(await text(page, '#sendSurvey')), 'and the survey it is for');
+  // The practice form is worded as the five-step form is: one template dropdown, the subject under the choice made, New project or an existing one.
+  eq(await page.$$eval('#sendTplPick optgroup', gs => gs.map(g => g.label)), ['By industry', 'By client'], 'step 3 shows the one template dropdown and its two groups');
+  eq(await page.$$eval('#sendSubj .option-title', ts => ts.map(t => t.textContent)), ['Use the property address(es) for that email', 'Add a label before the addresses', 'Use the same subject for every email'], 'step 4 names its three choices as the form does');
+  eq(await page.$$eval('#sendSubj .subj-preview', bs => bs.filter(b => b.offsetParent).map(b => b.textContent)), ['Subject for your first contact (Jane Alvarez): 4100 Meridian Pkwy, 220 Lakeshore Blvd'], 'the choice made shows the first contact’s subject, and only that choice');
+  eq(await page.$$eval('#stage .save-pick', ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['New project', true], ['Add to existing project', false]], 'step 5 starts with New project or Add to existing project');
+  ok(/Project name \*/.test(await page.locator('label[for="sendProject"]').innerText()), 'and marks the project name as required');
   await page.click('#sendGo');
   eq(await page.locator('#sendList .result-row').count(), 3, 'one draft per unique email address');
   await page.click('#sendSubj [data-subj="city"] .option-title');
   ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendList .result-row').first().innerText()), 'the subject options change the subject');
+  ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendSubj [data-subj="city"] .subj-preview').innerText()), 'and the label choice shows it with the label in front');
   await page.click('#sendSubj [data-subj="addresses"] .option-title');
   await page.click('#sendList .compose-btn');
   const draft = await page.locator('.olk').innerText();
@@ -2123,6 +2128,12 @@ async function tutorial() {
   // The written guide is still there, and the two point at each other.
   await page.goto(base(4380) + '/guide.html');
   ok(/How to Use Outreach/.test(await page.locator('h1').innerText()) && await page.locator('a[href="/tutorial.html"]').count() >= 1, 'the written guide is kept at /guide.html and links to the Tutorial');
+  // Its pictures are all there, and the Generate Emails ones are of the five steps.
+  await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; }); } });
+  eq(await page.$$eval('img[src^="/assets/tutorial/"]', is => is.filter(i => !(i.naturalWidth > 0)).map(i => i.getAttribute('src'))), [], 'every picture in the guide loads');
+  eq(await page.$$eval('#contacts img, #review img, #template img, #subject img, #generate img', is => is.map(i => i.getAttribute('src').replace('/assets/tutorial/', ''))),
+    ['step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
+  ok(await page.evaluate(() => { const h = document.querySelector('.page-head'), c = getComputedStyle(h); return parseFloat(getComputedStyle(h.querySelector('h1')).fontSize) < 24 && c.borderBottomWidth === '1px'; }), 'and its title row is slim, as in the tool');
   eq(s.errors, [], 'no script errors');
   await s.close();
 }
@@ -2193,7 +2204,7 @@ async function pipedrive() {
   eq(await text(page, '#pdResultTitle'), 'Done — 4 contacts loaded from Pipedrive.', 'the people the person owns are loaded');
   const detail = await text(page, '#pdResultDetail');
   ok(/1 without an email address was left out\./.test(detail) && /1 who unsubscribed in Pipedrive was left out\./.test(detail) && /1 repeated email address was listed once\./.test(detail), 'what was left out is said, with counts', detail);
-  eq(await page.locator('#reviewHead th').allTextContents(), ['First Name', 'Last Name', 'Company', 'Contact Email'], 'the review table shows a contact list: no property columns');
+  eq(await page.locator('#reviewHead th').allTextContents(), ['First Name', 'Last Name', 'Company', 'Contact Email'], 'step 2 shows a contact list: no property columns');
   eq(await reviewRows(page), [
     ['Ana', 'Lopez', 'Acme Logistics', 'ana.lopez@acme.example'],
     ['Ben', 'Okafor', 'Borealis Health', 'ben.okafor@borealis.example'],
@@ -2205,7 +2216,7 @@ async function pipedrive() {
 
   // steps 3 to 5 for people
   eq([await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#templateCard .option[data-tmode="docx"]'), await page.locator('input[name="tplMode"]:checked').inputValue()], [false, true, 'paste'], 'the property templates are hidden and the pasted template selected');
-  ok(/COMPANY/.test(await text(page, '#tplHint')) && !/ADDRESS/.test(await text(page, '#tplHint')), 'the template step explains NAME and COMPANY');
+  eq(await page.locator('#pasteHint .ph-chip').allInnerTexts(), ['NAME', 'COMPANY'], 'the template step offers NAME and COMPANY as its placeholders');
   eq([await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#subjectCard .option[data-mode="city"]'), await page.locator('input[name="subjMode"]:checked').inputValue()], [false, false, 'custom'], 'the address subject lines are hidden; one subject for every draft');
   eq(await text(page, '#genHint'), 'This builds one draft per unique email address.', 'the Generate step no longer speaks of addresses');
   await shot(page, 'pipedrive-loaded');
@@ -2225,9 +2236,7 @@ async function pipedrive() {
   ok(/Finalized 5 contacts across 4 unique email addresses\. 1 row without an email was left out\./.test(st.text), 'finalize counts contacts and leaves out the row without an email', st);
   await page.fill('#pasteText', 'Hello NAME,\n\nA note about COMPANY and its space.\n\nThanks');
   await page.fill('#projectName', 'Pipedrive Q1');
-  await page.click('#generateBtn');
-  st = await statusOf(page, 'genStatus');
-  ok(/Enter the subject line/.test(st.text) && /error/.test(st.cls) && (await drafts(page)).length === 0, 'a subject line is required', st);
+  eq([await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts(), (await drafts(page)).length], [true, ['Enter a subject line'], 0], 'a subject line is required: Generate is off, and says that is what is missing');
   await page.fill('#customSubjectInput', 'Your 2027 lease expirations');
   await generate(page, 'Pipedrive Q1');
   st = await statusOf(page, 'genStatus');
@@ -2248,14 +2257,14 @@ async function pipedrive() {
   await page.waitForFunction(() => document.querySelectorAll('#reviewBody tr').length === 6);
   eq([await page.locator('#reviewHead th').count(), await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), (await drafts(page)).length, await shown(page, '#subjectCard .option[data-mode="addresses"]')],
     [4, true, 4, false], 'after a reload the list is still a contact list, with its drafts');
-  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox'), await shown(page, '#surveyAddBtn'), parse(t.OutreachProjects[0], 'checklistJson'), t.OutreachProjects[0].surveyJson || ''], [false, false, false, {}, ''], 'a contact list has no landlord checklist or survey, on the page or saved');
+  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox'), parse(t.OutreachProjects[0], 'checklistJson'), t.OutreachProjects[0].surveyJson || ''], [false, false, {}, ''], 'a contact list has no landlord checklist or survey, on the page or saved');
   await page.click(pdOption + ' .option-title');
   await page.waitForSelector('#pdLoadBtn', { state: 'visible' });
   ok(/Dana Broker/.test(await text(page, '#pdAccount')), 'on a later visit the account is still connected: no second approval');
 
   // back to a property list
   await page.click('#startOverBtn');
-  eq([await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#reviewCard'), /ADDRESS/.test(await text(page, '#tplHint'))],
+  eq([await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#reviewCard'), /ADDRESS/.test(await page.locator('#pasteHint').textContent())],
     [false, true, true, false, true], 'Start over puts steps 3 to 5 back as they are for properties');
   eq([await shown(page, '#planBox'), await shown(page, '#surveyBox')], [true, true], 'Start over shows what to collect and the survey again');
   await page.click('#contactCard .option[data-smode="pdf"] .option-title');
@@ -2268,7 +2277,7 @@ async function pipedrive() {
   await page.click('#pdLoadBtn');
   await page.waitForFunction(() => document.getElementById('pdStatus').classList.contains('error'));
   eq([/needs to be connected again/.test(await text(page, '#pdStatus')), await shown(page, '#pdConnectBtn'), await shown(page, '#pdLoadBtn')], [true, true, false], 'an approval withdrawn in Pipedrive asks to connect again');
-  eq(await page.locator('#reviewHead th').count(), 9, 'and the list in the review table is left as it was');
+  eq(await page.locator('#reviewHead th').count(), 9, 'and the list in step 2 is left as it was');
   await connect(s, isConnected);
   await page.click('#pdDisconnectBtn');
   await page.waitForSelector('#pdConnectBtn', { state: 'visible' });
@@ -2789,21 +2798,11 @@ async function reviewFlow() {
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
   eq(corner, { logo: true, tagline: true, text: 'Built for the Tenant.' }, 'the logo is at the top left, with the tagline opposite it');
-  // Generate Emails: a stepper under the menu, one button for each step. (The steps themselves: generateWizard.)
+  // Generate Emails: no row of bookmarks under the menu, and all five steps in view.
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="upload"]');
   await active('viewGenerate');
-  eq(await page.locator('#genSteps .wz-tab .wz-l').allInnerTexts(), ['Contacts', 'Email', 'Project', 'Generate'], 'Generate Emails has a stepper with a button for each of its steps');
-  for (const n of [4, 2]) {
-    await (page.raw || page).click(`#genSteps .wz-tab[data-go="${n}"]`);
-    await page.waitForFunction(n => { const r = document.getElementById('wzStep' + n).getBoundingClientRect(), bar = document.getElementById('genSteps').getBoundingClientRect();
-      return document.getElementById('wzStep' + n).classList.contains('open') && r.top < innerHeight && r.bottom > bar.bottom; }, n);
-    ok(true, `the stepper opens step ${n}, on screen under the menu and the stepper`);
-  }
-  await page.setViewportSize({ width: 1280, height: 420 });
-  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  ok(await page.evaluate(() => scrollY > 0 && document.getElementById('genSteps').getBoundingClientRect().top >= document.getElementById('menuBar').getBoundingClientRect().bottom - 1 && document.getElementById('genSteps').getBoundingClientRect().top < 140), 'and the stepper stays under the menu while the page scrolls');
-  await page.setViewportSize({ width: 1280, height: 900 });
+  eq([await page.locator('#genJump, .jump-bar, .jump').count(), await page.locator('#viewGenerate .step-num:visible').allInnerTexts()], [0, ['1', '2', '3', '4', '5']], 'Generate Emails has no bookmarks bar, and shows all five step numbers');
   await page.evaluate(() => scrollTo(0, 0));
   await page.click('#pageMenu .tool-item[data-nav="reports"]');
   await active('viewReports');
@@ -3448,7 +3447,7 @@ async function previews() {
 }
 
 async function sharedMailboxes() {
-  console.log('Shared mailboxes: every folder of each mailbox the person can open');
+  console.log('Shared mailboxes: searched only when asked for; then every folder of each mailbox the person can open');
   await reset(4380);
   const tokFor = async email => (await (await fetch(base(4380) + '/mock/token?email=' + encodeURIComponent(email))).json()).token;
   const callAs = async (email, method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': await tokFor(email) }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
@@ -3485,11 +3484,23 @@ async function sharedMailboxes() {
   });
   await s.context.route('**/api/monday/boards', route => route.fulfill({ json: { ok: true, workspaces: [], boards: [] } }));
 
-  // Their project, from everyone's projects: Check replies finds the reply in the shared mailbox.
+  // Their project, from everyone's projects. Shared mailboxes are not searched unless Ben asks for them: only his own is.
   await page.click('#projectsOpenBtn');
   await page.check('#showAllProjects');
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
   await page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  await page.waitForFunction(() => /No replies found/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
+  eq([asked.some(u => u.includes('/me/messages?')), asked.filter(u => u.includes('/users/')), (await page.evaluate(() => window.__msal.asked)).includes('Mail.Read.Shared'), await page.isChecked('#respMbxShared'), await page.isEnabled('#respMbxShared')],
+    [true, [], false, false, true], 'by default only Ben\'s own mailbox is searched: no shared mailbox is asked for anything, and the permission to read them is not asked for');
+  ok(/in your mailbox\. This project was saved by former@tsgtest\.com, so its replies may be in their mailbox\. .*tick “Also search shared mailboxes” and check again\.$/.test(await text(page, '#respStatus')),
+    'a colleague\'s project with no replies in Ben\'s mailbox says where they may be, and how to look there', await text(page, '#respStatus'));
+  ok(/Replies are looked for in your mailbox, every folder\.$/.test(await text(page, '#respSignInHint')), 'the page says only his own mailbox is searched', await text(page, '#respSignInHint'));
+  await shot(page, 'shared-mailboxes-off');
+  // Ticked: the shared mailbox he can open is searched too, and the choice is remembered on this computer.
+  await page.check('#respMbxShared');
+  await page.waitForFunction(who => document.getElementById('respSignInHint').textContent.includes(who), left);
+  eq(await page.evaluate(() => JSON.parse(localStorage.getItem('tsg_outreach_shared_on'))), { 'ben@tsgtest.com': true }, 'the choice is kept in this browser, for the person signed in');
+  await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 15000 });
   ok(asked.some(u => u.includes('/users/' + left + '/messages?')) && asked.some(u => u.includes('/me/messages?')), 'the shared mailbox is searched, and Ben\'s own too');
   ok(asked.some(u => u.includes('/users/' + left + '/messages/f1?$select=body')) && !asked.some(u => u.includes('/me/messages/f1')), 'the reply is read from the mailbox it was found in');
@@ -3506,6 +3517,8 @@ async function sharedMailboxes() {
   // New project from my mailbox: every mailbox's folders, and the outreach sent from it left out.
   await page.click('#collectOpenBtn');
   await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 2);
+  eq([await page.isChecked('#collectMbxShared'), await page.isVisible('#collectMbxAddBtn')], [true, true], 'the card has the same choice, ticked, and with it Add a shared mailbox');
+  await shot(page, 'shared-mailboxes-on-collect');
   eq(await page.$$eval('#collectFolder optgroup', gs => gs.map(g => g.label)), ['Your mailbox (ben@tsgtest.com)', left + ' (shared)'], 'the folders of each mailbox are offered under its name');
   eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders, every mailbox', 'All folders', 'Inbox', 'All folders', 'Inbox', 'Sent Items'], 'with a choice of all of them, or all of one mailbox');
   ok(/Searches your mailbox and the shared mailbox former@tsgtest\.com\./.test(await text(page, '#collectMbxNote')), 'the card says which mailboxes are searched');
@@ -3529,6 +3542,19 @@ async function sharedMailboxes() {
   await page.fill('#collectMbxInput', left);
   await page.click('#collectMbxGo');
   await page.waitForFunction(() => /already searched/.test(document.getElementById('collectMbxStatus').textContent));
+
+  // Unticked again: back to his own mailbox only, here and on Review Emails, and after a reload.
+  await page.uncheck('#collectMbxShared');
+  await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 0 && document.querySelectorAll('#collectFolder option').length === 2);
+  eq([await text(page, '#collectMbxNote'), await page.isVisible('#collectMbxAddBtn'), await page.isVisible('#collectMbxInput'), await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), await page.evaluate(() => document.getElementById('respMbxShared').checked)],
+    ['Searches your mailbox.', false, false, ['All folders', 'Inbox'], false], 'unticked, only his own mailbox and its folders are offered, and Add a shared mailbox is put away');
+  const mark = asked.length;
+  await page.click('#collectSearchBtn');
+  await page.waitForFunction(() => !document.getElementById('collectSearchBtn').disabled);
+  ok(asked.length > mark && !asked.slice(mark).some(u => u.includes('/users/')), 'and a search asks only his own mailbox', asked.slice(mark));
+  await page.reload();
+  await page.waitForFunction(() => /Signed in as/.test(document.getElementById('respSignInHint').textContent));
+  eq([await page.evaluate(() => document.getElementById('respMbxShared').checked), /in your mailbox, every folder\.$/.test(await text(page, '#respSignInHint'))], [false, true], 'the choice holds after a reload');
   eq(s.errors, [], 'no script errors');
   await s.close();
 
@@ -3543,6 +3569,9 @@ async function sharedMailboxes() {
   await s2.page.click('#projectsOpenBtn');
   await s2.page.check('#showAllProjects');
   await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
+  await s2.page.evaluate(() => document.getElementById('projectsDialog').close());
+  await s2.page.check('#respMbxShared');                 // Ben asks for shared mailboxes, which Microsoft does not allow here
+  await s2.page.click('#projectsOpenBtn');
   await s2.page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
   await s2.page.waitForFunction(() => /Mail\.Read\.Shared/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
   ok(!asked2.some(u => u.includes('/users/')), 'no shared mailbox is asked for anything');
@@ -3734,6 +3763,74 @@ async function replyWithNoCards() {
   await s.close();
 }
 
+/* The property an email was sent about is in its subject. It has a card of its own, first on the
+   reply, when it is not on file, when the answer does not name it, and when the reply only
+   offers other properties: the answer then has the property it is about to go to. */
+async function subjectProperties() {
+  console.log('The properties in a reply\'s subject each get a card, before the ones the landlord offers instead');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // Sent from the tool, and nothing is on file: the streets of the subjects are all there is.
+  const pr = (await call('POST', '/api/projects', { name: 'San Antonio', subjects: ['5152 Fredericksburg Rd', '119 SW Loop 410, 10718 Potranco Rd'], drafts: [
+    { email: 'connor@sv.example', name: 'Connor', subject: '5152 Fredericksburg Rd' },
+    { email: 'price@cb.example', name: 'Price', subject: '119 SW Loop 410, 10718 Potranco Rd' }] })).id;
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'connor@sv.example', name: 'Connor Dziuk' } }, subject: 'RE: 5152 Fredericksburg Rd', receivedDateTime: '2026-12-09T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: ['Good afternoon,', 'Nothing available for that use at this location.', '7025 Bandera Rd, San Antonio, TX 78238: we have 600 SF available.', 'Connor'].join('\r\n') } },
+    { id: 'm2', from: { emailAddress: { address: 'price@cb.example', name: 'Price Onken' } }, subject: 'RE: 119 SW Loop 410, 10718 Potranco Rd', receivedDateTime: '2026-12-08T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: ['Hi Evan. HEB will not approve the use.', 'Price'].join('\r\n') } }];
+  const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw || s.page;
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  const readIt = async name => {
+    if (!(await row(name).locator('.reply-body').isVisible())) await row(name).locator('.reply-head').click();
+    await row(name).locator('.resp-read').click();
+    await page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); const b = r && r.querySelector('.resp-read'); return b && b.getAttribute('aria-busy') !== 'true' && !b.disabled && /Read again/.test(b.textContent); }, name, { timeout: 30000 });
+  };
+  const statusOnFile = async address => { let st = ''; for (let i = 0; i < 60; i++) { st = ((await tables(4380)).OutreachProperties.find(e => e.address === address) || {}).status; if (st) break; await page.waitForTimeout(250); } return st; };
+
+  // An answer about "this location", and another property offered instead.
+  await readIt('Connor Dziuk');
+  eq(await row('Connor Dziuk').locator('.rr-prop .rr-addr').allInnerTexts(), ['5152 Fredericksburg Rd', '7025 Bandera Rd, San Antonio, TX 78238'],
+    'the property of the subject has the first card, and the one offered instead follows');
+  const asked = row('Connor Dziuk').locator('.rr-prop').first();
+  ok(/Suggested Non-affirmative/i.test(await asked.innerText()) && !/Suggested Non-affirmative/i.test(await row('Connor Dziuk').locator('.rr-prop').nth(1).innerText()),
+    'the refusal is suggested on the property asked about, not on the one offered', await asked.innerText());
+  ok(await asked.locator('.rr-new input').isChecked() && /Not on the Property Report yet/.test(await asked.innerText()), 'it is not on file yet, and starts ticked');
+  eq(await row('Connor Dziuk').locator('.rh-chips').innerText(), 'No status 2', 'the reply waits for a status on both');
+  await asked.locator('.rr-status').selectOption('non-affirmative');
+  eq(await statusOnFile('5152 Fredericksburg Rd'), 'non-affirmative', 'its status is saved on the property asked about, which is added to the Property Report with it');
+
+  // An answer that names no property at all: nothing for the reader to place, and still a card for each street of the subject.
+  await readIt('Price Onken');
+  eq(await row('Price Onken').locator('.rr-prop .rr-addr').allInnerTexts(), ['119 SW Loop 410', '10718 Potranco Rd'], 'each street of the subject has a card, though the reply names neither');
+  ok(/This email was sent about this property\. Set its status here/.test(await row('Price Onken').locator('.rr-prop').first().innerText()) &&
+    !/Nothing about a property was found/.test(await row('Price Onken').locator('.rr-slot').innerText()), 'each says why it is there, and the reply is not said to be about no property', await row('Price Onken').locator('.rr-slot').innerText());
+  await row('Price Onken').locator('.rr-prop').nth(1).locator('.rr-status').selectOption('non-affirmative');
+  eq(await statusOnFile('10718 Potranco Rd'), 'non-affirmative', 'a status chosen on one is saved with that property');
+  eq((await tables(4380)).OutreachProperties.filter(e => e.partitionKey === pr).map(e => e.address).sort(), ['10718 Potranco Rd', '5152 Fredericksburg Rd'], 'only the properties given a status are on the Property Report so far');
+
+  // Opened again (as a colleague would): the kept readings show the same cards, the one on file from its record.
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  if (!(await row('Price Onken').locator('.reply-body').isVisible())) await row('Price Onken').locator('.reply-head').click();
+  eq(await row('Price Onken').locator('.rr-prop .rr-addr').allInnerTexts(), ['119 SW Loop 410', '10718 Potranco Rd'], 'the cards are there again on a later visit');
+  eq(await row('Price Onken').locator('.rr-prop .rr-status').evaluateAll(els => els.map(e => e.value)), ['', 'non-affirmative'], 'with the status that was saved');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 /* Taking something back out: an email ticked by mistake when a project was collected from a
    mailbox, and a property added by hand that should not be on the Property Report. */
 async function removals() {
@@ -3840,6 +3937,271 @@ async function removals() {
   await page.selectOption('#reportsProject', pr);
   await nav('followup');
   ok(/Jane Smith/.test(await text(page, '#respList')) && (await page.locator('#respList .result-row').count()) === 1, 'the replies of the project are still listed');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
+/* A reply lists a property it is not about (another broker handles it), and the same building is
+   on file twice. Each property of a reply can leave it, or be deleted, from the reply itself. */
+async function strayEmails() {
+  console.log('An email that is not about the project: taken off its response report, and put back');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // A project sent from the tool. Its contact answered about the property, and also wrote about something else.
+  const pr = (await call('POST', '/api/projects', { name: 'Sent list', subjects: ['1 Main St'], drafts: [{ email: 'lee@cw.example', name: 'Lee Park', subject: '1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '1 Main St', city: 'Dallas', email: 'lee@cw.example' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const messages = [
+    { id: 'm2', from: person('lee@cw.example', 'Lee Park'), subject: 'Lunch on Friday?', receivedDateTime: '2026-12-03T09:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Are you free for lunch on Friday?' } },
+    { id: 'm1', from: person('lee@cw.example', 'Lee Park'), subject: 'RE: 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Hi,\n1 Main St: Suite 300, 6,167 SF.\nLee' } },
+  ];
+  const mail = s => s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const project = async () => { const t = await tables(4380); return t.OutreachProjects.find(e => e.rowKey === pr); };
+  const KEY = 'lee@cw.example|lunch on friday?';
+  let s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await mail(s);
+  let page = s.page.raw;
+  const check = async (pg, n) => {
+    await pg.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await pg.selectOption('#respProject', pr);
+    await pg.click('#respFetchBtn');
+    await pg.waitForFunction(() => !document.getElementById('respFetchBtn').disabled && /\S/.test(document.getElementById('respSummary').textContent + document.getElementById('respStatus').textContent), null, { timeout: 30000 });
+    await pg.waitForFunction(k => document.querySelectorAll('#respList .result-row').length === k || (k === 0 && document.getElementById('respFound').style.display === 'none'), n, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 1, null, { timeout: 30000 });
+  };
+  await check(page, 2);
+  const reply = (pg, name) => pg.locator('#respList .result-row', { hasText: name });
+  const removed = pg => pg.$$eval('#respRemovedList li', ls => ls.map(l => l.querySelector('span').innerText.replace(/\s+/g, ' ').trim()));
+  ok(await page.locator('#respRemoved').isHidden(), 'with nothing removed, no list of removed emails is shown');
+
+  // The stray email: a note on it, then taken off.
+  await reply(page, 'Lunch on Friday').locator('.reply-head').click();
+  await reply(page, 'Lunch on Friday').locator('.resp-note').fill('not ours');
+  for (let i = 0; i < 40 && !/not ours/.test((await project()).notesJson || ''); i++) await page.waitForTimeout(100);
+  const out = reply(page, 'Lunch on Friday').locator('.resp-out');
+  eq([await out.innerText(), await page.locator('#respList .resp-out').count(), await page.locator('#respList .resp-remove').count(), /Not about this project\?.*stays in the mailbox.*can be put back/.test(await reply(page, 'Lunch on Friday').locator('.reply-out').innerText())],
+    ['Remove from project', 2, 0, true], 'on a project sent from here, every reply has Remove from project, and says what it does');
+  await out.click();
+  eq(await out.innerText(), 'Confirm remove?', 'it asks once more first');
+  eq(Object.keys(JSON.parse((await project()).removedRepliesJson || '{}')), [], 'and nothing is removed by the first click');
+  await out.click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1);
+  const row = await project();
+  const mark = JSON.parse(row.removedRepliesJson || '{}')[KEY] || {};
+  eq([Object.keys(JSON.parse(row.removedRepliesJson || '{}')), mark.from, mark.name, mark.subject, mark.by, /not ours/.test(row.notesJson || '')],
+    [[KEY], 'lee@cw.example', 'Lee Park', 'Lunch on Friday?', BEN, true], 'the email is marked removed on the project, with who removed it; its note is kept');
+  ok(/1 Main St/.test(await page.locator('#respList .result-row').innerText()) && /taken off this project.*still in the mailbox.*put back/i.test(await text(page, '#respStatus')), 'the reply about the property stays, and the page says what happened');
+  eq([await page.locator('#respRemoved').isVisible(), await text(page, '#respRemovedSum'), /^1 reply found/.test((await text(page, '#respSummary')).trim())],
+    [true, 'Removed from this project (1)', true], 'the report counts one reply, and a folded list under it holds the removed email');
+  await page.click('#respRemovedSum');
+  const listed = await removed(page);
+  ok(listed.length === 1 && /^Lee Park — Lunch on Friday\? — 2026-12-03 Removed by ben@tsgtest\.com/.test(listed[0]), 'the list names the email, its date and who removed it', listed);
+  ok(await page.locator('#fuList .fu-row').count() === 1 && /Lee Park/.test(await page.locator('#fuList .fu-row').innerText()), 'the landlord is still in Follow-ups');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stray-email-removed.png'), fullPage: true });
+
+  // It stays off: for the next check, and for a colleague.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled);
+  eq(await page.locator('#respList .result-row').count(), 1, 'Check for replies does not bring it back');
+  const home = (await call('GET', '/api/projects?summary=1&tz=360')).projects.find(x => x.id === pr).summary;
+  eq([home.landlords, home.replied], [1, 0], 'Home does not count it as a reply (the reply about the property has nothing saved yet)');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  s = await open(4380, { signedIn: 'dana@tsgtest.com', hash: '#/followup' });
+  await mail(s);
+  page = s.page.raw;
+  await s.page.check('#showAllProjects');      // a colleague's project
+  await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr, { timeout: 15000 });
+  await page.evaluate(() => document.getElementById('projectsDialog').close());
+  await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr, { timeout: 15000 }).catch(() => {});
+  if (await page.evaluate(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr)) {
+    await page.selectOption('#respProject', pr);
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled && document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 30000 });
+    eq([await page.locator('#respList .result-row').count(), await text(page, '#respRemovedSum')], [1, 'Removed from this project (1)'], 'a colleague who opens the project does not see it either, and can put it back');
+    // Put back: listed again, with the note it had.
+    await page.click('#respRemovedSum');
+    await page.click('#respRemovedList button');
+    await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+    eq([Object.keys(JSON.parse((await project()).removedRepliesJson || '{}')), await page.locator('#respRemoved').isHidden()], [[], true], 'Put back clears the mark, and the list of removed emails goes away');
+    await reply(page, 'Lunch on Friday').locator('.reply-head').click();
+    eq(await reply(page, 'Lunch on Friday').locator('.resp-note').inputValue(), 'not ours', 'the email is back with the note it had');
+
+    // Both taken off: the report has nothing to list, and the removed emails can still be put back.
+    for (const name of ['Lunch on Friday', '1 Main St']) {
+      const r = reply(page, name);
+      if (!(await r.locator('.resp-out').isVisible())) await r.locator('.reply-head').click();
+      await r.locator('.resp-out').click();
+      await r.locator('.resp-out').click();
+      await page.waitForFunction(n => !document.querySelector('#respList .result-row') || !Array.from(document.querySelectorAll('#respList .result-row')).some(x => x.textContent.indexOf(n) !== -1) || document.getElementById('respFound').style.display === 'none', name);
+    }
+    await page.waitForFunction(() => document.getElementById('respFound').style.display === 'none');
+    eq([await page.locator('#respFound').isVisible(), await text(page, '#respRemovedSum')], [false, 'Removed from this project (2)'], 'with every email removed the report is empty, and the list of removed emails is still there');
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled && /No replies found/.test(document.getElementById('respStatus').textContent), null, { timeout: 30000 });
+    ok(await page.locator('#respRemoved').isVisible(), 'a check that finds nothing still offers them');
+    if (!(await page.locator('#respRemovedList').isVisible())) await page.click('#respRemovedSum');
+    await page.locator('#respRemovedList li', { hasText: '1 main st' }).locator('button').click();
+    await page.waitForFunction(() => document.getElementById('respFound').style.display !== 'none' && document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled &&
+      document.getElementById('respRemovedSum').textContent === 'Removed from this project (1)', null, { timeout: 30000 });
+    eq([/1 Main St/.test(await page.locator('#respList .result-row').innerText()), await page.locator('#respList .resp-out').innerText(), await removed(page).then(l => l.length)], [true, 'Remove from project', 1],
+      'the reply about the property is put back on its own, and the other stays removed');
+  } else ok(false, 'the colleague could open the project');
+
+  // A project collected from a mailbox keeps its own removal, and has no list of removed emails.
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
+async function replyProperties() {
+  console.log('A property of a reply: taken off the reply, put back, or deleted; and whether each card is on the Property Report');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Spokane search', collect: { since: '2026-11-01T06:00:00Z' }, drafts: [
+    { email: 'tim@kh.example', name: 'Tim Kestell', subject: '1005 N Pines Rd' },
+    { email: 'andy@nai.example', name: 'Andy Butler', subject: '424 S Sullivan Rd' }] })).id;
+  // One property came with a list; the other was typed in when the project was made.
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '1005 N Pines Rd', city: 'Spokane Valley', state: 'WA', zip: '99206' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '424 S Sullivan Rd', city: 'Spokane Valley', state: 'WA', zip: '99037' }, source: { kind: 'manual' } }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const TIM = ['Hi,', '1005 N Pines Rd: nothing available, fully leased.', '424 S Sullivan Rd: Suite 200, 1,800 SF. Andy Butler has that listing now.',
+    '6607 E Broadway Ave, Spokane Valley, WA 99212: Suite 100, 2,400 SF.', '424 S Sullivan, Spokane, WA 99216: Suite 200, 1,800 SF.', 'Tim'].join('\n');
+  const messages = [
+    { id: 'm2', from: person('andy@nai.example', 'Andy Butler'), subject: 'RE: 424 S Sullivan Rd', receivedDateTime: '2026-12-10T09:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Hi,\n424 S Sullivan Rd: Suite 200, 1,800 SF, $18.00/SF NNN.\nAndy' } },
+    { id: 'm1', from: person('tim@kh.example', 'Tim Kestell'), subject: 'RE: 1005 N Pines Rd', receivedDateTime: '2026-12-09T15:00:00Z', hasAttachments: false, webLink: '', body: { content: TIM } },
+  ];
+  const kTim = 'tim@kh.example|1005 n pines rd';
+  const props = async () => ((await tables(4380)).OutreachProperties || []).filter(e => e.partitionKey === pr).map(e => e.address);
+  const offOf = async () => JSON.parse(((await tables(4380)).OutreachProjects.find(e => e.rowKey === pr) || {}).offReplyJson || '{}');
+  const start = async () => {
+    const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: mailAnswer(u, messages) });
+    });
+    const page = s.page.raw;
+    await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await page.selectOption('#respProject', pr);
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+    const tim = page.locator('#respList .result-row', { hasText: 'Tim Kestell' });
+    if (!(await tim.locator('.reply-body').isVisible())) await tim.locator('.reply-head').click();
+    return { s, page, tim };
+  };
+  let { s, page, tim } = await start();
+  const cards = () => tim.locator('.rr-prop .rr-addr').allInnerTexts();
+  const card = name => tim.locator('.rr-prop', { has: page.locator('.rr-addr', { hasText: name }) });
+  const about = () => tim.locator('.ab-names').innerText();
+  // The bookmarks under Tim's reply: every line until the next reply.
+  const subs = () => page.evaluate(() => { const out = []; let on = false; document.querySelectorAll('#respNav .rn-item, #respNav .rn-sub').forEach(b => { if (b.classList.contains('rn-item')) on = /Tim Kestell/.test(b.textContent); else if (on) out.push(b.textContent.replace(/●/g, '').trim()); }); return out; });
+  eq(await about(), '1005 N Pines Rd | 424 S Sullivan Rd', 'the reply lists the two properties on file that its text names');
+  await tim.locator('.resp-read').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 4, null, { timeout: 30000 });
+  eq(await cards(), ['1005 N Pines Rd, Spokane Valley, WA 99206', '424 S Sullivan Rd, Spokane Valley, WA 99037', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan, Spokane, WA 99216'],
+    'read with AI, the reply has a card for each property: two on file, and two the landlord brought up');
+
+  // Which cards are on the Property Report: said on every card, and in the bookmarks.
+  eq(await tim.locator('.rr-prop .rr-where').allInnerTexts(), ['On the Property Report', 'On the Property Report', 'Not on the Property Report yet', 'Not on the Property Report yet'],
+    'each card says whether its property is on the Property Report');
+  eq(await subs(), ['424 S Sullivan Rd'], 'a property the landlord brought up is not listed under the reply until it is ticked');
+  await card('6607 E Broadway').locator('.rr-new input').check();
+  eq([await subs(), (await props()).length], [['424 S Sullivan Rd', '6607 E Broadway AveNot on the Property Report yet'], 2],
+    'ticked, it is listed under the reply and marked as not on the Property Report yet: nothing was saved');
+  await card('6607 E Broadway').locator('.rr-status').selectOption('possible');
+  await page.waitForFunction(() => /6607 E Broadway Ave/.test(document.querySelector('#respList .ab-names').textContent) || document.querySelectorAll('#respList .ab-names')[1] && /6607 E Broadway Ave/.test(document.querySelectorAll('#respList .ab-names')[1].textContent), null, { timeout: 15000 });
+  eq([await props(), await card('6607 E Broadway').locator('.rr-where').innerText(), await subs(), await about()],
+    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], 'On the Property Report', ['424 S Sullivan Rd', '6607 E Broadway Ave'], '1005 N Pines Rd | 424 S Sullivan Rd | 6607 E Broadway Ave'],
+    'choosing its status adds it to the Property Report: the card, the bookmark and the reply\'s addresses say so');
+  // The same building a second time, as the landlord wrote it: a duplicate on the report.
+  await card('424 S Sullivan, Spokane').locator('.rr-status').selectOption('non-affirmative');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .ab-names')).some(el => /\| 424 S Sullivan$/.test(el.textContent)), null, { timeout: 15000 });
+  eq(await props(), ['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave', '424 S Sullivan'], 'the building is on the report twice');
+  await shot(page, 'reply-properties-cards');
+
+  // Every card can be removed, and says what that means.
+  eq([await tim.locator('.rr-prop .rr-remove').count(), await tim.locator('.ab-names .ab-x').count()], [4, 4], 'every card has Remove, and every address of the reply has its own small button');
+  ok(/Remove \(on a property\)/.test(await page.locator('#respHow').innerHTML()) && /Take off this reply/.test(await page.locator('#respHow').innerHTML()), '"What each button does" explains it');
+  await card('1005 N Pines').locator('.rr-remove').click();
+  eq([await card('1005 N Pines').locator('.rr-out .rr-off').count(), await card('1005 N Pines').locator('.rr-out .rr-del').count(), /came with the list this project was started from, so it cannot be deleted/.test(await card('1005 N Pines').locator('.rr-out').innerText())],
+    [1, 0, true], 'a property that came with the project\'s list can be taken off the reply, not deleted');
+  await card('1005 N Pines').locator('.rr-out-cancel').click();
+  eq(await tim.locator('.rr-out').count(), 0, 'Cancel closes it and changes nothing');
+
+  // Another broker handles 424 S Sullivan Rd: it is taken off Tim's reply and stays on the report.
+  await card('424 S Sullivan Rd').locator('.rr-remove').click();
+  const ask = card('424 S Sullivan Rd').locator('.rr-out');
+  eq([await ask.locator('.rr-off').innerText(), await ask.locator('.rr-del').innerText(), /stays on the Property Report, and can be put back here/.test(await ask.innerText()), /It cannot be undone\./.test(await ask.innerText())],
+    ['Take off this reply', 'Delete the property', true, true], 'Remove asks which is meant: off this reply only, or the property deleted');
+  await shot(page, 'reply-properties-remove');
+  await ask.locator('.rr-off').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3);
+  eq([await cards(), await about(), await subs()],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan, Spokane, WA 99216'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan', ['6607 E Broadway Ave', '424 S Sullivan']],
+    'its card, its address and its bookmark leave the reply');
+  eq([await tim.locator('.ab-off').innerText(), await tim.locator('.ab-said').innerText(), await tim.locator('.rr-said').innerText()],
+    ['Taken off this reply: 424 S Sullivan Rd Put back', '424 S Sullivan Rd was taken off this reply. It is still on the Property Report.', '424 S Sullivan Rd was taken off this reply. It is still on the Property Report.'],
+    'the reply says so, and keeps it at hand with Put back');
+  eq([await props(), await offOf()], [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave', '424 S Sullivan'], { [kTim]: ['424 S Sullivan Rd'] }], 'the property stays on the Property Report; the project keeps what was taken off');
+  const fuRow = name => page.evaluate(n => { const row = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => x.textContent.indexOf(n) !== -1); return row ? row.textContent : ''; }, name);
+  await page.waitForFunction(() => { const row = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /Tim Kestell/.test(x.textContent)); return row && !/424 S Sullivan Rd/.test(row.textContent); }, null, { timeout: 15000 });
+  ok(/1005 N Pines Rd/.test(await fuRow('Tim Kestell')) && /424 S Sullivan Rd/.test(await fuRow('Andy Butler')), 'under Follow-ups, Tim is no longer asked about it; the broker who handles it still is');
+  const andy = page.locator('#respList .result-row', { has: page.locator('.reply-head', { hasText: 'Andy Butler' }) });
+  ok(/424 S Sullivan Rd/.test(await andy.locator('.ab-names').innerText()), 'the reply of the broker who handles it still lists it');
+
+  // The duplicate is deleted from the reply it was added on.
+  await card('424 S Sullivan, Spokane').locator('.rr-remove').click();
+  const del = card('424 S Sullivan, Spokane').locator('.rr-out .rr-del');
+  await del.click();
+  eq([await del.innerText(), (await props()).length], ['Confirm delete?', 4], 'deleting asks once more; nothing is deleted on the first click');
+  await del.click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 2, null, { timeout: 15000 });
+  eq([await props(), await cards(), await about(), await tim.locator('.rr-said').innerText()],
+    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], ['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212'], '1005 N Pines Rd | 6607 E Broadway Ave', 'Deleted 424 S Sullivan, Spokane, WA 99216 from the Property Report.'],
+    'confirmed, the duplicate is off the Property Report and off the reply');
+  eq(await offOf(), { [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'] }, 'what the reader found for it does not come back on this reply');
+  await page.waitForFunction(() => /3 properties on file/.test(document.getElementById('projectsList').textContent));
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // A later visit: the reply is as it was left.
+  ({ s, page, tim } = await start());
+  await tim.locator('.rr-prop').first().waitFor({ timeout: 15000 });
+  eq([await cards(), await about(), await tim.locator('.ab-off').innerText()],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212'], '1005 N Pines Rd | 6607 E Broadway Ave', 'Taken off this reply: 424 S Sullivan Rd Put back | 424 S Sullivan Put back'],
+    'on a later visit the reply still leaves out what was taken off it, with its reading kept');
+  ok(/424 S Sullivan Rd/.test(await page.locator('#respList .result-row', { has: page.locator('.reply-head', { hasText: 'Andy Butler' }) }).locator('.ab-names').innerText()), 'and the other broker\'s reply still has its property');
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 2, null, { timeout: 30000 });
+  ok(!/424 S Sullivan/.test(await page.evaluate(() => Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /Tim Kestell/.test(x.textContent)).textContent)), 'nor is it followed up with Tim on a later visit');
+  // Put back: the card returns with what was read for it.
+  await tim.locator('.ab-off .ab-back').first().click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
+  eq([await cards(), await about(), await offOf(), await card('424 S Sullivan Rd').locator('.rr-where').innerText()],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report'],
+    'Put back returns the property to the reply, with its card');
+  ok(/1,800 SF/.test(await card('424 S Sullivan Rd').innerText()), 'and with what the reader found for it');
+  // From the reply's address line: the small button next to an address asks the same thing.
+  await tim.locator('.ab-names .ab-item', { hasText: '6607 E Broadway Ave' }).locator('.ab-x').click();
+  eq([await tim.locator('.reply-about .rr-out .rr-off').count(), await tim.locator('.reply-about .rr-out .rr-del').count()], [1, 1], 'the button next to an address offers the same two things');
+  await tim.locator('.reply-about .rr-out .rr-off').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 2, null, { timeout: 15000 });
+  eq([await about(), (await offOf())[kTim]], ['1005 N Pines Rd | 424 S Sullivan Rd', ['424 S Sullivan', '6607 E Broadway Ave']], 'taken off from there, it leaves the reply the same way');
+  // Added again by hand, it is back on the reply.
+  await tim.locator('.resp-add').click();
+  await tim.locator('.rr-hand select').selectOption({ label: '6607 E Broadway Ave, Spokane Valley, WA 99212' });
+  await page.waitForFunction(() => !/6607 E Broadway Ave/.test((document.querySelector('#respList .ab-off') || {}).textContent || ''));
+  for (let i = 0; i < 40 && ((await offOf())[kTim] || []).length !== 1; i++) await page.waitForTimeout(100);
+  eq([(await offOf())[kTim], await tim.locator('.ab-off').innerText()], [['424 S Sullivan'], 'Taken off this reply: 424 S Sullivan Put back'], 'a property added to the reply by hand is no longer held as taken off');
   eq(s.errors, [], 'no script errors');
   await s.close();
 }
@@ -4047,12 +4409,15 @@ async function suitesAndTeamView() {
   ]));
   await s.page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
   await ensureTemplate(s.page);
-  await s.page.locator('#projectTarget').focus();
+  eq([(await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible()], [['New project', 'Add to existing project'], true, false],
+    'step 5 offers a new project (its name is asked for) or one that is already saved');
+  await page.check('input[name="saveMode"][value="existing"]');
   await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
-  eq(await page.locator('#projectTarget option').allInnerTexts(), ['A new project', 'Add to: Suites (1 draft)'], 'step 3 offers a new project or one that is already saved');
-  await s.page.selectOption('#projectTarget', pr);
+  eq([await page.locator('#projectTarget option').allInnerTexts(), await page.locator('#projectTargetField').isVisible(), await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts()],
+    [['Choose a project\u2026', 'Suites (1 draft)'], true, true, ['Choose a project']], 'Add to existing project shows the saved projects to pick from, and Generate waits for one');
+  await page.selectOption('#projectTarget', pr);
   eq([await page.locator('#projectNameField').isVisible(), /added to this project\. Nothing already in it is changed/.test(await page.locator('#projectTargetNote').innerText())], [false, true], 'with a saved project chosen no name is asked for, and it says nothing in it is changed');
-  await s.page.click('#generateBtn');
+  await page.click('#generateBtn');
   await page.waitForFunction(() => /propert/.test(document.getElementById('genStatus').textContent) || /warn|error/.test(document.getElementById('genStatus').className), null, { timeout: 20000 });
   eq(await page.locator('#genStatus').innerText(), '2 drafts added to project "Suites" and 1 property (1 was already on file).', 'the drafts and their properties are added to the project');
   let t = await tables(4380);
@@ -4211,6 +4576,174 @@ async function savesWaitForServer() {
   await page.waitForFunction(() => /^All changes saved ✓ /.test(document.getElementById('bvAuto').textContent));
   ok((await tables(4380)).OutreachProperties.some(e => /"brokerChoice":"[^"]+"/.test(e.brokerJson || JSON.stringify(e))) && !(await page.locator('#bvTable .note-save.wait').count()), 'and is saved when the server answers');
   eq(s.errors.filter(e => !/503|Failed to load resource/.test(e)), [], 'no script errors');
+  await s.close();
+}
+
+async function keptAttachments() {
+  console.log('A reply\'s attachments: kept with its reading for the team, and opened by a colleague who cannot open the mailbox');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com', ANA = 'ana@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const blobsNow = async () => (await fetch(base(4380) + '/mock/blobs')).json();
+  const pr = (await call('POST', '/api/projects', { name: 'Flyers', subjects: ['5700 Granite Pkwy', '42 Lake Rd'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', leasingCompany: 'Stream', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const flyer = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const plan = Buffer.concat([flyer, Buffer.from('\n% floor plan\n')]);
+  const zip = Buffer.from('PK\x03\x04 site notes', 'latin1');
+  const JANE = '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN. Flyer attached.';
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '', body: { content: JANE } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: '42 Lake Rd: 3,000 SF available at $31.00/SF NNN. Floor plan attached.' } },
+  ];
+  const att = (name, buf) => ({ name, isInline: false, size: buf.length, contentBytes: buf.toString('base64') });
+  const sent = [];
+  const openReplies = async (who, mail, rows, project) => {
+    const s = await open(4380, { signedIn: who, hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [att('Granite Flyer.pdf', flyer), att('site notes.zip', zip)] } });
+      if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [att('42 Lake Rd - Floor Plan.pdf', plan)] } });
+      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: mailAnswer(u, mail) });
+    });
+    const page = s.page.raw || s.page;
+    page.on('request', q => { if (q.method() === 'POST' && /\/replies\/[0-9a-f]{24}\/files$/.test(q.url())) sent.push(decodeURIComponent(q.headers()['x-file-name'] || '')); });
+    if (who !== BEN) await s.page.check('#showAllProjects');      // a colleague's project
+    await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await s.page.selectOption('#respProject', project || pr);
+    await s.page.click('#respFetchBtn');
+    await page.waitForFunction(n => document.querySelectorAll('#respList .result-row').length === n && !document.getElementById('respFetchBtn').disabled, rows, { timeout: 30000 });
+    const row = name => page.locator('#respList .result-row', { hasText: name });
+    const show = async name => { if (!(await row(name).locator('.reply-body').isVisible())) await row(name).locator('.reply-head').click(); };
+    return { s, page, row, show };
+  };
+  const waitBlobs = async n => { for (let i = 0; i < 80; i++) { if ((await blobsNow()).length === n) return true; await new Promise(done => setTimeout(done, 250)); } return false; };
+
+  // ---- Jane's reply was read before attachments were kept: the project has its reading, and only the names of its attachments. ----
+  const before = await call('POST', `/api/projects/${pr}/replies/read`, { reply: { key: 'jane@cw.example|5700 granite pkwy', fromEmail: 'jane@cw.example', fromName: 'Jane Smith', receivedAt: '2026-12-02T15:00:00Z',
+    subject: 'RE: 5700 Granite Pkwy', bodyText: JANE, addresses: ['5700 Granite Pkwy'], attachments: ['Granite Flyer.pdf', 'site notes.zip'] }, attachments: [] });
+  eq([before.kept, before.files, (await blobsNow()).length], [true, [], 0], 'a reply read earlier is kept with the project with no attachment stored');
+
+  // ---- Ben has the emails. Checking for replies catches up the reply already read, without reading it again. ----
+  let { s, page, row, show } = await openReplies(BEN, messages, 2);
+  ok(await waitBlobs(1), 'the attachment of the reply read earlier is kept the next time its owner checks for replies', await blobsNow());
+  await show('Jane Smith');
+  await page.waitForFunction(() => /kept for the team/.test((document.querySelector('#respList .att-team') || {}).textContent || ''));
+  eq([sent.slice(), await row('Jane Smith').locator('.att-team').innerText(), (await blobsNow())[0].name.indexOf(`${pr}/replies.${before.readId}/`)], [['Granite Flyer.pdf'], 'Attachment kept for the team.', 0],
+    'only a kind of file that is kept is sent (not the .zip), under the reading it belongs to, and the reply says it is kept');
+  eq(await row('Jane Smith').locator('.resp-read').innerText(), 'Read again', 'the reply was not read a second time to do it');
+
+  // ---- Reading a reply keeps its attachments with the reading. ----
+  await show('Omar Reyes');
+  await row('Omar Reyes').locator('.resp-read').click();
+  await row('Omar Reyes').locator('.rr-prop').first().waitFor({ timeout: 30000 });
+  ok(await waitBlobs(2), 'Read with AI keeps the reply\'s attachment with its reading', await blobsNow());
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .att-team')).filter(e => /kept for the team\.$/.test(e.textContent)).length === 2);
+  eq([sent.slice(), await row('Omar Reyes').locator('.att-team').innerText()], [['Granite Flyer.pdf', '42 Lake Rd - Floor Plan.pdf'], 'Attachment kept for the team.'], 'and says so on the reply');
+  await shot(page, 'attachments-kept-owner');
+  // Checking again sends nothing twice.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('#respList .att-team').length === 2);
+  await page.waitForTimeout(600);
+  eq([sent.length, (await blobsNow()).length], [2, 2], 'checking for replies again sends no attachment a second time');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- Ana cannot open Ben's mailbox. The replies come from the copy kept with the project, with their attachments. ----
+  ({ s, page, row, show } = await openReplies(ANA, [], 2));
+  await show('Jane Smith');
+  const jane = row('Jane Smith');
+  ok(/^Read by Ben on /.test(await jane.locator('.reply-kept').innerText()) && /Its attachments were kept with it: they open below, and can be added to a property\. The ones named without a link stay in their mailbox\./.test(await jane.locator('.reply-kept').innerText()),
+    'the reply says its attachments were kept with it', await jane.locator('.reply-kept').innerText());
+  eq([await jane.locator('.att-open').allInnerTexts(), await jane.locator('.att-save').allInnerTexts(), await jane.locator('.att-team').count()], [['Granite Flyer.pdf'], ['Download'], 0], 'the kept attachment can be opened and downloaded, like one in her own mailbox');
+  ok(/In Ben’s mailbox: site notes\.zip/.test(await jane.innerText()) && !/In Ben’s mailbox: [^\n]*Granite Flyer/.test(await jane.innerText()), 'only the attachment that could not be kept is named as staying in his mailbox', await jane.locator('.result-meta').innerText());
+  const [saved] = await Promise.all([page.waitForEvent('download'), jane.locator('.att-save').first().click()]);
+  const savedTo = path.join(TMP, 'kept-flyer.pdf');
+  await saved.saveAs(savedTo);
+  eq([saved.suggestedFilename(), fs.readFileSync(savedTo).equals(flyer)], ['Granite Flyer.pdf', true], 'Download gives her the flyer byte for byte');
+  await jane.locator('.att-open').first().click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0, null, { timeout: 20000 });
+  ok(true, 'and it opens on the page');
+  await shot(page, 'attachments-kept-colleague');
+  await page.evaluate(() => document.getElementById('filePreviewDialog').close());
+  // She can keep it with the property, as the person who has the email could.
+  const card = jane.locator('.rr-prop', { hasText: '5700 Granite Pkwy' });
+  eq(await card.locator('.rr-keep').evaluateAll(ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['Keep Granite Flyer.pdf with this property', true]], 'the kept attachment is offered for the property, ticked');
+  await jane.locator('.rr-save').click();
+  ok(await waitBlobs(3), 'Add to Property Report keeps it with the property', await blobsNow());
+  const rec = (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy');
+  eq((JSON.parse(rec.filesJson || '[]')).map(f => [f.name, f.src, f.by]), [['Granite Flyer.pdf', 'reply', ANA]], 'and the property record lists it, from the reply, kept by her');
+  await show('Omar Reyes');
+  eq(await row('Omar Reyes').locator('.att-open').allInnerTexts(), ['42 Lake Rd - Floor Plan.pdf'], 'the attachment of the reply Ben read with AI is there for her as well');
+  eq([sent.length, await page.evaluate(() => window.__msal.asked.filter(x => /Shared/.test(x)).length)], [2, 0], 'her page sends nothing to be kept, and asks for no access to another mailbox');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- Replies read earlier are caught up without anyone opening their project: the reader only has to open the tool. ----
+  await reset(4380);
+  sent.length = 0;
+  const pr2 = (await call('POST', '/api/projects', { name: 'Earlier', subjects: ['5700 Granite Pkwy', '42 Lake Rd', '9 Hill St'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' }, { email: 'kim@jll.example', name: 'Kim', subject: '9 Hill St' }] })).id;
+  const earlier = (key, from, name, at, subject, attachments) => call('POST', `/api/projects/${pr2}/replies/read`, { reply: { key, fromEmail: from, fromName: name, receivedAt: at, subject,
+    bodyText: subject.replace(/^RE: /, '') + ': 4,000 SF available. Flyer attached.', addresses: [subject.replace(/^RE: /, '')], attachments }, attachments: [] });
+  const r1 = await earlier('jane@cw.example|5700 granite pkwy', 'jane@cw.example', 'Jane Smith', '2026-12-02T15:00:00Z', 'RE: 5700 Granite Pkwy', ['Granite Flyer.pdf', 'site notes.zip']);
+  const r2 = await earlier('omar@stream.example|42 lake rd', 'omar@stream.example', 'Omar Reyes', '2026-12-03T10:00:00Z', 'RE: 42 Lake Rd', ['42 Lake Rd - Floor Plan.pdf']);
+  // Kim's email is no longer in Ben's mailbox.
+  const r3 = await earlier('kim@jll.example|9 hill st', 'kim@jll.example', 'Kim Lee', '2026-12-04T09:00:00Z', 'RE: 9 Hill St', ['Hill Flyer.pdf']);
+  const pendingNow = async () => (await call('GET', '/api/replies/pending')).replies.map(r => r.rid);
+  eq([(await pendingNow()).length, (await blobsNow()).length], [3, 0], 'three replies read earlier name attachments that are not kept');
+
+  // Ana opens one first: she is told the attachments are still to come.
+  ({ s, page, row, show } = await openReplies(ANA, [], 3, pr2));
+  await show('Omar Reyes');
+  ok(/Its attachments are not kept here yet: they are copied from Ben’s mailbox the next time Ben opens this tool\. Check for replies again after that\./.test(await row('Omar Reyes').locator('.reply-kept').innerText()),
+    'before: a colleague is told the attachments come once the reader opens the tool', await row('Omar Reyes').locator('.reply-kept').innerText());
+  eq(await row('Omar Reyes').locator('.att-open').count(), 0, 'and there is nothing to open yet');
+  eq(await page.evaluate(() => sweepTeamFiles()), { looked: 0, kept: 0 }, 'her own page has nothing to catch up: she read none of them');
+  await s.close();
+
+  // Ben opens the tool. He opens no project and presses nothing.
+  s = await open(4380, { signedIn: BEN });
+  const asked = [];
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    asked.push(decodeURIComponent(u));
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [att('Granite Flyer.pdf', flyer), att('site notes.zip', zip)] } });
+    if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [att('42 Lake Rd - Floor Plan.pdf', plan)] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  page = s.page.raw || s.page;
+  page.on('request', q => { if (q.method() === 'POST' && /\/replies\/[0-9a-f]{24}\/files$/.test(q.url())) sent.push(decodeURIComponent(q.headers()['x-file-name'] || '')); });
+  for (let i = 0; i < 120 && (await pendingNow()).length; i++) await new Promise(done => setTimeout(done, 250));
+  eq([await pendingNow(), sent.slice().sort(), (await blobsNow()).map(b => b.name.split('/').slice(0, 2).join('/')).sort()],
+    [[], ['42 Lake Rd - Floor Plan.pdf', 'Granite Flyer.pdf'], [`${pr2}/replies.${r1.readId}`, `${pr2}/replies.${r2.readId}`].sort()],
+    'a moment after he opens the tool the attachments are kept, each with its own reading, with no project opened');
+  ok(asked.some(u => /\/me\/messages\?/.test(u) && /receivedDateTime ge 2026-12-02T14:58:00Z and receivedDateTime le 2026-12-02T15:02:00Z/.test(u)) && !asked.some(u => /\/users\//.test(u)),
+    'each email is looked up in his own mailbox by when it arrived', asked.filter(u => /\/messages\?/.test(u)));
+  eq([await page.evaluate(() => window.__msal.asked.filter(x => /Shared|Popup/i.test(x)).length), await page.evaluate(() => [document.getElementById('viewFollowup').classList.contains('active'), document.getElementById('respProject').value])], [0, [false, '']],
+    'no sign-in window and no other mailbox is asked for, and Review Emails was never opened');
+  const k3 = (await call('GET', `/api/projects/${pr2}/replies`)).replies.find(r => r.id === r3.readId);
+  eq([k3.files, k3.filesPending], [[], false], 'the email that is no longer in his mailbox is looked up once and left');
+  const n = sent.length;
+  eq([await page.evaluate(() => sweepTeamFiles()), sent.length], [{ looked: 0, kept: 0 }, n], 'a second pass finds nothing to do and sends nothing twice');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Ana checks again: the flyers open for her.
+  ({ s, page, row, show } = await openReplies(ANA, [], 3, pr2));
+  await show('Omar Reyes');
+  eq([await row('Omar Reyes').locator('.att-open').allInnerTexts(), /Its attachments were kept with it/.test(await row('Omar Reyes').locator('.reply-kept').innerText())], [['42 Lake Rd - Floor Plan.pdf'], true],
+    'after: the attachment opens for the colleague');
+  await show('Kim Lee');
+  ok(/Its attachments stay in their mailbox/.test(await row('Kim Lee').locator('.reply-kept').innerText()), 'the one that could not be found says it stays in his mailbox');
+  eq(s.errors, [], 'no script errors');
   await s.close();
 }
 
@@ -4410,191 +4943,6 @@ async function teamHandoff() {
   await reset(4380);
 }
 
-async function generateWizard() {
-  console.log('Generate Emails: four steps, one open at a time');
-  await reset(4380);
-  // What the steps may not touch, read from the page's own file.
-  const html = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');
-  const from = html.indexOf('// ================= Phase 1: PDF extraction');
-  eq(crypto.createHash('sha256').update(html.slice(from, html.indexOf('const pdfState = ', from))).digest('hex'), '9c7848cad302e295415d27c4e968620767991e49670754d879a60dc22f26ee9e',
-    'the PDF extraction functions are byte for byte what they were');
-  ok(/mammoth\.convertToHtml\(/.test(html) && /docxHtmlToText\(result\.value\)/.test(html) && !/extractRawText/.test(html), 'a Word template is converted with convertToHtml and docxHtmlToText, never extractRawText');
-  ok(html.includes('<div class="option-title">Connect to Pipedrive</div>') &&
-    html.includes('<div class="option-desc">Load the people you own in your Pipedrive account &mdash; name, company and email &mdash; for review in step 1. These contacts have no property address, so the email is written with NAME and COMPANY, and one subject line is used for every draft. Requires sign-in.</div>') &&
-    html.includes('<button type="button" class="primary" id="pdConnectBtn">Connect to Pipedrive</button>'), 'Connect to Pipedrive is worded as it was, with the review in step 1');
-
-  let s = await open(4380);
-  let raw = s.page.raw;
-  const state = () => raw.evaluate(() => ({
-    open: Array.from(document.querySelectorAll('.wz-step.open')).map(x => +x.dataset.step),
-    shown: Array.from(document.querySelectorAll('.wz-step')).filter(x => x.getClientRects().length).map(x => +x.dataset.step),
-    bodies: Array.from(document.querySelectorAll('.wz-step .wz-body')).filter(x => x.getClientRects().length).length,
-    tabs: Array.from(document.querySelectorAll('#genSteps .wz-tab')).map(b => b.classList.contains('current') ? 'open' : b.classList.contains('done') ? 'done' : ''),
-  }));
-  const opened = n => raw.waitForFunction(n => document.getElementById('wzStep' + n).classList.contains('open'), n);
-  const panels = () => raw.$$eval('.src-panel', ps => ps.filter(p => p.getClientRects().length).map(p => p.dataset.for));
-  const preview = () => raw.evaluate(() => ({ shown: !document.getElementById('pvDraft').hidden, note: document.getElementById('pvNote').textContent,
-    to: document.getElementById('pvTo').textContent, subject: document.getElementById('pvSubject').textContent, body: document.getElementById('pvBody').textContent }));
-  const live = () => raw.evaluate(() => ({ drafts: generatedResults.length, contacts: contacts.map(c => c.name + ' <' + c.email + '>') }));
-
-  // Step 1 is the one open; the others are in the stepper only.
-  eq(await raw.locator('#genSteps .wz-tab').allInnerTexts().then(t => t.map(x => x.replace(/\s+/g, ' ').trim())), ['1 Contacts', '2 Email', '3 Project', '4 Generate'], 'the stepper names the four steps');
-  eq(await state(), { open: [1], shown: [1], bodies: 1, tabs: ['open', '', '', ''] }, 'the page opens on step 1, with no other step on it');
-  eq([await raw.locator('.src-cards .option .option-title').allInnerTexts(), await raw.$$eval('.src-cards .option', os => new Set(os.map(o => Math.round(o.getBoundingClientRect().top))).size)],
-    [['Extract from a PDF report', 'Read any report with AI', 'Upload an Excel file (.xlsx)', 'Connect to Pipedrive'], 1], 'the four sources are cards in one row');
-  eq(await panels(), ['pdf'], 'only the source chosen shows its upload area');
-  await raw.click('.src-cards .option[data-smode="xlsx"]');
-  eq([await panels(), await raw.locator('#dropExcel').isVisible(), await raw.locator('#dropPdf').isVisible()], [['xlsx'], true, false], 'choosing another source shows its upload area and puts the first away');
-  await raw.click('.src-cards .option[data-smode="pipedrive"]');
-  eq([await panels(), /^Load the people you own in your Pipedrive account/.test(await raw.locator('.src-panel[data-for="pipedrive"] .option-desc').innerText())], [['pipedrive'], true], 'Connect to Pipedrive is one of the sources, with its own wording');
-  await raw.setViewportSize({ width: 800, height: 900 });
-  eq(await raw.$$eval('.src-cards .option', os => new Set(os.map(o => Math.round(o.getBoundingClientRect().top))).size), 2, 'on a narrow screen the source cards wrap to two rows');
-  await raw.setViewportSize({ width: 1280, height: 900 });
-  await raw.click('.src-cards .option[data-smode="pdf"]');
-  ok(!(await raw.locator('#reviewCard').isVisible()) && !(await raw.locator('#wzStep1 .wz-back').count()), 'no review table before a list is read, and step 1 has no Back');
-  await raw.click('#finalizeBtn');
-  eq([(await state()).open, await statusOf(raw, 'finalizeStatus')], [[1], { text: 'Add your contact list first: choose where it comes from above, then load it.', cls: 'status error' }], 'Continue with no list stays on step 1 and says why');
-
-  // The review table is in step 1; Continue finalizes the list.
-  await layoutExtract(raw, 'layout.pdf', 3);
-  ok(await raw.evaluate(() => document.getElementById('wzStep1').contains(document.getElementById('reviewBody')) && document.getElementById('reviewBody').getClientRects().length > 0), 'after extraction the review table shows inside step 1');
-  eq(await text(raw, '#reviewSummary'), '3 contacts extracted — 1 missing email, 1 missing first name.', 'with its summary line as before');
-  eq((await live()).contacts, [], 'nothing is loaded until the list is finalized');
-  await raw.click('#finalizeBtn');
-  await opened(2);
-  eq([await state(), (await live()).contacts, await raw.locator('#finalizeStatus').textContent()],
-    [{ open: [2], shown: [1, 2], bodies: 1, tabs: ['done', 'open', '', ''] }, ['Jane <jane.smith@cushwake.example>', 'Omar <oreyes@stream.example>'], 'Finalized 2 contacts across 2 unique email addresses. 1 row without an email was left out.'],
-    'Continue on step 1 finalizes the contact list and opens step 2');
-  eq([await text(raw, '#wzRecap1'), await raw.locator('#wzStep1 .wz-edit').isVisible(), await raw.locator('#wzStep1 .wz-body').isVisible(), await raw.locator('#wzStep1').evaluate(e => e.getBoundingClientRect().height < 80)],
-    ['2 contacts across 2 email addresses', true, false, true], 'the finished step folds to one line: what it holds, and Edit');
-
-  // Step 2: the template and the subject together, and the first contact's draft beside them.
-  eq([await raw.locator('#templateCard').isVisible(), await raw.locator('#subjectCard').isVisible(), (await preview()).shown, (await preview()).note],
-    [true, true, false, 'Choose a template: the first contact’s draft shows here.'], 'step 2 holds the template and the subject line; the preview waits for a template');
-  await raw.click('#templateCard .option[data-tmode="paste"] .option-title');
-  const tpl = 'Hi NAME,\n\nIs space available at:\nADDRESS(ES)\n\n\n\nThanks';
-  await raw.fill('#pasteText', tpl);
-  await raw.waitForFunction(() => !document.getElementById('pvDraft').hidden);
-  eq(await preview(), { shown: true, note: 'Draft 1 of 2, as Generate will make it.', to: 'To: Jane <jane.smith@cushwake.example>', subject: '5700 Granite Pkwy', body: 'Hi Jane,\n\nIs space available at:\n• 5700 Granite Pkwy\n\n\n\nThanks' },
-    'the preview is the first contact’s draft: the subject, and the body with NAME and ADDRESS filled in, as written');
-  await raw.click('#subjectCard .option[data-mode="city"] .option-title');
-  await raw.waitForFunction(() => document.getElementById('pvSubject').classList.contains('pv-empty'));
-  eq((await preview()).subject, 'Enter the text to put before the addresses', 'a subject that still needs its text says so in the preview');
-  await raw.fill('#cityInput', 'North Austin');
-  await raw.waitForFunction(() => /^North Austin/.test(document.getElementById('pvSubject').textContent));
-  eq((await preview()).subject, 'North Austin - 5700 Granite Pkwy', 'the label is put before the contact’s addresses as typed, whatever city they are in');
-  const beside = () => raw.evaluate(() => { const p = document.getElementById('draftPreview').getBoundingClientRect(), t = document.getElementById('templateCard').getBoundingClientRect(), u = document.getElementById('subjectCard').getBoundingClientRect();
-    return p.left >= t.right ? 'beside' : p.top >= u.bottom ? 'under' : 'over'; });
-  eq(await beside(), 'beside', 'on a wide screen the preview is to the right');
-  await raw.setViewportSize({ width: 800, height: 900 });
-  eq(await beside(), 'under', 'on a small screen it is stacked under the template and the subject');
-  await raw.setViewportSize({ width: 1280, height: 900 });
-  await raw.click('#wzStep2 .wz-back');
-  await opened(1);
-  eq((await state()).open, [1], 'Back opens the step before');
-  await raw.click('#finalizeBtn');
-  await opened(2);
-
-  // Step 3: the project, with the survey folded.
-  await raw.click('#wzStep2 .wz-next');
-  await opened(3);
-  eq([(await state()).shown, await raw.$$eval('#projectTarget, #projectName, #anonBox, #planBox, #surveyAddBtn', els => els.every(e => e.getClientRects().length > 0)), await raw.locator('#surveyBox').isVisible(), await text(raw, '#surveyAddBtn'), await raw.getAttribute('#surveyAddBtn', 'aria-expanded')],
-    [[1, 2, 3], true, false, '+ Add a survey (optional)', 'false'], 'step 3 holds Save to, the project name, Anonymous outreach and what to collect; the survey is folded');
-  eq(await text(raw, '#wzRecap2'), 'Pasted text · Subject: “North Austin” before the property address(es)', 'step 2, folded, says which template and subject format');
-  await raw.click('#surveyAddBtn');
-  eq([await raw.locator('#surveyBox').isVisible(), await raw.locator('#surveyTitle').isVisible(), await raw.getAttribute('#surveyAddBtn', 'aria-expanded')], [true, true, 'true'], '+ Add a survey unfolds it');
-  await raw.click('#surveyAddBtn');
-  ok(!(await raw.locator('#surveyBox').isVisible()), 'and it folds again');
-
-  // Step 4: the recap, what is missing, Generate and the drafts.
-  await raw.click('#wzStep3 .wz-next');
-  await opened(4);
-  eq([await text(raw, '#genRecapContacts'), await text(raw, '#genRecapTemplate'), await text(raw, '#genRecapSubject'), /^No project name yet/.test(await text(raw, '#genRecapProject')), await raw.$$eval('#genRecap [data-go]', bs => bs.map(b => b.dataset.go + ':' + b.textContent))],
-    ['2 contacts across 2 email addresses', 'Pasted text', '“North Austin” before the property address(es)', true, ['1:Edit', '2:Edit', '2:Edit', '3:Edit']], 'step 4 recaps the contacts, the template, the subject format and the project, each with Edit');
-  eq([await text(raw, '#genMissingTitle'), await raw.locator('#genMissingList li span').allInnerTexts()], ['Before you generate', ['Project name: it saves this send so you can find it later in Review Emails.']], 'what is missing is listed');
-  await raw.click('#generateBtn');
-  eq([await statusOf(raw, 'genStatus'), (await live()).drafts], [{ text: 'Enter a project name — it saves this send so you can find it later in Review Emails.', cls: 'status error' }, 0], 'Generate still stops for a project name');
-  await raw.click('#genMissingList [data-go]');
-  await opened(3);
-  await raw.fill('#projectName', 'Wizard run');
-  await raw.click('#wzStep3 .wz-next');
-  await opened(4);
-  eq([await text(raw, '#genMissingTitle'), await raw.locator('#genMissingList li').count(), /^Wizard run \(new project\)/.test(await text(raw, '#genRecapProject'))], ['Nothing is missing.', 0, true], 'Edit on what is missing opens its step; once it is filled in nothing is missing');
-  const before = await preview();
-  await raw.click('#generateBtn');
-  await raw.waitForFunction(() => document.querySelectorAll('#resultList .result-row').length === 2);
-  const first = await raw.evaluate(() => ({ subject: generatedResults[0].subject, body: generatedResults[0].body, to: 'To: ' + generatedResults[0].name + ' <' + generatedResults[0].email + '>' }));
-  eq(first, { subject: before.subject, body: before.body, to: before.to }, 'the first draft generated is the one the preview showed');
-  ok(first.body === tpl.replace('NAME', 'Jane').replace('ADDRESS(ES)', '• 5700 Granite Pkwy'), 'and the template went out as written: no blank lines taken out', first.body);
-  ok(await raw.evaluate(() => { const r = document.getElementById('results'), g = document.getElementById('wzStep4'); return r.getClientRects().length > 0 && r.getBoundingClientRect().top >= g.getBoundingClientRect().bottom - 1; }), 'the draft list is under Generate, in step 4');
-  await raw.waitForFunction(() => /sign in|saved/i.test(document.getElementById('genStatus').textContent));
-  await raw.click('#genSteps .wz-tab[data-go="2"]');
-  await opened(2);
-  eq([await raw.locator('#results').isVisible(), await text(raw, '#wzRecap4'), (await state()).tabs], [false, '2 drafts ready, 0 marked sent', ['done', 'open', 'done', 'done']], 'with another step open the drafts are folded into step 4’s line');
-  await raw.click('#wzStep4 .wz-edit');
-  await opened(4);
-  eq([await raw.locator('#resultList .result-row').count(), await raw.locator('#results').isVisible()], [2, true], 'and are there again when step 4 is opened');
-
-  // A contact list that has not changed is not finalized again; one that has, is, and the drafts go.
-  await raw.click('#wzStep1 .wz-edit');
-  await opened(1);
-  await raw.click('#finalizeBtn');
-  await opened(2);
-  eq((await live()).drafts, 2, 'going back to the contacts and on again without a change keeps the drafts');
-  // an error message written into a step that is not open is tracked when someone can see it
-  await raw.evaluate(() => setStatus('pdfStatus', 'Error: written while step 1 was closed.', 'error'));
-  await new Promise(r => setTimeout(r, 700));
-  const tracked = async () => ((await tables(4380)).OutreachErrors || []).some(e => e.message === 'Error: written while step 1 was closed.');
-  const trackedBefore = await tracked();
-  await raw.click('#genSteps .wz-tab[data-go="1"]');
-  await opened(1);
-  for (let i = 0; i < 60 && !(await tracked()); i++) await new Promise(r => setTimeout(r, 50));
-  eq([trackedBefore, await tracked()], [false, true], 'an error message in a closed step is tracked once the step is open and it shows');
-  await raw.evaluate(() => setStatus('pdfStatus', '', ''));
-  // a failed finalize stays on step 1 and leaves the drafts alone
-  const emails = ['jane.smith@cushwake.example', 'oreyes@stream.example'];
-  for (const n of [1, 2]) await raw.fill(`#reviewBody tr:nth-child(${n}) td:nth-child(6) input`, '');
-  await raw.click('#finalizeBtn');
-  eq([(await state()).open, (await statusOf(raw, 'finalizeStatus')).cls, /^No rows have an email address/.test(await text(raw, '#finalizeStatus')), (await live()).drafts], [[1], 'status error', true, 2], 'a list that cannot be finalized stays on step 1, and the drafts are left alone');
-  await raw.click('#genSteps .wz-tab[data-go="3"]');
-  eq((await state()).open, [1], 'the stepper does not leave step 1 with such a list either');
-  for (const n of [1, 2]) await raw.fill(`#reviewBody tr:nth-child(${n}) td:nth-child(6) input`, emails[n - 1]);
-  await raw.fill('#reviewBody tr:nth-child(1) td:nth-child(4) input', 'Janet');
-  await raw.click('#genSteps .wz-tab[data-go="4"]');
-  await opened(4);
-  eq([await live(), await raw.locator('#results').isVisible(), (await preview()).to, await text(raw, '#wzRecap4')],
-    [{ drafts: 0, contacts: ['Janet <jane.smith@cushwake.example>', 'Omar <oreyes@stream.example>'] }, false, 'To: Janet <jane.smith@cushwake.example>', 'Not generated yet'],
-    'leaving step 1 by the stepper with a changed list finalizes it, and the old drafts are cleared');
-
-  // After a reload: drafts kept from before open on step 4; a finalized list without drafts opens on step 1.
-  await raw.click('#generateBtn');
-  await raw.waitForFunction(() => document.querySelectorAll('#resultList .result-row').length === 2);
-  await raw.waitForFunction(() => /sign in|saved/i.test(document.getElementById('genStatus').textContent));
-  await raw.reload();
-  await raw.waitForFunction(() => document.querySelector('.view.active'));
-  eq([await state(), await raw.locator('#resultList .result-row').count(), await raw.locator('#results').isVisible(), await text(raw, '#wzRecap1')],
-    [{ open: [4], shown: [1, 2, 3, 4], bodies: 1, tabs: ['done', '', '', 'open'] }, 2, true, '2 contacts across 2 email addresses'], 'after a reload the drafts kept from before are in step 4, open, with the other steps folded (the template and an unsaved project name are not kept, as before)');
-  eq(s.errors, [], 'no script errors');
-  await s.close();
-  s = await open(4380);
-  raw = s.page.raw;
-  await layoutExtract(raw, 'layout.pdf', 3);
-  await raw.click('#finalizeBtn');
-  await opened(2);
-  await raw.reload();
-  await raw.waitForFunction(() => document.querySelector('.view.active'));
-  eq([(await state()).open, await raw.locator('#reviewBody tr').count(), (await live()).contacts.length, /^Loaded 2 contacts finalized /.test(await text(raw, '#finalizeStatus'))], [[1], 3, 2, true], 'a finalized list without drafts is restored on step 1, loaded');
-  await raw.click('#finalizeBtn');
-  await opened(2);
-  eq((await live()).contacts.length, 2, 'and Continue goes on with it');
-  eq(s.errors, [], 'no script errors after a reload');
-  await s.close();
-  await reset(4380);
-}
-
-/* Home, the project dashboard: who sees what, the numbers (from what is saved with each project, with
-   no mailbox searched), the cards and their links, Outreach completed with Undo, Start Outreach in the
-   menu, the first visit, and what is left when the projects cannot be read. */
 async function homeDashboard() {
   console.log('Home: the project dashboard, Start Outreach, and a project opened from its card');
   await reset(4380);
@@ -4659,7 +5007,7 @@ async function homeDashboard() {
     ['You have 1 reply to review. No follow-ups are due.', 'AD', 'Ana', 'Signed in as ' + ANA, true, true], 'one line says what is waiting, and the menu row shows who is signed in, with Sign out');
   eq(await page.locator('#hmStats .hm-stat').evaluateAll(ts => ts.map(t => Array.from(t.children).map(c => c.textContent))),
     [['Active projects', '2', '0 completed'], ['Replies to review', '1', 'across 1 project'], ['Affirmative properties', '1', 'in active projects'], ['Reply rate', '25%', '1 of 4 landlords']], 'the four numbers at the top');
-  eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com$/.test(u)).length >= 1],
+  eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)).length >= 1],
     [0, 0, true], 'Home is drawn from one read of the saved projects: no mailbox is searched');
   eq(await page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => [b.textContent, b.getAttribute('aria-selected')])), [['Active projects (2)', 'true'], ['Completed (0)', 'false']], 'two tabs: Active projects and Completed');
   eq([await cards(page), await page.locator('#hmSort').inputValue(), await page.locator('#hmSort option').allInnerTexts(), await page.locator('#hmScope option').allInnerTexts(), await page.locator('#hmScope').inputValue()],
@@ -4749,8 +5097,8 @@ async function homeDashboard() {
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="pipedrive"]');
   await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.querySelector('#contactCard .option[data-smode="pipedrive"]').classList.contains('active'));
-  eq([await page.evaluate(() => location.hash), await page.locator('#wzStep1').evaluate(e => e.classList.contains('open')), await page.isChecked('input[name="srcMode"][value="pipedrive"]'), await page.locator('#startPanel').isVisible(),
-    await page.getAttribute('#startBtn', 'aria-current'), await text(page, '#pageH1')], ['#/generate', true, true, false, 'page', 'Generate Emails'], 'Pipedrive connect opens the wizard with Connect to Pipedrive chosen in step 1');
+  eq([await page.evaluate(() => location.hash), await page.locator('#contactCard').isVisible(), await page.isChecked('input[name="srcMode"][value="pipedrive"]'), await page.locator('#startPanel').isVisible(),
+    await page.getAttribute('#startBtn', 'aria-current'), await text(page, '#pageH1')], ['#/generate', true, true, false, 'page', 'Generate Emails'], 'Pipedrive connect opens Generate Emails with Connect to Pipedrive chosen in step 1');
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="mailbox"]');
   await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('collectDialog').open);
@@ -4759,7 +5107,7 @@ async function homeDashboard() {
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="upload"]');
   await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
-  eq(await page.evaluate(() => location.hash), '#/generate', 'Upload files opens the Generate Emails wizard');
+  eq(await page.evaluate(() => location.hash), '#/generate', 'Upload files opens Generate Emails');
   eq(s.errors, [], 'no script errors on Home or from its links');
   await s.close();
 
@@ -4834,8 +5182,8 @@ async function homeDashboard() {
     ['Your projects can’t be shown right now', 'status', 0, 3, true], 'when the saved projects cannot be read, Home says so softly and keeps the ways to start');
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="upload"]');
-  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.getElementById('wzStep1').classList.contains('open'));
-  ok(await page.locator('#contactCard .option[data-smode="pdf"]').isVisible(), 'and Start Outreach still opens the wizard');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
+  ok(await page.locator('#contactCard .option[data-smode="pdf"]').isVisible(), 'and Start Outreach still opens Generate Emails');
   down = false;
   await page.click('#menuBar [data-nav="home"]');
   await page.waitForSelector('#hmGrid .hm-card');
@@ -4873,12 +5221,353 @@ async function homeDashboard() {
   await reset(4380);
 }
 
+async function savedBeforeSignIn() {
+  console.log('Projects saved before sign-in was required: found again, and added to the person\'s own');
+  await reset(4380);
+  const ANA = 'ana@tsgtest.com', BEN = 'ben@tsgtest.com';
+  const caller = async email => {
+    const tok = (await (await fetch(base(4380) + '/mock/token?email=' + email)).json()).token;
+    return (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  };
+  const ana = await caller(ANA), ben = await caller(BEN);
+  const make = async (as, name, address) => { await new Promise(r => setTimeout(r, 15)); return (await as('POST', '/api/projects', { name, subjects: [address], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: address }, { email: 'omar@stream.example', name: 'Omar', subject: address }] })).id; };
+  // Two projects from before sign-in was required (no owner), one saved since under Ana's sign-in.
+  const OLD1 = await make(ana, 'Old Dallas retail', '1 Main St'), OLD2 = await make(ana, 'Old Irving industrial', '2 Dock Rd'), MINE = await make(ana, 'Plano office', '5700 Granite Pkwy');
+  for (const id of [OLD1, OLD2]) await fetch(base(4380) + '/mock/unown?id=' + id);
+  const owner = async id => (await tables(4380)).OutreachProjects.find(e => e.rowKey === id).owner;
+  const mailbox = s => s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  const cards = page => page.locator('#hmGrid .hm-card .hm-name').allInnerTexts();
+  const tabs = page => page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? ' *' : '')));
+  const toast = (page, re) => page.waitForFunction(src => !document.getElementById('toast').hidden && new RegExp(src).test(document.getElementById('toastText').textContent), re.source);
+
+  // Ana's Home: her own project as before, and a note that two projects have no owner.
+  let s = await open(4380, { hash: '#/', signedIn: ANA, name: 'Ana Diaz' });
+  let page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await cards(page), await tabs(page), await page.locator('#hmStats .hm-stat .v').first().innerText(), await text(page, '#hmLoose b'), await page.locator('#hmLoose button').allInnerTexts()],
+    [['Plano office'], ['Active projects (1) *', 'Completed (0)', 'No owner yet (2)'], '1', '2 projects have no owner yet', ['Show them', 'Dismiss']],
+    'Home lists the person\'s own projects and counts only those; a note and a third tab say two projects have no owner yet');
+  ok(s.requests.some(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)), 'the projects with no owner are read with the person\'s own, in the one read');
+  await shot(page, 'no-owner-note');
+  await page.click('#homeLooseBtn');
+  await page.waitForSelector('#hmLooseAbout');
+  await shot(page, 'no-owner-tab');
+  const first = await page.locator('#hmGrid .hm-card').first().evaluate(c => ({ name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent.replace(/^Sent [A-Z][a-z]{2} \d{1,2}/, 'Sent'), next: c.querySelector('.hm-next').textContent,
+    acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+  eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
+    [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *'], 0, true,
+      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Check replies', `#/review?project=${OLD2}`, false], ['Property report', `#/reports?project=${OLD2}`, false]] }],
+    'Show them opens the tab: a card per project with no owner, newest first, each with Add to my projects');
+
+  // Add to my projects, and its Undo.
+  await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
+  await toast(page, /“Old Dallas retail” is in your projects now\./);
+  eq([await owner(OLD1), await tabs(page), await cards(page)], [ANA, ['Active projects (2)', 'Completed (0)', 'No owner yet (1) *'], ['Old Irving industrial']], 'Add to my projects makes the person its owner: it leaves the tab and is counted among their own');
+  await page.click('#toastUndo');
+  await toast(page, /back among the projects with no owner/);
+  eq([await owner(OLD1), await tabs(page)], ['', ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *']], 'Undo puts it back');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
+  await toast(page, /is in your projects now/);
+  await page.click('#home .hm-tab[data-tab="active"]');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
+  const mine = await page.locator(`#hmGrid .hm-card[data-id="${OLD1}"]`).evaluate(c => ({ count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => x.textContent) }));
+  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Check replies', 'Property report', 'Share', 'Outreach completed'] }, '1 project has no owner yet'],
+    'among the active projects it is a card like any other, with its numbers; the note is about the one that is left');
+  // Whole team: every project as before, with no tab for those with no owner.
+  await page.selectOption('#hmScope', 'team');
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 3);
+  eq([await tabs(page), await page.locator('#hmLoose').count()], [['Active projects (3) *', 'Completed (0)'], 0], 'Whole team lists every project as it did, the one with no owner among them');
+  await page.selectOption('#hmScope', 'mine');
+  await page.waitForSelector('#hmLoose');
+  // Dismiss: the note goes and stays gone; the tab stays.
+  await page.click('#homeLooseHide');
+  eq([await page.locator('#hmLoose').count(), await tabs(page)], [0, ['Active projects (2) *', 'Completed (0)', 'No owner yet (1)']], 'Dismiss takes the note away and leaves the tab');
+  await page.reload();
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq([await page.locator('#hmLoose').count(), (await tabs(page)).length], [0, 3], 'and it stays away after a reload');
+  // A card with no owner opens the project like any other.
+  await page.click('#home .hm-tab[data-tab="loose"]');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD2}"] [data-act="check"]`);
+  await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id, OLD2, { timeout: 15000 });
+  ok(true, 'Check replies on a project with no owner opens it on Review Emails');
+
+  // Saved projects: the same projects are listed, with the same button; Not mine takes one off again.
+  await s.page.click('#projectsOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 3);
+  const rows = () => page.locator('#projectsList .proj-row').evaluateAll(rs => rs.map(r => [r.querySelector('.name').textContent, r.querySelector('.email').textContent.replace(/^.*?(?= — |$)/, ''), (r.querySelector('.proj-claim') || {}).textContent || '']));
+  eq(await rows(), [['Plano office', ' — ' + ANA, ''], ['Old Irving industrial', ' — no owner yet', 'Add to my projects'], ['Old Dallas retail', ' — ' + ANA, 'Not mine']],
+    'Saved projects lists the person\'s own and those with no owner: Add to my projects on one with no owner, Not mine on one they added');
+  await shot(page, 'no-owner-saved-projects');
+  eq(await page.locator('#respProject option').allInnerTexts(), ['Choose a project…', 'Plano office (2 drafts)', 'Old Irving industrial (2 drafts)', 'Old Dallas retail (2 drafts)'], 'and the project pickers offer them');
+  await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Add to my projects' && !b.disabled; }, OLD1);
+  eq(await owner(OLD1), '', 'Not mine puts a project the person added back among those with no owner');
+  await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Not mine'; }, OLD1);
+  eq(await owner(OLD1), ANA, 'Add to my projects in Saved projects does the same as on Home');
+  // A colleague adds the same project in the same moment: the first one keeps it, and the page says so.
+  await ben('PATCH', `/api/projects/${OLD2}`, { claim: true });
+  await page.click(`#projectsList .proj-claim[data-id="${OLD2}"]`);
+  await page.waitForFunction(() => /already on ben@tsgtest\.com’s list|already on ben@tsgtest\.com's list/.test(document.getElementById('projectsPopStatus').textContent));
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 2);
+  eq([await owner(OLD2), (await rows()).map(r => r[0])], [BEN, ['Plano office', 'Old Dallas retail']], 'a project a colleague took first stays theirs, and leaves the list');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Someone with no project of their own: the ways to start, with the note; the projects with no owner open from it.
+  const OLD3 = await make(ana, 'Old Frisco office', '9 Oak St');
+  await fetch(base(4380) + '/mock/unown?id=' + OLD3);
+  s = await open(4380, { hash: '#/', signedIn: 'cara@tsgtest.com', name: 'Cara Bell' });
+  page = s.page.raw;
+  await mailbox(s);
+  await page.waitForSelector('#hmLoose');
+  eq([await text(page, '#pageH1'), await text(page, '#hmLoose b'), await page.locator('#home .hm-start').count(), await page.locator('#hmStats').count()], ['Welcome to Outreach, Cara', '1 project has no owner yet', 3, 0],
+    'with no project of their own, Home offers the ways to start, and the note about the project with no owner');
+  await page.click('#homeLooseBtn');
+  await page.waitForSelector('#hmLooseAbout');
+  eq([await cards(page), await tabs(page)], [['Old Frisco office'], ['Active projects (0)', 'Completed (0)', 'No owner yet (1) *']], 'Show it lists it');
+  await page.click(`#hmGrid .hm-card[data-id="${OLD3}"] [data-claim]`);
+  await toast(page, /is in your projects now/);
+  await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1 && !document.getElementById('hmLooseAbout'));
+  eq([await owner(OLD3), await tabs(page), await cards(page)], ['cara@tsgtest.com', ['Active projects (1) *', 'Completed (0)'], ['Old Frisco office']], 'once the last one is added the tab goes, and the project is among the person\'s own');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
+async function generateClarity() {
+  console.log('Generate Emails: the clearer form');
+  await reset(4380);
+  const ANA = 'ana@tsgtest.com';
+  const xl = sheetFile('clarity.xlsx', [
+    ['Email', 'First Name', 'Property Address', 'City'],
+    ['amy@broker.example', 'Amy', '10 Elm St', 'Dallas'],
+    ['amy@broker.example', 'Amy', '12 Elm St', 'Dallas'],
+    ['raj@lease.example', 'Raj', '99 Pine Rd', 'Plano'],
+  ]);
+  const missing = page => page.locator('#genMissing li').allInnerTexts();
+  const subjects = async page => (await drafts(page)).map(d => decodeURIComponent((/[?&]subject=([^&]*)/.exec(d.href) || [])[1] || ''));
+
+  // ---- The title row is slim; the top bar holds the logo and the tagline, and Sign in is at the end of the menu. ----
+  let s = await open(4380, { login: ANA });
+  let page = s.page;
+  await page.waitForSelector('#signInBtn', { state: 'visible' });
+  const head = await page.evaluate(() => {
+    const bar = document.querySelector('.topbar'), row = document.querySelector('.page-head').getBoundingClientRect(), w = document.documentElement.clientWidth;
+    const sub = document.getElementById('pageSub'), tag = document.querySelector('.topbar .tagline').getBoundingClientRect();
+    return { slim: row.height < 60, title: document.getElementById('pageH1').textContent, oneLine: sub.textContent.length > 20 && sub.getBoundingClientRect().height < 30,
+      signIn: document.getElementById('menuBar').contains(document.getElementById('signInBtn')), logoAndTagline: bar.querySelectorAll('.link-btn, .corner-btn').length === 0,
+      tagline: tag.right > w - 80, reset: document.getElementById('resetPageBtn').textContent,
+      quiet: (c => c.borderTopWidth === '0px' && c.backgroundColor === 'rgba(0, 0, 0, 0)')(getComputedStyle(document.getElementById('resetPageBtn'))) };
+  });
+  eq(head, { slim: true, title: 'Generate Emails', oneLine: true, signIn: true, logoAndTagline: true, tagline: true, reset: 'Start over', quiet: true },
+    'the title row is slim (title and one line); the top bar holds the logo and the tagline only, Sign in is at the end of the menu; Start over is a quiet text button', head);
+  eq(await page.locator('#viewGenerate .step-num:visible').allInnerTexts(), ['1', '2', '3', '4', '5'], 'all five step numbers show before a list is loaded');
+  eq([await page.locator('#reviewPending').isVisible(), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim(), await page.locator('#reviewCard').isVisible(), await page.locator('#reviewPending').evaluate(e => e.getBoundingClientRect().height < 70)],
+    [true, '2 Review contacts — appears after you load a list.', false, true], 'step 2 is a folded, greyed card until a list is loaded');
+  eq(await page.locator('#genJump, .jump-bar').count(), 0, 'there is no Jump to bar');
+
+  // ---- One short line an option; a lock where the sign-in is needed, and one Sign in to use link. ----
+  const all = (await page.locator('#viewGenerate').textContent());
+  ok(!/Requires sign-in|Runs fully in your browser|is not kept|\(required\)/i.test(all), 'no "Requires sign-in", no technical notes and no "(required)" on the page');
+  ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all) && await page.locator('#viewGenerate .file-drop .drop-icon svg').count() === 4, 'the file boxes carry line icons, not emoji');
+  ok(await page.locator('#viewGenerate .option-desc').evaluateAll(ds => ds.length === 10 && ds.every(d => d.getBoundingClientRect().height < 26 && d.textContent.length < 75)), 'every option is described in one short line');
+  eq(await page.locator('#contactCard .option').evaluateAll(os => os.map(o => [o.dataset.smode, !!(o.querySelector('.lock') && o.querySelector('.lock').getClientRects().length)])),
+    [['pdf', false], ['ai', true], ['xlsx', false], ['pipedrive', true]], 'the two options that need the sign-in carry a lock');
+  eq([await page.locator('#lockNote').innerText(), await page.locator('#contactCard .text-btn').count()], ['Sign in to use', 1], 'with a single Sign in to use link under them');
+  await page.click('#lockSignInBtn');
+  await page.waitForFunction(() => document.getElementById('signedAs').textContent === 'Signed in as ana@tsgtest.com');
+  eq([await page.locator('#viewGenerate .lock:visible').count(), await page.locator('#lockNote').isVisible(), await page.evaluate(() => document.getElementById('menuBar').contains(document.getElementById('signedAs')) && !document.getElementById('acctChip').hidden)],
+    [0, false, true], 'the link signs in; the locks go, and the menu says who is signed in');
+
+  // ---- Every page of a project has the same slim title row. Home keeps its greeting. Start over is on Generate Emails only. ----
+  for (const [hash, view, title] of [['#/review', '#viewFollowup', 'Review Emails'], ['#/reports', '#viewReports', 'Property Reports'], ['#/share', '#viewSharing', 'Share']]) {
+    await page.evaluate(h => { location.hash = h; }, hash);
+    await page.waitForFunction(v => document.querySelector(v).classList.contains('active'), view);
+    const got = await page.evaluate(() => {
+      const row = document.querySelector('.page-head');
+      return { title: document.getElementById('pageH1').textContent, slim: row.getBoundingClientRect().height < 60, plain: getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)',
+        account: document.getElementById('menuBar').contains(document.getElementById('signOutBtn')) && document.getElementById('signOutBtn').getClientRects().length > 0,
+        startOver: document.getElementById('resetPageBtn').getClientRects().length };
+    });
+    eq(got, { title, slim: true, plain: true, account: true, startOver: 0 }, title + ': the same slim title row, with who is signed in at the end of the menu; Start over is on Generate Emails only', got);
+  }
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.waitForFunction(() => document.getElementById('viewHome').classList.contains('active'));
+  ok(await page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('pageH1')).fontSize) > 24 && getComputedStyle(document.querySelector('.page-head')).borderBottomWidth === '0px'), 'Home keeps its greeting: a larger title, with no rule under it');
+  await page.click('#startBtn');
+  await page.click('#startPanel [data-start="upload"]');
+  await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
+
+  // ---- Step 1: the count is asked as a question and is required; a count that does not match still warns. ----
+  eq((await page.locator('label[for="pdfCount"]').innerText()).replace(/\s+/g, ' '), 'How many properties are in the report? * (we’ll warn if the count doesn’t match)', 'the count is asked as a question, marked required, and does not say optional');
+  await page.setInputFiles('#pdfInput', path.join(FX, 'layout.pdf'));
+  await page.click('#extractBtn');
+  await page.waitForFunction(() => document.getElementById('pdfResult').classList.contains('visible') || document.getElementById('pdfStatus').classList.contains('error'));
+  eq([await text(page, '#pdfStatus'), await page.locator('#pdfResult').evaluate(e => e.classList.contains('visible')), (await reviewRows(page)).length],
+    ['Enter how many properties this report should contain.', false, 0], 'without a count nothing is extracted: the page asks for it');
+  await layoutExtract(page, 'layout.pdf', 5);
+  eq([await text(page, '#pdfResultTitle'), await page.locator('#pdfResult').evaluate(e => e.classList.contains('warn'))], ['Extracted 3 properties (expected 5).', true], 'a count that does not match warns, as before');
+  eq([await page.locator('#viewGenerate .step-num:visible').allInnerTexts(), await page.locator('#reviewPending').isVisible(), await page.locator('#reviewCard').isVisible()], [['1', '2', '3', '4', '5'], false, true],
+    'with a list loaded the review table takes the place of the folded card: still five steps');
+
+  // ---- Start over asks first. ----
+  await page.click('#finalizeBtn');
+  await page.fill('#projectName', 'Keep me');
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+  await page.click('#resetPageBtn');
+  eq([/^Start over\?/.test(asked) && /clears the contact list, the drafts and everything typed/.test(asked), await page.inputValue('#projectName'), (await reviewRows(page)).length, await page.evaluate(() => !!localStorage.getItem('tsg_outreach_finalized'))],
+    [true, 'Keep me', 3, true], 'Start over asks first, and Cancel clears nothing');
+  page.once('dialog', d => d.accept());
+  await Promise.all([page.waitForEvent('load'), page.click('#resetPageBtn')]);
+  await page.waitForFunction(() => document.querySelector('.view.active'));
+  eq([await page.inputValue('#projectName'), await page.locator('#reviewCard').isVisible(), await page.evaluate(() => localStorage.getItem('tsg_outreach_finalized'))], ['', false, null], 'confirmed, it clears the list and what was typed');
+
+  // ---- Step 5: what is missing is listed above Generate, which is off until nothing is. ----
+  eq([await page.isDisabled('#generateBtn'), await missing(page)], [true, ['Load contacts', 'Choose a template', 'Enter a project name']], 'Generate is off, and lists what is missing right above it');
+  ok(await page.evaluate(() => { const m = document.getElementById('genMissing').getBoundingClientRect(), b = document.getElementById('generateBtn').getBoundingClientRect(); return m.height > 0 && m.bottom <= b.top && b.top - m.bottom < 30; }), 'the list sits right above the button');
+  await page.click('#contactCard .option[data-smode="xlsx"] .option-title');
+  await page.setInputFiles('#excelInput', xl);
+  await page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
+  eq([await missing(page), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim()], [['Choose a template', 'Enter a project name'], '2 Review contacts — not needed: your Excel list is used as uploaded.'],
+    'a loaded list comes off it; for an Excel list step 2 says there is nothing to review');
+
+  // ---- Step 3: one list of saved templates in two groups, and a preview that grows. ----
+  eq([await page.locator('#tplSelect optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length > 3])), await page.locator('#industrySelect, #clientSelect').count(), await text(page, 'label[for="tplSelect"]')],
+    [[['By industry', true], ['By client', true]], 0, 'Template'], 'industry and client are one dropdown, grouped By industry and By client');
+  await page.selectOption('#tplSelect', 'client:Kelly Services');
+  ok(/national staffing and workforce solutions/.test(await page.inputValue('#genericText')), 'a client picks its template');
+  await page.selectOption('#tplSelect', 'industry:Office');
+  ok(/general office space/.test(await page.inputValue('#genericText')) && !/staffing/.test(await page.inputValue('#genericText')), 'an industry picks its template, in place of the client’s');
+  const fits = () => page.locator('#genericText').evaluate(t => ({ fits: t.scrollHeight <= t.clientHeight + 1, h: t.clientHeight, flow: getComputedStyle(t).overflowY }));
+  const short = await fits();
+  await page.locator('#genericText').fill((await page.inputValue('#genericText')) + '\n' + Array.from({ length: 30 }, (_, i) => 'Line ' + i).join('\n'));
+  const long = await fits();
+  ok(short.fits && long.fits && long.h > short.h + 400 && long.flow === 'hidden', 'the template preview grows to fit its text: nothing scrolls inside it', { short, long });
+  await page.click('#resetTplBtn');
+  eq((await fits()).h, short.h, 'and shrinks back with it');
+  eq(await missing(page), ['Enter a project name'], 'a chosen template comes off the list');
+  // The placeholders: only under Upload and Paste, as chips.
+  eq([await page.locator('#tplHint').count(), await page.locator('#templateCard .option[data-tmode="generic"] .ph-hint').count(), await page.locator('#templateCard .ph-hint').evaluateAll(hs => hs.map(h => h.closest('.option').dataset.tmode))],
+    [0, 0, ['docx', 'paste']], 'the placeholder hint is under Upload and Paste only');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  eq(await page.locator('#pasteHint .ph-chip').allInnerTexts(), ['NAME', 'ADDRESS'], 'for a list of properties the chips are NAME and ADDRESS');
+  await page.fill('#pasteText', 'Hi ,\n\nIs space available at:\n\n\nThanks');
+  await page.locator('#pasteText').evaluate(t => t.setSelectionRange(3, 3));
+  await page.click('#pasteHint .ph-chip[data-name="NAME"]');
+  await page.locator('#pasteText').evaluate(t => { const at = t.value.indexOf('at:\n') + 4; t.setSelectionRange(at, at); });
+  await page.click('#pasteHint .ph-chip[data-name="ADDRESS"]');
+  eq(await page.inputValue('#pasteText'), 'Hi NAME,\n\nIs space available at:\nADDRESS\n\nThanks', 'a chip puts its placeholder in the text where the cursor is');
+  await s.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('#templateCard .option[data-tmode="docx"] .option-title');
+  await page.click('#docxHint .ph-chip[data-name="ADDRESS"]');
+  await page.waitForFunction(() => document.querySelector('#docxHint .ph-said').textContent === 'ADDRESS copied');
+  eq(await page.evaluate(() => navigator.clipboard.readText()), 'ADDRESS', 'under Upload a chip copies its placeholder, to paste into the Word file');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+
+  // ---- Step 4: a label in front of the addresses (no matching, no filtering), and a live preview. ----
+  eq(await page.locator('#subjectCard .option').evaluateAll(os => os.map(o => [o.dataset.mode, o.querySelector('.option-title').textContent, o.querySelector('.option-desc').textContent])),
+    [['addresses', 'Use the property address(es) for that email', 'Example: "123 Elm St., 456 Lake Rd."'], ['city', 'Add a label before the addresses', 'Example: "Dallas - 123 Elm St. | 456 Lake Rd."'], ['custom', 'Use the same subject for every email', 'Type one subject line for all drafts.']],
+    'the label choice is named for what it does, with its example');
+  const preview = () => page.locator('#subjectCard .option.active .subj-preview').innerText();
+  eq([await preview(), await page.locator('#subjectCard .subj-preview:visible').count()], ['Subject for your first contact (Amy): 10 Elm St, 12 Elm St', 1], 'the selected choice shows the subject the first contact will get');
+  await page.click('#subjectCard .option[data-mode="city"] .option-title');
+  eq([await preview(), await missing(page), await page.isDisabled('#generateBtn')], ['Type a label above to see the subject.', ['Enter the label for the subject line', 'Enter a project name'], true], 'the label choice waits for its label');
+  await page.fill('#cityInput', 'Frisco');
+  eq(await preview(), 'Subject for your first contact (Amy): Frisco - 10 Elm St | 12 Elm St', 'the preview follows the label as it is typed');
+  await page.fill('#projectName', 'Clarity');
+  eq([await missing(page), await page.locator('#genMissing').isVisible(), await page.isDisabled('#generateBtn')], [[], false, false], 'with nothing missing the list goes and Generate is on');
+  const first = (await preview()).replace(/^.*?\): /, '');
+  await generate(page, 'Clarity');
+  eq(await subjects(page), ['Frisco - 10 Elm St | 12 Elm St', 'Frisco - 99 Pine Rd'], 'the label goes in front of every contact’s addresses, whatever city they are in: nothing is matched or filtered');
+  eq((await subjects(page))[0], first, 'and the preview was the first draft’s subject exactly');
+  await page.click('#subjectCard .option[data-mode="custom"] .option-title');
+  await page.fill('#customSubjectInput', 'North Austin Availability');
+  eq(await preview(), 'Subject for every draft: North Austin Availability', 'one subject for every draft previews as that');
+  await page.click('#subjectCard .option[data-mode="addresses"] .option-title');
+
+  // ---- Step 5: New project, or Add to existing project. ----
+  eq([await page.locator('#saveTo input[type=radio]').count(), (await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectTarget option').allInnerTexts().then(o => o.includes('A new project')), (await text(page, 'label[for="projectName"]')).replace(/\s+/g, ' ')],
+    [2, ['New project', 'Add to existing project'], false, 'Project name *'], 'Save to is two radio buttons, and a required field is marked with an asterisk');
+  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible()], [true, false], 'New project shows the name field');
+  await page.check('input[name="saveMode"][value="existing"]');
+  await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
+  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible(), await page.locator('#projectTarget option').allInnerTexts(), await missing(page)],
+    [false, true, ['Choose a project…', 'Clarity (2 drafts)'], ['Choose a project']], 'Add to existing project shows the project picker');
+  await page.check('input[name="saveMode"][value="new"]');
+  eq([await page.locator('#projectNameField').isVisible(), await missing(page)], [true, []], 'and back to New project shows the name again');
+  ok(await page.locator('#viewGenerate .field-item label:visible, #viewGenerate .tpl-toolbar .label:visible').evaluateAll(ls => ls.length > 8 && ls.every(l => getComputedStyle(l).textTransform === 'none')), 'field labels are in sentence case, not capitals');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- The projects API down: Add to existing has nothing to list, and New project still generates. ----
+  s = await open(4380, { noApi: true });
+  page = s.page;
+  await page.click('#contactCard .option[data-smode="xlsx"] .option-title');
+  await page.setInputFiles('#excelInput', xl);
+  await page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
+  await ensureTemplate(page);
+  await page.check('input[name="saveMode"][value="existing"]');
+  eq([await missing(page), await page.isDisabled('#generateBtn')], [['Choose a project'], true], 'API unreachable: there is no saved project to choose');
+  await page.check('input[name="saveMode"][value="new"]');
+  await generate(page, 'No API');
+  const gen = await statusOf(page, 'genStatus');
+  ok((await drafts(page)).length === 2 && /isn.t reachable yet/.test(gen.text) && /warn/.test(gen.cls), 'API unreachable: a new project still generates its drafts, with a soft warning', gen);
+  eq(s.errors, [], 'API unreachable: no script errors');
+  await s.close();
+
+  // ---- What was not to change: the review summary line and table, the draft list, and what is on the other pages under the heading. ----
+  const look = (page, sels) => page.evaluate(sels => sels.map(sel => Array.from(document.querySelectorAll(sel + ', ' + sel + ' *')).filter(e => e.getClientRects().length).map(e => {
+    const c = getComputedStyle(e), r = e.getBoundingClientRect();
+    return [e.tagName, e.id, e.className, e.children.length ? '' : e.textContent, Math.round(r.width), Math.round(r.height), c.color, c.backgroundColor, c.fontFamily, c.fontSize, c.fontWeight, c.textTransform, c.letterSpacing,
+      c.borderTopColor, c.borderTopWidth, c.borderTopStyle, c.borderRadius, c.padding, c.margin, c.boxShadow, c.display, c.position].join('|');
+  })), sels);
+  // where everything in a page sits, measured from the page's own top left corner (the heading row above it is a different height from the main branch's)
+  const places = (page, view) => page.evaluate(view => { const o = document.querySelector(view).getBoundingClientRect(); return Array.from(document.querySelectorAll(view + ' *')).filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return [e.tagName, e.id, Math.round(r.left - o.left), Math.round(r.top - o.top)].join('|'); }); }, view);
+  const GEN = ['#reviewSummary', '#reviewCard .review-wrap', '#reviewCard .btn-row', '#results'];
+  const seen = async isHead => {
+    const s = await open(4380, { head: isHead, noApi: true });
+    const { page } = s, out = {};
+    await layoutExtract(page, 'layout.pdf', 3);
+    await page.click('#finalizeBtn');
+    await generate(page, 'Unchanged');
+    await page.locator('#resultList details').first().evaluate(d => { d.open = true; });
+    out.generate = await look(page, GEN);
+    for (const [hash, view] of [['#/review', '#viewFollowup'], ['#/reports', '#viewReports']]) {
+      await page.evaluate(h => { location.hash = h; }, hash);
+      await page.waitForFunction(v => document.querySelector(v).classList.contains('active'), view);
+      await page.waitForSelector('#signInBtn', { state: 'visible' });
+      await page.waitForFunction(() => /load projects/.test(document.getElementById('projectsStatus').textContent));
+      // measured at the top of the page, once any scrolling has ended and the menu has dropped the backing it has while scrolled
+      await page.waitForTimeout(400);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForFunction(() => scrollY === 0 && !document.getElementById('menuBar').classList.contains('stuck'));
+      // and once the menu has finished moving its highlight to this page (a slow frame can leave it part way)
+      await page.waitForFunction(v => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('#menuBar, ' + v)), view);
+      out[hash] = [await look(page, ['#menuBar', view]), await places(page, view)];
+    }
+    out.errors = s.errors;
+    await s.close();
+    return out;
+  };
+  const was = await seen(true), now = await seen(false);
+  ok(was.generate.every(g => g.length > 2) && was.generate[3].length > 15, 'the main-branch page shows the summary line, the table and the drafts (baseline is valid)', was.generate.map(g => g.length));
+  ['the review table’s summary line', 'the review table', 'the buttons under the review table', 'the draft list'].forEach((what, i) => eq(now.generate[i], was.generate[i], what + ': layout, labels and styling identical to the main branch'));
+  eq(now['#/review'], was['#/review'], 'Review Emails, the menu and everything on the page under the heading: identical to the main branch');
+  eq(now['#/reports'], was['#/reports'], 'Property Reports, the menu and everything on the page under the heading: identical to the main branch');
+  eq(now.errors, [], 'no script errors');
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, generateWizard, homeDashboard, savesWaitForServer];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
+    suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
