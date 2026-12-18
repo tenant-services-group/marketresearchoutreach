@@ -933,23 +933,24 @@
   .rr-more{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
   .rr-more .rr-add-detail{ margin-top:0; }
   .rr-add-suite{ padding:5px 12px; font-size:12.5px; font-weight:600; border-style:dashed; }
-  .rr-suites{ margin-top:10px; padding:10px 12px; border-radius:var(--r); background:var(--inset-bg); }
-  .rr-suites-h{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-bottom:8px; }
-  .rr-suites .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
-  .rr-suite-grid{ display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) auto; gap:6px 8px; align-items:center; }
-  .rr-suite-tag{ grid-column:1 / -1; margin:-3px 0 4px 2px; font-size:11.5px; font-weight:600; color:var(--text-soft); }
+  /* Space / Square Footage: a row a suite. Rate and NNN Est.: a box a suite. */
+  .suites{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .su-row{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto; gap:5px; align-items:center; }
+  .sr-row{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr); gap:5px; align-items:center; }
+  .sr-name{ font-size:12px; color:var(--text-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .suites input[type=text]{ width:100%; min-width:0; }
+  .su-del{ padding:2px 9px; font-size:14px; line-height:1.2; }
+  .su-add{ align-self:flex-start; background:none; border:0; padding:2px 0; font:inherit; font-size:12px; font-weight:600; color:var(--primary); cursor:pointer; }
+  .su-add:hover{ color:var(--accent-text); }
+  .rr-val.rr-rows{ align-items:start; }
+  .rr-val.rr-rows > input[type=checkbox], .rr-val.rr-rows > .rr-label{ margin-top:8px; }
+  .rr-suite-tag{ margin:-3px 0 4px 2px; font-size:11.5px; font-weight:600; color:var(--text-soft); }
   .rr-suite-tag:empty{ display:none; }
   .rr-suite-tag.file{ color:var(--ok-t); }
   .rr-suite-tag.new, .rr-suite-tag.changed{ color:var(--accent-text); }
-  .rr-suite-close{ margin-left:auto; padding:2px 12px; font-size:12px; }
-  .rr-val[hidden]{ display:none; }
   .rr-sub.onfile{ color:var(--ok-t); font-weight:600; }
   .rr-sub.reviewed .link-btn{ font-size:12px; padding:0; }
   .rr-sub.fresh{ color:var(--accent-text); font-weight:600; }
-  .rr-suite-th{ font-size:11.5px; font-weight:600; color:var(--text-soft); }
-  .rr-suite-grid input{ width:100%; min-width:0; padding:6px 9px; font-size:13px; }
-  .rr-suite-del{ padding:2px 9px; font-size:14px; line-height:1.2; }
-  .rr-suite-more{ margin-top:8px; padding:4px 12px; font-size:12.5px; }
   select.rr-add-detail{ width:auto; max-width:100%; margin-top:10px; padding:5px 9px; font-size:12.5px; font-weight:600; color:var(--primary); border-style:dashed; cursor:pointer; }
   .rr-foot .rr-add-prop{ padding:6px 12px; font-size:12.5px; }
   @media (max-width:640px){ .rr-hand{ grid-template-columns:1fr 1fr; } .rr-hand input.wide{ grid-column:1 / -1; } }
@@ -983,7 +984,7 @@
   .rr-unassigned b{ color:var(--accent-text); }
   .rr-unassigned ul{ margin:4px 0 0; padding-left:18px; }
   .rr-foot{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:4px; }
-  @media (max-width:640px){ .rr-val{ grid-template-columns:auto 1fr; } .rr-val .rr-label{ grid-column:2; } .rr-val input[type=text], .rr-val textarea{ grid-column:1 / -1; } }
+  @media (max-width:640px){ .rr-val{ grid-template-columns:auto 1fr; } .rr-val .rr-label{ grid-column:2; } .rr-val > input[type=text], .rr-val > textarea, .rr-val > .suites{ grid-column:1 / -1; } }
   /* ---- new project from my mailbox ---- */
   .field-item input[type=date]{
     width:100%; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r);
@@ -8527,7 +8528,8 @@ function dealtWith(e){
 // The fields a card does not show yet, for "Add a detail".
 function fieldsToAdd(e){
   const have = new Set(e.values.filter(v => (v.state !== 'same' || v.byHand) && !setAside(v)).map(v => v.key));
-  return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key));
+  // The suite or floor is typed with its size, in Space / Square Footage: it is not a detail of its own.
+  return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key) && f.key !== 'suite');
 }
 function addHandDetail(e, key){
   const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
@@ -8538,29 +8540,39 @@ function addHandDetail(e, key){
   if (!v){ v = { key, label: key === 'notes' ? 'Notes' : f.label, quote: '', verified: true, protected: false, storedBy: null }; e.values.push(v); }
   v.reviewed = false; v.shown = false;
   // Notes are added under the ones on file; any other value typed here takes the place of what is on file.
-  Object.assign(v, { value: '', edited: key === 'notes' && stored ? stored + '\n' : '', stored, state: stored ? 'changed' : 'new', tick: true, byHand: true,
-    wide: f.type === 'textarea' || SUITE_KEYS.indexOf(key) !== -1 });      // several suites sit on separate lines
+  // The suites on file are shown too, to add one to them or correct one.
+  const suite = SUITE_KEYS.indexOf(key) !== -1;
+  Object.assign(v, { value: '', edited: key === 'notes' && stored ? stored + '\n' : suite ? stored : '', stored, state: stored ? 'changed' : 'new', tick: !(suite && stored), byHand: true,
+    wide: f.type === 'textarea' });
   return v;
 }
 
 // ---- Several suites at one property ----
-// A property's size and rate are kept a line per suite ("Suite 100 | 2,000 SF", "Suite 100 | $32.00 + NNN"),
-// the form the Market Survey tool reads. Nobody should have to know that form: the suites are typed
-// in a small table on the card, and the two values are written from it.
+// A property's size, rate and NNN estimate are kept a line per suite ("Suite 100 | 2,000 SF",
+// "Suite 100 | $32.00 + NNN"), the form the Market Survey tool reads. Nobody has to know that form,
+// and nobody edits it as text: Space / Square Footage is typed a row a suite (the suite or floor, and
+// its size), and Rate and NNN Est. have a box for each suite once there are two. The three values
+// are written from those rows. api/src/shared/suites.js holds the same rules for what is saved.
 const SUITE_KEYS = ['sf', 'rate', 'expenses'];      // what a suite has of its own: size, rate, NNN estimate
+const SUITE_COL = { rate: 'rate', expenses: 'nnn' };
+const blankSuite = () => ({ name: '', sf: '', rate: '', nnn: '' });
 function suiteRows(sfText, rateText, nnnText){
-  const split = t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.lastIndexOf('|'); return k < 0 ? { name: '', value: l } : { name: l.slice(0, k).trim(), value: l.slice(k + 1).trim() }; });
+  // "—" on a suite's line says that suite has no figure of its own.
+  const split = t => String(t || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const k = l.lastIndexOf('|'), value = (k < 0 ? l : l.slice(k + 1)).trim();
+    return { name: k < 0 ? '' : l.slice(0, k).trim(), value: value === '—' || value === '-' ? '' : value };
+  });
   const rows = split(sfText).map(x => ({ name: x.name, sf: x.value, rate: '', nnn: '' }));
   // One figure with no suite named is the figure of every suite; named ones go to their suite.
   const place = (lines, col) => {
     if (lines.length === 1 && !lines[0].name){
-      if (!rows.length) rows.push({ name: '', sf: '', rate: '', nnn: '' });
+      if (!rows.length) rows.push(blankSuite());
       rows.forEach(x => { x[col] = lines[0].value; });
       return;
     }
     lines.forEach((r, i) => {
       let row = r.name ? rows.find(x => x.name.toLowerCase() === r.name.toLowerCase()) : rows[i];
-      if (!row){ row = { name: r.name, sf: '', rate: '', nnn: '' }; rows.push(row); }
+      if (!row){ row = Object.assign(blankSuite(), { name: r.name }); rows.push(row); }
       row[col] = r.value;
     });
   };
@@ -8570,18 +8582,146 @@ function suiteRows(sfText, rateText, nnnText){
 }
 const suiteSize = t => { const v = String(t || '').trim(); return /^\d[\d,]*$/.test(v) ? Number(v.replace(/,/g, '')).toLocaleString('en-US') + ' SF' : v; };
 const suiteMoney = t => { const v = String(t || '').trim(); return /^\d[\d,]*(\.\d+)?(\s|$)/.test(v) ? '$' + v : v; };
+/** The rows that hold something: the suites of the property. */
+const usedSuites = rows => rows.filter(x => x.name.trim() || x.sf.trim() || x.rate.trim() || x.nnn.trim());
+/** What a suite is called: its name, or "Space 2" where several have none. */
+const suiteLabel = (x, used) => x.name.trim() || (used.length > 1 ? 'Space ' + (used.indexOf(x) + 1) : '');
+/** Which boxes Rate and NNN Est. call for: '' for one box, or the suites' names when each has its own. */
+const suiteBoxes = rows => { const used = usedSuites(rows); return used.length < 2 ? '' : used.map(x => suiteLabel(x, used)).join('|'); };
+/** The figure every suite shares (the one rate of a property), or '' when they differ or none is given. */
+function sharedFigure(rows, col){
+  const used = usedSuites(rows);
+  return used.length && used.every(x => x[col].trim() && x[col].trim() === used[0][col].trim()) ? used[0][col].trim() : '';
+}
 function suiteValues(rows){
-  const used = rows.filter(x => x.name.trim() || x.sf.trim() || x.rate.trim() || x.nnn.trim());
-  const many = used.length > 1;
-  const nameOf = x => x.name.trim() || (many ? 'Space ' + (used.indexOf(x) + 1) : '');
-  const sf = used.filter(x => x.sf.trim()).map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + suiteSize(x.sf)).join('\n');
+  const used = usedSuites(rows);
+  const nameOf = x => suiteLabel(x, used);
+  // A suite named with no size yet keeps its line ("Suite 300 |"), so its rate stays under it.
+  const sf = used.filter(x => x.sf.trim() || x.name.trim()).map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + suiteSize(x.sf)).map(l => l.trim()).join('\n');
   // The same figure for every suite is said once; different figures are a line each, under the suite's name.
-  const money = col => {
+  // Rates are a line for EVERY suite, in the suites' order, with "—" where one has none: the survey
+  // reads rate lines by their place. The NNN estimate names only the suites that have one.
+  const money = (col, everySuite) => {
     const given = used.filter(x => x[col].trim());
     const shared = given.length === used.length && given.every(x => suiteMoney(x[col]) === suiteMoney(given[0][col]));
-    return !given.length ? '' : shared ? suiteMoney(given[0][col]) : given.map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + suiteMoney(x[col])).join('\n');
+    if (!given.length) return '';
+    if (shared) return suiteMoney(given[0][col]);
+    return (everySuite ? used : given).map(x => (nameOf(x) ? nameOf(x) + ' | ' : '') + (suiteMoney(x[col]) || '—')).join('\n');
   };
-  return { sf, rate: money('rate'), expenses: money('nnn') };
+  return { sf, rate: money('rate', true), expenses: money('nnn', false) };
+}
+/**
+ * The Space / Square Footage box: a row a suite (the suite or floor, and its size), with "+ Add suite".
+ * `rows` is changed in place and `changed()` called after each change. `standing(row)`, when given,
+ * says where a suite stands against what is on file ('file', 'changed', 'new' or ''): it is said under the row.
+ */
+function suiteSizeBox(rows, about, changed, standing){
+  const box = document.createElement('div');
+  box.className = 'suites';
+  let tags = [];
+  box.stand = () => tags.forEach((tag, n) => {
+    const st = standing && rows[n] ? standing(rows[n]) : '';
+    tag.textContent = SUITE_STANDING[st] || '';
+    tag.className = 'rr-suite-tag' + (st ? ' ' + st : '');
+  });
+  const draw = focusLast => {
+    box.innerHTML = '';
+    tags = [];
+    rows.forEach((row, n) => {
+      const line = document.createElement('div');
+      line.className = 'su-row';
+      [['name', 'Suite / Floor', 'Suite or floor'], ['sf', 'SF', 'Square feet']].forEach(col => {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 80;
+        input.className = 'su-' + col[0];
+        input.value = row[col[0]];
+        input.placeholder = col[1];
+        input.dataset.suite = col[0];
+        input.setAttribute('aria-label', col[2] + ' of space ' + (n + 1) + (about ? ' at ' + about : ''));
+        input.addEventListener('input', function(){
+          // A suite added to a property with one rate has that rate, until it is given its own.
+          const isNew = usedSuites(rows).indexOf(row) === -1, one = { rate: sharedFigure(rows, 'rate'), nnn: sharedFigure(rows, 'nnn') };
+          row[col[0]] = this.value;
+          if (isNew && this.value.trim()) ['rate', 'nnn'].forEach(c => { if (!row[c].trim() && one[c]) row[c] = one[c]; });
+          changed();
+          box.stand();
+        });
+        line.appendChild(input);
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'link-btn su-del';
+      del.textContent = '×';
+      del.title = 'Remove this suite';
+      del.setAttribute('aria-label', 'Remove space ' + (n + 1) + (about ? ' at ' + about : ''));
+      del.addEventListener('click', function(){
+        rows.splice(n, 1);
+        if (!rows.length) rows.push(blankSuite());
+        draw();
+        changed();
+      });
+      line.appendChild(del);
+      box.appendChild(line);
+      if (standing){
+        const tag = document.createElement('span');
+        tag.setAttribute('role', 'status');
+        tags.push(tag);
+        box.appendChild(tag);
+      }
+    });
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'su-add';
+    add.textContent = '+ Add suite';
+    add.title = 'For a property with more than one suite: each suite gets its own size, rate and NNN estimate';
+    add.addEventListener('click', function(){ rows.push(blankSuite()); draw(true); });
+    box.appendChild(add);
+    box.stand();
+    if (focusLast){ const names = box.querySelectorAll('.su-name'); names[names.length - 1].focus({ preventScroll: true }); }
+  };
+  draw();
+  return box;
+}
+/**
+ * The Rate box, or the NNN Est. box (`col`: 'rate' or 'nnn'): one box for the property, or, with
+ * two or more suites, a box for each, named as the suites are.
+ */
+function suiteMoneyBox(rows, col, label, about, changed){
+  const used = usedSuites(rows);
+  if (used.length < 2){
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 2000;
+    input.className = 'sr-one';
+    input.value = (used[0] || rows[0])[col];
+    input.dataset.suite = col;
+    input.setAttribute('aria-label', label + (about ? ' for ' + about : ''));
+    input.addEventListener('input', function(){ (usedSuites(rows)[0] || rows[0])[col] = this.value; changed(); });
+    return input;
+  }
+  const box = document.createElement('div');
+  box.className = 'suites srates';
+  used.forEach(row => {
+    const line = document.createElement('div');
+    line.className = 'sr-row';
+    const name = document.createElement('span');
+    name.className = 'sr-name';
+    name.textContent = suiteLabel(row, used);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 80;
+    input.className = 'sr-rate';
+    input.value = row[col];
+    input.placeholder = '$0.00';
+    input.dataset.suite = col;
+    input.setAttribute('aria-label', label + ' for ' + suiteLabel(row, used) + (about ? ' at ' + about : ''));
+    input.addEventListener('input', function(){ row[col] = this.value; changed(); });
+    line.appendChild(name);
+    line.appendChild(input);
+    box.appendChild(line);
+  });
+  return box;
 }
 /** What a card holds for a field now: what is typed on it, or else what is on file. */
 function cardText(e, key){
@@ -8595,35 +8735,9 @@ function cardStored(e, key){
   const rec = e.pid && respProps.list ? respProps.list.find(x => x.pid === e.pid) : null;
   return (v && v.stored) || (rec && rec.data ? rec.data[key] || '' : '');
 }
-/** Opens the suites of a card (asked for with "+ Add a suite"), with an empty line for the one being added. */
-function openSuites(e){
-  e.suites = suiteRows(cardText(e, 'sf'), cardText(e, 'rate'), cardText(e, 'expenses'));
-  if (!e.suites.length || e.suites.some(x => x.sf.trim() || x.rate.trim() || x.nnn.trim())) e.suites.push({ name: '', sf: '', rate: '', nnn: '' });
-  // The values are on the card while the suites are open: the table writes them.
-  SUITE_KEYS.forEach(key => {
-    const text = cardText(e, key);
-    let v = e.values.find(x => x.key === key);
-    if (!v || setAside(v) || (v.state === 'same' && !v.byHand)){ v = addHandDetail(e, key); if (v){ v.edited = text; v.forSuites = true; v.tick = false; } }
-    if (v) v.wide = true;
-  });
-}
-/** Closes the suites table. What it wrote stays on the card; a value it added and left empty goes. */
-function closeSuites(e){
-  delete e.suites;
-  e.values = e.values.filter(v => !(v.forSuites && !String(v.edited || '').trim()));
-}
-/** Writes the size, the rate and the NNN estimate of a card from its suites. → the three as written */
-function applySuites(e){
-  const out = suiteValues(e.suites || []);
-  SUITE_KEYS.forEach(key => {
-    const v = e.values.find(x => x.key === key);
-    if (!v) return;
-    v.edited = out[key];
-    v.tick = !!out[key] && out[key] !== (v.stored || '');
-  });
-  return out;
-}
-/** Where a suite of the table stands against the record: 'file' (as on file), 'changed', 'new' or '' (an empty line). */
+/** A card's three suite values as one text: the rows are read again when it changes under them. */
+const suiteText = e => SUITE_KEYS.map(k => cardText(e, k)).join('\u0001');
+/** Where a suite of a card stands against the record: 'file' (as on file), 'changed', 'new' or '' (an empty line). */
 function suiteStanding(e, row){
   if (!(row.name.trim() || row.sf.trim() || row.rate.trim() || row.nnn.trim())) return '';
   const loose = t => String(t || '').toLowerCase().replace(/[\s$+,]/g, '');
@@ -8777,8 +8891,7 @@ function drawReplyAi(idx){
     }
     head.appendChild(tools);
     card.appendChild(head);
-    let hush = false;      // a value the suites table stands for: its notes are not drawn
-    const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; if (!hush) card.appendChild(d); return d; };
+    const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; card.appendChild(d); return d; };
     if (e.bare && !e.values.length) sub('The reader found nothing to add for this property. Set its status here: it is saved as you choose it. Add a detail puts a value on it by hand.').style.marginLeft = '0';
     // Asked about in this email and not on file: its card is here so the answer has a property to go to.
     if (e.asked && e.isNew && !e.manual && !e.values.length) sub('This email was sent about this property. Set its status here: it is added to the Property Report with it. Add a detail puts a value on it by hand.').style.marginLeft = '0';
@@ -8950,33 +9063,89 @@ function drawReplyAi(idx){
       card.appendChild(lab);
     }
     let lastQuote = e.status ? e.statusQuote : '';
+    // Space / Square Footage, Rate and NNN Est. are edited a row a suite (see suiteRows). The rows are
+    // read from what the card holds, and the three values are written from them as they are typed.
+    if (!e.suites || e.suitesOf !== suiteText(e)){
+      e.suites = suiteRows(cardText(e, 'sf'), cardText(e, 'rate'), cardText(e, 'expenses'));
+      if (!e.suites.length) e.suites.push(blankSuite());
+      e.suitesOf = suiteText(e);
+    }
+    if (e.suiteAdd){      // asked for with "+ Add a suite": an empty row to type it in
+      if (usedSuites(e.suites).length === e.suites.length) e.suites.push(blankSuite());
+      delete e.suiteAdd;
+    }
+    // Each suite says whether it is on file already, where the property has suites on file to tell it from.
+    const suitesOnFile = !!e.pid && SUITE_KEYS.some(k => cardStored(e, k));
+    const space = {};        // key → { v, cb, line, control, boxes }
+    const moneyBox = key => {
+      const ref = space[key];
+      const control = suiteMoneyBox(e.suites, SUITE_COL[key], ref.v.label, rowLine(e.row), writeSpace);
+      control.dataset.detail = key;
+      control.dataset.value = ref.v.edited;
+      ref.boxes = suiteBoxes(e.suites);
+      ref.line.classList.toggle('rr-rows', !!ref.boxes);
+      if (ref.control) ref.control.replaceWith(control); else ref.line.appendChild(control);
+      ref.control = control;
+    };
+    function writeSpace(){
+      const out = suiteValues(e.suites);
+      SUITE_KEYS.forEach(key => {
+        const ref = space[key];
+        if (!ref) return;
+        if (ref.v.edited !== out[key]){
+          ref.v.edited = out[key];
+          // What differs from the record is ticked to be saved; what is back as on file is not.
+          ref.v.tick = !!out[key] && out[key] !== (ref.v.stored || '');
+          ref.cb.checked = ref.v.tick;
+        }
+        // Rate and NNN Est. follow the suites: a box for each once there are two.
+        if (key !== 'sf' && suiteBoxes(e.suites) !== ref.boxes) moneyBox(key);
+        ref.control.dataset.value = ref.v.edited;
+      });
+      e.suitesOf = suiteText(e);
+      if (space.sf) space.sf.control.stand();
+      if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
+    }
     open(e).forEach(v => {
-      // While the suites table is open it stands for these three: they are written from it.
-      hush = !!e.suites && SUITE_KEYS.indexOf(v.key) !== -1;
-      const line = document.createElement('label');
+      const rows = SUITE_KEYS.indexOf(v.key) !== -1;
+      const line = document.createElement(rows ? 'div' : 'label');
       line.className = 'rr-val';
-      if (hush) line.hidden = true;
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!v.tick;
+      if (rows) cb.setAttribute('aria-label', 'Add ' + v.label + ' of ' + rowLine(e.row) + ' to the Property Report');
       cb.addEventListener('change', function(){ v.tick = this.checked; });
       const lab = document.createElement('span');
       lab.className = 'rr-label';
       lab.textContent = v.label;
-      const multi = v.key === 'notes' || !!v.wide || v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
-      const input = document.createElement(multi ? 'textarea' : 'input');
-      if (!multi) input.type = 'text';
-      input.value = v.edited;
-      if (multi) input.rows = Math.min(8, Math.max(2, v.edited.split('\n').length));      // every suite's line shows
-      input.maxLength = 2000;
-      input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
-      input.dataset.detail = v.key;
-      input.addEventListener('input', function(){ v.edited = this.value; });
       line.appendChild(cb);
       line.appendChild(lab);
-      line.appendChild(input);
+      if (v.key === 'sf'){
+        const control = suiteSizeBox(e.suites, rowLine(e.row), writeSpace, suitesOnFile ? row => suiteStanding(e, row) : null);
+        control.dataset.detail = 'sf';
+        control.dataset.value = v.edited;
+        line.classList.add('rr-rows');
+        line.appendChild(control);
+        space.sf = { v, cb, line, control };
+      } else if (rows){
+        space[v.key] = { v, cb, line, control: null };
+        moneyBox(v.key);
+      } else {
+        const multi = v.key === 'notes' || !!v.wide || v.edited.indexOf('\n') !== -1 || v.edited.length > 70;
+        const input = document.createElement(multi ? 'textarea' : 'input');
+        if (!multi) input.type = 'text';
+        input.value = v.edited;
+        if (multi) input.rows = Math.min(8, Math.max(2, v.edited.split('\n').length));
+        input.maxLength = 2000;
+        input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
+        input.dataset.detail = v.key;
+        input.addEventListener('input', function(){ v.edited = this.value; });
+        line.appendChild(input);
+      }
       card.appendChild(line);
-      if (v.byHand){
+      if (v.byHand && rows){
+        if (v.state === 'changed') sub('What is on file is shown — add a suite, or correct one, here.');
+      } else if (v.byHand){
         if (v.state === 'changed') sub(v.key === 'notes' ? 'The notes on file are shown — add yours on a new line.' : 'On file: ' + v.stored.replace(/\n/g, '; ') + ' — what you type here replaces it.');
       } else if (v.key === 'notes'){
         // Minute notes: this reply's lines are added under the ones already on file.
@@ -9042,7 +9211,6 @@ function drawReplyAi(idx){
       line.appendChild(as);
       card.appendChild(line);
     });
-    hush = false;
     // What was dealt with before is not offered again: it is named in one line, and comes back with Show.
     {
       const past = e.values.filter(setAside), heldNotes = e.notesReviewed || [];
@@ -9091,111 +9259,25 @@ function drawReplyAi(idx){
       });
       card.appendChild(list);
     }
-    // The suites of the property, each with its own size, rate and NNN estimate. The table is
-    // shown only when it is asked for with "+ Add a suite": until then the card shows the values
-    // as the reply gave them. Each line says whether that suite is on file already.
-    if (e.suites){
-      const wrap = document.createElement('div');
-      wrap.className = 'rr-suites';
-      const cardAt = () => document.querySelectorAll('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop')[entries.indexOf(e)];
-      const head = document.createElement('div');
-      head.className = 'rr-suites-h';
-      head.innerHTML = '<span class="st-l">Suites</span><span class="rr-sub" style="margin:0;">One line a suite. A new or changed suite is saved when you press Add to Property Report.</span>';
-      const shut = document.createElement('button');
-      shut.type = 'button';
-      shut.className = 'link-btn rr-suite-close';
-      shut.textContent = 'Close';
-      shut.title = 'Folds the table away. What you typed stays on the card.';
-      shut.addEventListener('click', function(){ closeSuites(e); redraw(); });
-      head.appendChild(shut);
-      wrap.appendChild(head);
-      const grid = document.createElement('div');
-      grid.className = 'rr-suite-grid';
-      grid.innerHTML = '<span class="rr-suite-th">Suite or floor</span><span class="rr-suite-th">SF</span><span class="rr-suite-th">Rate ($/SF/Yr)</span><span class="rr-suite-th">NNN Est. ($/SF/Yr)</span><span></span>';
-      const tags = [];
-      const stand = () => e.suites.forEach((row, n) => {
-        const st = suiteStanding(e, row);
-        tags[n].textContent = SUITE_STANDING[st];
-        tags[n].className = 'rr-suite-tag' + (st ? ' ' + st : '');
-      });
-      const write = () => {
-        const out = applySuites(e);
-        // The card's own boxes (folded away while the table is open) follow as the suites are typed.
-        const c = cardAt();
-        SUITE_KEYS.forEach(key => {
-          const field = c && c.querySelector('.rr-val [data-detail="' + key + '"]');
-          if (!field) return;
-          field.value = out[key];
-          const v = e.values.find(x => x.key === key);
-          const cb = field.closest('.rr-val').querySelector('input[type=checkbox]');
-          if (cb) cb.checked = !!(v && v.tick);
-        });
-        stand();
-        if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
-      };
-      e.suites.forEach((row, n) => {
-        [['name', 'Suite 100', 'Suite or floor'], ['sf', '2,000 SF', 'SF'], ['rate', '$32.00 NNN', 'Rate'], ['nnn', '$7.55', 'NNN estimate']].forEach(col => {
-          const input = document.createElement('input');
-          input.type = 'text';
-          input.maxLength = 80;
-          input.value = row[col[0]];
-          input.placeholder = col[1];
-          input.dataset.suite = col[0];
-          input.setAttribute('aria-label', col[2] + ' of suite ' + (n + 1) + ' at ' + rowLine(e.row));
-          input.addEventListener('input', function(){ row[col[0]] = this.value; write(); });
-          grid.appendChild(input);
-        });
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'link-btn rr-suite-del';
-        del.textContent = '×';
-        del.title = 'Remove this suite';
-        del.setAttribute('aria-label', 'Remove suite ' + (n + 1));
-        del.addEventListener('click', function(){
-          e.suites.splice(n, 1);
-          if (!e.suites.length) e.suites.push({ name: '', sf: '', rate: '', nnn: '' });
-          applySuites(e);
-          if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
-          redraw();
-        });
-        grid.appendChild(del);
-        const tag = document.createElement('span');
-        tag.setAttribute('role', 'status');
-        tags.push(tag);
-        grid.appendChild(tag);
-      });
-      stand();
-      wrap.appendChild(grid);
-      const moreBtn = document.createElement('button');
-      moreBtn.type = 'button';
-      moreBtn.className = 'link-btn rr-suite-more';
-      moreBtn.textContent = '+ Another suite';
-      moreBtn.addEventListener('click', function(){
-        e.suites.push({ name: '', sf: '', rate: '', nnn: '' });
-        redraw();
-        const c = cardAt();
-        const fields = c ? c.querySelectorAll('.rr-suite-grid [data-suite="name"]') : [];
-        if (fields.length) fields[fields.length - 1].focus({ preventScroll: true });
-      });
-      wrap.appendChild(moreBtn);
-      card.appendChild(wrap);
-    }
     const cardTools = document.createElement('div');
     cardTools.className = 'rr-more';
-    if (!e.suites){
+    // A card that does not show the space (it is as on file, or the reply gave none): the suites
+    // on file come onto the card, with an empty row for the one being added.
+    if (!space.sf){
       const suiteBtn = document.createElement('button');
       suiteBtn.type = 'button';
       suiteBtn.className = 'link-btn rr-add-suite';
       suiteBtn.textContent = '+ Add a suite';
-      suiteBtn.title = 'For a property with more than one suite: each suite gets its own size, rate and NNN estimate';
+      suiteBtn.title = 'Each suite gets its own row: the suite or floor, its size, and its own rate and NNN estimate';
       suiteBtn.addEventListener('click', function(){
-        openSuites(e);
+        if (!addHandDetail(e, 'sf')) return;
+        e.suiteAdd = true;
         if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
         const at = entries.indexOf(e);
         redraw();
         const c = document.querySelectorAll('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop')[at];
-        const rows = c ? c.querySelectorAll('.rr-suite-grid [data-suite="name"]') : [];
-        if (rows.length) rows[rows.length - 1].focus({ preventScroll: true });
+        const names = c ? c.querySelectorAll('.suites .su-name') : [];
+        if (names.length) names[names.length - 1].focus({ preventScroll: true });
       });
       cardTools.appendChild(suiteBtn);
     }
@@ -9218,7 +9300,9 @@ function drawReplyAi(idx){
         const at = entries.indexOf(e);
         redraw();
         const cards = document.querySelectorAll('.rr-slot[data-idx="' + respReplies.indexOf(r) + '"] .rr-prop');
-        const field = cards[at] && cards[at].querySelector('[data-detail="' + v.key + '"]');
+        // (the space, and a rate a box a suite, are rows of boxes: the first one is the one to type in)
+        const held = cards[at] && cards[at].querySelector('[data-detail="' + v.key + '"]');
+        const field = held && (held.matches('input, textarea') ? held : held.querySelector('input'));
         if (field){ field.focus({ preventScroll: true }); if (field.setSelectionRange) field.setSelectionRange(field.value.length, field.value.length); }
       });
       cardTools.appendChild(add);
@@ -9328,7 +9412,7 @@ async function saveReplyAi(idx, btn, ind){
       }
       e.storedStatus = rec.status || ''; e.pick = e.storedStatus || e.pick;
       e.storedElimination = rec.elimination || ''; e.elimPick = e.storedElimination || e.elimPick;
-      closeSuites(e);       // saved: the suites are on file, and the table opens again from what is on file
+      delete e.suites;      // saved: the rows are read again from what is on file
       e.values.forEach(v => {
         const now = (rec.data || {})[v.key] || '';
         if (now && (res.applied.indexOf(v.key) !== -1 || now === v.edited)){ v.state = 'same'; v.stored = now; v.value = now; v.edited = now; v.tick = false; v.byHand = false; }
@@ -10447,6 +10531,8 @@ function fuReadOf(t){
     (ai.entries || []).forEach(e => {
       if (!e.pid) return;
       const keys = (e.values || []).filter(v => v.key !== 'notes' && String(v.value || '').trim()).map(v => v.key);
+      // A size read with its suite ("Suite 502 | 940 SF") gives the suite too: the two are one value.
+      if ((e.values || []).some(v => v.key === 'sf' && /\S\s*\|/.test(String(v.value || ''))) && keys.indexOf('suite') === -1) keys.push('suite');
       if (keys.length) heard[e.pid] = keys;
       if (e.status) statuses[e.pid] = e.status;
     });
@@ -11798,7 +11884,97 @@ document.getElementById('propsPanelBody').addEventListener('click', function(e){
 });
 
 // One labelled value that saves itself when the field is left.
+// Space / Square Footage, Rate and NNN Est. of a property, edited a row a suite as on a reply card
+// (see suiteRows). The three are saved together, so the rate keeps step with the suites.
+function propSpaceField(rec, key, label, item){
+  const data = rec.data || {};
+  if (!item._suites || item._suites.rec !== rec){
+    const rows = suiteRows(data.sf, data.rate, data.expenses);
+    if (!rows.length) rows.push(blankSuite());
+    item._suites = { rec, rows, fields: {} };
+  }
+  const st = item._suites;
+  const wrap = document.createElement('div');
+  wrap.className = 'pd-field pd-space';
+  const lab = document.createElement('label');
+  lab.textContent = label;
+  const mark = document.createElement('span');
+  mark.className = 'pd-mark';
+  setPropMark(rec, key, mark);
+  lab.appendChild(mark);
+  wrap.appendChild(lab);
+  const about = rowLine(rec.row || {});
+  const field = st.fields[key] = { wrap, mark, control: null, boxes: '' };
+  const save = () => {
+    const project = propsProject, run = () => savePropSpace(rec, item, st, project);
+    rec._queue = (rec._queue || Promise.resolve()).then(run, run).catch(() => {});
+  };
+  // Rate and NNN Est. follow the suites: a box for each once there are two.
+  const follow = () => ['rate', 'expenses'].forEach(k => { const f = st.fields[k]; if (f && suiteBoxes(st.rows) !== f.boxes) f.draw(); });
+  field.draw = () => {
+    const control = key === 'sf' ? suiteSizeBox(st.rows, about, follow, null) : suiteMoneyBox(st.rows, SUITE_COL[key], label, about, () => {});
+    control.dataset.part = 'data';
+    control.dataset.key = key;
+    field.boxes = key === 'sf' ? '' : suiteBoxes(st.rows);
+    // Saved when a box is left, and when a suite is removed.
+    control.addEventListener('change', save);
+    control.addEventListener('click', function(ev){ if (ev.target.closest('.su-del')) save(); });
+    if (field.control) field.control.replaceWith(control); else wrap.appendChild(control);
+    field.control = control;
+  };
+  field.draw();
+  return wrap;
+}
+async function savePropSpace(rec, item, st, project){
+  const ind = item.querySelector('.pd-foot .note-save');
+  // Only what is shown is written: a value the property does not show is left as it is on file.
+  const out = suiteValues(st.rows), change = {};
+  Object.keys(st.fields).forEach(k => { if (out[k] !== ((rec.data || {})[k] || '')) change[k] = out[k]; });
+  // One change of the suites waits for the server at a time: the newest holds all of what was typed.
+  const waitKey = Object.keys(change).length ? propWaitKey(project.id, rec.pid, { data: change }) : '';
+  if (st.waiting && st.waiting !== waitKey) saveSettled(st.waiting);
+  st.waiting = '';
+  if (!waitKey) return true;
+  const here = () => propsProject === project && propsOpenPid === rec.pid && item._suites === st;
+  const saved = () => {
+    // Show the values as they were stored (a size or a rate is tidied on the way in), unless one is
+    // being typed, or was changed again while this was being saved (that change is saved next).
+    const now = suiteValues(st.rows);
+    const settled = Object.keys(st.fields).every(k => now[k] === out[k]) && !Object.keys(st.fields).some(k => st.fields[k].wrap.contains(document.activeElement));
+    if (settled){
+      const rows = suiteRows((rec.data || {}).sf, (rec.data || {}).rate, (rec.data || {}).expenses);
+      st.rows.splice(0, st.rows.length, ...(rows.length ? rows : [blankSuite()]));
+    }
+    Object.keys(st.fields).forEach(k => { if (settled) st.fields[k].draw(); setPropMark(rec, k, st.fields[k].mark); });
+    ind.textContent = 'Saved ✓';
+    ind.className = 'note-save ok';
+  };
+  const failed = err => {
+    ind.textContent = err.waits ? SAVE_WAIT_TEXT : 'Not saved — ' + err.message;
+    ind.className = 'note-save error' + (err.waits ? ' wait' : '');
+    if (!err.waits) propConflict(err);
+  };
+  // A change that waited for the server: said in the panel when it still shows this property.
+  const late = err => {
+    st.waiting = '';
+    if (!err) propChanged(propOf(rec.pid) || rec);
+    if (here()){ if (err) failed(err); else saved(); }
+    else if (err) showToast('Not saved — ' + err.message);
+  };
+  if (here()){ ind.textContent = 'Saving…'; ind.className = 'note-save'; }
+  try {
+    await propSend(project, rec, { data: change }, late, false);
+    if (here()) saved();
+    if (propsProject === project) propChanged(propOf(rec.pid) || rec);
+    return true;
+  } catch (err) {
+    if (err.waits) st.waiting = waitKey;
+    if (here()) failed(err); else if (!err.waits) showToast('Not saved — ' + err.message);
+    return false;
+  }
+}
 function propField(rec, part, key, label, value, type, item){
+  if (part === 'data' && SUITE_KEYS.indexOf(key) !== -1) return propSpaceField(rec, key, label, item);
   const text = value === undefined || value === null ? '' : String(value);
   const wide = type === 'textarea' || text.length > 80 || text.indexOf('\n') !== -1;   // several suites sit on separate lines
   const wrap = document.createElement('div');
@@ -11871,6 +12047,7 @@ async function savePropValue(rec, part, key, input, mark, item){
 function buildPropBody(rec, item){
   const body = item.querySelector('.pd-body');
   body.innerHTML = '';
+  item._suites = null;                 // the suites are read again from what is on file
   propPanelHead(rec, item);
   const fields = (appConfig && appConfig.fields) || [];
   const cats = (appConfig && appConfig.categories) || [];
@@ -11993,7 +12170,7 @@ function buildPropBody(rec, item){
   }
 
   // A detail the report didn't have can be added from the same list of fields.
-  const open = fields.filter(f => data[f.key] === undefined && f.key !== 'notes');
+  const open = fields.filter(f => data[f.key] === undefined && f.key !== 'notes' && f.key !== 'suite');      // the suite or floor is typed with its size
   if (open.length){
     const add = document.createElement('div');
     add.className = 'pd-add';

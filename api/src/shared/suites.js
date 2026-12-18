@@ -3,14 +3,19 @@
  * The space on offer and its rate, held the way the Market Survey tool holds them
  * (cremarket: suiteRows, composeSuites, perSuite and composePerSuite in src/index.html).
  *
- *   sf    one size ("4,200 SF"), or a line per suite: "Suite 100 | 2,000 SF"
+ *   sf    one size ("4,200 SF"), or a line per suite: "Suite 100 | 2,000 SF". The suite or floor
+ *         is part of this value: the survey fills its Suite / Floor box from it and from nowhere
+ *         else, so a suite kept apart (the "Suite / Floor" detail) is written into it (`foldSuite`)
  *   rate  one figure for the property ("$32.00 + NNN"), or a line per suite IN THE SAME ORDER as
  *         sf: "Suite 100 | $32.00 + NNN", with "—" where a suite has no rate
  *
  * The survey reads the rate lines by their place, not by their name, so a rate that lists fewer
  * suites than sf, or lists them in another order, is read against the wrong suite there. What is
- * saved here is put in that form first (`alignSuites`). The page holds the same rules
- * (suiteRows, ratesBySuite and suiteValues in src/index.html): keep the two the same.
+ * saved here is put in that form first (`alignSuites`). The page writes the two the same way
+ * (suiteRows and suiteValues in src/index.html): keep the two the same.
+ *
+ * The NNN estimate (expenses) can hold a line per suite too. It is left as it is given: the
+ * survey reads one NNN figure for a property.
  */
 const mapping = require('./mapping');
 
@@ -117,19 +122,42 @@ function alignSuites({ sf, rate }) {
   }
   const sfOut = sizes.join('\n');
   const suites = suiteRows(sfOut);
-  if (suites.length > 1 && lines(rateText).length > 1) {
+  // (one rate line that names its suite is that suite's rate alone, not the rate of them all)
+  const given = rateLines(rateText);
+  if (suites.length > 1 && (given.length > 1 || (given[0] && given[0].name))) {
     const { rates, extra } = ratesBySuite(suites, rateText);
     rateText = composeRates(suites, rates, extra);
   }
   return { sf: sfOut, rate: rateText };
 }
 
-/** `data` (a record's values, changed in place) with its space and rate put in that form. → the keys changed */
+/** "200" → "Suite 200"; "Suite 200", "2nd Floor", "Bldg B" stay as written (as replymap.js names a suite). */
+function asSuite(raw) {
+  const s = String(raw || '').replace(/\s+/g, ' ').trim();
+  return /^(?:#\s*)?[\w-]{1,6}$/.test(s) && !/^(?:suite|ste|unit|floor|bldg)$/i.test(s) ? 'Suite ' + s.replace(/^#\s*/, '') : s;
+}
+/**
+ * A suite or floor kept apart from the size it belongs to → { sf, suite }, the suite written with
+ * the size ("Suite 502 | 940 SF") and no longer kept apart. Only where it is clear which size it
+ * is the suite of: one size, with no suite of its own (or with this same suite). With no size, or
+ * with several, both come back as they were.
+ */
+function foldSuite({ sf, suite }) {
+  const name = asSuite(suite);
+  const sizes = lines(sf);
+  if (!name || sizes.length !== 1) return { sf: sf || '', suite: suite || '' };
+  const k = sizes[0].indexOf('|');
+  if (k < 0) return { sf: `${name} | ${sizes[0]}`, suite: '' };
+  return suiteKey(sizes[0].slice(0, k)) === suiteKey(name) ? { sf: sizes[0], suite: '' } : { sf: sizes[0], suite: suite || '' };
+}
+
+/** `data` (a record's values, changed in place) with its suite, space and rate put in that form. → the keys changed */
 function alignData(data) {
-  if (!data || (data.sf === undefined && data.rate === undefined)) return [];
-  const out = alignSuites({ sf: data.sf, rate: data.rate });
+  if (!data || (data.sf === undefined && data.rate === undefined && data.suite === undefined)) return [];
+  const folded = foldSuite({ sf: data.sf, suite: data.suite });
+  const out = Object.assign({ suite: folded.suite }, alignSuites({ sf: folded.sf, rate: data.rate }));
   const changed = [];
-  for (const key of ['sf', 'rate']) {
+  for (const key of ['suite', 'sf', 'rate']) {
     if (out[key] === (data[key] || '')) continue;
     if (out[key]) data[key] = out[key]; else delete data[key];
     changed.push(key);
@@ -137,4 +165,4 @@ function alignData(data) {
   return changed;
 }
 
-module.exports = { suiteRows, suiteLabel, suiteKey, rateLines, ratesBySuite, composeRates, splitSizeLine, alignSuites, alignData };
+module.exports = { suiteRows, suiteLabel, suiteKey, rateLines, ratesBySuite, composeRates, splitSizeLine, asSuite, foldSuite, alignSuites, alignData };

@@ -243,6 +243,10 @@
   .rr-val .rr-label{font-size:12.5px;font-weight:600;color:var(--text-soft);}
   .rr-val input[type=text],.rr-val textarea{width:100%;padding:6px 9px;border:1px solid var(--line-strong);border-radius:6px;font-size:13px;background:var(--glass-3);color:var(--text);}
   .rr-val textarea{resize:vertical;min-height:52px;line-height:1.4;}
+  .suites{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .su-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;align-items:center;}
+  .rr-val.rr-rows{align-items:start;}
+  .rr-val.rr-rows > input[type=checkbox],.rr-val.rr-rows > .rr-label{margin-top:8px;}
   .rr-val.lit{box-shadow:0 0 0 3px var(--hl);background:var(--hl);}
   .rr-sub{font-size:12px;color:var(--text-soft);margin:3px 0 0 26px;line-height:1.45;overflow-wrap:anywhere;}
   .rr-sub.quote{font-style:italic;}
@@ -253,7 +257,7 @@
   .rr-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px;}
   .rr-sub.lit,.rr-unassigned li.lit{background:var(--hl);border-radius:4px;}
   #coachTitle:focus{outline:none;box-shadow:none;}
-  @media (max-width:640px){.rr-val{grid-template-columns:auto 1fr;}.rr-val input[type=text],.rr-val textarea{grid-column:1 / -1;}}
+  @media (max-width:640px){.rr-val{grid-template-columns:auto 1fr;}.rr-val > input[type=text],.rr-val > textarea,.rr-val > .suites{grid-column:1 / -1;}}
   .pd-status{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:var(--r-pill);border:1px solid var(--line-strong);color:var(--primary);margin-left:8px;white-space:nowrap;}
   .pd-status.affirmative{color:var(--ok-t);background:var(--ok-bg);border-color:var(--ok-line);}
   .pd-item{border:1px solid rgba(244,125,72,.55);border-radius:var(--r);background:var(--glass-2);}
@@ -1204,6 +1208,12 @@ function renderRead(stage){
       let last = e.statusQuote;
       e.values.forEach((v, vi) => {
         const multi = v.value.indexOf('\n') !== -1;
+        // Space / Square Footage is a row a suite, as in the tool: the suite or floor, and its size.
+        if (v.key === 'sf'){
+          const rows = v.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const k = l.lastIndexOf('|'); return [k < 0 ? '' : l.slice(0, k).trim(), (k < 0 ? l : l.slice(k + 1)).trim()]; });
+          html += '<div class="rr-val rr-rows" data-q="' + v.q + '"><input type="checkbox" data-e="' + ei + '" data-v="' + vi + '"' + (v.tick ? ' checked' : '') + ' aria-label="Add ' + esc(v.label) + ' to the Property Report"><span class="rr-label">' + esc(v.label) + '</span>' +
+            '<div class="suites" data-e="' + ei + '" data-su="' + vi + '">' + rows.map((r, n) => '<div class="su-row"><input type="text" class="su-name" value="' + esc(r[0]) + '" placeholder="Suite / Floor" aria-label="Suite or floor of space ' + (n + 1) + '"><input type="text" class="su-sf" value="' + esc(r[1]) + '" placeholder="SF" aria-label="Square feet of space ' + (n + 1) + '"></div>').join('') + '</div></div>';
+        } else
         html += '<label class="rr-val" data-q="' + v.q + '"><input type="checkbox" data-e="' + ei + '" data-v="' + vi + '"' + (v.tick ? ' checked' : '') + '><span class="rr-label">' + esc(v.label) + '</span>' +
           (multi ? '<textarea data-e="' + ei + '" data-edit="' + vi + '" aria-label="' + esc(v.label) + '">' + esc(v.value) + '</textarea>'
                  : '<input type="text" data-e="' + ei + '" data-edit="' + vi + '" value="' + esc(v.value) + '" aria-label="' + esc(v.label) + '">') + '</label>';
@@ -1270,6 +1280,15 @@ function renderRead(stage){
   card.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.edit !== undefined) st.by[st.sel].entries[Number(t.dataset.e)].values[Number(t.dataset.edit)].value = t.value;
+    // Space / Square Footage is written from its rows: "Suite 300 | 8,450 SF", a line a suite.
+    const su = t.closest('.suites[data-su]');
+    if (su){
+      const size = z => (/^\d[\d,]*$/.test(z) ? Number(z.replace(/,/g, '')).toLocaleString('en-US') + ' SF' : z);
+      st.by[st.sel].entries[Number(su.dataset.e)].values[Number(su.dataset.su)].value = Array.from(su.querySelectorAll('.su-row')).map(r => {
+        const n = r.querySelector('.su-name').value.trim(), z = size(r.querySelector('.su-sf').value.trim());
+        return n && z ? n + ' | ' + z : n ? n + ' |' : z;
+      }).filter(Boolean).join('\n');
+    }
   });
   // Pointing at a value shows the words it was taken from in the email, and the other way round.
   const light = (e, on) => {
@@ -1597,7 +1616,7 @@ function renderFields(stage){
       '<li>People, not properties. There is no address, so the email is written with NAME and COMPANY, one subject line is used for every draft, and there is no Monday.com sync.</li>' +
       '<li>Read only: nothing is written to Pipedrive.</li></ul>'],
     ['reply', 'Reply email', '<h3>Read, for each property the reply talks about</h3>' +
-      '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible, Pending or Non-affirmative</span><span class="fchip core">Space / Square Footage, a line per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
+      '<div class="chipset"><span class="fchip core">Status: Affirmative, Possible, Pending or Non-affirmative</span><span class="fchip core">Space / Square Footage, a row per suite</span><span class="fchip core">Rate</span><span class="fchip core">Term</span><span class="fchip core">Available Date</span><span class="fchip core">TI Allowance</span><span class="fchip core">Flyer link</span><span class="fchip core">Listing Broker Phone, from the signature</span><span class="fchip core">Minute notes, kept as Comments</span></div>' +
       '<p>Those are the usual ones. A reply can fill any detail field a record holds:</p>' + all +
       '<h3>Rules</h3><ul><li><b>One entry per property.</b> A reply about three buildings gives three cards; one building’s rate is never put on the others.</li>' +
       '<li><b>Nothing is guessed.</b> A value the reply does not tie to a property is listed apart as <i>Not assigned to a property</i>.</li>' +
@@ -1713,7 +1732,7 @@ const CH = [
     ],
     learn: [
       'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you tick it.',
-      'A reply or flyer that lists several suites gives a line a suite in <b>Space / Square Footage</b>, <b>Rate</b> and <b>NNN Est.</b>, each with its own figures. No special wording is needed. To add or correct a suite by hand, press <b>+ Add a suite</b>: a <b>Suites</b> table opens with a line a suite (suite, size, rate, NNN estimate), and each line says whether it is <b>On file</b> or <b>New — not saved yet</b>. The table is shown only when you ask for it.',
+      'In the tool, <b>Space / Square Footage</b> is a row a suite: one box for the suite or floor and one for its size. With two or more suites, <b>Rate</b> and <b>NNN Est.</b> have a box for each. A reply or flyer that lists several suites fills them in, and no special wording is needed. <b>+ Add suite</b> adds one by hand, and where the property has suites on file each row says whether it is <b>On file</b> or <b>New — not saved yet</b>. A size is saved as “1,200 SF” however it was written.',
       'A later reply that gives another suite adds it under the suites on file; nothing on file is replaced. The card says which suites are <b>Already on file</b> and which are <b>New in this reply</b>.',
       'What you leave unticked, or reword before saving, is remembered with the property when you press <b>Add to Property Report</b>. Read the reply again and it is not offered again: it is named in one line, <b>Reviewed before, not offered again</b>, and <b>Show</b> brings it back.',
       'A <b>status</b> is saved as you choose it. On a property that is not on file yet (added by hand, or named by the reply), choosing a status adds it to the Property Report with that status.',

@@ -103,7 +103,9 @@ function missingFor(checklist, rec, heard, answered) {
   const data = Object.assign({}, rec && rec.data);
   for (const k of heard || []) if (!filled(data[k])) data[k] = '(heard)';
   const files = rec && Array.isArray(rec.files) ? rec.files : [];
-  const has = key => (ANSWERED_BY[key] || [key]).some(k => filled(data[k])) ||
+  // The suite or floor is held with its size ("Suite 502 | 940 SF", see suites.js): a size written that way gives it.
+  const suiteGiven = () => String(data.sf || '').split('\n').some(l => l.indexOf('|') > 0 && l.slice(0, l.indexOf('|')).trim());
+  const has = key => (ANSWERED_BY[key] || [key]).some(k => filled(data[k])) || (key === 'suite' && suiteGiven()) ||
     (FILE_LABEL[key] && files.some(f => FILE_LABEL[key].test(String(f.label || f.name || ''))));
   const kind = leaseKind(data);
   const out = [];

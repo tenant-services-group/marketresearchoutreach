@@ -315,7 +315,7 @@ async function readDocument(file, name, token) {
     ]);
     ok(r.data.ok && r.data.rows.length === 2 && r.data.skipped === 1, 'a list with its titles on the third row is read; a row with no property is skipped', r.data);
     eq(r.data.rows[0], { row: { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: 'Jane.Smith@cushwake.example', city: 'Plano', state: 'TX', zip: '75024' },
-      data: { sf: '6,167', rate: '$38.00 + NNN', yearbuilt: '2001', brokerphone: '214-555-0101' }, extra: { 'Internal Ref': 'R-17' }, page: null }, 'each row: the nine columns, the data, and the column that matched nothing');
+      data: { sf: '6,167 SF', rate: '$38.00 + NNN', yearbuilt: '2001', brokerphone: '214-555-0101' }, extra: { 'Internal Ref': 'R-17' }, page: null }, 'each row: the nine columns, the data, and the column that matched nothing');
     eq([r.data.rows[1].row.propertyName, r.data.rows[1].row.firstName, r.data.rows[1].row.lastName, r.data.rows[1].row.zip, r.data.rows[1].data.rate], ['', 'Omar', 'Reyes', '75201', '$29.50'], 'a name that repeats the street is blank; "Last, First" is split; a bare number is a rate');
 
     // headers no rule knows: the model places them
@@ -335,7 +335,7 @@ async function readDocument(file, name, token) {
     eq([r.data.method, r.data.rows.length], ['costar', 2], 'a CoStar export is recognised');
     eq(r.data.rows[0].row, { address: '5700 Granite Pkwy', propertyName: 'Granite Park Three', leasingCompany: 'Cushman & Wakefield', firstName: 'Jane', lastName: 'Smith', email: '', city: 'Plano', state: 'TX', zip: '75024' }, 'its rows carry the leasing contact (CoStar gives no email)');
     eq([r.data.rows[0].data.rate, r.data.rows[0].data.sf, r.data.rows[0].data.brokerphone, r.data.rows[0].data.expenses, r.data.rows[0].data.propmanager, r.data.rows[0].data.class, r.data.rows[0].data.submarket],
-      ['$38.00 + NNN', '6,167', '214.555.0101', undefined, 'Acme Management', 'A', 'Legacy'], 'read by the survey tool\'s house rules: expenses left blank, the phone written its way');
+      ['$38.00 + NNN', '6,167 SF', '214.555.0101', undefined, 'Acme Management', 'A', 'Legacy'], 'read by the survey tool\'s house rules: expenses left blank, the phone written its way');
     eq([r.data.rows[1].data.rate, r.data.rows[1].row.propertyName, r.data.rows[1].flags], [undefined, '', ['no-availability']], 'an estimated rent is left blank; a property with nothing available is flagged');
 
     // csv, and the refusals
@@ -2069,6 +2069,63 @@ async function readDocument(file, name, token) {
     const files = JSON.parse(e.filesJson);
     eq([files.length, files[0].id, files[0].name, files[0].type, files[0].size > 0], [1, kept.id, 'flyer.pdf', 'application/pdf', true], 'filesJson lists each file with its id, name, type and size');
     eq((await (await fetch(BASE + '/mock/blobs')).json()).map(b => b.name), [`${pr}/${e.rowKey}/${kept.id}`], 'a file\'s bytes are at {projectId}/{propertyId}/{fileId}');
+  }
+
+  console.log('the suite, the space and its rate: one form for this tool and the Market Survey tool');
+  {
+    const { alignSuites, foldSuite } = require('../api/src/shared/suites');
+    const { tidySize } = require('../api/src/shared/mapping');
+    const { missingFor } = require('../api/src/shared/followup');
+    // Every size is written one way, however the landlord wrote it: the survey reads "1,200 SF" and nothing else.
+    eq(['1200', '1,200 sq. ft.', '940 sq.ft.', '2,590 RSF', '1,200 square feet', '1200sf', '2,000 S.F.', '5,100 SF'].map(tidySize),
+      ['1,200 SF', '1,200 SF', '940 SF', '2,590 SF', '1,200 SF', '1,200 SF', '2,000 SF', '5,100 SF'], 'a size is written "1,200 SF" whether it came as a number, sq. ft., square feet or RSF');
+    eq(['1,000-5,000', '1,000 to 5,000 sq ft', '±2,000 sq ft', '2,000 sf divisible', '2.5 AC', '2.5', 'Entire floor'].map(tidySize),
+      ['1,000 - 5,000 SF', '1,000 - 5,000 SF', '±2,000 SF', '2,000 SF divisible', '2.5 AC', '2.5', 'Entire floor'], 'a range is written the same way; anything else said with a size is kept, and what is not square feet is left alone');
+    // The suite belongs to the size: the survey fills its Suite / Floor box from that value alone.
+    eq([foldSuite({ sf: '940 SF', suite: '502' }), foldSuite({ sf: 'Suite 502 | 940 SF', suite: 'Ste. 502' }), foldSuite({ sf: '4,000 SF', suite: '5th Floor' })],
+      [{ sf: 'Suite 502 | 940 SF', suite: '' }, { sf: 'Suite 502 | 940 SF', suite: '' }, { sf: '5th Floor | 4,000 SF', suite: '' }], 'a suite kept apart from its size is written with it, once');
+    eq([foldSuite({ sf: '', suite: '502' }), foldSuite({ sf: 'Suite 100 | 940 SF', suite: '502' }), foldSuite({ sf: 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', suite: '100' })],
+      [{ sf: '', suite: '502' }, { sf: 'Suite 100 | 940 SF', suite: '502' }, { sf: 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', suite: '100' }], 'with no size, another suite, or several sizes, both are left as they are');
+    const al = (sf, rate) => { const o = alignSuites({ sf, rate }); return [o.sf, o.rate]; };
+    const TWO = 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF';
+    eq(al(TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate already a line per suite, in the suites\' order, is left as it is');
+    eq(al(TWO + '\nSuite 400 | 5,100 SF', 'Suite 400 | $29.50 + NNN\nSuite 100 | $32.00 + NNN'), [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | —\nSuite 400 | $29.50 + NNN'],
+      'rates given in another order, or for some suites only, are put under their suites in the suites\' order, with a dash where a suite has none (the survey reads the lines by their place)');
+    eq(al(TWO, 'Suite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | —\nSuite 250 | $30.00 + NNN'], 'one rate that names its suite is that suite\'s alone, not the rate of them all');
+    eq(al(TWO, '100 | $32.00\nSte. 250 | $30.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | $30.00'], '"100" and "Ste. 250" are Suite 100 and Suite 250');
+    eq(al(TWO, '$28.00 + NNN'), [TWO, '$28.00 + NNN'], 'one rate for every suite stays one figure');
+    eq(al('Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00/SF NNN', ''), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate written on a size line is moved to the rate: the space holds the suite and its size only');
+    eq(al('2,000 SF at $32.00/SF NNN', ''), ['2,000 SF', '$32.00 + NNN'], 'the same for one space');
+    eq(al('5,000 SF | $1,250,000', ''), ['5,000 SF | $1,250,000', ''], 'a price on a size line is not a rate, and is left where it is');
+    eq(al('1st Floor | 15,000-41,807 SF', '$24.00 MG'), ['1st Floor | 15,000-41,807 SF', '$24.00 MG'], 'one space and one rate are left as they are');
+
+    // What is saved is in that form, however it arrives.
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Spaces', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5700 Granite Pkwy' }, data: { sf: 'Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00 NNN' }, source: { kind: 'ai' } },
+      { row: { address: '1 Main St' }, data: { sf: TWO + '\nSuite 400 | 5,100 SF', rate: 'Suite 400 | $29.50 + NNN\nSuite 100 | $32.00 + NNN' }, source: { kind: 'ai' } },
+      { row: { address: '9 Elm St' }, data: { sf: '940 SF', suite: '502' }, source: { kind: 'ai' } },
+      { row: { address: '12 Oak St' }, data: { suite: '300' }, source: { kind: 'ai' } }] });
+    let recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    eq(recs.slice(0, 2).map(r => [r.data.sf, r.data.rate]), [[TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | —\nSuite 400 | $29.50 + NNN']],
+      'a list saved with a rate on its size lines, or with its rates out of order, is stored with the size in the space and a rate line per suite');
+    eq([recs[2].data, recs[3].data], [{ sf: 'Suite 502 | 940 SF' }, { suite: '300' }], 'a list saved with the suite apart from its size is stored with the two together; a suite with no size stays where it is');
+    let p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { rate: 'Suite 250 | $31.00 NNN\nSuite 100 | $33.00 NNN' } })).data.property;
+    eq(p.data.rate, 'Suite 100 | $33.00 + NNN\nSuite 250 | $31.00 + NNN', 'a rate corrected by hand is kept in the suites\' order');
+    p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { sf: 'Suite 250 | 3500 sq ft\nSuite 100 | 2,000 RSF' } })).data.property;
+    eq([p.data.sf, p.data.rate, p.meta.rate.src], ['Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF', 'Suite 250 | $31.00 + NNN\nSuite 100 | $33.00 + NNN', 'edit'], 'sizes typed by hand are written the one way, and when the suites are put in another order the rate lines follow them');
+    p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[3].pid}`, { data: { sf: '1,850 square feet' } })).data.property;
+    eq([p.data, p.meta.sf.src, p.meta.suite && p.meta.suite.src], [{ sf: 'Suite 300 | 1,850 SF' }, 'edit', 'edit'], 'a size given to a property that held only its suite is written with that suite');
+    let r = await api('POST', `/api/projects/${pr}/replies/apply`, { source: { from: 'jane@cw.example', date: '2026-12-02T15:00:00Z' }, items: [
+      { pid: recs[1].pid, data: { rate: 'Suite 250 | $30.00 NNN\nSuite 100 | $32.50 NNN' } },
+      { create: { row: { address: '77 Pine St' } }, data: { sf: '2,590 RSF', suite: '210', rate: '$24.00 NNN' } }] });
+    eq(r.data.results[0].property.data.rate, 'Suite 100 | $32.50 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | —', 'a rate added from a reply is stored under the suites on file, in their order');
+    eq(r.data.results[1].property.data, { sf: 'Suite 210 | 2,590 SF', rate: '$24.00 + NNN' }, 'a size and a suite saved from a reply are stored together, the size written the one way');
+    // The follow-up that asks for the suite number counts a suite written with its size.
+    const ask = [{ text: 'Suite number', keys: ['suite'], high: false }];
+    eq([missingFor(ask, { data: { sf: 'Suite 210 | 2,590 SF' } }, [], true).length, missingFor(ask, { data: { sf: '2,590 SF' } }, [], true).length, missingFor(ask, { data: { suite: '210' } }, [], true).length], [0, 1, 0],
+      'a follow-up does not ask for a suite that is written with its size');
   }
 
   console.log('Home: a project\'s numbers from what is saved with it, and Outreach completed');
