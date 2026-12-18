@@ -23,6 +23,7 @@ process.env.ENTRA_CLIENT_ID = CLIENT;
 process.env.ENTRA_TENANT_ID = TENANT;
 process.env.ENTRA_AUTHORITY = `${BASE}/mock/entra`;
 process.env.DEBUG_RESPONSE = 'true';
+process.env.SEARCH_CACHE_MS = '0';                               // the search reads what was saved a moment ago
 if (!process.env.NO_AI) {
   process.env.DOCINTEL_ENDPOINT = `${BASE}/mock/di`;
   process.env.DOCINTEL_KEY = 'k';
