@@ -1979,10 +1979,17 @@ async function tutorial() {
   eq(await page.$$eval('#sendPlan .ck-row', rs => rs.map(r => [r.querySelector('.ck-text').textContent, !!r.querySelector('.ck-auto')])),
     [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 5 shows what to collect from each landlord, with the two the email does not ask for added');
   ok(/Survey for this outreach/.test(await text(page, '#sendSurvey')), 'and the survey it is for');
+  // The practice form is worded as the five-step form is: one template dropdown, the subject under the choice made, New project or an existing one.
+  eq(await page.$$eval('#sendTplPick optgroup', gs => gs.map(g => g.label)), ['By industry', 'By client'], 'step 3 shows the one template dropdown and its two groups');
+  eq(await page.$$eval('#sendSubj .option-title', ts => ts.map(t => t.textContent)), ['Use the property address(es) for that email', 'Add a label before the addresses', 'Use the same subject for every email'], 'step 4 names its three choices as the form does');
+  eq(await page.$$eval('#sendSubj .subj-preview', bs => bs.filter(b => b.offsetParent).map(b => b.textContent)), ['Subject for your first contact (Jane Alvarez): 4100 Meridian Pkwy, 220 Lakeshore Blvd'], 'the choice made shows the first contact’s subject, and only that choice');
+  eq(await page.$$eval('#stage .save-pick', ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['New project', true], ['Add to existing project', false]], 'step 5 starts with New project or Add to existing project');
+  ok(/Project name \*/.test(await page.locator('label[for="sendProject"]').innerText()), 'and marks the project name as required');
   await page.click('#sendGo');
   eq(await page.locator('#sendList .result-row').count(), 3, 'one draft per unique email address');
   await page.click('#sendSubj [data-subj="city"] .option-title');
   ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendList .result-row').first().innerText()), 'the subject options change the subject');
+  ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendSubj [data-subj="city"] .subj-preview').innerText()), 'and the label choice shows it with the label in front');
   await page.click('#sendSubj [data-subj="addresses"] .option-title');
   await page.click('#sendList .compose-btn');
   const draft = await page.locator('.olk').innerText();
@@ -2105,6 +2112,12 @@ async function tutorial() {
   // The written guide is still there, and the two point at each other.
   await page.goto(base(4380) + '/guide.html');
   ok(/How to Use Outreach/.test(await page.locator('h1').innerText()) && await page.locator('a[href="/tutorial.html"]').count() >= 1, 'the written guide is kept at /guide.html and links to the Tutorial');
+  // Its pictures are all there, and the Generate Emails ones are of the five steps.
+  await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; }); } });
+  eq(await page.$$eval('img[src^="/assets/tutorial/"]', is => is.filter(i => !(i.naturalWidth > 0)).map(i => i.getAttribute('src'))), [], 'every picture in the guide loads');
+  eq(await page.$$eval('#contacts img, #review img, #template img, #subject img, #generate img', is => is.map(i => i.getAttribute('src').replace('/assets/tutorial/', ''))),
+    ['step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
+  ok(await page.evaluate(() => { const h = document.querySelector('.page-head'), c = getComputedStyle(h); return parseFloat(getComputedStyle(h.querySelector('h1')).fontSize) < 24 && c.borderBottomWidth === '1px'; }), 'and its title row is slim, as in the tool');
   eq(s.errors, [], 'no script errors');
   await s.close();
 }

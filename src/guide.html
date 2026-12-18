@@ -53,9 +53,9 @@
   .btn:hover{border-color:rgba(244,125,72,.45);box-shadow:var(--glow);}
   .corner-btn{min-width:38px;padding:0 10px;}
 
-  .page-head{margin:20px 0 28px;}
-  .page-head h1{font-size:clamp(1.5rem,2.6vw,1.9rem);font-weight:700;color:var(--primary);letter-spacing:-.025em;line-height:1.15;margin:0;}
-  .page-sub{margin:6px 0 0;color:var(--text-soft);max-width:78ch;font-size:.95rem;}
+  .page-head{border-bottom:1px solid var(--glass-line);margin:16px 0 28px;padding-bottom:12px;}
+  .page-head h1{font-size:1.35rem;font-weight:700;color:var(--primary);letter-spacing:-.01em;line-height:1.25;margin:0;}
+  .page-sub{margin:4px 0 0;color:var(--text-soft);max-width:78ch;font-size:.9rem;}
 
   .toc{background:var(--glass-1);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);border-radius:var(--r-lg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);padding:20px 24px;margin-bottom:28px;}
   .toc b{font-family:var(--display);font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--primary);}
@@ -153,14 +153,16 @@
   <p>Everything starts with a list of contacts. For property outreach that is a list of properties and their leasing contacts; you can also load your own contacts from Pipedrive:</p>
   <ul>
     <li><b>Extract from a PDF report</b> (the usual way) — upload a CoStar-style property report and the tool pulls out each property&rsquo;s address and its <i>Primary Leasing Company</i> contact automatically. It runs entirely in your browser; nothing is uploaded anywhere.</li>
+    <li><b>Read any report with AI</b> — for a report in any other layout: a PDF, a scan or photo, or a spreadsheet.</li>
     <li><b>Upload an Excel file</b> — if you already have a list, it just needs columns for email, first name, and property address. Column names don&rsquo;t need to match exactly.</li>
     <li><b>Connect to Pipedrive</b> — loads the people you own in your own Pipedrive account (name, company, email). See below.</li>
   </ul>
+  <p>Each option says what it is for in one short line, and only the one you choose opens. <b>Read any report with AI</b> and <b>Connect to Pipedrive</b> need you to be signed in: until you are, each carries a small lock, and <b>Sign in to use</b> under the options signs you in.</p>
   <figure>
-    <img src="/assets/tutorial/step1-contacts.png" alt="Step 1 card with a PDF chosen and the expected number of properties filled in" loading="lazy">
-    <figcaption>A report chosen and the expected count filled in, ready to extract.</figcaption>
+    <img src="/assets/tutorial/step1-contacts.png" alt="Step 1 with Extract from a PDF report chosen, a report picked and the number of properties filled in; the other three options are folded under it" loading="lazy">
+    <figcaption>A report chosen and the count filled in, ready to extract.</figcaption>
   </figure>
-  <div class="callout"><span class="ico">&#128161;</span><span><b>Use the &ldquo;Expected number of properties&rdquo; box.</b> Type the property count shown on your report&rsquo;s cover page. The tool compares it against what it actually extracted and warns you if they don&rsquo;t match — your safety net against a page that didn&rsquo;t parse.</span></div>
+  <div class="callout"><span class="ico">&#128161;</span><span><b>&ldquo;How many properties are in the report?&rdquo; is required.</b> Type the property count shown on your report&rsquo;s cover page. The tool compares it against what it actually extracted and warns you if they don&rsquo;t match — your safety net against a page that didn&rsquo;t parse.</span></div>
 
   <h3>Connect to Pipedrive</h3>
   <p>Use this to email your own Pipedrive contacts rather than the brokers on a property report.</p>
@@ -170,7 +172,7 @@
     <li><b>Disconnect</b> removes the connection. A list already loaded stays in step 2.</li>
   </ul>
   <figure>
-    <img src="/assets/tutorial/step1-pipedrive.png" alt="The Connect to Pipedrive option showing the connected account, the Load my contacts and Disconnect buttons, and a note that 4 contacts were loaded" loading="lazy">
+    <img src="/assets/tutorial/step1-pipedrive.png" alt="Step 1 with Connect to Pipedrive chosen: the connected account, the Load my contacts and Disconnect buttons, and a note that 4 contacts were loaded" loading="lazy">
     <figcaption>Connected, with the contacts loaded and ready to review in step 2.</figcaption>
   </figure>
   <p>A Pipedrive list is a list of people, not properties, so the next steps are simpler: step 2 shows first name, last name, company and email; step 3 uses <b>NAME</b> and <b>COMPANY</b> in your own template (the property templates and the Monday sync are not offered); and step 4 takes one subject line for every draft. Step 5 and Review Emails work the same way as for a property report.</p>
@@ -178,15 +180,15 @@
 
 <section id="review">
   <h2><span class="step-num">2</span> Review &amp; finalize contacts</h2>
-  <p>After extraction, the full list appears in an editable table. This is your chance to fix anything the PDF didn&rsquo;t capture cleanly — just click into any cell and type.</p>
+  <p>Until a list is loaded, step 2 is a folded, greyed line. After extraction it opens with the full list in an editable table. This is your chance to fix anything the PDF didn&rsquo;t capture cleanly — just click into any cell and type.</p>
   <ul>
     <li><b>Orange cells</b> mark missing first names or emails, and the summary line above the table counts them.</li>
     <li><b>Finalize &amp; load contacts</b> locks the list in and feeds it to the email generator. Rows without an email are left out (you&rsquo;re told how many).</li>
     <li><b>Download Excel file</b> exports the table exactly as you&rsquo;ve edited it — handy for records.</li>
-    <li><b>Start over</b> clears the list and any drafts so a new report can&rsquo;t mix with the old one.</li>
+    <li><b>Start over</b> clears the list and any drafts so a new report can&rsquo;t mix with the old one. The <b>Start over</b> beside the page title does the same after asking, and also clears what you typed.</li>
   </ul>
   <figure>
-    <img src="/assets/tutorial/step2-review.png" alt="The review table with six sample contacts, two cells highlighted orange for missing data" loading="lazy">
+    <img src="/assets/tutorial/step2-review.png" alt="Step 2: the review table with six sample contacts, two cells highlighted orange for missing data, and the buttons under it" loading="lazy">
     <figcaption>Sample list: one missing email and one missing first name, both highlighted.</figcaption>
   </figure>
 
@@ -211,13 +213,13 @@
   </ul>
   <p>Three ways to get a template:</p>
   <ul>
-    <li><b>Use a saved template</b> (default) — pick an industry (Office, Retail, Industrial&hellip;) or a client from the dropdown, fill in the blanks like square footage and lease term, and the preview updates live. If you edit the preview text directly, the tool protects your wording and the fill-in fields lock until you press <i>Reset to template</i>.</li>
-    <li><b>Upload a Word template (.docx)</b> — the document&rsquo;s text is used exactly as written, including bullet points.</li>
-    <li><b>Paste template text</b> — paste anything into the box.</li>
+    <li><b>Use a saved template</b> (default) — one <b>Template</b> dropdown lists them in two groups, <b>By industry</b> (Office, Retail, Industrial&hellip;) and <b>By client</b>. Pick one, fill in the blanks like square footage and lease term, and the template text updates live; the box grows to fit the text. If you edit the text directly, the tool protects your wording and the fill-in fields lock until you press <i>Reset to template</i>.</li>
+    <li><b>Upload a Word template (.docx)</b> — the document&rsquo;s text is used exactly as written, including bullet points. Click a placeholder chip to copy it, then paste it into your Word file.</li>
+    <li><b>Paste template text</b> — paste anything into the box. Click a placeholder chip to put it in the text where the cursor is.</li>
   </ul>
   <figure>
-    <img src="/assets/tutorial/step3-template.png" alt="The template step with the Retail chip selected and the live preview below the fill-in fields" loading="lazy">
-    <figcaption>The Retail template selected, with its fill-in fields and live preview.</figcaption>
+    <img src="/assets/tutorial/step3-template.png" alt="Step 3 with Retail chosen in the Template dropdown, its fill-in fields, and the template text under them" loading="lazy">
+    <figcaption>The Retail template chosen from the dropdown, with its fill-in fields and the text they fill.</figcaption>
   </figure>
 </section>
 
@@ -229,23 +231,26 @@
     <li><b>Add a label before the addresses</b> — your text is simply put in front, e.g. <code>Dallas - 2200 Ross Ave | 1900 Pacific Ave</code>. It&rsquo;s a label only; it doesn&rsquo;t filter which addresses appear.</li>
     <li><b>Use the same subject for every email</b> — one fixed line you type, used on all drafts.</li>
   </ul>
+  <p>The option you choose shows the subject your first contact&rsquo;s draft will have, and it changes as you type.</p>
   <figure>
-    <img src="/assets/tutorial/step4-subject.png" alt="The subject line step with the label option selected and 'Dallas' typed as the label" loading="lazy">
-    <figcaption>The label option with &ldquo;Dallas&rdquo; typed in — every subject starts with it.</figcaption>
+    <img src="/assets/tutorial/step4-subject.png" alt="Step 4 with Add a label before the addresses chosen, 'Dallas' typed as the label, and under it the subject the first contact's draft will have" loading="lazy">
+    <figcaption>The label option with &ldquo;Dallas&rdquo; typed in, and the first contact&rsquo;s subject shown under it.</figcaption>
   </figure>
 </section>
 
 <section id="generate">
   <h2><span class="step-num">5</span> Generate the emails</h2>
+  <p><b>Generate drafts</b> stays off until the contacts, the template and the project are there. What is still missing is listed right above the button (<i>Load contacts</i>, <i>Choose a template</i>, <i>Enter a project name</i>), and each line is a link to where it is filled in.</p>
   <p>Two things happen when you press <b>Generate drafts</b>:</p>
   <ol>
     <li>One draft is built <b>per unique email address</b> — a broker who covers three of your properties gets a single email listing all three, not three emails.</li>
     <li>The send is <b>saved as a project</b> under the name you type, which is what Review Emails works from later.</li>
   </ol>
   <div class="callout"><span class="ico">&#9888;&#65039;</span><span><b>The project name is required.</b> Generate won&rsquo;t run without one — that&rsquo;s what guarantees your send shows up in Review Emails afterwards. Pick something you&rsquo;ll recognize in a list, like <i>Dallas Retail — Dec 2026</i>. Regenerating under the same name updates that project instead of creating a duplicate.</span></div>
-  <p><b>Adding to a project you already saved.</b> Under <b>Save to</b>, choose the project instead of typing a name. The new drafts and properties are added to it, so its replies, Property Report and Team View stay in one place. Nothing already in the project is changed.</p>
+  <p><b>Adding to a project you already saved.</b> At the top of step 5, choose <b>Add to existing project</b> instead of <b>New project</b>, and pick the project from the list. The new drafts and properties are added to it, so its replies, Property Report and Team View stay in one place. Nothing already in the project is changed.</p>
+  <p><b>What to collect from each landlord.</b> The list is read from your email and saved with the project; follow-ups ask each landlord for whatever is still missing. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed. You can change the list before generating. <b>Survey for this outreach</b>, under it, is optional: the client template from the Market Survey tool, and the survey&rsquo;s title, client, market, size and broker.</p>
   <figure>
-    <img src="/assets/tutorial/step5-generate.png" alt="The generate step with a project name filled in and a confirmation that the project saved with 4 drafts" loading="lazy">
+    <img src="/assets/tutorial/step5-generate.png" alt="Step 5: New project chosen, a project name filled in, what to collect from each landlord, the Generate drafts button and a confirmation that the project saved with 4 drafts" loading="lazy">
     <figcaption>Named, generated, and confirmed saved.</figcaption>
   </figure>
 

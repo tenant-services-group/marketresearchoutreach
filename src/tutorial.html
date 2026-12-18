@@ -144,10 +144,10 @@
   :root[data-theme="dark"] .corner-btn[aria-pressed="true"]{background:#123A53;border-color:var(--line-strong);}
 
   /* ── the title row ── */
-  .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-1) var(--sp-3);margin:var(--sp-1) 0 var(--sp-3);}
-  .page-head-copy{min-width:0;flex:1 1 380px;}
-  .page-head h1{font-size:clamp(1.45rem,2.4vw,1.8rem);font-weight:700;color:var(--primary);letter-spacing:-.025em;line-height:1.15;margin:0;}
-  .page-sub{margin:4px 0 0;color:var(--text-soft);max-width:78ch;font-size:.92rem;}
+  .page-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px var(--sp-2);border-bottom:1px solid var(--glass-line);padding:0 0 10px;margin:var(--sp-1) 0 var(--sp-2);}
+  .page-head-copy{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;flex:1 1 380px;}
+  .page-head h1{font-size:1.35rem;font-weight:700;color:var(--primary);letter-spacing:-.01em;line-height:1.25;margin:0;}
+  .page-sub{margin:0;color:var(--text-soft);font-size:.9rem;}
   .page-head-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
   .page-head .link-btn{text-decoration:none;}
 
@@ -165,6 +165,15 @@
   .option-desc{font-size:13px;color:var(--text-soft);margin-top:2px;}
   .option.active{border-color:rgba(244,125,72,.65);box-shadow:var(--glow);}
   .option-extra{margin-top:10px;}
+  .subj-preview{display:none;margin-top:10px;padding:8px 12px;border-left:3px solid var(--navy);border-radius:0 var(--r) var(--r) 0;background:var(--inset-bg);font-size:13px;color:var(--text-soft);overflow-wrap:anywhere;}
+  .option.active .subj-preview{display:block;}
+  .subj-preview b{color:var(--text);}
+  .save-to{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 12px;}
+  .save-pick{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--text);}
+  .save-pick input{margin:0;accent-color:var(--orange);}
+  .save-pick.off{color:var(--text-soft);font-weight:500;}
+  .req{color:var(--orange);font-weight:700;}
+  .field-note{margin:6px 0 0;font-size:12.5px;color:var(--text-soft);}
   input[type=text],select{width:100%;padding:9px 12px;border:1px solid var(--line-strong);border-radius:var(--r);font-size:14px;font-family:inherit;background:var(--glass-3);color:var(--text);}
   input[type=text]:focus,select:focus{outline:none;border-color:rgba(244,125,72,.65);box-shadow:var(--focus-ring);}
   .fields-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px;}
@@ -788,10 +797,10 @@ const pill = (cls, text) => '<span class="pill ' + cls + '">' + esc(text) + '</s
 function renderImport(stage){
   const st = S.imp;
   const MODES = [
-    ['pdf', 'Extract from a PDF report', 'A CoStar-style property PDF. The contacts are pulled out for review. Runs fully in your browser.'],
-    ['ai', 'Read any report with AI', 'A report in any other layout: a PDF, a scan or photo, a spreadsheet. The other details it finds are kept with each property.'],
-    ['xlsx', 'Upload an Excel file (.xlsx)', 'A list you already have. Needs columns for email, first name and property address.'],
-    ['pd', 'Connect to Pipedrive', 'The people you own in your Pipedrive account: name, company and email. A list of people, not properties.'],
+    ['pdf', 'Extract from a PDF report', 'For a CoStar-style property PDF. Contacts appear in step 2 for review.'],
+    ['ai', 'Read any report with AI', 'For any other layout: a PDF, a scan or photo, or a spreadsheet.'],
+    ['xlsx', 'Upload an Excel file (.xlsx)', 'Needs columns for email, first name and property address.'],
+    ['pd', 'Connect to Pipedrive', 'Load the people you own in Pipedrive: name, company and email.'],
   ];
   stage.innerHTML = '<div class="card" id="impCard"><h2><span class="step-num">1</span> Get your contact list</h2>' +
     '<p class="hint">Four ways to bring a list in. Pick one to see what it reads from its sample.</p>' +
@@ -814,7 +823,7 @@ function renderImport(stage){
     $('#impPager').innerHTML = flat ? '' : [0, 3].map(p =>
       '<button type="button" class="seg-btn" data-prop="' + p + '" aria-pressed="' + (st.prop === p) + '">' + (p === 0 ? 'Property 1' : 'Property 4 (no leasing contact)') + '</button>').join('');
     $('#impGo').textContent = st.mode === 'pdf' ? 'Extract contacts' : st.mode === 'ai' ? 'Read with AI' : st.mode === 'xlsx' ? 'Load the sample list' : st.pdConn ? 'Load my contacts' : 'Connect to Pipedrive';
-    $('#impCount').textContent = st.mode === 'pdf' ? 'Expected number of properties: 4' : st.mode === 'pd' && st.pdConn ? 'Connected to Pipedrive as ' + PD_ACCOUNT : '';
+    $('#impCount').textContent = st.mode === 'pdf' ? 'How many properties are in the report? 4' : st.mode === 'pd' && st.pdConn ? 'Connected to Pipedrive as ' + PD_ACCOUNT : '';
 
     let i = 0;
     const delay = () => (animate ? ' style="animation-delay:' + (i++ * 55) + 'ms"' : '');
@@ -992,22 +1001,27 @@ function renderSend(stage){
     ['Expenses (NNN or other)', ['NNN Est.'], true, true],
   ];
   const SUBJ = [
-    ['addresses', 'Use the property address(es) for that email', 'Subject will read, e.g. “Address 1, Address 2, Address 3”'],
-    ['city', 'Use property address(es) in a specific city', 'Text you type (usually a city) is placed in front of that contact’s addresses.'],
-    ['custom', 'Use the same subject for every email', 'One subject line, typed once, on all drafts.'],
+    ['addresses', 'Use the property address(es) for that email', 'Example: “123 Elm St., 456 Lake Rd.”'],
+    ['city', 'Add a label before the addresses', 'Example: “Dallas - 123 Elm St. | 456 Lake Rd.”'],
+    ['custom', 'Use the same subject for every email', 'Type one subject line for all drafts.'],
   ];
   stage.innerHTML = '<div class="card"><h2><span class="step-num">3</span> Choose your email template</h2>' +
     '<p class="hint">Use <b>NAME</b> where the contact’s first name goes and <b>ADDRESS</b> where the address list goes. Both are replaced for each contact; everything else is kept exactly as written.</p>' +
+    '<div class="field-item" style="margin-bottom:12px;"><label for="sendTplPick">Template</label><select id="sendTplPick" disabled><optgroup label="By industry"><option selected>Office</option></optgroup><optgroup label="By client"></optgroup></select>' +
+    '<p class="field-note">In the tool this one dropdown lists the saved templates in two groups, <b>By industry</b> and <b>By client</b>. The practice copy uses Office.</p></div>' +
     '<div class="tpl-view" id="sendTpl">' + esc(TEMPLATE).replace(/\b(NAME|ADDRESS)\b/g, '<span class="ph">$1</span>') + '</div></div>' +
     '<div class="card" id="sendSubj"><h2><span class="step-num">4</span> Choose what goes in the subject line</h2><p class="hint">Brokers reply to the subject, so the addresses in it are what tie a reply back to its properties.</p>' +
     SUBJ.map(o => '<label class="option' + (st.subj === o[0] ? ' active' : '') + '" data-subj="' + o[0] + '"><input type="radio" name="sendSubjMode" value="' + o[0] + '"' + (st.subj === o[0] ? ' checked' : '') + '>' +
       '<div class="option-body"><div class="option-title">' + o[1] + '</div><div class="option-desc">' + o[2] + '</div>' +
-      (o[0] === 'city' ? '<div class="option-extra"><input type="text" id="sendLabel" value="' + esc(st.label) + '" aria-label="Text in front of the addresses"></div>' : '') +
+      (o[0] === 'city' ? '<div class="option-extra"><input type="text" id="sendLabel" value="' + esc(st.label) + '" aria-label="Label before the addresses"></div>' : '') +
       (o[0] === 'custom' ? '<div class="option-extra"><input type="text" id="sendCustom" value="' + esc(st.custom) + '" aria-label="Subject for every email"></div>' : '') +
-      '</div></label>').join('') +
-    '<div class="status" id="sendSubjPreview"></div></div>' +
+      '<div class="subj-preview" aria-live="polite"></div></div></label>').join('') +
+    '</div>' +
     '<div class="card"><h2><span class="step-num">5</span> Generate</h2><p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>' +
-    '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name — saves this send to Review Emails (required)</label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly></div>' +
+    '<div class="save-to" role="radiogroup" aria-label="Where to save this send"><label class="save-pick"><input type="radio" name="sendSave" checked> New project</label>' +
+    '<label class="save-pick off" title="In the tool, this lists your saved projects to add to"><input type="radio" name="sendSave" disabled> Add to existing project</label></div>' +
+    '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name <span class="req" aria-hidden="true">*</span></label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly aria-required="true">' +
+    '<p class="field-note">Saves this send so you can find it in Review Emails.</p></div>' +
     '<div class="plan-box" id="sendPlan"><div class="plan-title">What to collect from each landlord</div>' +
     '<p class="plan-note">Read from the list in your email and saved with the project. <b>Priority</b> items are always confirmed, however little a landlord says; the two the email does not ask for are added.</p>' +
     CHECK.map(c => '<div class="ck-row' + (c[2] ? ' high' : '') + '"><span class="ck-text">' + esc(c[0]) + '</span><span class="ck-pri">' + (c[2] ? 'Priority' : '') + '</span>' +
@@ -1021,7 +1035,11 @@ function renderSend(stage){
 
   function preview(){
     const c = contacts()[0];
-    $('#sendSubjPreview').innerHTML = c ? 'Subject for ' + esc(fullName(c) || c.email) + ': <b>' + esc(subjectFor(c)) + '</b>' : '';
+    $$('#sendSubj .subj-preview').forEach(b => {
+      b.innerHTML = !c ? '' : st.subj === 'custom' ? (st.custom.trim() ? 'Subject for every draft: <b>' + esc(st.custom.trim()) + '</b>' : 'Type the subject above to see it here.')
+        : st.subj === 'city' && !st.label.trim() ? 'Type a label above to see the subject.'
+        : 'Subject for your first contact (' + esc(fullName(c) || c.email) + '): <b>' + esc(subjectFor(c)) + '</b>';
+    });
   }
   function list(){
     const cs = contacts();
@@ -1560,7 +1578,7 @@ function renderFields(stage){
     ['pdf', 'Standard PDF report', '<h3>Read: the nine columns</h3>' + nine +
       '<h3>Rules</h3><ul><li>One contact per property, taken <b>only</b> from the Primary Leasing Company section.</li>' +
       '<li>When that section is blank, the contact stays blank and the review table flags it. The Property Manager and True Owner are never used instead.</li>' +
-      '<li>The count you type under Expected number of properties is compared with what was found, as a check that no page was missed.</li>' +
+      '<li>The count you type under How many properties are in the report? is required. It is compared with what was found, as a check that no page was missed.</li>' +
       '<li>Runs in your browser. The file is not uploaded.</li></ul>'],
     ['ai', 'Any report, read with AI', '<h3>Read: the nine columns</h3>' + nine +
       '<h3>Kept with each property: any of these, when the report states them</h3>' + all +
@@ -1660,10 +1678,12 @@ const CH = [
     ],
     learn: [
       'There is <b>one draft per unique email address</b>. Jane covers two of the properties, so she gets a single email that lists both.',
+      'All five steps are on one page. In the tool, <b>Generate drafts</b> stays off until the contacts, the template and the project name are there, and what is still missing is listed right above it, each a link to where it is filled in.',
+      'The choice you make in step 4 shows the subject your first contact’s draft will have, as you type.',
       'Step 5 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
       '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Tick it, list the names to keep out and, if you like, how to describe the client when a landlord asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
       'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
-      'To add more properties to a project that is already saved, choose it under <b>Save to</b> in step 5 instead of typing a name. The new drafts and properties are added to that project, so its replies, Property Report and Team View stay in one place. Nothing already in it is changed.',
+      'To add more properties to a project that is already saved, choose <b>Add to existing project</b> in step 5 and pick it from the list, instead of typing a name. The new drafts and properties are added to that project, so its replies, Property Report and Team View stay in one place. Nothing already in it is changed.',
       'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
     ] },
