@@ -2013,7 +2013,7 @@ async function readDocument(file, name, token) {
     r = await api('PATCH', base, { removeThreads: [kTim] });
     eq([r.data.removed, (await api('GET', base)).data.project.offReply], [1, { [kAndy]: ['9 Other St'] }], 'an email taken out of the project takes its list with it');
     r = await api('PATCH', base, {});
-    ok(r.status === 400 && /takeOff, putBack, outreachCompletedAt or claim/.test(r.data.error), 'an empty update still says what can be sent', r.data);
+    ok(r.status === 400 && /takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim/.test(r.data.error), 'an empty update still says what can be sent', r.data);
   }
 
   console.log('the layout the Market Survey tool reads');
@@ -2223,6 +2223,56 @@ async function readDocument(file, name, token) {
     eq(read([['sf', 'Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00 NNN']]), [['sf', TWO, 'new'], ['rate', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'new']],
       'a reading that puts the rate on the size lines gives the card a size and a rate, each in its own field');
     eq(read([['sf', TWO], ['rate', 'Suite 250 | $30.00 NNN\nSuite 100 | $32.00 NNN']]), [['sf', TWO, 'new'], ['rate', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'new']], 'and rates read in another order are under their suites');
+  }
+
+  console.log('An email that is not about the project: taken off its response report, and put back');
+  {
+    await fetch(BASE + '/mock/reset');
+    const id = (await api('POST', '/api/projects', { name: 'Sent list', subjects: ['1 Main St'], drafts: [{ email: 'lee@cw.example', name: 'Lee Park', subject: '1 Main St' }] })).data.id;
+    const base = `/api/projects/${id}`;
+    const kOurs = 'lee@cw.example|1 main st', kOther = 'lee@cw.example|lunch on friday?';
+    eq((await api('GET', base)).data.project.removedReplies, {}, 'a project starts with no email removed');
+    // What the project keeps for the stray email: a note, a completed mark, a reading.
+    await api('PATCH', base, { addCompleted: [kOther], completedAt: { [kOther]: '2026-12-03T15:00:00Z' }, notes: { [kOther]: 'not ours' } });
+    await api('POST', base + '/replies/read', { reply: { key: kOther, fromEmail: 'lee@cw.example', fromName: 'Lee Park', receivedAt: '2026-12-03T15:00:00Z', subject: 'Lunch on Friday?', bodyText: 'Are you free on Friday?', addresses: [], attachments: [] } });
+    const home = async () => (await api('GET', '/api/projects?summary=1&tz=360')).data.projects.find(x => x.id === id).summary;
+    let h = await home();
+    eq([h.landlords, h.replied, h.replies.map(x => x.key)], [1, 1, [kOther]], 'before: Home counts the stray email as the landlord\'s reply');
+
+    ok((await api('PATCH', base, { removeReplies: [{ key: kOther }] }, { token: '' })).status === 401, 'taking an email off needs the sign-in');
+    let r = await api('PATCH', base, { removeReplies: [{ key: kOther, fromEmail: 'Lee@CW.example', fromName: 'Lee Park', subject: 'Lunch on Friday?', receivedAt: '2026-12-03T15:00:00Z' }, { fromEmail: 'nokey@x.example' }] });
+    const kept = r.data.removedReplies[kOther] || {};
+    eq([r.status, Object.keys(r.data.removedReplies), kept.from, kept.name, kept.subject, kept.at, kept.by, /^\d{4}-\d\d-\d\dT/.test(kept.on || '')],
+      [200, [kOther], 'lee@cw.example', 'Lee Park', 'Lunch on Friday?', '2026-12-03T15:00:00.000Z', 'dev.user@tsgnational.com', true],
+      'the email is marked removed, with who it is from, its subject, and who removed it when; one with no key is ignored');
+    const p = (await api('GET', base)).data.project;
+    eq([Object.keys(p.removedReplies), p.completed, p.notes[kOther], (await api('GET', base + '/replies')).data.replies.map(x => x.key)], [[kOther], [kOther], 'not ours', [kOther]],
+      'the project carries the mark; its note, its completed mark and its reading are kept for when it is put back');
+    h = await home();
+    eq([h.replied, h.toReview, h.replies], [0, 0, []], 'Home no longer counts it as a reply, or lists it');
+    // Removing it again changes nothing (the first removal's name and time stay).
+    r = await api('PATCH', base, { removeReplies: [{ key: kOther, fromName: 'Someone Else' }] });
+    eq([r.data.removedReplies[kOther].name, r.data.removedReplies[kOther].on], ['Lee Park', kept.on], 'removing it twice keeps the first record');
+    // The landlord's real reply is still counted.
+    await api('PATCH', base, { notes: { [kOurs]: '6,000 SF' } });
+    eq((await home()).replied, 1, 'a reply that is about the project still counts');
+
+    r = await api('PATCH', base, { restoreReplies: [kOther, 'never@x.example|removed'] });
+    eq([r.status, r.data.removedReplies], [200, {}], 'Put back clears the mark; a key that was never removed is ignored');
+    h = await home();
+    eq([h.replied, h.replies.map(x => x.key)], [1, [kOther]], 'and Home counts and lists it again');
+
+    // Not for a project collected from a mailbox: that one has Remove from project (removeThreads).
+    const col = (await api('POST', '/api/projects', { name: 'Collected', drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 'Tenant requirement' }], collect: { since: '2026-11-01T06:00:00Z' } })).data.id;
+    r = await api('PATCH', `/api/projects/${col}`, { removeReplies: [{ key: 'jane@cw.example|tenant requirement' }] });
+    ok(r.status === 400 && /collected from a mailbox/.test(r.data.error), 'a collected project is told to use its own removal', r.data);
+    // A limit, so the list cannot outgrow what one project row holds.
+    const many = Array.from({ length: 150 }, (x, i) => ({ key: `lee@cw.example|other ${i}`, subject: 'Other ' + i }));
+    r = await api('PATCH', base, { removeReplies: many });
+    eq([r.status, Object.keys(r.data.removedReplies).length], [200, 150], 'up to 150 emails can be removed from a project');
+    r = await api('PATCH', base, { removeReplies: [{ key: 'lee@cw.example|one more' }] });
+    ok(r.status === 400 && /put some back first/.test(r.data.error), 'one more is refused, in words', r.data);
+    eq(Object.keys((await api('GET', base)).data.project.removedReplies).length, 150, 'and nothing is written by the refused request');
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

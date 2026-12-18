@@ -719,6 +719,16 @@
   .reply-out{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 12px; font-size:12px; color:var(--text-soft); }
   .reply-out .link-btn, .fu-actions .fu-remove, .pd-foot .pd-remove{ padding:4px 11px; font-size:12px; }
   .reply-out .note-save{ min-height:0; }
+  /* Emails taken off this project's response report, each with Put back. Under the replies, folded. */
+  .resp-removed{ margin-top:14px; border-top:1px solid var(--line); padding-top:10px; font-size:13px; color:var(--text-soft); }
+  .resp-removed > summary{ cursor:pointer; font-weight:600; color:var(--primary); width:fit-content; }
+  .resp-removed > p{ margin:8px 0 6px; font-size:12.5px; }
+  .resp-removed ul{ list-style:none; margin:0; padding:0; }
+  .resp-removed li{ display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; padding:8px 0; border-top:1px solid var(--line); }
+  .resp-removed li > span:first-child{ flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
+  .resp-removed li b{ color:var(--text); }
+  .resp-removed .link-btn{ padding:4px 11px; font-size:12px; }
+  .resp-removed .note-save{ min-height:0; }
   .rr-save{ background:var(--navy); color:#fff; border-color:var(--navy); }
   .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
   details.reply-mail{ margin-top:8px; }
@@ -1879,6 +1889,7 @@
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
+        <dt>Remove from project</dt><dd>On a project sent from Generate Emails: takes an email that is not about the project off the report for everyone. It asks once more first. The email stays in your mailbox, the Property Report is not changed, and <b>Put back</b> under “Removed from this project” lists it again with its note and its reading.</dd>
         <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
         <dt>Remove (on a property)</dt><dd>On each property card of a reply, and as the small &times; next to each address under the sender. <b>Take off this reply</b>: the reply stops listing that property &mdash; another broker handles it, or it was placed there by mistake. The property stays on the Property Report, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: takes a duplicate, or a property added by mistake, off the Property Report as well. It asks once more first and cannot be undone; a property that came with the project&rsquo;s list cannot be deleted.</dd>
         <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Add to Property Report</b>.</dd>
@@ -1925,6 +1936,11 @@
         <button type="button" class="link-btn" id="respNextPropsBtn">Open the Property Report</button>
       </div>
     </div>
+    <details class="resp-removed" id="respRemoved" hidden>
+      <summary id="respRemovedSum"></summary>
+      <p>Emails from this project&rsquo;s contacts that are not about this project. They are left out of the report for everyone, and are still in the mailbox. <b>Put back</b> lists one again.</p>
+      <ul id="respRemovedList"></ul>
+    </details>
   </div>
 
   <!-- Follow-ups: each landlord the project emailed, what they have not given yet, and the email that asks for it. -->
@@ -5859,6 +5875,7 @@ function clearReplies(){
   respProjectDetail = null;
   respFetched = '';
   document.getElementById('respFound').style.display = 'none';
+  document.getElementById('respRemoved').hidden = true;
   document.getElementById('fuCard').style.display = 'none';
   document.getElementById('respAnon').hidden = true;
   setStatus('respStatus', '', '');
@@ -6811,6 +6828,9 @@ async function fetchReplies(projectId){
     const collect = respProjectDetail.collect || null;
     const threads = collect ? new Set(respProjectDetail.drafts.map(d => d.email.toLowerCase() + '|' + normalizeSubject(d.subject))) : null;
     const senderSet = new Set(respProjectDetail.drafts.map(d => d.email.toLowerCase()));
+    // An email taken off this project (not about it) is not listed, from the mailbox or from a kept reading.
+    const removedKeys = collect ? {} : (respProjectDetail.removedReplies || {});
+    const isRemoved = key => Object.prototype.hasOwnProperty.call(removedKeys, key);
     const subjectMap = {};
     respProjectDetail.drafts.forEach(d => { subjectMap[normalizeSubject(d.subject)] = d; });
 
@@ -6848,6 +6868,7 @@ async function fetchReplies(projectId){
       if (!senderSet.has(sender)) return;
       const norm = normalizeSubject(m.subject);
       if (threads && !threads.has(sender + '|' + norm)) return;
+      if (isRemoved(sender + '|' + norm)) return;
       let draft = subjectMap[norm] || null;
       if (!draft){
         // fall back: any draft from this sender whose subject the reply subject contains
@@ -6899,6 +6920,7 @@ async function fetchReplies(projectId){
     keptReads.forEach(k => {
       if (!k.key || respReplies.some(r => keyOf(r) === k.key)) return;
       if (threads && !threads.has(k.key)) return;      // its email was taken out of the project
+      if (isRemoved(k.key)) return;
       fromTeam++;
       respReplies.push({
         id: '', kept: true, fromEmail: k.fromEmail, fromName: k.fromName, receivedAt: k.receivedAt, subject: k.subject,
@@ -6995,6 +7017,7 @@ async function fetchReplies(projectId){
     });
     const teamNote = fromTeam ? ' ' + fromTeam + ' repl' + (fromTeam === 1 ? 'y is' : 'ies are') + ' not in your mailbox: ' + (fromTeam === 1 ? 'it was' : 'they were') + ' read by a colleague and ' + (fromTeam === 1 ? 'is' : 'are') + ' shown from the copy kept with the project.' : '';
 
+    renderRespRemoved();
     if (!respReplies.length){
       // A colleague's project, with only your own mailbox searched: its replies went to their mailbox.
       const savedBy = String(respProjectDetail.owner || '').toLowerCase();
@@ -8995,7 +9018,10 @@ function renderRespList(){
       '</div>' +
       // Collected from a mailbox: an email ticked by mistake can be taken out of the project again.
       (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" class="link-btn resp-remove" data-idx="' + idx + '" title="Takes this email out of the project. Asks once more first.">Remove from project</button>' +
-        '<span>Ticked by mistake? Takes this email out of the project. It stays in your mailbox, and the Property Report is not changed.</span><span class="note-save"></span></div>' : '') +
+        '<span>Ticked by mistake? Takes this email out of the project. It stays in your mailbox, and the Property Report is not changed.</span><span class="note-save"></span></div>'
+        // Sent out from here: every email a contact wrote since is listed, and one about something else is taken off.
+        : respProjectDetail ? '<div class="reply-out"><button type="button" class="link-btn resp-out" data-idx="' + idx + '" title="Takes this email off this project\u2019s report, for everyone. Asks once more first. It can be put back.">Remove from project</button>' +
+        '<span>Not about this project? Takes this email off the report for everyone. It stays in the mailbox, the Property Report is not changed, and it can be put back under the replies.</span><span class="note-save"></span></div>' : '') +
       keptNote +
       '<div class="reply-cols">' +
       '<div class="reply-mailcol result-meta">' +
@@ -9085,6 +9111,12 @@ function renderRespList(){
       if (r) confirmRemoveThread(this, r.key, this.parentNode.querySelector('.note-save'));
     });
   });
+  list.querySelectorAll('.resp-out').forEach(btn => {
+    btn.addEventListener('click', function(){
+      const r = respReplies[Number(this.dataset.idx)];
+      if (r) confirmRemoveReply(this, r, this.parentNode.querySelector('.note-save'));
+    });
+  });
   list.querySelectorAll('.resp-note').forEach(ta => {
     const idx = Number(ta.dataset.idx);
     ta.addEventListener('input', function(){
@@ -9137,6 +9169,111 @@ async function removeThread(key){
   if (!p.drafts.length) document.getElementById('fuCard').style.display = 'none';
   fuRender();
 }
+// ---- an email that is not about this project, on a project sent out from here ----
+// Check for replies lists every email a contact of the project wrote since it was sent, so one
+// about another deal shows up too. Taking it off is kept on the project (removedReplies), so it is
+// off for the whole team and Home stops counting it. Nothing else changes: the email stays in the
+// mailbox, and its note, its completed mark and what was read from it are kept for Put back.
+async function removeReply(r){
+  const p = respProjectDetail, key = r.key;
+  if (!p || p.collect) throw new Error('This project was collected from a mailbox.');
+  if (respAi[key] && respAi[key].state === 'reading') throw new Error('this email is being read. Try again when the reading is done.');
+  if (fuBusy) throw new Error('today\u2019s check is running. Try again when it is done.');
+  // Notes still on their way are saved first, so none is written for a reply after the list has moved up.
+  await Promise.all(Object.keys(noteSaveTimers).map(i => flushNoteSave(Number(i))));
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(p.id), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ removeReplies: [{ key, fromEmail: r.fromEmail, fromName: r.fromName, subject: stripReplyPrefix(r.subject), receivedAt: r.receivedAt }] })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The project could not be saved.');
+  if (respProjectDetail !== p) return;        // another project was opened meanwhile
+  p.removedReplies = data.removedReplies || {};
+  delete respAi[key];
+  respReplies = respReplies.filter(x => x.key !== key);
+  if (respReplies.length) renderRespList();
+  else { document.getElementById('respFound').style.display = 'none'; document.getElementById('respList').innerHTML = ''; }
+  renderRespRemoved();
+  // The landlord it was listed under is worked out again without it.
+  if (fuThreads.some(t => t.reply && t.reply.key === key)){
+    const drafts = new Map(fuThreads.map(t => [t.key, t.draft]));
+    fuThreads = fuBuildThreads();
+    fuThreads.forEach(t => { t.draft = drafts.get(t.key) || null; });
+    try { await fuCheck(); } catch (err) { /* the list still shows; the next check works it out */ }
+    fuRender();
+  }
+}
+async function restoreReply(key){
+  const p = respProjectDetail;
+  if (!p) return;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(p.id), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ restoreReplies: [key] })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The project could not be saved.');
+  if (respProjectDetail !== p) return;
+  p.removedReplies = data.removedReplies || {};
+  renderRespRemoved();
+  // It is listed again from the mailbox it is in.
+  await fetchReplies(p.id);
+}
+/** Under the replies: the emails taken off this project, newest removal first, each with Put back. */
+function renderRespRemoved(){
+  const box = document.getElementById('respRemoved');
+  const p = respProjectDetail;
+  const map = (p && !p.collect && p.removedReplies) || {};
+  const keys = Object.keys(map).sort((a, b) => String(map[b].on || '') < String(map[a].on || '') ? -1 : 1);
+  box.hidden = !keys.length;
+  if (!keys.length){ box.open = false; return; }
+  document.getElementById('respRemovedSum').textContent = 'Removed from this project (' + keys.length + ')';
+  const list = document.getElementById('respRemovedList');
+  list.innerHTML = '';
+  keys.forEach(key => {
+    const x = map[key] || {};
+    const li = document.createElement('li');
+    const who = x.name || x.from || key.split('|')[0];
+    li.innerHTML = '<span><b>' + escapeHtml(who) + '</b> \u2014 ' + escapeHtml(x.subject || key.slice(key.indexOf('|') + 1) || '(no subject)') +
+      (x.at ? ' \u2014 ' + escapeHtml(String(x.at).slice(0, 10)) : '') +
+      (x.by ? '<br><small>Removed by ' + escapeHtml(x.by) + (x.on ? ' on ' + escapeHtml(shortDate(x.on)) : '') + '</small>' : '') + '</span>' +
+      '<button type="button" class="link-btn">Put back</button><span class="note-save"></span>';
+    const btn = li.querySelector('button'), say = li.querySelector('.note-save');
+    btn.addEventListener('click', function(){
+      btn.disabled = true;
+      btn.textContent = 'Putting back\u2026';
+      restoreReply(key).then(() => {
+        // Check for replies ran again: what it had to say (a mailbox not searched) stays.
+        if (!document.getElementById('respStatus').textContent.trim()) setStatus('respStatus', 'The email was put back on this project.', 'ok');
+      }).catch(err => {
+        btn.disabled = false;
+        btn.textContent = 'Put back';
+        say.textContent = 'Not put back \u2014 ' + (err.message || 'the site did not answer');
+        say.className = 'note-save error';
+      });
+    });
+    list.appendChild(li);
+  });
+}
+function confirmRemoveReply(btn, r, ind){
+  if (btn.dataset.confirm !== '1'){
+    btn.dataset.confirm = '1';
+    btn.dataset.label = btn.textContent;
+    btn.textContent = 'Confirm remove?';
+    setTimeout(() => { if (!btn.disabled){ btn.dataset.confirm = ''; btn.textContent = btn.dataset.label; } }, 4000);
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Removing\u2026';
+  removeReply(r).then(() => {
+    setStatus('respStatus', 'The email was taken off this project. It is still in the mailbox, and it can be put back under \u201cRemoved from this project\u201d.', 'ok');
+  }).catch(err => {
+    btn.disabled = false;
+    btn.dataset.confirm = '';
+    btn.textContent = btn.dataset.label;
+    if (ind){ ind.textContent = 'Not removed \u2014 ' + (err.message || 'the site did not answer'); ind.className = 'note-save error'; }
+  });
+}
+
 // The button asks once more, like every removal here; `ind` is where a failure is said.
 function confirmRemoveThread(btn, key, ind){
   if (btn.dataset.confirm !== '1'){

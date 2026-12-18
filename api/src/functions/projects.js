@@ -47,6 +47,13 @@
  *                                     "email|normalized subject". Its completed mark, note, follow-up log and
  *                                     kept reading go with it; the property records are not touched.
  *                                     → also { removed, threadCount }
+ *                                 { removeReplies:[{key,fromEmail,fromName,subject,receivedAt}], restoreReplies:[key] }
+ *                                     an email from one of the project's contacts that is not about this
+ *                                     project (not for a project collected from a mailbox, which has
+ *                                     removeThreads): the response report stops listing it, for everyone, and
+ *                                     Home stops counting it. Kept as { key: {from,name,subject,at,by,on} } so
+ *                                     it can be put back; its note, completed mark and kept reading stay.
+ *                                     → also { removedReplies }
  *                                 { takeOff:[{key,address}], putBack:[{key,address}] }   a property a reply
  *                                     is not about after all (another broker handles it, or the reader placed
  *                                     it there by mistake): the reply stops listing it. Kept by reply key as
@@ -122,6 +129,8 @@ const parseJson = (text, fallback) => { try { const v = JSON.parse(text || ''); 
 // A reply key can be a long list of addresses; the time a thread was completed at is kept under a short form of it.
 // A property taken off a reply is kept by its address as it was shown. Two spellings are one.
 const OFF_MAX = 40;
+// Emails taken off a project's response report: enough for a busy contact, and well inside one table property.
+const REMOVED_MAX = 150;
 const offName = a => String(a || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const keyHash = key => require('crypto').createHash('sha1').update(String(key)).digest('hex').slice(0, 14);
 // The survey as the list shows it: its title, market and client, and the template's name.
@@ -256,6 +265,7 @@ async function getProject(id) {
         anonymous: parseJson(e.anonymousJson, null),
         followups: parseJson(e.followupsJson, {}),
         offReply: parseJson(e.offReplyJson, {}),
+        removedReplies: parseJson(e.removedRepliesJson, {}),
         outreachCompletedAt: e.outreachCompletedAt || '',
       },
     });
@@ -446,6 +456,18 @@ async function patchProject(request, id, user) {
   // Threads to take out of a collected project, by key. A key is lower case, as the page and threadKey build it.
   const removeThreads = Array.from(new Set(cleanKeys(body.removeThreads).slice(0, LIMITS.maxThreads)));
 
+  // Emails that are not about this project, taken off its response report or put back: by reply key.
+  const removeReplies = (Array.isArray(body.removeReplies) ? body.removeReplies : []).slice(0, REMOVED_MAX)
+    .map(x => ({
+      key: clean(x && x.key, LIMITS.replyKey),
+      from: clean(x && x.fromEmail, LIMITS.email).toLowerCase(),
+      name: clean(x && x.fromName, LIMITS.contactName),
+      subject: clean(x && x.subject, 200),
+      at: isoDate(x && x.receivedAt),
+    }))
+    .filter(x => x.key);
+  const restoreReplies = cleanKeys(body.restoreReplies).slice(0, REMOVED_MAX);
+
   // Properties taken off a reply, or put back on it: [{ key, address }].
   const offPairs = list => (Array.isArray(list) ? list : []).slice(0, OFF_MAX)
     .map(x => [clean(x && x.key, LIMITS.replyKey), clean(x && x.address, 255)])
@@ -478,8 +500,8 @@ async function patchProject(request, id, user) {
   // A project with no owner taken onto the signed-in person's list, or put back.
   const claiming = body.claim === true || body.claim === false;
 
-  if (!claiming && !openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !finishing) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, outreachCompletedAt or claim.' });
+  if (!claiming && !openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !removeReplies.length && !restoreReplies.length && !finishing) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim.' });
   }
 
   const client = getClient();
@@ -653,6 +675,25 @@ async function patchProject(request, id, user) {
     update.offReplyJson = offReplyJson;
   }
 
+  // An email that is not about this project: one of its contacts wrote about something else. The
+  // response report stops listing it and Home stops counting it. Only the mark is kept, with enough
+  // to name the email in the list it is put back from; everything else on file for it stays.
+  let removedReplies;
+  if (removeReplies.length || restoreReplies.length) {
+    if (entity.collected) return json(400, { ok: false, error: 'In a project collected from a mailbox, an email is taken out with Remove from project (removeThreads).' });
+    removedReplies = parseJson(entity.removedRepliesJson, {});
+    if (!removedReplies || typeof removedReplies !== 'object' || Array.isArray(removedReplies)) removedReplies = {};
+    const now = new Date().toISOString();
+    removeReplies.forEach(x => {
+      if (!removedReplies[x.key]) removedReplies[x.key] = { from: x.from, name: x.name, subject: x.subject, at: x.at, by: (user && user.email) || '', on: now };
+    });
+    restoreReplies.forEach(k => { delete removedReplies[k]; });
+    if (Object.keys(removedReplies).length > REMOVED_MAX) return json(400, { ok: false, error: `A project holds up to ${REMOVED_MAX} removed emails — put some back first.` });
+    const removedRepliesJson = JSON.stringify(removedReplies);
+    if (removedRepliesJson.length > LIMITS.jsonBudget) return json(400, { ok: false, error: 'This project has too many removed emails to store — put some back first.' });
+    update.removedRepliesJson = removedRepliesJson;
+  }
+
   // Email threads taken out of a collected project: ticked by mistake when it was collected. What
   // the project keeps by the thread's key goes with it, so nothing of it comes back if the same
   // thread is collected again: its completed mark, its note, its follow-up log. The property
@@ -700,6 +741,7 @@ async function patchProject(request, id, user) {
   if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
   if (followups) out.followups = followups;
   if (offReply) out.offReply = offReply;
+  if (removedReplies) out.removedReplies = removedReplies;
   if (finishing) out.outreachCompletedAt = update.outreachCompletedAt;
   if (owned) Object.assign(out, owned);
   return json(200, out);

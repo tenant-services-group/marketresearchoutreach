@@ -3927,6 +3927,123 @@ async function removals() {
 
 /* A reply lists a property it is not about (another broker handles it), and the same building is
    on file twice. Each property of a reply can leave it, or be deleted, from the reply itself. */
+async function strayEmails() {
+  console.log('An email that is not about the project: taken off its response report, and put back');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  // A project sent from the tool. Its contact answered about the property, and also wrote about something else.
+  const pr = (await call('POST', '/api/projects', { name: 'Sent list', subjects: ['1 Main St'], drafts: [{ email: 'lee@cw.example', name: 'Lee Park', subject: '1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '1 Main St', city: 'Dallas', email: 'lee@cw.example' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const messages = [
+    { id: 'm2', from: person('lee@cw.example', 'Lee Park'), subject: 'Lunch on Friday?', receivedDateTime: '2026-12-03T09:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Are you free for lunch on Friday?' } },
+    { id: 'm1', from: person('lee@cw.example', 'Lee Park'), subject: 'RE: 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Hi,\n1 Main St: Suite 300, 6,167 SF.\nLee' } },
+  ];
+  const mail = s => s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const project = async () => { const t = await tables(4380); return t.OutreachProjects.find(e => e.rowKey === pr); };
+  const KEY = 'lee@cw.example|lunch on friday?';
+  let s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await mail(s);
+  let page = s.page.raw;
+  const check = async (pg, n) => {
+    await pg.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await pg.selectOption('#respProject', pr);
+    await pg.click('#respFetchBtn');
+    await pg.waitForFunction(() => !document.getElementById('respFetchBtn').disabled && /\S/.test(document.getElementById('respSummary').textContent + document.getElementById('respStatus').textContent), null, { timeout: 30000 });
+    await pg.waitForFunction(k => document.querySelectorAll('#respList .result-row').length === k || (k === 0 && document.getElementById('respFound').style.display === 'none'), n, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 1, null, { timeout: 30000 });
+  };
+  await check(page, 2);
+  const reply = (pg, name) => pg.locator('#respList .result-row', { hasText: name });
+  const removed = pg => pg.$$eval('#respRemovedList li', ls => ls.map(l => l.querySelector('span').innerText.replace(/\s+/g, ' ').trim()));
+  ok(await page.locator('#respRemoved').isHidden(), 'with nothing removed, no list of removed emails is shown');
+
+  // The stray email: a note on it, then taken off.
+  await reply(page, 'Lunch on Friday').locator('.reply-head').click();
+  await reply(page, 'Lunch on Friday').locator('.resp-note').fill('not ours');
+  for (let i = 0; i < 40 && !/not ours/.test((await project()).notesJson || ''); i++) await page.waitForTimeout(100);
+  const out = reply(page, 'Lunch on Friday').locator('.resp-out');
+  eq([await out.innerText(), await page.locator('#respList .resp-out').count(), await page.locator('#respList .resp-remove').count(), /Not about this project\?.*stays in the mailbox.*can be put back/.test(await reply(page, 'Lunch on Friday').locator('.reply-out').innerText())],
+    ['Remove from project', 2, 0, true], 'on a project sent from here, every reply has Remove from project, and says what it does');
+  await out.click();
+  eq(await out.innerText(), 'Confirm remove?', 'it asks once more first');
+  eq(Object.keys(JSON.parse((await project()).removedRepliesJson || '{}')), [], 'and nothing is removed by the first click');
+  await out.click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1);
+  const row = await project();
+  const mark = JSON.parse(row.removedRepliesJson || '{}')[KEY] || {};
+  eq([Object.keys(JSON.parse(row.removedRepliesJson || '{}')), mark.from, mark.name, mark.subject, mark.by, /not ours/.test(row.notesJson || '')],
+    [[KEY], 'lee@cw.example', 'Lee Park', 'Lunch on Friday?', BEN, true], 'the email is marked removed on the project, with who removed it; its note is kept');
+  ok(/1 Main St/.test(await page.locator('#respList .result-row').innerText()) && /taken off this project.*still in the mailbox.*put back/i.test(await text(page, '#respStatus')), 'the reply about the property stays, and the page says what happened');
+  eq([await page.locator('#respRemoved').isVisible(), await text(page, '#respRemovedSum'), /^1 reply found/.test((await text(page, '#respSummary')).trim())],
+    [true, 'Removed from this project (1)', true], 'the report counts one reply, and a folded list under it holds the removed email');
+  await page.click('#respRemovedSum');
+  const listed = await removed(page);
+  ok(listed.length === 1 && /^Lee Park — Lunch on Friday\? — 2026-12-03 Removed by ben@tsgtest\.com/.test(listed[0]), 'the list names the email, its date and who removed it', listed);
+  ok(await page.locator('#fuList .fu-row').count() === 1 && /Lee Park/.test(await page.locator('#fuList .fu-row').innerText()), 'the landlord is still in Follow-ups');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stray-email-removed.png'), fullPage: true });
+
+  // It stays off: for the next check, and for a colleague.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled);
+  eq(await page.locator('#respList .result-row').count(), 1, 'Check for replies does not bring it back');
+  const home = (await call('GET', '/api/projects?summary=1&tz=360')).projects.find(x => x.id === pr).summary;
+  eq([home.landlords, home.replied], [1, 0], 'Home does not count it as a reply (the reply about the property has nothing saved yet)');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  s = await open(4380, { signedIn: 'dana@tsgtest.com', hash: '#/followup' });
+  await mail(s);
+  page = s.page.raw;
+  await s.page.check('#showAllProjects');      // a colleague's project
+  await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr, { timeout: 15000 });
+  await page.evaluate(() => document.getElementById('projectsDialog').close());
+  await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr, { timeout: 15000 }).catch(() => {});
+  if (await page.evaluate(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr)) {
+    await page.selectOption('#respProject', pr);
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled && document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 30000 });
+    eq([await page.locator('#respList .result-row').count(), await text(page, '#respRemovedSum')], [1, 'Removed from this project (1)'], 'a colleague who opens the project does not see it either, and can put it back');
+    // Put back: listed again, with the note it had.
+    await page.click('#respRemovedSum');
+    await page.click('#respRemovedList button');
+    await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+    eq([Object.keys(JSON.parse((await project()).removedRepliesJson || '{}')), await page.locator('#respRemoved').isHidden()], [[], true], 'Put back clears the mark, and the list of removed emails goes away');
+    await reply(page, 'Lunch on Friday').locator('.reply-head').click();
+    eq(await reply(page, 'Lunch on Friday').locator('.resp-note').inputValue(), 'not ours', 'the email is back with the note it had');
+
+    // Both taken off: the report has nothing to list, and the removed emails can still be put back.
+    for (const name of ['Lunch on Friday', '1 Main St']) {
+      const r = reply(page, name);
+      if (!(await r.locator('.resp-out').isVisible())) await r.locator('.reply-head').click();
+      await r.locator('.resp-out').click();
+      await r.locator('.resp-out').click();
+      await page.waitForFunction(n => !document.querySelector('#respList .result-row') || !Array.from(document.querySelectorAll('#respList .result-row')).some(x => x.textContent.indexOf(n) !== -1) || document.getElementById('respFound').style.display === 'none', name);
+    }
+    await page.waitForFunction(() => document.getElementById('respFound').style.display === 'none');
+    eq([await page.locator('#respFound').isVisible(), await text(page, '#respRemovedSum')], [false, 'Removed from this project (2)'], 'with every email removed the report is empty, and the list of removed emails is still there');
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled && /No replies found/.test(document.getElementById('respStatus').textContent), null, { timeout: 30000 });
+    ok(await page.locator('#respRemoved').isVisible(), 'a check that finds nothing still offers them');
+    if (!(await page.locator('#respRemovedList').isVisible())) await page.click('#respRemovedSum');
+    await page.locator('#respRemovedList li', { hasText: '1 main st' }).locator('button').click();
+    await page.waitForFunction(() => document.getElementById('respFound').style.display !== 'none' && document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled &&
+      document.getElementById('respRemovedSum').textContent === 'Removed from this project (1)', null, { timeout: 30000 });
+    eq([/1 Main St/.test(await page.locator('#respList .result-row').innerText()), await page.locator('#respList .resp-out').innerText(), await removed(page).then(l => l.length)], [true, 'Remove from project', 1],
+      'the reply about the property is put back on its own, and the other stays removed');
+  } else ok(false, 'the colleague could open the project');
+
+  // A project collected from a mailbox keeps its own removal, and has no list of removed emails.
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 async function replyProperties() {
   console.log('A property of a reply: taken off the reply, put back, or deleted; and whether each card is on the Property Report');
   await reset(4380);
@@ -5324,7 +5441,7 @@ async function generateClarity() {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, replies, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(savedBeforeSignIn, keptAttachments, subjectProperties);
+    suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
