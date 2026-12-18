@@ -30,7 +30,7 @@ const replyReads = require('./replyreads');
 const FU_MAX = 2;                       // follow-ups before a landlord is someone to call (as on the page)
 const SAME_EMAIL_MS = 2 * 60 * 1000;    // two arrival times this close are one email (as on the page)
 const LATEST = 5;
-const RANK = { affirmative: 4, possible: 3, pending: 2, 'non-affirmative': 1 };
+const RANK = { affirmative: 3, possible: 2, 'non-affirmative': 1 };
 
 const parse = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (e) { return fallback; } };
 const odata = s => String(s).replace(/'/g, "''");
@@ -168,11 +168,10 @@ function summarize(e, recs, reads, opts) {
   });
 
   // The properties, by status.
-  const status = { affirmative: 0, possible: 0, pending: 0, nonAffirmative: 0, none: 0 };
+  const status = { affirmative: 0, possible: 0, nonAffirmative: 0, none: 0 };
   (recs || []).forEach(r => {
     if (r.status === 'affirmative') status.affirmative++;
     else if (r.status === 'possible') status.possible++;
-    else if (r.status === 'pending') status.pending++;
     else if (r.status === 'non-affirmative') status.nonAffirmative++;
     else status.none++;
   });

@@ -25,7 +25,7 @@
     --primary:#074A75; --navy:#074A75; --navy-dark:#063A5C; --primary-700:#063A5C; --primary-100:#E4EEF5;
     --accent:#F47D48; --orange:#F47D48; --orange-dark:#DA6631; --accent-50:#FFF4EE; --accent-ink:#0E3B38; --accent-text:#A8481A;
     --bg:#FFFFFF; --paper:#FFFFFF; --text:#134E4A; --ink:#134E4A; --text-soft:#2F5A56;
-    --gray:#bab3ad; --pend:#7FA6BF; --line:rgba(7,74,117,.14);
+    --gray:#bab3ad; --line:rgba(7,74,117,.14);
     --ok-t:#1F5F4B; --ok-bg:#E6F4EE; --ok-line:rgba(31,95,75,.3); --warn-t:#9a5a00; --err-t:#8F2F12; --err-bg:#FBEDE8;
     --glass-1:rgba(255,255,255,.66); --glass-2:rgba(255,255,255,.80); --glass-3:rgba(255,255,255,.92);
     --glass-line:rgba(7,74,117,.12); --line-strong:rgba(7,74,117,.22); --glass-hi:rgba(255,255,255,.55);
@@ -638,39 +638,6 @@
   .menu-bar .tool-item:hover{ border-color:transparent; background:var(--inset-bg); box-shadow:none; color:var(--accent-text); }
   .menu-bar .tool-item[aria-current="page"]{ border-color:transparent; background:var(--flag-bg); box-shadow:none; }
   .page-menu{ flex:0 1 auto; min-width:0; flex-wrap:wrap; gap:4px; margin:0; }
-  /* Search (Ctrl+K): a quiet box at the end of the row, before the account. */
-  .menu-find{ display:inline-flex; align-items:center; gap:8px; flex:0 0 auto; min-height:36px; margin-left:auto; padding:6px 10px 6px 12px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--paper); color:var(--text-soft); font:inherit; font-size:13px; cursor:pointer; }
-  .menu-find:hover, .menu-find:focus-visible{ border-color:var(--primary); color:var(--text); }
-  .menu-find svg{ width:15px; height:15px; flex:none; }
-  .menu-find + .acct{ margin-left:10px; }
-  kbd.key{ display:inline-block; padding:1px 6px; border:1px solid var(--line-strong); border-radius:6px; background:var(--inset-bg); font:inherit; font-size:11px; line-height:1.5; color:var(--text-soft); white-space:nowrap; }
-  @media (max-width:1340px){ .menu-find kbd{ display:none; } .menu-find{ padding-right:12px; } }
-  @media (max-width:1240px){ .menu-find span{ display:none; } .menu-find{ width:36px; padding:0; justify-content:center; } .menu-find + .acct{ margin-left:6px; } }
-  @media (max-width:1190px){ .menu-find{ display:none; } }   /* no room in the row: Ctrl+K still opens it, and the phone menu has Search */
-  dialog.find{ width:min(640px, calc(100vw - 24px)); max-height:min(560px, calc(100vh - 48px)); margin:12vh auto auto; padding:0; border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--bg); color:var(--text); box-shadow:var(--sh-3); overflow:hidden; }
-  dialog.find[open]{ display:flex; flex-direction:column; }
-  dialog.find::backdrop{ background:rgba(7,29,44,.42); }
-  .find-top{ display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); }
-  .find-top svg{ width:18px; height:18px; flex:none; color:var(--text-soft); }
-  #findInput, #findInput:focus{ flex:1 1 auto; width:auto; min-width:0; margin:0; padding:6px 0; border:0; border-radius:0; outline:0; background:transparent; box-shadow:none; color:inherit; font:inherit; font-size:16px; }
-  .find-list{ flex:1 1 auto; min-height:0; overflow:auto; padding:6px; }
-  .find-group{ margin:8px 10px 4px; font-family:var(--display); font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--text-soft); }
-  .find-opt{ display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r); cursor:pointer; }
-  .find-opt[aria-selected="true"]{ background:var(--flag-bg); }
-  .find-main{ flex:1 1 auto; min-width:0; }
-  .find-main b{ display:block; font-weight:600; color:var(--primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .find-main span{ display:block; font-size:12.5px; color:var(--text-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .find-acts{ display:flex; gap:6px; flex:none; }
-  .find-act{ padding:3px 10px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--paper); color:var(--primary); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
-  .find-act:hover, .find-act:focus-visible{ border-color:var(--primary); }
-  .find-pill{ flex:none; padding:2px 9px; border-radius:var(--r-pill); font-size:11.5px; font-weight:600; background:var(--inset-bg); color:var(--text-soft); }
-  .find-pill.affirmative{ background:var(--primary); color:#fff; }
-  .find-pill.possible{ background:var(--flag-bg); color:var(--accent-text); }
-  .find-pill.pending{ background:var(--primary-100); color:var(--primary); }
-  .find-none{ margin:0; padding:18px 12px; font-size:13.5px; color:var(--text-soft); text-align:center; }
-  .find-foot{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:8px 14px; border-top:1px solid var(--line); font-size:12px; color:var(--text-soft); }
-  .find-foot .find-say{ margin-left:auto; }
-  @media (max-width:640px){ dialog.find{ margin-top:12px; } .find-foot .find-keys{ display:none; } .find-foot .find-say{ margin-left:0; } .find-acts{ display:none; } }
   @media (max-width:760px){
     .menu-bar{ flex-wrap:nowrap; align-items:stretch; gap:6px; padding:8px 0; }
     .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; white-space:normal; }
@@ -714,7 +681,6 @@
   .st-chip{ display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--line-strong); color:var(--primary); white-space:nowrap; }
   .st-chip.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
   .st-chip.possible{ color:var(--warn-t); border-color:var(--warn-t); }
-  .st-chip.pending{ color:var(--primary); background:var(--primary-100); border-color:var(--line-strong); }
   .st-chip.non-affirmative{ color:var(--text-soft); }
   .st-chip.none{ color:var(--accent-text); border-color:rgba(244,125,72,.55); border-style:dashed; }
   .resp-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
@@ -898,19 +864,6 @@
   .rr-left{ display:flex; flex-direction:column; gap:2px; min-width:0; }
   .rr-where{ font-size:11px; font-weight:600; letter-spacing:.02em; color:var(--accent-text); }
   .rr-where.on{ color:var(--ok-t); }
-  .rr-top{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; min-width:0; }
-  .rr-fix{ padding:2px 10px; font-size:12px; font-weight:600; flex:none; }
-  .rr-fixbox{ margin:8px 0 4px; padding:10px 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--inset-bg); }
-  .rr-fixbox p{ margin:0 0 8px; font-size:12px; line-height:1.45; color:var(--text-soft); }
-  .rr-fixgrid{ display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }
-  .rr-fixgrid input{ grid-column:span 3; }
-  .rr-fixgrid input[data-row="state"]{ grid-column:span 1; }
-  .rr-fixgrid input[data-row="zip"]{ grid-column:span 2; }
-  .rr-fixgrid input{ padding:6px 9px; font-size:13px; min-width:0; }
-  .rr-fixacts{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; }
-  .rr-fixacts .copy-btn, .rr-fixacts .link-btn{ padding:4px 11px; font-size:12px; flex:none; }
-  .rr-fixacts .note-save{ min-height:0; }
-  @media (max-width:640px){ .rr-fixgrid input, .rr-fixgrid input[data-row="zip"]{ grid-column:span 6; } .rr-fixgrid input[data-row="state"]{ grid-column:span 6; } }
   .rr-out{ margin:8px 0 4px; padding:10px 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--inset-bg); display:flex; flex-direction:column; gap:8px; }
   .rr-out-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--text-soft); line-height:1.45; }
   .rr-out-row > span{ flex:1 1 220px; min-width:0; }
@@ -1000,8 +953,20 @@
   .collect-row{ justify-content:flex-start; cursor:pointer; }
   .collect-row > input[type=checkbox]{ accent-color:var(--orange); margin-top:3px; flex:none; }
   .collect-row.off{ opacity:.6; }
+  .pd-status{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); margin-left:8px; white-space:nowrap; }
+  .pd-status.affirmative{ color:var(--ok-t); background:var(--ok-bg); border-color:var(--ok-line); }
+  .pd-status.non-affirmative{ color:var(--text-soft); }
   /* ---- property data (follow-up) ---- */
+  .pd-item{ border:1px solid var(--glass-line); border-radius:var(--r); margin-bottom:8px; background:var(--glass-2); }
+  .pd-item[open]{ border-color:rgba(244,125,72,.55); }
+  .pd-item > summary{ list-style:none; cursor:pointer; padding:12px 14px; display:flex; gap:12px; justify-content:space-between; align-items:baseline; flex-wrap:wrap; }
+  .pd-item > summary::-webkit-details-marker{ display:none; }
+  .pd-item > summary .pd-addr{ font-weight:700; font-size:14px; color:var(--primary); overflow-wrap:anywhere; }
+  .pd-item > summary .pd-sub{ font-size:12.5px; color:var(--text-soft); overflow-wrap:anywhere; }
+  .pd-item > summary .pd-count{ font-size:12px; color:var(--text-soft); white-space:nowrap; }
   .pd-body{ border-top:1px solid var(--glass-line); padding:14px; }
+  .pd-notes{ font-size:12.5px; color:var(--text); margin-top:3px; line-height:1.4; overflow-wrap:anywhere; }
+  .pd-notes b{ color:var(--primary); }
   .pd-group{ font-size:11.5px; font-weight:700; color:var(--primary); text-transform:uppercase; letter-spacing:.05em; margin:14px 0 8px; }
   .pd-group:first-child{ margin-top:0; }
   .pd-grid{ display:grid; grid-template-columns:1fr; gap:10px; }
@@ -1023,19 +988,6 @@
   .pd-file-acts .copy-btn, .pd-file .pd-file-del{ padding:4px 11px; font-size:12px; }
   .att-list .att-item{ display:inline-flex; align-items:baseline; gap:6px; margin-right:12px; }
   .att-save{ padding:0; border:0; background:none; font:inherit; font-size:11.5px; font-weight:600; color:var(--accent-text); text-decoration:underline; cursor:pointer; }
-  /* A file added to a reply by hand: dragged onto it, or chosen. */
-  .att-del{ padding:0; border:0; background:none; font:inherit; font-size:11.5px; font-weight:600; color:var(--text-soft); text-decoration:underline; cursor:pointer; }
-  .att-del:hover{ color:var(--err-t); }
-  .att-tag{ font-size:11px; font-weight:600; color:var(--accent-text); background:var(--accent-50); border-radius:999px; padding:1px 7px; white-space:nowrap; }
-  .att-open{ text-align:left; }
-  .att-list .att-item{ flex-wrap:wrap; }
-  .att-drop{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:6px; padding:8px 12px; border:1.5px dashed var(--line-strong); border-radius:var(--r-sm, 8px); font-size:12.5px; color:var(--text-soft); line-height:1.5; }
-  .att-drop .link-btn{ font-size:12.5px; padding:4px 12px; }
-  .att-drop .note-save{ flex-basis:100%; margin:0; }
-  .att-drop .note-save:empty{ display:none; }
-  #respList .result-row.dropping{ outline:2px dashed var(--accent); outline-offset:2px; }
-  #respList .result-row.dropping .att-drop{ border-color:var(--accent); background:var(--accent-50); color:var(--primary); }
-  #respList .rr-prop.dropping{ outline:2px dashed var(--accent); outline-offset:2px; background:var(--accent-50); }
   .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
   .pd-file-label, .rr-keep-as input{ width:150px; max-width:100%; padding:3px 7px; font:inherit; font-size:12.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
   .rr-keep-row{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
@@ -1152,7 +1104,6 @@
   .hm-track{ display:flex; height:8px; border-radius:var(--r-pill); background:var(--inset-bg); overflow:hidden; }
   .hm-seg.a{ background:var(--primary); }
   .hm-seg.p{ background:var(--accent); }
-  .hm-seg.d{ background:var(--pend); }
   .hm-seg.n{ background:var(--gray); }
   .hm-seg.u{ background:var(--line-strong); }
   .hm-legend{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:8px 0 0; padding:0; list-style:none; font-size:12.5px; color:var(--text-soft); }
@@ -1184,7 +1135,6 @@
   .hm-latest li:first-child::before{ top:5px; }
   .hm-latest li.affirmative::before{ background:var(--primary); }
   .hm-latest li.possible::before{ background:var(--accent); }
-  .hm-latest li.pending::before{ background:var(--pend); }
   .hm-latest li.non-affirmative::before{ background:var(--gray); }
   .hm-latest b{ color:var(--text); font-weight:700; overflow-wrap:anywhere; }
   .hm-latest span{ display:block; overflow-wrap:anywhere; }
@@ -1390,159 +1340,8 @@
   .bv-finish{ display:none; margin-top:14px; padding:14px 16px; border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); }
   .bv-finish.visible{ display:block; }
   @media (max-width:700px){ table.bv td:first-child, table.bv th:first-child{ position:static; } .bv-wrap{ max-height:none; } }
+  .pd-broker{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); border:1px solid var(--line-strong); color:var(--primary); margin-left:8px; white-space:nowrap; }
   .pd-readonly{ font-size:13.5px; color:var(--text); overflow-wrap:anywhere; white-space:pre-wrap; }
-
-  /* ---- the Property Report: one editable table, a line a property ---- */
-  body.pr-open .page-head{ display:none; }
-  .pr-head{ position:relative; z-index:8; margin:var(--sp-1) 0 var(--sp-2); }
-  .pr-back{ display:inline-block; font-family:var(--display); font-size:14px; font-weight:600; color:var(--primary); text-decoration:none; }
-  .pr-back:hover{ color:var(--accent-text); text-decoration:underline; }
-  .pr-title{ font-size:clamp(1.45rem,2.4vw,1.8rem); font-weight:700; color:var(--primary); letter-spacing:-.025em; line-height:1.15; overflow-wrap:anywhere; margin:6px 0 0; }
-  .pr-sub{ margin:4px 0 0; color:var(--text-soft); font-size:.95rem; }
-  .pr-how{ background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--primary); text-decoration:underline; cursor:pointer; }
-  .pr-how:hover{ color:var(--accent-text); }
-  .pr-actions{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; }
-  .pr-btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px 16px; border:1px solid var(--line-strong); border-radius:10px; background:var(--paper); color:var(--text); font-family:var(--display); font-size:13.5px; font-weight:600; line-height:1.2; white-space:nowrap; cursor:pointer; text-decoration:none; }
-  .pr-btn:hover{ border-color:rgba(244,125,72,.55); }
-  .pr-btn:disabled{ opacity:.6; cursor:default; }
-  .pr-btn.line{ border-color:var(--navy); color:var(--primary); }
-  .pr-btn.solid{ background:var(--navy); border-color:var(--navy); color:#fff; }
-  .pr-btn.solid:hover{ background:var(--navy-dark); border-color:var(--navy-dark); }
-  .pr-btn.sm{ padding:6px 12px; font-size:12.5px; border-radius:8px; }
-  .pr-btn .caret{ font-size:9px; }
-  :root[data-theme="dark"] .pr-btn.solid{ background:#123A53; border-color:rgba(156,201,234,.25); }
-  .pr-menu{ position:relative; display:inline-flex; }
-  .pr-pop{ position:absolute; z-index:30; top:calc(100% + 6px); left:0; width:min(340px, calc(100vw - 2 * var(--edge))); padding:14px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-3); }
-  .pr-pop.end{ left:auto; right:0; }
-  .pr-pop .field-item{ margin:0; }
-  .pr-bar{ position:relative; z-index:7; padding:16px; margin-bottom:var(--sp-2); }
-  .pr-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
-  .pr-chip{ display:inline-flex; align-items:center; gap:7px; padding:7px 13px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--paper); color:var(--text); font:inherit; font-size:13px; font-weight:600; line-height:1.2; cursor:pointer; }
-  .pr-chip:hover{ border-color:rgba(244,125,72,.55); }
-  .pr-chip i{ flex:none; width:7px; height:7px; border-radius:50%; background:var(--navy); }
-  .pr-chip i.possible{ background:var(--orange); }
-  .pr-chip i.pending{ background:var(--pend); }
-  .pr-chip i.non-affirmative{ background:var(--gray); }
-  .pr-chip i.none{ background:transparent; box-shadow:inset 0 0 0 1px var(--gray); }
-  .pr-chip b{ font-weight:500; color:var(--text-soft); }
-  .pr-chip[aria-pressed="true"]{ background:var(--navy); border-color:var(--navy); color:#fff; }
-  .pr-chip[aria-pressed="true"] b{ color:rgba(255,255,255,.8); }
-  .pr-chip[aria-pressed="true"] i{ box-shadow:0 0 0 1px rgba(255,255,255,.55); }
-  :root[data-theme="dark"] .pr-chip[aria-pressed="true"]{ background:#123A53; border-color:rgba(156,201,234,.4); }
-  .pr-tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-  .pr-search{ position:relative; flex:1 1 260px; min-width:200px; }
-  .pr-search svg{ position:absolute; left:13px; top:50%; width:15px; height:15px; margin-top:-7.5px; color:var(--text-soft); pointer-events:none; }
-  .pr-search input[type=search]{ padding-left:38px; border-radius:10px; }
-  select.pr-group{ width:auto; max-width:100%; padding:9px 12px; border-radius:10px; background:var(--paper); font-family:var(--display); font-size:13.5px; font-weight:600; cursor:pointer; }
-  .pr-count{ margin:12px 0 0; color:var(--text-soft); font-size:.95rem; }
-  .pr-count b{ color:var(--text); }
-  .pr-cols{ max-height:min(60vh, 460px); overflow:auto; }
-  .pr-cols .col-group{ margin-top:12px; }
-  .pr-cols label{ display:flex; align-items:center; gap:8px; padding:3px 0; font-size:13px; cursor:pointer; }
-  .pr-cols input{ accent-color:var(--orange); }
-  .pr-cols-foot{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--glass-line); font-size:12px; color:var(--text-soft); }
-
-  .pr-wrap{ overflow:auto; max-height:78vh; border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--bg); box-shadow:var(--sh-1); }
-  table.pr{ border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-size:13px; line-height:1.4; }
-  table.pr th{ position:sticky; top:0; z-index:3; height:40px; padding:0; background:#074A75; color:#fff; text-align:left; vertical-align:middle; font-family:var(--display); font-size:12.5px; font-weight:700; letter-spacing:.02em; white-space:nowrap; }
-  table.pr th .pr-sort{ display:flex; align-items:center; gap:5px; width:100%; height:40px; padding:0 12px; background:none; border:0; color:inherit; font:inherit; letter-spacing:inherit; text-align:left; cursor:pointer; }
-  table.pr th .pr-sort:hover{ background:rgba(255,255,255,.1); }
-  table.pr th .pr-sort:focus-visible{ outline:2px solid var(--orange); outline-offset:-3px; box-shadow:none; }
-  table.pr th .pr-arrow{ font-size:9px; }
-  table.pr tr.pr-subhead th{ top:40px; height:24px; padding:0 12px; background:color-mix(in srgb, var(--bg) 93%, #6b6058); color:var(--text-soft); font-family:var(--body); font-size:11px; font-weight:600; letter-spacing:0; border-bottom:1px solid var(--line); }
-  table.pr tr.pr-subhead th.pr-team{ background:var(--primary-100); color:var(--primary); }
-  table.pr th.pr-prop{ left:0; z-index:5; }
-  table.pr th.pr-prop .pr-sort{ padding-left:14px; }
-  table.pr td{ position:relative; padding:0; border-bottom:1px solid var(--line); vertical-align:top; background:var(--bg); min-width:112px; max-width:260px; }
-  table.pr tbody tr:last-child td{ border-bottom:0; }
-  table.pr td.pr-prop{ position:sticky; left:0; z-index:2; min-width:230px; max-width:290px; padding:12px 14px; border-right:1px solid var(--line-strong); }
-  table.pr td.pr-team{ padding:13px 12px; min-width:124px; background:color-mix(in srgb, var(--bg) 94%, var(--primary)); }
-  table.pr td.pr-wide{ min-width:230px; max-width:340px; }
-  table.pr td.pr-status-cell{ padding:8px 6px 8px 4px; min-width:178px; }
-  table.pr td.pr-files{ padding:12px; min-width:130px; }
-  table.pr td.pr-open{ padding:9px 12px; min-width:0; text-align:right; }
-  table.pr tr.pr-flash td{ animation:prFlash 1.6s ease-out 1; }
-  @keyframes prFlash{ 0%{ background:var(--flag-bg); } 100%{ background:var(--bg); } }
-  @media (prefers-reduced-motion:reduce){ table.pr tr.pr-flash td{ animation:none; } }
-  .pr-addr{ display:block; max-width:100%; background:none; border:0; padding:0; font:inherit; font-size:13.5px; font-weight:700; color:var(--text); text-align:left; overflow-wrap:anywhere; cursor:pointer; }
-  .pr-addr:hover{ color:var(--accent-text); text-decoration:underline; }
-  .pr-name{ font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; margin-top:2px; }
-  .pr-tag{ display:inline-block; margin-top:6px; padding:1px 8px; border:1px solid rgba(244,125,72,.4); border-radius:var(--r-pill); background:var(--accent-50); color:var(--accent-text); font-size:11px; font-weight:700; white-space:nowrap; }
-  .pr-none{ color:var(--text-soft); opacity:.55; }
-  .pr-pill{ display:inline-block; padding:3px 10px; border-radius:var(--r-pill); background:var(--primary-100); color:var(--primary); font-size:12.5px; font-weight:600; overflow-wrap:anywhere; }
-  .pr-val{ display:block; min-height:46px; padding:13px 22px 13px 12px; white-space:pre-line; overflow-wrap:anywhere; cursor:text; border-radius:6px; }
-  .pr-val:hover, .pr-val:focus-visible{ background:var(--inset-bg); box-shadow:inset 0 0 0 1px var(--line-strong); outline:none; }
-  .pr-val.clip{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; }
-  .pr-val.saving{ opacity:.6; }
-  .pr-val.unsaved{ box-shadow:inset 0 0 0 2px var(--err-t); background:var(--err-bg); }
-  select.pr-status.unsaved{ box-shadow:0 0 0 2px var(--err-t); }
-  .pr-reason.unsaved{ color:var(--err-t); }
-  .pr-wait{ display:block; margin:4px 0 0 12px; font-size:11.5px; color:var(--err-t); }
-  .pr-contact .pr-val b{ font-weight:600; }
-  .pr-contact .pr-val small{ font-size:12px; color:var(--text-soft); }
-  .pr-dot{ position:absolute; top:5px; right:4px; width:16px; height:16px; cursor:help; }
-  .pr-dot::after{ content:''; position:absolute; inset:5px; border-radius:50%; background:var(--orange); }
-  textarea.pr-input, .pr-in{ display:block; width:100%; border:0; border-radius:6px; outline:2px solid var(--orange); outline-offset:-2px; background:var(--accent-50); color:var(--text); font:inherit; }
-  textarea.pr-input{ min-height:46px; padding:13px 12px; resize:none; overflow:hidden; }
-  .pr-form{ display:grid; gap:4px; padding:6px; min-width:210px; }
-  .pr-form input.pr-in{ padding:6px 9px; border:0; outline-width:1px; outline-color:var(--line-strong); background:var(--glass-3); font-size:12.5px; }
-  .pr-form input.pr-in:focus{ outline:2px solid var(--orange); background:var(--accent-50); box-shadow:none; }
-  .pr-link{ display:block; margin:-8px 12px 10px; font-size:12px; color:var(--accent-text); }
-  select.pr-status{ width:100%; padding:7px 8px 7px 12px; border-radius:var(--r-pill); background-color:var(--paper); font-size:13px; font-weight:600; cursor:pointer; }
-  select.pr-status.affirmative{ background-color:var(--navy); border-color:var(--navy); color:#fff; }
-  select.pr-status.possible{ background-color:var(--flag-bg); border-color:rgba(244,125,72,.6); color:var(--accent-text); }
-  select.pr-status.pending{ background-color:var(--primary-100); border-color:var(--pend); color:var(--primary); }
-  select.pr-status.non-affirmative{ background-color:color-mix(in srgb, var(--bg) 62%, var(--gray)); border-color:var(--gray); color:var(--text); }
-  :root[data-theme="dark"] select.pr-status.affirmative{ background-color:#16405A; border-color:rgba(156,201,234,.4); }
-  :root[data-theme="dark"] select.pr-status.possible{ background-color:var(--accent-50); }
-  .pr-reason{ display:block; max-width:100%; margin:4px 0 0 12px; padding:0; background:none; border:0; font:inherit; font-size:11.5px; color:var(--text-soft); text-align:left; text-decoration:underline; text-decoration-style:dotted; cursor:pointer; }
-  .pr-reason:hover{ color:var(--accent-text); }
-  .pr-file{ display:block; max-width:100%; background:none; border:0; padding:0; margin:0 0 3px; font:inherit; color:var(--accent-text); text-align:left; text-decoration:underline; overflow-wrap:anywhere; cursor:pointer; }
-  table.pr tr.pr-grp td{ padding:0; max-width:none; background:color-mix(in srgb, var(--bg) 93%, #6b6058); }
-  .pr-grp-l{ position:sticky; left:0; display:inline-block; padding:7px 14px; font-family:var(--display); font-size:12.5px; font-weight:700; color:var(--primary); }
-  .pr-grp-l b{ font-weight:500; color:var(--text-soft); margin-left:4px; }
-  #propsStatus:empty{ display:none; }
-  .pr-empty{ padding:22px 16px; color:var(--text-soft); font-size:14px; }
-  .pr-legend{ display:flex; flex-wrap:wrap; gap:6px 22px; margin:12px 2px var(--sp-3); font-size:12px; color:var(--text-soft); }
-  .pr-legend span{ display:inline-flex; align-items:center; gap:7px; }
-  .pr-legend i{ flex:none; width:7px; height:7px; border-radius:50%; background:var(--orange); }
-  .pr-legend i.team{ width:14px; height:10px; border-radius:2px; background:var(--primary-100); }
-  .pr-elim-pop{ position:fixed; z-index:60; width:250px; max-width:calc(100vw - 16px); padding:12px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-3); font-size:13px; }
-  .pr-elim-pop p{ margin:0 0 8px; font-weight:600; color:var(--primary); overflow-wrap:anywhere; }
-  .pr-elim-pop button{ display:block; width:100%; margin:0 0 4px; padding:7px 10px; border:1px solid var(--line-strong); border-radius:8px; background:var(--glass-3); color:var(--text); font:inherit; font-size:13px; text-align:left; cursor:pointer; }
-  .pr-elim-pop button:hover{ border-color:rgba(244,125,72,.55); background:var(--accent-50); }
-  .pr-elim-pop button[aria-pressed="true"]{ border-color:var(--navy); box-shadow:inset 0 0 0 1px var(--navy); font-weight:600; }
-  .pr-elim-pop button.skip{ margin:6px 0 0; border-color:transparent; background:none; color:var(--text-soft); text-decoration:underline; }
-  /* One property, opened beside the table: its status, where its values came from, its files and every other field. */
-  dialog.pr-side{ position:fixed; inset:0 0 0 auto; margin:0; width:min(580px, 100vw); height:100vh; height:100dvh; max-width:none; max-height:none; padding:0; border:0; border-left:1px solid var(--line-strong); background:var(--bg); color:var(--text); box-shadow:var(--sh-3); overflow:hidden; }
-  dialog.pr-side[open]{ display:flex; flex-direction:column; }
-  dialog.pr-side::backdrop{ background:rgba(4,25,40,.4); }
-  .pr-side-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:18px 20px 14px; border-bottom:1px solid var(--glass-line); }
-  .pr-side-head h2{ margin:0; font-size:1.15rem; font-weight:700; color:var(--primary); line-height:1.25; overflow-wrap:anywhere; }
-  .pr-side-head p{ margin:3px 0 0; font-size:12.5px; color:var(--text-soft); overflow-wrap:anywhere; }
-  dialog.pr-side .pd-body{ flex:1; min-height:0; overflow:auto; border-top:0; padding:18px 20px; }
-  dialog.pr-side .pd-grid{ grid-template-columns:1fr 1fr; }
-  @media (max-width:520px){ dialog.pr-side .pd-grid{ grid-template-columns:1fr; } }
-  dialog.pr-side .pd-foot{ margin:0; padding:12px 20px; border-top:1px solid var(--glass-line); align-items:center; }
-  dialog.pr-side .pd-source{ flex:1 1 220px; }
-  .pr-origin{ display:flex; gap:9px; align-items:baseline; font-size:13px; padding:4px 0; }
-  .pr-origin i{ flex:none; width:7px; height:7px; border-radius:50%; background:var(--orange); transform:translateY(-1px); }
-  .pr-origin i.edit{ background:var(--gray); }
-  .pr-origin small{ display:block; font-size:12px; color:var(--text-soft); }
-  .pr-origin-note{ margin:6px 0 0; font-size:12.5px; color:var(--text-soft); }
-  .pr-team-note{ grid-column:1 / -1; margin:0; font-size:12px; color:var(--text-soft); }
-  .pr-add-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; }
-  .pr-add-grid .wide{ grid-column:1 / -1; }
-  .pr-add-grid label{ display:block; font-size:12px; font-weight:600; color:var(--text-soft); margin-bottom:3px; }
-  .pr-how-text p{ font-size:14px; margin:0 0 12px; }
-  @media (max-width:700px){
-    table.pr td.pr-prop, table.pr th.pr-prop{ position:static; }
-    table.pr th.pr-prop{ position:sticky; left:auto; }
-    table.pr td.pr-prop{ min-width:170px; }
-    .pr-wrap{ max-height:none; }
-    table.pr th, table.pr tr.pr-subhead th{ position:static; }
-    .pr-add-grid{ grid-template-columns:1fr; }
-  }
 </style>
 </head>
 <body>
@@ -1587,7 +1386,6 @@
   </div>
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
   <a class="tool-item" id="menuTutorial" href="/tutorial.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
-  <button type="button" class="menu-find" id="findBtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search pages, projects and properties"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd class="key" id="findKey">Ctrl K</kbd></button>
   <div class="acct" id="acct">
     <span class="signed-as" id="signedAs" hidden></span>
     <span class="acct-chip" id="acctChip" hidden><span class="acct-av" id="acctAv" aria-hidden="true"></span><span class="acct-name" id="acctName" aria-hidden="true"></span></span>
@@ -2086,14 +1884,13 @@
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
         <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
-        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible, Pending or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it (it never suggests Pending). For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
+        <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it. For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
         <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Remove from project</dt><dd>On a project sent from Generate Emails: takes an email that is not about the project off the report for everyone. It asks once more first. The email stays in your mailbox, the Property Report is not changed, and <b>Put back</b> under “Removed from this project” lists it again with its note and its reading.</dd>
         <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
-        <dt>Edit address</dt><dd>Beside the title of a property the reader found or you added by hand. Use it when the title is not the street address (a building&rsquo;s name read from a flyer, for instance): correct the street, property name, city, state and zip. The property keeps its values, status and files, and no second property is made. For a property already on the Property Report the change is saved at once; otherwise it is saved when the property is added. A property from the project&rsquo;s own list has no Edit address here, because its replies are found by that address.</dd>
         <dt>Remove (on a property)</dt><dd>On each property card of a reply, and as the small &times; next to each address under the sender. <b>Take off this reply</b>: the reply stops listing that property &mdash; another broker handles it, or it was placed there by mistake. The property stays on the Property Report, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: takes a duplicate, or a property added by mistake, off the Property Report as well. It asks once more first and cannot be undone; a property that came with the project&rsquo;s list cannot be deleted.</dd>
         <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Add to Property Report</b>.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
@@ -2180,64 +1977,14 @@
 
 <div class="view" id="viewReports">
 
-  <!-- No project chosen yet: the picker on its own. Once a project is open the same picker sits in "Change project". -->
   <div class="card" id="reportsPickCard">
     <h2 style="margin-bottom:4px;">Property Reports</h2>
-    <p class="hint">Choose a project to open its Property Report: what landlords said about each property, in one table. The reports are shared with the team.</p>
-    <div class="fields-grid" id="reportsPickSlot">
-      <div class="field-item" id="reportsPick">
+    <p class="hint">A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Add to Property Report</b> on a reply in Review Emails, or it was added by hand there with <b>Add a property</b>. The reports are shared with the team.</p>
+    <div class="fields-grid">
+      <div class="field-item">
         <label for="reportsProject">Project</label>
         <select id="reportsProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
       </div>
-    </div>
-  </div>
-
-  <div id="propsCard" style="display:none;">
-    <div class="pr-head">
-      <a class="pr-back" href="#/">&larr; Home</a>
-      <h1 class="pr-title" id="propsProjectName"></h1>
-      <p class="pr-sub">Property Report &middot; What landlords said about each property. Changes save automatically. <button type="button" class="pr-how" id="propsHowBtn">How this works</button></p>
-      <div class="pr-actions">
-        <span class="pr-menu">
-          <button type="button" class="pr-btn" id="propsChangeBtn" data-pr-menu="propsChangePop" aria-haspopup="true" aria-expanded="false" aria-controls="propsChangePop">Change project</button>
-          <div class="pr-pop" id="propsChangePop" hidden></div>
-        </span>
-        <button type="button" class="pr-btn line" id="propsTeamBtn" title="The table of this project&rsquo;s properties, as the team sees it. No one is emailed.">Open Team View</button>
-        <button type="button" class="pr-btn solid" id="propsShareBtn">Share with Team</button>
-      </div>
-    </div>
-
-    <div class="card pr-bar">
-      <div class="pr-chips" id="propsChips" role="group" aria-label="Show"></div>
-      <div class="pr-tools">
-        <span class="pr-search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
-          <input type="search" id="propsSearch" placeholder="Search address, property, company, contact or notes" aria-label="Search the properties" autocomplete="off">
-        </span>
-        <span class="pr-menu">
-          <button type="button" class="pr-btn" id="propsColsBtn" data-pr-menu="propsColsPop" aria-haspopup="true" aria-expanded="false" aria-controls="propsColsPop">Columns <span class="caret" aria-hidden="true">&#9662;</span></button>
-          <div class="pr-pop end" id="propsColsPop" hidden>
-            <div class="pr-cols" id="propsColsList"></div>
-            <div class="pr-cols-foot"><span>Remembered on this computer.</span><button type="button" class="pr-btn sm" id="propsColsReset">Reset</button></div>
-          </div>
-        </span>
-        <select id="propsGroup" class="pr-group" aria-label="Group the properties">
-          <option value="none">Group by: none</option>
-          <option value="status">Group by: Our status</option>
-          <option value="team">Group by: Team Choice</option>
-        </select>
-        <button type="button" class="pr-btn" id="propsExcelBtn" title="The table as it is shown: the columns in view, the filter and the sort">Download Excel</button>
-        <button type="button" class="pr-btn" id="propsAddBtn">+ Add a property</button>
-      </div>
-      <p class="pr-count" id="propsCount" style="display:none;" role="status"></p>
-    </div>
-
-    <div class="status" id="propsStatus" style="margin:0 2px 12px;"></div>
-    <div class="pr-wrap" id="propsList" style="display:none;"><table class="pr" id="propsTable"></table></div>
-    <div class="pr-legend" id="propsLegend" style="display:none;">
-      <span><i aria-hidden="true"></i>From a landlord&rsquo;s reply (point at it to see whose, and when)</span>
-      <span><i class="team" aria-hidden="true"></i>Team&rsquo;s final selections, set in the Team View (read-only here)</span>
-      <span>Property column stays in place while you scroll sideways</span>
     </div>
   </div>
 
@@ -2248,59 +1995,22 @@
     <div id="propsSharedList"></div>
   </div>
 
-  <!-- Why a Non-affirmative property is out: asked beside its status. -->
-  <div class="pr-elim-pop" id="propsElimPop" role="dialog" aria-label="Elimination reason" hidden></div>
-
-  <!-- One property, opened beside the table. -->
-  <dialog class="pr-side" id="propsPanel" aria-labelledby="propsPanelH">
-    <div class="pr-side-head">
-      <div><h2 id="propsPanelH"></h2><p id="propsPanelSub"></p></div>
-      <button type="button" class="pop-x" id="propsPanelClose" aria-label="Close">&times;</button>
+  <div class="card" id="propsCard" style="display:none;">
+    <h2 style="margin-bottom:4px;">Property Report <span id="propsProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">What is on file for each property of this project: the outreach columns, plus the details kept from the report and from the replies. The records are shared with the team. To correct a value, type over it &mdash; it saves when you leave the field, and a corrected value is kept if the list is sent again. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A property that was added by hand or from a reply (a duplicate, or one that does not belong) can be taken off the report: open it and press <b>Remove this property</b>. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
+    <div class="proj-toolbar">
+      <span class="search-wrap">
+        <input type="search" id="propsSearch" placeholder="Search by address, property name, company, or contact&hellip;" autocomplete="off">
+      </span>
+      <button type="button" class="link-btn" id="propsTeamBtn" title="The table of this project&rsquo;s properties, as the team sees it. No one is emailed.">Open Team View</button>
+      <button type="button" class="link-btn" id="propsShareBtn">Share with Team</button>
+      <button type="button" class="link-btn" id="propsReloadBtn">Refresh</button>
+      <button type="button" class="link-btn" id="propsCloseBtn">Close</button>
     </div>
-    <div class="pd-body" id="propsPanelBody"></div>
-    <div class="pd-foot"><span class="pd-source"></span><span class="pd-foot-end"><span class="note-save" role="status"></span></span></div>
-  </dialog>
-
-  <dialog class="pop mail" id="propsHowDialog" aria-labelledby="propsHowH">
-  <div class="card">
-    <div class="pop-head"><h2 id="propsHowH">How the Property Report works</h2><button type="button" class="pop-x" data-close="propsHowDialog" aria-label="Close">&times;</button></div>
-    <div class="pr-how-text">
-      <p>A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Add to Property Report</b> on a reply in Review Emails, or it was added by hand, there with <b>Add a property</b> or here with <b>+ Add a property</b>. The reports are shared with the team.</p>
-      <p>What is on file for each property of this project: the outreach columns, plus the details kept from the report and from the replies. To correct a value, click it and type over it &mdash; it saves when you leave the cell, and a corrected value is kept if the list is sent again. A value that came from a reply has an orange dot; point at it to see whose reply, and when. <b>Affirmatives</b> and <b>Team Choice</b> are the team&rsquo;s final selections: they are made in the Team View and only shown here.</p>
-      <p><b>Open</b>, at the end of a line (or a click on its address), shows the whole property: its status, where its values came from, every other field, and its files. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A property that was added by hand or from a reply (a duplicate, or one that does not belong) can be taken off the report: open it and press <b>Remove this property</b>. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
-    </div>
+    <p class="proj-count" id="propsCount" style="display:none;"></p>
+    <div id="propsList"></div>
+    <div class="status" id="propsStatus"></div>
   </div>
-  </dialog>
-
-  <dialog class="pop mail" id="propsAddDialog" aria-labelledby="propsAddH">
-  <form class="card" id="propsAddForm" novalidate>
-    <div class="pop-head"><h2 id="propsAddH">Add a property</h2><button type="button" class="pop-x" data-close="propsAddDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">Adds one line to this project&rsquo;s Property Report. Everything else about it can be typed into the table afterwards.</p>
-    <div class="pr-add-grid">
-      <div class="wide"><label for="propsAddAddress">Property address (street)</label><input type="text" id="propsAddAddress" maxlength="255" autocomplete="off"></div>
-      <div class="wide"><label for="propsAddName">Property name</label><input type="text" id="propsAddName" maxlength="255" autocomplete="off"></div>
-      <div><label for="propsAddCity">City</label><input type="text" id="propsAddCity" maxlength="100" autocomplete="off"></div>
-      <div><label for="propsAddState">State</label><input type="text" id="propsAddState" maxlength="40" autocomplete="off"></div>
-      <div><label for="propsAddZip">Zip</label><input type="text" id="propsAddZip" maxlength="12" autocomplete="off"></div>
-      <div><label for="propsAddCompany">Leasing company</label><input type="text" id="propsAddCompany" maxlength="255" autocomplete="off"></div>
-      <div><label for="propsAddFirst">Contact first name</label><input type="text" id="propsAddFirst" maxlength="100" autocomplete="off"></div>
-      <div><label for="propsAddLast">Contact last name</label><input type="text" id="propsAddLast" maxlength="100" autocomplete="off"></div>
-      <div class="wide"><label for="propsAddEmail">Contact email</label><input type="text" id="propsAddEmail" maxlength="254" autocomplete="off" inputmode="email"></div>
-    </div>
-    <div class="status" id="propsAddStatus" role="alert"></div>
-    <div class="pr-actions"><button type="submit" class="pr-btn solid" id="propsAddGo">Add to the report</button><button type="button" class="pr-btn" data-close="propsAddDialog">Cancel</button></div>
-  </form>
-  </dialog>
-
-  <!-- The reply email kept for a property (the copy kept when the project was shared or its Team View opened). -->
-  <dialog class="pop mail" id="propsMailDialog" aria-labelledby="propsMailH">
-  <div class="card">
-    <div class="pop-head"><h2 id="propsMailH">Reply email</h2><button type="button" class="pop-x" data-close="propsMailDialog" aria-label="Close">&times;</button></div>
-    <p class="mail-head" id="propsMailHead"></p>
-    <pre class="mail-text" id="propsMailText" tabindex="0"></pre>
-    <p class="fields-note" id="propsMailNote" style="margin:10px 0 0;"></p>
-  </div>
-  </dialog>
 
 </div>
 
@@ -2482,7 +2192,6 @@
 <nav class="mobile-menu" id="mobileMenu" hidden aria-label="Menu">
   <div class="mm-head"><span class="mm-title">Menu</span><button class="mm-close" type="button" id="mmClose" aria-label="Close menu">&times;</button></div>
   <a class="mm-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
-  <button class="mm-item" type="button" id="mmFind"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</button>
   <p class="mm-group">Start Outreach</p>
   <a class="mm-item" data-nav="generate" data-start="upload" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Upload files</a>
   <a class="mm-item" data-start="mailbox" href="#/review?new=mailbox"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg>Read mailbox</a>
@@ -2498,16 +2207,6 @@
   <button class="mm-item" type="button" id="mmSignIn" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/></svg><span>Sign in</span></button>
   <button class="mm-item" type="button" id="mmSignOut" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M10 12h11"/><path d="m17 8 4 4-4 4"/></svg><span>Sign out</span></button>
 </nav>
-
-<!-- Search (Ctrl+K): pages, saved projects and their properties, from anywhere in the tool. -->
-<dialog class="find" id="findDialog" aria-label="Search">
-  <div class="find-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input type="text" inputmode="search" enterkeyhint="go" id="findInput" role="combobox" aria-expanded="true" aria-controls="findList" aria-autocomplete="list" aria-label="Search pages, projects and properties" placeholder="Search pages, projects and properties" autocomplete="off" spellcheck="false" maxlength="80">
-    <kbd class="key">Esc</kbd>
-  </div>
-  <div class="find-list" id="findList" role="listbox" aria-label="Results"></div>
-  <div class="find-foot"><span class="find-keys"><kbd class="key">&uarr;</kbd> <kbd class="key">&darr;</kbd> to move &nbsp; <kbd class="key">Enter</kbd> to open</span><span class="find-say" id="findSay" role="status"></span></div>
-</dialog>
 
 <!-- A short message over the page: what was just done, with Undo where it can be taken back. -->
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" class="toast-undo" id="toastUndo" hidden>Undo</button><button type="button" class="toast-x" id="toastClose" aria-label="Dismiss">&times;</button></div>
@@ -3765,144 +3464,6 @@ document.getElementById('respList').addEventListener('click', function(e){
   if (b.classList.contains('att-save')) saveBlob(new Blob([base64Bytes(a.contentBytes)], { type: FP_TYPES[fileExt(a.name)] || 'application/octet-stream' }), a.name);
   else previewAttachment(a);
 });
-
-// ---- A file added to a reply by hand: dragged onto the reply, or chosen ----
-// A flyer saved from a link, a floor plan sent some other way. It joins the reply's attachments,
-// so it is previewed, read by Read with AI, offered on each property card ("Keep … with this
-// property") and sent with the reply like one that came in the email. It is held on this page
-// until it is kept with a property: nothing is stored when it is dropped.
-const respAdded = {};         // by reply key: the files added in this visit, so a new check of the mailbox does not lose them
-function replyAttsHtml(r, idx){
-  const note = r.addNote || {};
-  return (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
-      '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
-      '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button>' +
-      (a.added ? '<span class="att-tag" title="Not in the email: added on this page">added by you</span>' +
-        '<button type="button" class="att-del" data-idx="' + idx + '" data-n="' + n + '" aria-label="Remove ' + escapeHtml(a.name) + ' from this reply">Remove</button>' : '') +
-      '</span>').join('') + '</div>' : '') +
-    '<div class="att-drop"><span>Drag a file onto this reply to add it: a flyer, a floor plan.</span>' +
-      '<button type="button" class="link-btn att-pick" data-idx="' + idx + '">Choose a file</button>' +
-      '<input type="file" class="att-input" data-idx="' + idx + '" multiple hidden accept="' + FILE_EXT.map(x => '.' + x).join(',') + '">' +
-      '<span class="note-save' + (note.cls ? ' ' + note.cls : '') + '" role="status">' + escapeHtml(note.text || '') + '</span></div>';
-}
-function renderReplyAtts(idx){
-  const box = document.querySelector('#respList .att-box[data-idx="' + idx + '"]');
-  if (box && respReplies[idx]) box.innerHTML = replyAttsHtml(respReplies[idx], idx);
-}
-const fileBase64 = file => new Promise((resolve, reject) => {
-  const fr = new FileReader();
-  fr.onload = () => resolve(String(fr.result).slice(String(fr.result).indexOf(',') + 1));
-  fr.onerror = () => reject(new Error('it could not be read'));
-  fr.readAsDataURL(file);
-});
-/** Adds files to a reply. `entryIdx`: the property card they were dropped on, when it was one. */
-async function addReplyFiles(idx, fileList, entryIdx){
-  const r = respReplies[idx];
-  const files = Array.from(fileList || []);
-  if (!r || !files.length) return;
-  const ai = respAi[r.key];
-  const say = (text, cls) => { r.addNote = { text, cls: cls || '' }; renderReplyAtts(idx); };
-  if (ai && ai.state === 'reading'){ say('This reply is being read. Add the file when the reading is done.', 'error'); return; }
-  const added = [], problems = [];
-  let held = r.attachments.reduce((n, a) => n + a.contentBytes.length, 0);
-  for (const f of files){
-    const name = f.name || 'file';
-    if (FILE_EXT.indexOf(fileExt(name)) === -1){ problems.push(name + ' is not a kind of file that is kept (PDFs, images and Office files are).'); continue; }
-    if (!f.size){ problems.push(name + ' is empty.'); continue; }
-    if (f.size > ATTACH_MAX){ problems.push(name + ' is ' + mbText(f.size) + ': over the 20 MB limit.'); continue; }
-    if (r.attachments.some(a => a.name === name)){ problems.push(name + ' is already with this reply.'); continue; }
-    if (held + Math.ceil(f.size / 3) * 4 > ATTACH_HOLD_B64){ problems.push(name + ' was not added: this reply\u2019s files would come to over 20 MB together.'); continue; }
-    try {
-      const a = { name, contentBytes: await fileBase64(f), added: true };
-      held += a.contentBytes.length;
-      r.attachments.push(a);
-      (respAdded[r.key] = respAdded[r.key] || []).push(a);
-      added.push(a);
-    } catch (err) { problems.push(name + ' was not added: ' + err.message + '.'); }
-  }
-  // Each property card of the reply offers the file. Dropped on a card, it is ticked for that property only.
-  const entries = (ai && ai.entries) || [];
-  const target = entryIdx === undefined ? null : entries[entryIdx] || null;
-  if (filesReady()) added.forEach(a => {
-    entries.forEach(e => {
-      e.keep = e.keep || [];
-      if (e.keep.some(k => k.name === a.name)) return;
-      const tick = target ? e === target : entries.length === 1 || fileNames(a.name, e.row.address);
-      e.keep.push({ name: a.name, tick, saved: false, label: guessFileLabel(a.name) });
-    });
-  });
-  let text = '';
-  if (added.length){
-    const names = added.map(a => a.name).join(', ');
-    const readable = added.some(a => AI_DOC_EXT.indexOf(fileExt(a.name)) !== -1) && replyReaderReady() && !r.kept;
-    text = 'Added ' + names + '.' +
-      (!filesReady() ? '' : target ? ' Ticked for ' + (rowLine(target.row) || 'this property') + ': press Add to Property Report to keep it.'
-        : entries.length ? ' Tick it on a property and press Add to Property Report to keep it.'
-        : ' Read with AI or Add a property gives it a property to be kept with.') +
-      (readable ? (ai && ai.read ? ' Read again reads it too.' : ' Read with AI reads it too.') : '');
-  }
-  r.addNote = { text: [text].concat(problems).filter(Boolean).join(' '), cls: added.length ? (problems.length ? '' : 'ok') : 'error' };
-  renderReplyAtts(idx);
-  if (added.length) renderReplyAi(idx);
-}
-function removeReplyFile(idx, n){
-  const r = respReplies[idx], a = r && r.attachments[n];
-  if (!a || !a.added) return;
-  r.attachments.splice(n, 1);
-  respAdded[r.key] = (respAdded[r.key] || []).filter(x => x !== a);
-  if (r.docText) delete r.docText[a.name];
-  const ai = respAi[r.key];
-  ((ai && ai.entries) || []).forEach(e => { e.keep = (e.keep || []).filter(k => k.name !== a.name || k.saved); });
-  r.addNote = { text: 'Removed ' + a.name + ' from this reply.', cls: '' };
-  renderReplyAtts(idx);
-  renderReplyAi(idx);
-}
-(function(){
-  const list = document.getElementById('respList');
-  const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') !== -1;
-  const clear = () => list.querySelectorAll('.dropping').forEach(x => x.classList.remove('dropping'));
-  list.addEventListener('click', function(e){
-    const pick = e.target.closest('.att-pick'), del = e.target.closest('.att-del');
-    if (pick) pick.parentNode.querySelector('.att-input').click();
-    else if (del) removeReplyFile(Number(del.dataset.idx), Number(del.dataset.n));
-  });
-  list.addEventListener('change', function(e){
-    if (!e.target.classList.contains('att-input')) return;
-    const files = Array.from(e.target.files);
-    e.target.value = '';
-    addReplyFiles(Number(e.target.dataset.idx), files);
-  });
-  list.addEventListener('dragover', function(e){
-    if (!hasFiles(e)) return;
-    const row = e.target.closest('.result-row');
-    if (!row) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'copy';
-    const card = e.target.closest('.rr-prop');
-    list.querySelectorAll('.dropping').forEach(x => { if (x !== row && x !== card) x.classList.remove('dropping'); });
-    row.classList.add('dropping');
-    if (card) card.classList.add('dropping');
-  });
-  list.addEventListener('dragleave', function(e){ if (!e.relatedTarget || !list.contains(e.relatedTarget)) clear(); });
-  list.addEventListener('drop', function(e){
-    if (!hasFiles(e)) return;
-    const row = e.target.closest('.result-row');
-    clear();
-    if (!row) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const idx = Number(row.dataset.idx), r = respReplies[idx], card = e.target.closest('.rr-prop');
-    const files = Array.from(e.dataTransfer.files);
-    // Dropped on a folded reply: it opens, so what was added shows.
-    if (r && !r.open){ r.open = true; syncOpen(); }
-    addReplyFiles(idx, files, card ? Number(card.dataset.entry) : undefined);
-  });
-  // A file let go beside a reply is not opened by the browser in place of the page.
-  const page = document.getElementById('viewFollowup');
-  page.addEventListener('dragover', function(e){ if (hasFiles(e)){ e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
-  page.addEventListener('drop', function(e){ if (hasFiles(e)){ e.preventDefault(); clear(); } });
-})();
 
 // The API's error pages aren't JSON, so res.json() turned a 413/timeout into an
 // unreadable "Unexpected token" error. Read the text first and explain what happened.
@@ -7426,7 +6987,6 @@ async function fetchReplies(projectId){
     if (respAiProject !== respProjectDetail.id){
       respAiProject = respProjectDetail.id;
       Object.keys(respAi).forEach(k => { delete respAi[k]; });
-      Object.keys(respAdded).forEach(k => { delete respAdded[k]; });
     }
     respReplies.forEach(r => {
       r.key = r.fromEmail + '|' + normalizeSubject(r.subject);
@@ -7434,8 +6994,6 @@ async function fetchReplies(projectId){
       r.offAddresses = r.addresses.filter(a => isOff(r.key, a));
       r.addresses = r.addresses.filter(a => !isOff(r.key, a));
       r.offEntries = [];
-      // Files added by hand in this visit are still with their reply.
-      (respAdded[r.key] || []).forEach(a => { if (!r.attachments.some(x => x.name === a.name)) r.attachments.push(a); });
       r.completed = completedSet.has(r.key);
       // A reply that came in after its thread was marked completed is new information: it is
       // pending again, so it can be sent to the board and its files kept.
@@ -7508,7 +7066,7 @@ async function fetchReplies(projectId){
 // Monday step then writes each address its own Square footage and Flyer Link.
 const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
 let respAiProject = '';
-const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'pending': 'Pending', 'non-affirmative': 'Non-affirmative' };
+const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'non-affirmative': 'Non-affirmative' };
 
 function replyReaderReady(){
   return !!(appConfig && appConfig.features && appConfig.features.sheetAi);
@@ -7625,7 +7183,7 @@ function readingEntries(r, data, texts){
       let label = guessFileLabel(a.name);
       if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
       // A file already kept with the property (in an earlier visit) is not offered a second time.
-      const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === (a.added ? 'upload' : 'reply'));
+      const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === 'reply');
       if (have) return { name: a.name, tick: false, saved: true, label: have.label || '' };
       // A file left unticked before is not ticked again.
       const leftOut = (e.reviewedFiles || []).indexOf(a.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
@@ -7666,7 +7224,7 @@ function drawTeamKeep(r){
   let el = document.querySelector('#respList .att-team[data-idx="' + idx + '"]');
   if (!el){
     // The reply was drawn before there was anything to say: the line goes under its attachments.
-    const list = document.querySelector('#respList .result-row[data-idx="' + idx + '"] .att-box');
+    const list = document.querySelector('#respList .result-row[data-idx="' + idx + '"] .att-list');
     if (!list) return;
     el = document.createElement('div');
     el.dataset.idx = idx;
@@ -7678,8 +7236,7 @@ function drawTeamKeep(r){
 }
 /** Of a reply's attachments, the kinds that are kept, less the ones kept already (`have`). → { storable, todo } */
 function teamFilesTodo(attachments, have){
-  // The copy kept for the team is the email as it came: a file added on this page is not one of its attachments.
-  const storable = attachments.filter(a => !a.added && FILE_EXT.indexOf(fileExt(a.name)) !== -1);
+  const storable = attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1);
   // A file is the same one when its size and kind are: the name is tidied where it is stored.
   const mark = (size, name) => size + '|' + fileExt(name);
   const has = {};
@@ -7857,7 +7414,7 @@ async function readReply(idx, show){
       body: JSON.stringify({
         // With its key, the email and this reading are kept with the project: for a later visit, and for the team.
         reply: { key: r.key, fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText, addresses: r.addresses,
-          attachments: r.attachments.filter(a => !a.added).map(a => a.name), skipped: r.skippedAttachments || [] },
+          attachments: r.attachments.map(a => a.name), skipped: r.skippedAttachments || [] },
         attachments,
         notes
       })
@@ -8135,128 +7692,6 @@ async function deleteFromReply(r, rec){
   redrawReply(r, 'Deleted ' + rowLine(rec.row) + ' from the Property Report.', 'ok');
 }
 /** What "Remove" offers for a property of a reply: `name` as the reply shows it, `pid` when its card is on file. */
-/**
- * Whether a card's address can be corrected on the reply: a property the reader found or one
- * added by hand, saved or not. One from the project's own list, or one the email was sent about,
- * is found on its replies by that address, so it is left as it is here.
- */
-function addressFixable(r, e){
-  if (e.pid){
-    const rec = (respProps.list || []).find(p => p.pid === e.pid);
-    return !!rec && propRemovable(rec);
-  }
-  return !!cardName(e) && !addressOnReply(r, e.row.address || '');
-}
-/** The box under a card's title where its address is corrected: saved at once for a property on file, with the card for one that is not. */
-function addressBox(r, e, redraw, close){
-  const box = document.createElement('div');
-  box.className = 'rr-fixbox';
-  box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'Edit the address of ' + rowLine(e.row));
-  const hint = document.createElement('p');
-  hint.textContent = e.pid ? 'Correct the address. The property keeps its values, status and files; the change is saved to the Property Report.'
-    : 'Correct the address. It is saved with the property when it is added to the Property Report.';
-  box.appendChild(hint);
-  const grid = document.createElement('div');
-  grid.className = 'rr-fixgrid';
-  const inputs = {};
-  [['address', 'Street address', 255, 'wide'], ['propertyName', 'Property name', 255, ''], ['city', 'City', 100, ''], ['state', 'State', 40, ''], ['zip', 'Zip', 12, '']].forEach(x => {
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = x[1];
-    input.maxLength = x[2];
-    input.value = e.row[x[0]] || '';
-    input.className = x[3];
-    input.dataset.row = x[0];
-    input.setAttribute('aria-label', x[1]);
-    input.addEventListener('input', () => { if (say.textContent){ say.textContent = ''; say.className = 'note-save'; } });
-    input.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); save.click(); } else if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); close(); } });
-    inputs[x[0]] = input;
-    grid.appendChild(input);
-  });
-  box.appendChild(grid);
-  const acts = document.createElement('div');
-  acts.className = 'rr-fixacts';
-  const save = document.createElement('button');
-  save.type = 'button'; save.className = 'copy-btn rr-fix-save'; save.textContent = 'Save address';
-  const cancel = document.createElement('button');
-  cancel.type = 'button'; cancel.className = 'link-btn'; cancel.textContent = 'Cancel';
-  cancel.addEventListener('click', close);
-  const say = document.createElement('span');
-  say.className = 'note-save';
-  say.setAttribute('role', 'status');
-  const fail = text => { save.disabled = false; save.textContent = 'Save address'; say.textContent = text; say.className = 'note-save error'; };
-  save.addEventListener('click', async function(){
-    const row = {};
-    Object.keys(inputs).forEach(k => { row[k] = inputs[k].value.replace(/\s+/g, ' ').trim(); });
-    if (!row.address){ fail('Type the street address.'); inputs.address.focus(); return; }
-    if (Object.keys(row).every(k => row[k] === (e.row[k] || ''))){ close(); return; }
-    const list = (respProps.list || []);
-    // Replies are matched to a property by its street, so one street is one property on a report.
-    const twin = list.find(p => p.pid !== e.pid && looseAddr(p.row.address) === looseAddr(row.address));
-    const ai = respAi[r.key] || { entries: [] };
-    if (!e.pid){
-      // Not on file yet: the card takes the address. Where it is one the report already has, the card becomes that property's.
-      if (twin && ai.entries.some(x => x !== e && x.pid === twin.pid)){ fail(rowLine(twin.row) + ' already has a card on this reply.'); return; }
-      if (twin){ handEntryOnFile(e, twin); e.include = true; }
-      else { if (!e.readAddress) e.readAddress = e.row.address || ''; e.row = Object.assign({}, e.row, row); }
-      e.flash = twin ? 'This is ' + (twin.row.address || 'a property') + ' on the Property Report' : 'Address changed';
-      redraw();
-      renderRespNav();
-      return;
-    }
-    if (twin){ fail('Another property on the Property Report already has that address: ' + rowLine(twin.row) + '.'); return; }
-    const projectId = respProjectDetail.id, was = e.row.address || '';
-    save.disabled = true; save.textContent = 'Saving\u2026'; say.textContent = ''; say.className = 'note-save';
-    try {
-      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(e.pid), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ row })
-      }));
-      if (!data.ok) throw new Error(data.error || 'The address was not saved.');
-      addressChanged(projectId, data.property, was);
-      e.flash = 'Address saved \u2713';
-      redraw();
-      renderRespNav();
-      renderRespMeta();
-    } catch (err) {
-      fail('Not saved \u2014 ' + (err.message || 'the site did not answer'));
-    }
-  });
-  acts.appendChild(save);
-  acts.appendChild(cancel);
-  acts.appendChild(say);
-  box.appendChild(acts);
-  return box;
-}
-/** A property on file has a new address: every card of it, and every reply listed under the old one, follows. */
-function addressChanged(projectId, rec, was){
-  if (respProps.list && respProps.id === projectId){
-    const at = respProps.list.findIndex(x => x.pid === rec.pid);
-    if (at !== -1) respProps.list[at] = rec;
-  }
-  const old = looseAddr(was), now = rec.row.address || '';
-  const swap = list => (list || []).map(a => (old && looseAddr(a) === old ? now : a)).filter((a, i, all) => a && all.findIndex(b => looseAddr(b) === looseAddr(a)) === i);
-  // What the reply holds for the board is kept under the address: it moves with it.
-  const rekey = fields => {
-    const from = was.trim().toLowerCase(), to = now.trim().toLowerCase();
-    if (fields && from && to && from !== to && fields[from] && !fields[to]){ fields[to] = fields[from]; delete fields[from]; }
-  };
-  respReplies.forEach((x, idx) => {
-    const before = x.addresses.join('|');
-    x.addresses = swap(x.addresses);
-    if (x.addresses.join('|') !== before) drawReplyAbout(idx);
-    rekey(x.fields);
-    const ai = respAi[x.key];
-    if (!ai) return;
-    (ai.entries || []).forEach(c => { if (c.pid === rec.pid) c.row = rec.row; });
-    if (ai.addAddresses) ai.addAddresses = swap(ai.addAddresses);
-    if (ai.fields !== x.fields) rekey(ai.fields);
-  });
-  fuThreads.forEach(t => (t.props || []).forEach(x => { if (x.pid === rec.pid){ x.address = now; x.rec = rec; } }));
-  if (propsProject && propsProject.id === projectId) loadProps();
-}
 function removeChoice(r, name, pid, close){
   const rec = replyRecord(name, pid);
   const box = document.createElement('div');
@@ -8403,7 +7838,7 @@ async function saveStatusNow(e, ind, r, project){
       ['address', 'city', 'state', 'zip'].forEach(k => { e.row[k] = (e.row[k] || '').trim(); });
       const fill = placeToFill(r, e.row);
       if (fill) Object.assign(e.row, fill);
-      const item = { create: { row: e.row, was: e.readAddress || '' }, likePid: ((ai.entries || []).find(x => x.pid) || {}).pid || '', status: e.pick };
+      const item = { create: { row: e.row }, likePid: ((ai.entries || []).find(x => x.pid) || {}).pid || '', status: e.pick };
       if (e.pick === 'non-affirmative' && e.elimPick){ item.elimination = e.elimPick; item.force = ['elimination']; }
       const data = await aiJson('/api/projects/' + encodeURIComponent(projectId) + '/replies/apply', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -8688,7 +8123,6 @@ function drawReplyAi(idx){
   entries.forEach(e => {
     const card = document.createElement('div');
     card.className = 'rr-prop';
-    card.dataset.entry = entries.indexOf(e);       // a file dropped on the card is ticked for this property
     const head = document.createElement('div');
     head.className = 'rr-head';
     const typing = e.manual && !e.pid;        // added by hand, and not pointed at a property on file
@@ -8724,28 +8158,7 @@ function drawReplyAi(idx){
     where.textContent = saved ? 'On the Property Report' : 'Not on the Property Report yet';
     where.title = saved ? 'This property is in the project\u2019s Property Report.'
       : 'It is added to the Property Report when you choose its status, or tick it and press Add to Property Report.';
-    // The address as the reader took it can be wrong (a building's name where the street belongs):
-    // it is corrected on the card. A property the email itself was sent about keeps its address
-    // here, since the reply is found by it.
-    const top = document.createElement('span');
-    top.className = 'rr-top';
-    top.appendChild(addr);
-    if (!typing && addressFixable(r, e)){
-      const fix = document.createElement('button');
-      fix.type = 'button';
-      fix.className = 'link-btn rr-fix';
-      fix.textContent = 'Edit address';
-      fix.setAttribute('aria-label', 'Edit the address of ' + rowLine(e.row));
-      fix.addEventListener('click', function(){
-        const open = card.querySelector('.rr-fixbox');
-        if (open){ open.remove(); return; }
-        const box = addressBox(r, e, redraw, () => { const b = card.querySelector('.rr-fixbox'); if (b) b.remove(); fix.focus(); });
-        head.insertAdjacentElement('afterend', box);
-        box.querySelector('input').focus();
-      });
-      top.appendChild(fix);
-    }
-    left.appendChild(top);
+    left.appendChild(addr);
     left.appendChild(where);
     head.appendChild(left);
     const tools = document.createElement('span');
@@ -9270,7 +8683,7 @@ async function saveReplyAi(idx, btn, ind){
       const fill = placeToFill(r, e.row);
       if (fill) Object.assign(e.row, fill);
     }
-    const item = e.pid ? { pid: e.pid } : { create: { row: e.row, was: e.readAddress || '' }, likePid };
+    const item = e.pid ? { pid: e.pid } : { create: { row: e.row }, likePid };
     if (Object.keys(data).length) item.data = data;
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
     if (e.pick === 'non-affirmative' && e.elimPick && e.elimPick !== (e.storedElimination || '')){ item.elimination = e.elimPick; force.push('elimination'); }
@@ -9346,7 +8759,7 @@ async function saveReplyAi(idx, btn, ind){
         if (!a) continue;
         ind.textContent = 'Keeping ' + k.name + '…';
         try {
-          await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, a.added ? { label: k.label || '' } : { from: r.fromEmail, date: r.receivedAt, label: k.label || '' });
+          await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt, label: k.label || '' });
           k.saved = true;
           filesKept++;
         } catch (err) {
@@ -9522,7 +8935,7 @@ function statusSet(r){ return replyStatuses(r).every(Boolean); }
 function statusChips(list){
   const n = {};
   list.forEach(st => { n[st] = (n[st] || 0) + 1; });
-  return ['affirmative', 'possible', 'pending', 'non-affirmative', ''].filter(k => n[k]).map(k =>
+  return ['affirmative', 'possible', 'non-affirmative', ''].filter(k => n[k]).map(k =>
     '<span class="st-chip ' + (k || 'none') + '">' + (k ? STATUS_LABELS[k] : 'No status') + (n[k] > 1 || list.length > 1 ? ' ' + n[k] : '') + '</span>').join('');
 }
 let respDrawing = false;      // the whole list is being drawn: the summary is drawn once, at the end
@@ -9697,7 +9110,9 @@ function renderRespList(){
       '<div class="email">' + escapeHtml(r.fromEmail) + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</div>' +
       '<div class="reply-about" data-idx="' + idx + '"></div>' +
       // The attachments: each opens in a preview over the page, to check what the reader found (or missed), and can be downloaded.
-      '<div class="att-box" data-idx="' + idx + '">' + replyAttsHtml(r, idx) + '</div>' +
+      (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
+        '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
+        '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button></span>').join('') + '</div>' : '') +
       // Whether this reply's attachments are kept with its reading, for a colleague who cannot open this mailbox.
       (r.teamKeep ? '<div class="subj note-save att-team' + (r.teamKeep.state === 'done' && r.teamKeep.failed.length ? ' warn' : '') + '" data-idx="' + idx + '" role="status">' + escapeHtml(teamKeepText(r)) + '</div>' : '') +
       (r.kept && r.keptAttachments && r.keptAttachments.length ? '<div class="subj">&#128206; In ' + escapeHtml(who) + '’s mailbox: ' + escapeHtml(r.keptAttachments.join(', ')) + '</div>' : '') +
@@ -10082,7 +9497,7 @@ async function keepReplyFiles(replies){
       if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
       for (const rec of where){
         try {
-          const data = await keepFile(respProjectDetail.id, rec.pid, base64Blob(a.contentBytes), a.name, a.added ? { label } : { from: r.fromEmail, date: r.receivedAt, label });
+          const data = await keepFile(respProjectDetail.id, rec.pid, base64Blob(a.contentBytes), a.name, { from: r.fromEmail, date: r.receivedAt, label });
           rec.files = data.files;
           if (!data.already) out.kept++;
         } catch (err) {
@@ -10914,19 +10329,11 @@ document.getElementById('fuSendAllBtn').addEventListener('click', async function
 });
 
 // ================= Property data (a project's stored records) =================
-// What is on file for each property of a saved project, as one table: a line a property, a
-// column a value. The records are the team's — anyone signed in can read and correct them. A
-// value is corrected where it shows (click it, type, leave the cell). It is saved the way it
-// always was (PATCH …/properties/{pid}), marked as edited, and survives the list being sent again.
+// What is on file for each property of a saved project: the nine outreach columns plus the
+// details kept from the report. The records are the team's — anyone signed in can read and
+// correct them. A corrected value is marked as edited and survives the list being sent again.
 let propsProject = null;   // { id, name }
 let propsRecords = [];
-let propsMail = new Map(); // pid → the reply email kept for the property: who wrote it and when (its text is asked for when it is opened)
-let propsOpenPid = '';     // the property open beside the table
-let propsAsk = '';         // a property a link asked for (#/reports?project=…&property=…): opened once the records are read
-let propsTurn = 0;         // which read of the records is the latest
-let propsBusy = false;     // a read is under way
-const propsUnsaved = new Map();    // "pid|column" → { text, why }: what was typed into a cell and did not save
-const propsUi = { filter: 'all', sort: { key: 'status', dir: 1 }, group: 'none' };
 const SOURCE_LABELS = {
   'layout': 'PDF report (standard layout)',
   'ai-document': 'Report read with AI',
@@ -10946,20 +10353,27 @@ function propAddress(rec){
   const tail = [r.city, [r.state, r.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return [r.address, tail].filter(Boolean).join(', ') || r.propertyName || '(no address)';
 }
-function propStreet(rec){
-  const r = rec.row || {};
-  return r.address || r.propertyName || '(no address)';
-}
-function propPlace(rec){
-  const r = rec.row || {};
-  return [r.city, [r.state, r.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-}
-function propOf(pid){
-  return propsRecords.find(x => x.pid === pid) || null;
-}
 function propSearchText(rec){
   const r = rec.row || {};
-  return [r.address, r.propertyName, r.leasingCompany, r.firstName, r.lastName, r.email, r.city, r.state, r.zip, (rec.data || {}).notes].join(' ').toLowerCase();
+  return [r.address, r.propertyName, r.leasingCompany, r.firstName, r.lastName, r.email, r.city, r.state, r.zip].join(' ').toLowerCase();
+}
+function propDetailCount(rec){
+  return Object.keys(rec.data || {}).length + Object.keys(rec.extra || {}).length;
+}
+
+function fillPropSummary(rec, summary){
+  const r = rec.row || {};
+  const who = [r.firstName, r.lastName].filter(Boolean).join(' ');
+  const sub = [r.address ? r.propertyName : '', r.leasingCompany, who, r.email].filter(Boolean).join(' — ');
+  const n = propDetailCount(rec);
+  const notes = String((rec.data || {}).notes || '').split('\n').map(x => x.trim()).filter(Boolean).join(' · ');
+  summary.innerHTML = '<div><div class="pd-addr">' + escapeHtml(propAddress(rec)) + '</div>' +
+    (sub ? '<div class="pd-sub">' + escapeHtml(sub) + '</div>' : '') +
+    (notes ? '<div class="pd-notes" title="' + escapeHtml(notes) + '"><b>Notes:</b> ' + escapeHtml(notes.length > 220 ? notes.slice(0, 220) + '…' : notes) + '</div>' : '') + '</div>' +
+    '<span class="pd-count">' + (n ? n + ' detail' + (n === 1 ? '' : 's') + ' on file' : 'No other details on file') +
+    ((rec.files || []).length ? ' — ' + rec.files.length + ' file' + (rec.files.length === 1 ? '' : 's') : '') +
+    (rec.status && STATUS_LABELS[rec.status] ? '<span class="pd-status ' + rec.status + '">' + STATUS_LABELS[rec.status] + (rec.status === 'non-affirmative' && rec.elimination ? ': ' + escapeHtml(rec.elimination) : '') + '</span>' : '') +
+    (rec.broker && rec.broker.brokerChoice ? '<span class="pd-broker">Team Choice: ' + escapeHtml(rec.broker.brokerChoice) + '</span>' : '') + '</span>';
 }
 function propFootText(rec){
   const src = rec.source || {};
@@ -10970,832 +10384,13 @@ function propFootText(rec){
   if (edits.length) t += ' Last corrected ' + shortDate(edits[0].at) + (edits[0].by ? ' by ' + edits[0].by : '') + '.';
   return t;
 }
-// A reply is marked with its sender's address. The name is the contact's on this project, or the one on the email kept from them.
-function propSender(email){
-  const e = String(email || '').toLowerCase();
-  if (!e) return '';
-  const rec = propsRecords.find(r => String((r.row || {}).email || '').toLowerCase() === e && (r.row.firstName || r.row.lastName));
-  if (rec) return [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ');
-  const mail = Array.from(propsMail.values()).find(m => String(m.fromEmail || '').toLowerCase() === e && m.fromName);
-  return mail ? mail.fromName : email;
-}
-// Where a value came from, in a line: whose reply and when, or who typed it.
-function propMarkTitle(m){
-  return !m ? '' : m.src === 'reply'
-    ? 'From ' + (m.from ? propSender(m.from) + '\u2019s' : 'a broker\u2019s') + ' reply' + (m.date ? ', ' + shortDate(m.date) : '') + (m.by ? ', saved by ' + m.by : '')
-    : 'Edited' + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '');
-}
 function setPropMark(rec, key, mark){
   const m = (rec.meta || {})[key];
   mark.textContent = m ? (m.src === 'reply' ? 'from a reply' : 'edited') : '';
-  mark.title = propMarkTitle(m);
+  mark.title = !m ? '' : m.src === 'reply'
+    ? 'From the reply of ' + (m.from || 'a broker') + (m.date ? ' received ' + shortDate(m.date) : '') + (m.by ? ', saved by ' + m.by : '')
+    : 'Edited' + (m.by ? ' by ' + m.by : '') + (m.at ? ' on ' + shortDate(m.at) : '');
 }
-
-// ---- saving ----
-// One change to a property, saved the way every change is. Saves run one after another per
-// property, so quick edits to two values never collide. When the server does not answer, the
-// change is kept and sent again once it does (see "Changes that wait for the server"): the
-// promise is refused with `err.waits`, and `late` is called when the change is settled at last,
-// with nothing when it was saved and with the error when it was given up.
-function propPatch(rec, change, late){
-  const project = propsProject;
-  const run = () => propSend(project, rec, change, late, false);
-  const p = (rec._queue || Promise.resolve()).then(run, run);
-  rec._queue = p.catch(() => {});
-  return p;
-}
-function propWaitKey(projectId, pid, change){
-  return 'prop:' + projectId + ':' + pid + ':' +
-    Object.keys(change).sort().map(k => change[k] && typeof change[k] === 'object' ? k + '.' + Object.keys(change[k]).sort().join(',') : k).join(';');
-}
-async function propSend(project, rec, change, late, waited){
-  const waitKey = propWaitKey(project.id, rec.pid, change);
-  try {
-    const res = await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/properties/' + encodeURIComponent(rec.pid), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(change)
-    });
-    const data = await readApiJson(res);
-    if (!data.ok){
-      const err = new Error(data.error || 'The change was not saved.');
-      err.status = res.status;
-      throw err;
-    }
-    Object.assign(rec, data.property);
-    // The records were read again while this was on its way: the line on screen is another copy of the same property.
-    const now = propsProject === project ? propOf(rec.pid) : null;
-    if (now && now !== rec) Object.assign(now, data.property);
-    saveSettled(waitKey);
-    if (waited && late && propsProject === project) late();
-    return rec;
-  } catch (err) {
-    const again = () => propSend(project, rec, change, late, true).then(() => true, () => false);
-    if (serverDown(err) && saveLater(waitKey, again)) err.waits = true;
-    else if (waited && late && propsProject === project) late(err);
-    throw err;
-  }
-}
-/** A change made in a cell did not save. It waits there for the server (→ true), or the page says why not. */
-function propHeld(id, what, err){
-  if (err.waits){ propsUnsaved.set(id, Object.assign({ why: SAVE_WAIT_TEXT, waits: true }, what)); return true; }
-  showToast('Not saved \u2014 ' + err.message);
-  propConflict(err);
-  return false;
-}
-/** → the `late` of a change made in a cell: the cell is drawn again when the change is settled. */
-function propLateCell(pid, colKey){
-  const id = pid + '|' + colKey;
-  return err => {
-    propsUnsaved.delete(id);
-    if (err) showToast('Not saved \u2014 ' + err.message);
-    const td = propTd(pid, colKey);
-    if (td && !td.querySelector('.pr-input, .pr-form')){
-      const held = td.contains(document.activeElement);
-      propCellPaint(pid, colKey);
-      const el = held ? propTd(pid, colKey).querySelector('select, .pr-val') : null;
-      if (el) el.focus({ preventScroll: true });
-    }
-    renderPropChips();
-    const now = propOf(pid);
-    if (now && propsOpenPid === pid) propPanelFresh(now);
-    propConflict(err);
-  };
-}
-// Two people on the same property: the other person's change is on file, so the table is read again to show it.
-function propConflict(err){
-  if (err && err.status === 409) loadProps();
-}
-
-// ---- the columns ----
-// Property is always the first column. These are shown until a person chooses otherwise; every
-// other field a record can hold (appConfig.fields) is in the Columns menu.
-const PR_DEFAULT_COLS = ['status', 'b.affirmatives', 'b.brokerChoice', 'd.sf', 'd.rate', 'd.expenses', 'd.availdate', 'd.term', 'd.ti', 'd.notes', '~contact', '~files'];
-const PR_LABELS = { sf: 'SF Available', rate: 'Rate', expenses: 'NNN Est.', ti: 'TI Allowance', notes: 'Notes' };
-const PR_STATUS_ORDER = ['affirmative', 'possible', 'pending', 'non-affirmative', ''];
-const PR_CONTACT = [['firstName', 'First name', 100], ['lastName', 'Last name', 100], ['leasingCompany', 'Company', 255], ['email', 'Email', 254]];
-const PR_ROW_MAX = { city: 100, state: 40, zip: 12 };
-const PR_COLLATE = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-function propCols(){
-  const fields = (appConfig && appConfig.fields) || [];
-  const data = f => ({ key: 'd.' + f.key, label: PR_LABELS[f.key] || f.label, kind: 'data', part: 'data', k: f.key, field: f, cat: f.cat });
-  const first = PR_DEFAULT_COLS.filter(k => k.slice(0, 2) === 'd.').map(k => fields.find(f => f.key === k.slice(2))).filter(Boolean);
-  const place = k => ({ key: 'r.' + k, label: k.charAt(0).toUpperCase() + k.slice(1), kind: 'row', part: 'row', k, cat: '~more' });
-  return [
-    { key: 'status', label: 'Our status', kind: 'status', cat: '~sel' },
-    { key: 'b.affirmatives', label: 'Affirmatives', kind: 'team', k: 'affirmatives', cat: '~sel' },
-    { key: 'b.brokerChoice', label: 'Team Choice', kind: 'team', k: 'brokerChoice', cat: '~sel' }
-  ].concat(first.map(data), fields.filter(f => first.indexOf(f) === -1).map(data), ['city', 'state', 'zip'].map(place), [
-    { key: '~contact', label: 'Leasing contact', kind: 'contact', cat: '~more' },
-    { key: '~files', label: 'Files', kind: 'files', cat: '~more' }
-  ]);
-}
-// The choice is remembered for the person on this computer.
-function propColsKey(){
-  return 'tsg_outreach_report_cols:' + (currentUser() || 'me');
-}
-function propColsOn(){
-  let keys = null;
-  try { keys = JSON.parse(localStorage.getItem(propColsKey()) || 'null'); } catch (err) {}
-  return Array.isArray(keys) ? keys : PR_DEFAULT_COLS;
-}
-function propColsShown(){
-  const on = propColsOn();
-  return propCols().filter(c => on.indexOf(c.key) !== -1);
-}
-function renderPropCols(){
-  const on = propColsOn(), all = propCols();
-  const cats = (appConfig && appConfig.categories) || [];
-  const tick = c => '<label><input type="checkbox" value="' + escapeHtml(c.key) + '"' + (on.indexOf(c.key) !== -1 ? ' checked' : '') + '>' + escapeHtml(c.label + (c.kind === 'team' ? ' (team)' : '')) + '</label>';
-  const part = (title, list) => list.length ? '<div class="col-group">' + escapeHtml(title) + '</div>' + list.map(tick).join('') : '';
-  document.getElementById('propsColsList').innerHTML =
-    '<label><input type="checkbox" checked disabled>Property</label>' +
-    part('Status and selections', all.filter(c => c.cat === '~sel')) +
-    cats.map(c => part(c[1], all.filter(x => x.cat === c[0]))).join('') +
-    part('Contact, files and place', all.filter(c => c.cat === '~more'));
-}
-
-// ---- what a cell holds, and how a column sorts ----
-function propText(rec, c){
-  if (c.kind === 'status') return STATUS_LABELS[rec.status] || '';
-  if (c.kind === 'team') return String((rec.broker || {})[c.k] || '');
-  if (c.kind === 'data') return String((rec.data || {})[c.k] || '');
-  if (c.kind === 'row') return String((rec.row || {})[c.k] || '');
-  if (c.kind === 'property') return propStreet(rec);
-  if (c.kind === 'contact'){
-    const r = rec.row || {};
-    return [[r.firstName, r.lastName].filter(Boolean).join(' '), r.leasingCompany, r.email].filter(Boolean).join('\n');
-  }
-  if (c.kind === 'files') return (rec.files || []).map(f => f.label ? f.label + ': ' + f.name : f.name).join('\n');
-  return '';
-}
-// A date is kept as 2027-02-01; in the table it reads "Feb 1, 2027". Typing over it shows it as it is kept.
-function propShown(text, c){
-  const m = c.field && c.field.type === 'date' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(text) : null;
-  if (!m) return text;
-  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  return isNaN(d) ? text : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
-// A size, a rate or a dollar amount as a number, and a date as a day. `undefined` for a column that
-// is not one of those; `null` when the text holds no number.
-function propNumber(text, c){
-  const f = c.field || {};
-  const t = String(text || '');
-  if (f.type === 'date'){ const d = Date.parse(t); return isNaN(d) ? null : d; }
-  const sized = f.type !== 'currency' && /\bSF\b/.test(f.label || '');
-  if (f.type !== 'currency' && !sized && c.k !== 'price') return undefined;
-  const num = x => parseFloat(String(x).replace(/,/g, ''));
-  const all = (t.match(/\d[\d,]*(?:\.\d+)?/g) || []).map(num).filter(isFinite);
-  if (!all.length) return null;
-  if (sized){
-    // Several suites in one cell sort by the largest; a suite number is not a size.
-    const marked = Array.from(t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:r?sf|sq)/gi)).map(m => num(m[1])).filter(isFinite);
-    return Math.max.apply(null, marked.length ? marked : all);
-  }
-  const dollars = /\$\s*(\d[\d,]*(?:\.\d+)?)/.exec(t);
-  return dollars ? num(dollars[1]) : all[0];
-}
-// → [rank, value]. Numbers come first, then text; a cell with nothing in it is always last.
-function propSortKey(rec, c){
-  if (c.kind === 'status') return rec.status ? [0, PR_STATUS_ORDER.indexOf(rec.status)] : [2, 0];
-  if (c.kind === 'files') return (rec.files || []).length ? [0, rec.files.length] : [2, 0];
-  const t = propText(rec, c).trim();
-  if (!t) return [2, 0];
-  if (c.kind === 'data'){ const n = propNumber(t, c); if (typeof n === 'number') return [0, n]; }
-  return [1, t];
-}
-function propCompare(a, b, c, dir){
-  const x = propSortKey(a, c), y = propSortKey(b, c);
-  if (x[0] !== y[0]) return x[0] - y[0];
-  if (x[0] === 2) return 0;
-  return (x[0] === 0 ? x[1] - y[1] : PR_COLLATE.compare(x[1], y[1])) * dir;
-}
-function propSortCol(){
-  return propsUi.sort.key === 'property' ? { key: 'property', label: 'Property', kind: 'property' }
-    : propCols().find(c => c.key === propsUi.sort.key) || { key: 'status', label: 'Our status', kind: 'status' };
-}
-function propInFilter(rec, f){
-  if (f.slice(0, 2) === 's:') return (rec.status || '') === f.slice(2);
-  if (f.slice(0, 2) === 't:') return ((rec.broker || {}).brokerChoice || '') === f.slice(2);
-  return true;
-}
-// The lines the table shows: what the chip and the search box leave, sorted, and under their
-// headings when the table is grouped. → [record | { group, n }]
-function propRows(){
-  const q = document.getElementById('propsSearch').value.trim().toLowerCase();
-  const c = propSortCol(), dir = propsUi.sort.dir;
-  const rows = propsRecords.filter(rec => propInFilter(rec, propsUi.filter) && (!q || propSearchText(rec).indexOf(q) !== -1))
-    .sort((a, b) => propCompare(a, b, c, dir));
-  if (propsUi.group === 'none') return rows;
-  const by = propsUi.group === 'status' ? rec => rec.status || '' : rec => (rec.broker || {}).brokerChoice || '';
-  const keys = propsUi.group === 'status' ? PR_STATUS_ORDER
-    : Array.from(new Set(rows.map(by))).sort((a, b) => !a ? 1 : !b ? -1 : PR_COLLATE.compare(a, b));
-  const name = k => propsUi.group === 'status' ? (STATUS_LABELS[k] || 'No status') : (k ? 'Team Choice: ' + k : 'No Team Choice yet');
-  const out = [];
-  keys.forEach(k => {
-    const mine = rows.filter(rec => by(rec) === k);
-    if (mine.length) out.push({ group: name(k), n: mine.length }, ...mine);
-  });
-  return out;
-}
-
-// ---- the chips over the table: one a status, and one a Team Choice in use ----
-function renderPropChips(){
-  const choices = Array.from(new Set(propsRecords.map(r => (r.broker || {}).brokerChoice || '').filter(Boolean))).sort(PR_COLLATE.compare);
-  if (propsUi.filter.slice(0, 2) === 't:' && choices.indexOf(propsUi.filter.slice(2)) === -1) propsUi.filter = 'all';
-  const chips = [['all', 'All', ''], ['s:affirmative', 'Affirmative', 'affirmative'], ['s:possible', 'Possible', 'possible'], ['s:pending', 'Pending', 'pending'], ['s:non-affirmative', 'Non-affirmative', 'non-affirmative'], ['s:', 'No status', 'none']]
-    .concat(choices.map(l => ['t:' + l, 'Team Choice: ' + l, 'team']));
-  document.getElementById('propsChips').innerHTML = chips.map(c =>
-    '<button type="button" class="pr-chip" data-filter="' + escapeHtml(c[0]) + '" aria-pressed="' + (propsUi.filter === c[0]) + '"><i class="' + c[2] + '" aria-hidden="true"></i>' +
-    escapeHtml(c[1]) + ' <b>' + propsRecords.filter(rec => propInFilter(rec, c[0])).length + '</b></button>').join('');
-}
-
-// ---- the table ----
-const PR_DASH = '<span class="pr-none">\u2014</span>';
-function propCellClass(c){
-  return c.kind === 'status' ? 'pr-status-cell' : c.kind === 'team' ? 'pr-team' : c.kind === 'files' ? 'pr-files' : c.kind === 'contact' ? 'pr-cell pr-contact'
-    : 'pr-cell' + (c.k === 'notes' || (c.field && c.field.type === 'textarea') ? ' pr-wide' : '');
-}
-function propCellHtml(rec, c){
-  const street = propStreet(rec);
-  if (c.kind === 'status'){
-    const reasons = (appConfig && appConfig.eliminations) || [];
-    // A status or a reason the server has not answered for yet shows as it was chosen.
-    const sw = propsUnsaved.get(rec.pid + '|status'), ew = propsUnsaved.get(rec.pid + '|elimination');
-    const st = sw ? sw.text : rec.status || '', why = ew ? ew.text : rec.elimination || '';
-    return '<select class="pr-status ' + escapeHtml(st) + (sw ? ' unsaved' : '') + '"' + (sw ? ' title="' + escapeHtml(sw.why) + '"' : '') + ' aria-label="' + escapeHtml('Our status for ' + street) + '"><option value="">No status</option>' +
-      Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '"' + (st === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>').join('') + '</select>' +
-      (st === 'non-affirmative' && reasons.length ? '<button type="button" class="pr-reason' + (ew ? ' unsaved' : '') + '" title="' + escapeHtml(ew ? ew.why : 'Why this property is out. Click to change it.') + '">' + escapeHtml(why || 'Add a reason') + '</button>' : '') +
-      (sw || ew ? '<span class="pr-wait" role="status">Not saved yet</span>' : '');
-  }
-  if (c.kind === 'team'){
-    const v = propText(rec, c);
-    return v ? '<span class="pr-pill">' + escapeHtml(v) + '</span>' : PR_DASH;
-  }
-  if (c.kind === 'files'){
-    return (rec.files || []).length
-      ? rec.files.map(f => '<button type="button" class="pr-file" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.label || f.name) + '</button>').join('')
-      : PR_DASH;
-  }
-  const meta = rec.meta || {};
-  const dot = m => m && m.src === 'reply' ? '<span class="pr-dot" role="img" title="' + escapeHtml(propMarkTitle(m)) + '" aria-label="' + escapeHtml(propMarkTitle(m)) + '"></span>' : '';
-  if (c.kind === 'contact'){
-    const cw = propsUnsaved.get(rec.pid + '|' + c.key);
-    const r = Object.assign({}, rec.row, cw && cw.row);
-    const who = [r.firstName, r.lastName].filter(Boolean).join(' ');
-    const lines = [who ? '<b>' + escapeHtml(who) + '</b>' : '', escapeHtml(r.leasingCompany || ''), r.email ? '<small>' + escapeHtml(r.email) + '</small>' : ''].filter(Boolean);
-    return '<div class="pr-val' + (cw ? ' unsaved wait' : '') + '" tabindex="0" role="button"' + (cw ? ' title="' + escapeHtml(cw.why) + '"' : '') + ' aria-label="' + escapeHtml('Leasing contact for ' + street + '. Edit') + '">' + (lines.length ? lines.join('\n') : PR_DASH) + '</div>' +
-      dot(PR_CONTACT.map(f => meta[f[0]]).find(m => m && m.src === 'reply'));
-  }
-  const t = propText(rec, c);
-  const bad = propsUnsaved.get(rec.pid + '|' + c.key);
-  const show = bad ? bad.text : propShown(t, c);
-  const link = c.field && c.field.type === 'url' && /^https?:\/\/\S+$/i.test(t) ? '<a class="pr-link" href="' + escapeHtml(t) + '" target="_blank" rel="noopener noreferrer">Open link</a>' : '';
-  return '<div class="pr-val' + (bad ? ' unsaved' + (bad.waits ? ' wait' : '') : '') + (show.length > 240 || show.split('\n').length > 6 ? ' clip' : '') + '" tabindex="0" role="button"' +
-    (bad ? ' title="' + escapeHtml(bad.waits ? bad.why : 'Not saved \u2014 ' + bad.why + ' Click to try again.') + '"' : '') +
-    ' aria-label="' + escapeHtml(c.label + ' for ' + street + ': ' + (show || 'nothing yet') + '. Edit') + '">' + (show ? escapeHtml(show) : PR_DASH) + '</div>' + link + dot(meta[c.k]);
-}
-function propRowHtml(rec, cols){
-  const r = rec.row || {};
-  const name = r.address ? (r.propertyName || '') : '';
-  return '<tr data-pid="' + escapeHtml(rec.pid) + '"><td class="pr-prop">' +
-    '<button type="button" class="pr-addr" title="' + escapeHtml('Open ' + propAddress(rec)) + '">' + escapeHtml(propStreet(rec)) + '</button>' +
-    '<div class="pr-name">' + (name ? escapeHtml(name) : PR_DASH) + '</div>' +
-    ((rec.source || {}).kind === 'reply' ? '<span class="pr-tag" title="This property was not on the project\u2019s list. It was added from a broker\u2019s reply.">Added from a reply</span>' : '') + '</td>' +
-    cols.map(c => '<td class="' + propCellClass(c) + '" data-col="' + escapeHtml(c.key) + '">' + propCellHtml(rec, c) + '</td>').join('') +
-    '<td class="pr-open"><button type="button" class="pr-btn sm pr-open-btn" aria-label="' + escapeHtml('Open ' + propStreet(rec)) + '">Open</button></td></tr>';
-}
-function renderPropTable(){
-  propEditFlush();
-  propElimClose();
-  const table = document.getElementById('propsTable'), countEl = document.getElementById('propsCount');
-  const has = propsRecords.length > 0;
-  document.getElementById('propsList').style.display = has ? '' : 'none';
-  document.getElementById('propsLegend').style.display = has ? '' : 'none';
-  countEl.style.display = has ? '' : 'none';
-  if (!has){ table.innerHTML = ''; return; }
-  const cols = propColsShown();
-  const items = propRows();
-  const shown = items.filter(x => !x.group).length;
-  const sort = propsUi.sort, sc = propSortCol();
-  const th = (key, label, cls) => '<th' + (cls ? ' class="' + cls + '"' : '') + ' scope="col" aria-sort="' + (sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none') + '">' +
-    '<button type="button" class="pr-sort" data-sort="' + escapeHtml(key) + '" title="Sort by ' + escapeHtml(label) + '">' + escapeHtml(label) +
-    (sort.key === key ? '<span class="pr-arrow" aria-hidden="true">' + (sort.dir === 1 ? '\u25B2' : '\u25BC') + '</span>' : '') + '</button></th>';
-  const head = '<thead><tr>' + th('property', 'Property', 'pr-prop') + cols.map(c => th(c.key, c.label, c.kind === 'team' ? 'pr-team' : '')).join('') + '<th scope="col"><span class="pr-sort" style="cursor:default" aria-label="Open"></span></th></tr>' +
-    '<tr class="pr-subhead"><th class="pr-prop"></th>' + cols.map(c => c.kind === 'team' ? '<th class="pr-team">Team\u2019s final</th>' : '<th>' + (c.kind === 'status' ? 'You set this' : '') + '</th>').join('') + '<th></th></tr></thead>';
-  const body = items.map(x => x.group
-    ? '<tr class="pr-grp"><td colspan="' + (cols.length + 2) + '"><span class="pr-grp-l">' + escapeHtml(x.group) + ' <b>' + x.n + '</b></span></td></tr>'
-    : propRowHtml(x, cols)).join('');
-  table.innerHTML = head + '<tbody>' + (body || '<tr><td class="pr-empty" colspan="' + (cols.length + 2) + '">No properties match. Clear the search, or choose All.</td></tr>') + '</tbody>';
-  const total = propsRecords.length;
-  countEl.innerHTML = 'Showing <b>' + shown + '</b> of ' + total + ' propert' + (total === 1 ? 'y' : 'ies') +
-    ' &middot; sorted by ' + escapeHtml(sc.kind === 'status' ? 'status' : sc.kind === 'property' ? 'property' : sc.label) + (sort.dir === -1 ? ', reversed' : '') +
-    ' &middot; click a column name to sort &middot; click any value to edit';
-}
-function renderProps(){
-  renderPropChips();
-  renderPropTable();
-}
-function propTd(pid, colKey){
-  const tr = Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === pid);
-  return tr ? Array.from(tr.children).find(td => td.dataset.col === colKey) || null : null;
-}
-// One cell drawn again from its record. `cls` marks a value that is on its way to being saved.
-function propCellPaint(pid, colKey, cls, text){
-  const td = propTd(pid, colKey), rec = propOf(pid), c = propCols().find(x => x.key === colKey);
-  if (!td || !rec || !c) return;
-  td.innerHTML = propCellHtml(rec, c);
-  const v = td.querySelector('.pr-val');
-  if (v && cls){ v.classList.add(cls); if (text !== undefined) v.textContent = text; }
-}
-// One line drawn again, after a change made beside the table.
-function propRowPaint(rec){
-  const tr = Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === rec.pid);
-  if (!tr) return;
-  const t = document.createElement('tbody');
-  t.innerHTML = propRowHtml(rec, propColsShown());
-  tr.replaceWith(t.firstChild);
-}
-
-// ---- a value typed over where it shows ----
-// A cell being typed in is finished (and saved) before the table is drawn again.
-function propEditFlush(){
-  const a = document.activeElement;
-  if (a && a.closest && a.closest('#propsTable') && (a.classList.contains('pr-input') || a.classList.contains('pr-in'))) a.blur();
-}
-function propEditStart(td){
-  if (!td || td.querySelector('.pr-input, .pr-form')) return;
-  const rec = propOf(td.parentNode.dataset.pid), c = propCols().find(x => x.key === td.dataset.col);
-  if (!rec || !c) return;
-  if (c.kind === 'contact'){ propContactEdit(td, rec, c); return; }
-  const bad = propsUnsaved.get(rec.pid + '|' + c.key);
-  const many = !!(c.field && c.field.type === 'textarea');
-  const ta = document.createElement('textarea');
-  ta.className = 'pr-input';
-  ta.rows = 1;
-  ta.maxLength = c.part === 'row' ? (PR_ROW_MAX[c.k] || 255) : 2000;
-  ta.value = bad ? bad.text : propText(rec, c);
-  ta.setAttribute('aria-label', c.label + ' for ' + propStreet(rec));
-  ta.title = many ? 'Saves when you leave the cell. Esc leaves it as it was.' : 'Enter saves. Shift+Enter adds a line. Esc leaves it as it was.';
-  let dropped = false, keyed = false;       // keyed: Enter or Esc ended it, so the cell keeps the keyboard
-  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.max(46, ta.scrollHeight) + 'px'; };
-  ta.addEventListener('input', fit);
-  ta.addEventListener('keydown', function(e){
-    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); dropped = keyed = true; ta.blur(); }
-    else if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !many){ e.preventDefault(); keyed = true; ta.blur(); }
-  });
-  ta.addEventListener('blur', function(){ propEditEnd(rec, c, ta.value, dropped, keyed); }, { once: true });
-  td.innerHTML = '';
-  td.appendChild(ta);
-  fit();
-  ta.focus();
-  ta.setSelectionRange(ta.value.length, ta.value.length);
-}
-function propEditEnd(rec, c, value, dropped, keyed){
-  const id = rec.pid + '|' + c.key;
-  const typed = String(value).replace(/\r\n?/g, '\n');
-  const again = () => { const td = propTd(rec.pid, c.key), v = td && td.querySelector('.pr-val'); if (keyed && v) v.focus({ preventScroll: true }); };
-  const change = {};
-  change[c.part] = {};
-  change[c.part][c.k] = typed;
-  const was = propsUnsaved.get(id);
-  // Esc on a value that waits for the server leaves it waiting.
-  if (dropped && was && was.waits){ propCellPaint(rec.pid, c.key); again(); return; }
-  propsUnsaved.delete(id);
-  if (dropped || typed.trim() === propText(rec, c).trim()){
-    if (was && was.waits) saveSettled(propWaitKey(propsProject.id, rec.pid, change));      // typed back to what is on file: nothing is left to send
-    propCellPaint(rec.pid, c.key); again(); return;
-  }
-  propCellPaint(rec.pid, c.key, 'saving', typed);
-  again();
-  const late = err => {
-    if (err) propsUnsaved.set(id, { text: typed, why: err.message }); else propsUnsaved.delete(id);
-    const td = propTd(rec.pid, c.key);
-    if (td && !td.querySelector('.pr-input')) propCellPaint(rec.pid, c.key);
-    const now = propOf(rec.pid);
-    if (now && propsOpenPid === rec.pid) propPanelFresh(now);
-    propConflict(err);
-  };
-  propPatch(rec, change, late).then(() => {
-    const here = document.activeElement && document.activeElement.closest && document.activeElement.closest('td') === propTd(rec.pid, c.key);
-    propCellPaint(rec.pid, c.key);
-    if (here){ const v = propTd(rec.pid, c.key).querySelector('.pr-val'); if (v) v.focus({ preventScroll: true }); }
-  }, err => {
-    if (!propHeld(id, { text: typed }, err)) propsUnsaved.set(id, { text: typed, why: err.message });
-    propCellPaint(rec.pid, c.key);
-  });
-}
-// The leasing contact is four values in one cell: name, company and email, each typed in its own box.
-function propContactEdit(td, rec, c){
-  const id = rec.pid + '|' + c.key, was = propsUnsaved.get(id);
-  // Names that wait for the server are typed over as they were typed, and sent again with the rest.
-  const r = Object.assign({}, rec.row, was && was.row), on = rec.row || {};
-  const form = document.createElement('div');
-  form.className = 'pr-form';
-  PR_CONTACT.forEach(f => {
-    const i = document.createElement('input');
-    i.type = 'text';
-    i.className = 'pr-in';
-    i.value = r[f[0]] || '';
-    i.maxLength = f[2];
-    i.placeholder = f[1];
-    i.dataset.k = f[0];
-    i.setAttribute('aria-label', f[1] + ' of the leasing contact for ' + propStreet(rec));
-    form.appendChild(i);
-  });
-  let done = false;
-  const end = (dropped, keyed) => {
-    if (done) return;
-    done = true;
-    const row = {};
-    const again = () => { const now = propTd(rec.pid, c.key), v = now && now.querySelector('.pr-val'); if (keyed && v) v.focus({ preventScroll: true }); };
-    if (dropped){ propCellPaint(rec.pid, c.key); again(); return; }       // what waits for the server still does
-    form.querySelectorAll('input').forEach(i => { if (i.value.trim() !== (on[i.dataset.k] || '')) row[i.dataset.k] = i.value; });
-    if (was){ propsUnsaved.delete(id); saveSettled(propWaitKey(propsProject.id, rec.pid, { row: was.row })); }
-    if (!Object.keys(row).length){ propCellPaint(rec.pid, c.key); again(); return; }
-    propCellPaint(rec.pid, c.key, 'saving');
-    again();
-    propPatch(rec, { row }, propLateCell(rec.pid, c.key)).then(() => {
-      const here = document.activeElement && document.activeElement.closest && document.activeElement.closest('td') === propTd(rec.pid, c.key);
-      propCellPaint(rec.pid, c.key);
-      if (here){ const v = propTd(rec.pid, c.key).querySelector('.pr-val'); if (v) v.focus({ preventScroll: true }); }
-    }, err => {
-      propHeld(id, { row }, err);
-      propCellPaint(rec.pid, c.key);
-    });
-  };
-  form.addEventListener('focusout', function(e){ if (!form.contains(e.relatedTarget)) end(false); });
-  form.addEventListener('keydown', function(e){
-    if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); end(true, true); }
-    else if (e.key === 'Enter'){ e.preventDefault(); end(false, true); }
-  });
-  td.innerHTML = '';
-  td.appendChild(form);
-  form.querySelector('input').focus();
-}
-
-// ---- our status, and why a Non-affirmative property is out ----
-async function propStatusPick(sel){
-  const pid = sel.closest('tr').dataset.pid, rec = propOf(pid);
-  if (!rec) return;
-  const want = sel.value;
-  sel.className = 'pr-status ' + want;
-  propElimClose();
-  // The reason is asked for at once; it is saved after the status, in the order they were chosen.
-  if (want === 'non-affirmative' && ((appConfig && appConfig.eliminations) || []).length) propElimAsk(rec, sel);
-  const id = pid + '|status';
-  propsUnsaved.delete(id);
-  try {
-    await propPatch(rec, { status: want }, propLateCell(pid, 'status'));
-  } catch (err) {
-    // While it waits for the server the status shows as chosen, and its reason can still be given.
-    if (!propHeld(id, { text: want }, err)) propElimClose();
-  }
-  const held = document.activeElement === sel;
-  propCellPaint(pid, 'status');
-  if (held){ const now = propTd(pid, 'status'); if (now) now.querySelector('select').focus({ preventScroll: true }); }
-  renderPropChips();
-}
-function propElimAsk(rec, anchor){
-  const pop = document.getElementById('propsElimPop');
-  const reasons = (appConfig && appConfig.eliminations) || [];
-  pop.innerHTML = '<p>Why is ' + escapeHtml(propStreet(rec)) + ' out?</p>' +
-    reasons.map(x => '<button type="button" data-reason="' + escapeHtml(x) + '" aria-pressed="' + (rec.elimination === x) + '">' + escapeHtml(x) + '</button>').join('') +
-    '<button type="button" class="skip" data-reason="">' + (rec.elimination ? 'Clear the reason' : 'No reason for now') + '</button>';
-  pop.dataset.pid = rec.pid;
-  pop.dataset.at = Date.now();
-  pop.hidden = false;
-  const r = anchor.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
-  pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
-  pop.style.top = (r.bottom + 6 + h > window.innerHeight && r.top - 6 - h > 0 ? r.top - 6 - h : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8))) + 'px';
-  (pop.querySelector('[aria-pressed="true"]') || pop.querySelector('button')).focus({ preventScroll: true });
-}
-function propElimClose(refocus){
-  const pop = document.getElementById('propsElimPop');
-  if (pop.hidden) return;
-  pop.hidden = true;
-  const td = refocus ? propTd(pop.dataset.pid, 'status') : null;
-  if (td) td.querySelector('select').focus({ preventScroll: true });
-}
-document.getElementById('propsElimPop').addEventListener('click', function(e){
-  const b = e.target.closest('button');
-  if (!b) return;
-  const rec = propOf(this.dataset.pid), reason = b.dataset.reason;
-  propElimClose(true);
-  if (!rec) return;
-  const id = rec.pid + '|elimination', was = propsUnsaved.get(id);
-  if (reason === (was ? was.text : rec.elimination || '')) return;
-  propsUnsaved.delete(id);
-  const paint = () => {
-    const td = propTd(rec.pid, 'status'), held = td && td.contains(document.activeElement);
-    propCellPaint(rec.pid, 'status');
-    if (held) propTd(rec.pid, 'status').querySelector('select').focus({ preventScroll: true });
-  };
-  propPatch(rec, { elimination: reason }, err => { propsUnsaved.delete(id); if (err) showToast('Not saved \u2014 ' + err.message); paint(); propConflict(err); })
-    .then(paint, err => { propHeld(id, { text: reason }, err); paint(); });
-});
-document.addEventListener('mousedown', function(e){ if (!e.target.closest('#propsElimPop')) propElimClose(); });
-// The table scrolled from under it (a scroll that was already under way when it opened does not count).
-document.getElementById('propsList').addEventListener('scroll', function(){ if (Date.now() - (+document.getElementById('propsElimPop').dataset.at || 0) > 300) propElimClose(); });
-window.addEventListener('resize', function(){ propElimClose(); });
-
-document.getElementById('propsTable').addEventListener('click', async function(e){
-  const hit = sel => e.target.closest(sel);
-  const tr = hit('tr[data-pid]');
-  let b;
-  if ((b = hit('.pr-sort[data-sort]'))){
-    const key = b.dataset.sort;
-    propsUi.sort = { key, dir: propsUi.sort.key === key ? -propsUi.sort.dir : 1 };
-    renderPropTable();
-    const again = Array.from(this.querySelectorAll('.pr-sort')).find(x => x.dataset.sort === key);
-    if (again) again.focus({ preventScroll: true });
-    return;
-  }
-  if (!tr) return;
-  const rec = propOf(tr.dataset.pid);
-  if (!rec) return;
-  if (hit('.pr-addr') || hit('.pr-open-btn')){ openPropPanel(rec.pid); return; }
-  if (hit('.pr-reason')){ propElimAsk(rec, hit('.pr-reason')); return; }
-  if ((b = hit('.pr-file'))){
-    const f = (rec.files || []).find(x => x.id === b.dataset.fid);
-    if (!f) return;
-    try { await downloadFile(propsProject.id, rec.pid, f); }
-    catch (err) { showToast(err.message); }
-    return;
-  }
-  if (hit('a')) return;
-  if (hit('.pr-val')) propEditStart(hit('td'));
-});
-document.getElementById('propsTable').addEventListener('keydown', function(e){
-  if ((e.key === 'Enter' || e.key === ' ' || e.key === 'F2') && e.target.classList.contains('pr-val')){ e.preventDefault(); propEditStart(e.target.closest('td')); }
-});
-document.getElementById('propsTable').addEventListener('change', function(e){
-  if (e.target.classList.contains('pr-status')) propStatusPick(e.target);
-});
-document.getElementById('propsChips').addEventListener('click', function(e){
-  const b = e.target.closest('.pr-chip');
-  if (!b) return;
-  propsUi.filter = b.dataset.filter;
-  renderProps();
-  const again = Array.from(this.querySelectorAll('.pr-chip')).find(x => x.dataset.filter === propsUi.filter);
-  if (again) again.focus({ preventScroll: true });
-});
-document.getElementById('propsSearch').addEventListener('input', renderPropTable);
-document.getElementById('propsGroup').addEventListener('change', function(){ propsUi.group = this.value; renderPropTable(); });
-document.getElementById('propsColsList').addEventListener('change', function(){
-  try { localStorage.setItem(propColsKey(), JSON.stringify(Array.from(this.querySelectorAll('input:checked:not(:disabled)')).map(i => i.value))); } catch (err) {}
-  renderPropTable();
-});
-document.getElementById('propsColsReset').addEventListener('click', function(){
-  try { localStorage.removeItem(propColsKey()); } catch (err) {}
-  renderPropCols();
-  renderPropTable();
-});
-
-// ---- the small menus of the page: Change project, Columns ----
-function propMenuClose(){
-  document.querySelectorAll('#viewReports .pr-pop').forEach(p => {
-    if (p.hidden) return;
-    p.hidden = true;
-    const b = document.querySelector('[data-pr-menu="' + p.id + '"]');
-    if (b) b.setAttribute('aria-expanded', 'false');
-  });
-}
-document.getElementById('viewReports').addEventListener('click', function(e){
-  const b = e.target.closest('[data-pr-menu]');
-  if (!b) return;
-  const p = document.getElementById(b.dataset.prMenu), open = p.hidden;
-  propMenuClose();
-  if (!open) return;
-  if (p.id === 'propsColsPop') renderPropCols();
-  p.hidden = false;
-  b.setAttribute('aria-expanded', 'true');
-  const first = p.querySelector('select, input:not(:disabled)');
-  if (first) first.focus({ preventScroll: true });
-});
-document.addEventListener('click', function(e){ if (!e.target.closest('.pr-menu')) propMenuClose(); });
-document.addEventListener('keydown', function(e){
-  if (e.key !== 'Escape') return;
-  if (!document.getElementById('propsElimPop').hidden){ propElimClose(true); return; }
-  const p = document.querySelector('#viewReports .pr-pop:not([hidden])');
-  if (!p) return;
-  propMenuClose();
-  const b = document.querySelector('[data-pr-menu="' + p.id + '"]');
-  if (b) b.focus();
-});
-// The project picker sits on its own until a project is open, then in the Change project menu.
-function propsPickPlace(){
-  const pick = document.getElementById('reportsPick');
-  const to = document.getElementById(propsProject ? 'propsChangePop' : 'reportsPickSlot');
-  if (pick.parentNode !== to) to.appendChild(pick);
-}
-// With a project open, its name is the page's title.
-function propsHead(){
-  const here = document.getElementById('viewReports').classList.contains('active');
-  document.body.classList.toggle('pr-open', here && !!propsProject);
-  if (here && propsProject) document.title = propsProject.name + ' \u2014 Property Report \u2014 TSG Outreach';
-  if (!here){ closePropPanel(); propElimClose(); propMenuClose(); }
-}
-
-// ---- the table as an Excel file: the columns in view, the lines the filter leaves, in the order shown ----
-document.getElementById('propsExcelBtn').addEventListener('click', function(){
-  if (!propsProject || !propsRecords.length){ showToast('There are no properties to download yet.'); return; }
-  const rows = propRows().filter(x => !x.group);
-  if (!rows.length){ showToast('No properties match, so there is nothing to download.'); return; }
-  if (typeof XLSX === 'undefined'){ showToast('The Excel file could not be made: part of the page did not load. Reload the page and try again.'); return; }
-  const out = [['Property', 32, rec => propStreet(rec)], ['Property Name', 28, rec => (rec.row || {}).address ? (rec.row.propertyName || '') : '']];
-  propColsShown().forEach(c => {
-    if (c.kind === 'status'){
-      out.push(['Our status', 18, rec => STATUS_LABELS[rec.status] || 'No status'], ['Elimination Reason', 22, rec => rec.elimination || '']);
-    } else if (c.kind === 'contact'){
-      out.push(['Leasing Contact', 24, rec => [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ')], ['Leasing Company', 28, rec => rec.row.leasingCompany || ''], ['Contact Email', 32, rec => rec.row.email || '']);
-    } else {
-      out.push([c.label, c.k === 'notes' || c.kind === 'files' ? 44 : c.kind === 'team' ? 18 : 22, rec => propShown(propText(rec, c), c)]);
-    }
-  });
-  const ws = XLSX.utils.aoa_to_sheet([out.map(x => x[0])].concat(rows.map(rec => out.map(x => x[2](rec)))));
-  ws['!cols'] = out.map(x => ({ wch: x[1] }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Property Report');
-  const name = (propsProject.name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Project') + ' - Property Report.xlsx';
-  saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
-});
-
-// ---- a property typed in by hand ----
-document.getElementById('propsAddBtn').addEventListener('click', function(){
-  if (!propsProject) return;
-  document.getElementById('propsAddForm').reset();
-  setStatus('propsAddStatus', '', '');
-  openPop('propsAddDialog');
-  document.getElementById('propsAddAddress').focus();
-});
-document.getElementById('propsAddForm').addEventListener('submit', async function(e){
-  e.preventDefault();
-  const project = propsProject;
-  if (!project) return;
-  const val = id => document.getElementById(id).value.trim();
-  const row = { address: val('propsAddAddress'), propertyName: val('propsAddName'), city: val('propsAddCity'), state: val('propsAddState'), zip: val('propsAddZip'),
-    leasingCompany: val('propsAddCompany'), firstName: val('propsAddFirst'), lastName: val('propsAddLast'), email: val('propsAddEmail') };
-  if (!row.address && !row.propertyName){
-    setStatus('propsAddStatus', 'Type the property\u2019s address, or its name.', 'error');
-    document.getElementById('propsAddAddress').focus();
-    return;
-  }
-  const btn = document.getElementById('propsAddGo');
-  setBusy(btn, true, 'Adding\u2026');
-  setStatus('propsAddStatus', '', '');
-  try {
-    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/properties', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ properties: [{ row, source: { kind: 'manual' } }] })
-    }));
-    if (!data.ok) throw new Error(data.error || 'The property was not added.');
-    if (!data.added) throw new Error(data.already ? (row.address || row.propertyName) + ' is already on this report.' : 'The property was not added: this project holds as many properties as a project can.');
-    const pr = allProjects.find(x => x.id === project.id);
-    if (pr){ pr.propertyCount = data.propertyCount; renderProjects(); }
-    document.getElementById('propsAddDialog').close();
-    if (propsProject !== project) return;
-    // The new line is shown whatever was being filtered, and pointed out.
-    propsUi.filter = 'all';
-    document.getElementById('propsSearch').value = '';
-    await loadProps();
-    if (propsProject !== project) return;
-    setStatus('propsStatus', 'Added ' + (row.address || row.propertyName) + ' to the Property Report.', 'ok');
-    const rec = propsRecords.slice().reverse().find(x => (x.row.address || '') === row.address && (x.row.propertyName || '') === row.propertyName);
-    const tr = rec && Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === rec.pid);
-    if (tr){ tr.classList.add('pr-flash'); tr.scrollIntoView({ block: 'nearest' }); tr.querySelector('.pr-addr').focus({ preventScroll: true }); }
-  } catch (err) {
-    setStatus('propsAddStatus', err.message, 'error');
-  } finally {
-    setBusy(btn, false);
-  }
-});
-
-// ---- one property, opened beside the table ----
-/** A property asked for by a link (the search box): its line is brought into view, and it opens beside the table. */
-function propShow(pid){
-  const rec = propOf(pid);
-  if (!rec){ showToast('That property is not on this report any more.'); return; }
-  const line = () => Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === pid);
-  if (!line()){
-    // A chip or the search is hiding it.
-    propsUi.filter = 'all';
-    document.getElementById('propsSearch').value = '';
-    renderProps();
-  }
-  const tr = line();
-  if (tr) tr.scrollIntoView({ block: 'center' });
-  openPropPanel(pid);
-}
-function openPropPanel(pid){
-  const rec = propOf(pid);
-  if (!rec) return;
-  const d = document.getElementById('propsPanel');
-  propsOpenPid = pid;
-  const note = d.querySelector('.pd-foot .note-save');
-  note.textContent = '';
-  note.className = 'note-save';
-  buildPropBody(rec, d);
-  if (!d.open) d.showModal();
-  d.querySelector('.pd-body').scrollTop = 0;
-}
-function closePropPanel(){
-  const d = document.getElementById('propsPanel');
-  if (d.open) d.close();
-}
-document.getElementById('propsPanel').addEventListener('close', function(){
-  const pid = propsOpenPid;
-  propsOpenPid = '';
-  this.querySelector('.pd-body').innerHTML = '';
-  // The keyboard goes back to the line that was opened.
-  const tr = Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === pid);
-  if (tr && document.getElementById('viewReports').classList.contains('active')) tr.querySelector('.pr-addr').focus({ preventScroll: true });
-});
-document.getElementById('propsPanel').addEventListener('click', function(e){ if (e.target === this) this.close(); });
-document.getElementById('propsPanelClose').addEventListener('click', closePropPanel);
-// A property changed beside the table: its line, the chips, and the panel's own lines about where things stand.
-function propChanged(rec){
-  propRowPaint(rec);
-  renderPropChips();
-  propPanelFresh(rec);
-}
-function propPanelFresh(rec){
-  const d = document.getElementById('propsPanel');
-  if (!d.open || propsOpenPid !== rec.pid) return;
-  propPanelHead(rec, d);
-  d.querySelector('.pd-source').textContent = propFootText(rec);
-  const o = d.querySelector('.pr-origins');
-  if (o) o.innerHTML = propOriginsHtml(rec);
-}
-function propPanelHead(rec, d){
-  const r = rec.row || {};
-  d.querySelector('#propsPanelH').textContent = propStreet(rec);
-  d.querySelector('#propsPanelSub').textContent = [r.address ? r.propertyName : '', propPlace(rec)].filter(Boolean).join(' \u00B7 ');
-}
-// "Where the values came from": each reply that gave a value, each correction by hand, and the reply email when one is kept.
-function propOriginsHtml(rec){
-  const meta = rec.meta || {};
-  const fields = (appConfig && appConfig.fields) || [];
-  const name = k => k === 'status' ? 'Our status' : k === 'elimination' ? 'Elimination reason'
-    : ((REVIEW_COLS.find(c => c.key === k) || fields.find(f => f.key === k) || {}).label || k);
-  const replies = new Map(), edits = new Map();
-  Object.keys(meta).forEach(k => {
-    const m = meta[k];
-    if (!m) return;
-    const map = m.src === 'reply' ? replies : edits;
-    const id = m.src === 'reply' ? [m.from, m.date, m.by].join('|') : (m.by || '');
-    if (!map.has(id)) map.set(id, { m, keys: [], at: '' });
-    const g = map.get(id);
-    g.keys.push(PR_LABELS[k] || name(k));
-    if ((m.at || '') > g.at) g.at = m.at;
-  });
-  let html = '';
-  replies.forEach(g => {
-    html += '<div class="pr-origin"><i aria-hidden="true"></i><div><b>' + escapeHtml(g.m.from ? propSender(g.m.from) + '\u2019s reply' : 'A broker\u2019s reply') + '</b>' +
-      (g.m.date ? ', ' + escapeHtml(shortDate(g.m.date)) : '') + (g.m.by ? ', saved by ' + escapeHtml(g.m.by) : '') + '<small>' + escapeHtml(g.keys.join(', ')) + '</small></div></div>';
-  });
-  edits.forEach(g => {
-    html += '<div class="pr-origin"><i class="edit" aria-hidden="true"></i><div><b>Edited by hand</b>' + (g.m.by ? ' by ' + escapeHtml(g.m.by) : '') +
-      (g.at ? ', ' + escapeHtml(shortDate(g.at)) : '') + '<small>' + escapeHtml(g.keys.join(', ')) + '</small></div></div>';
-  });
-  if (!html) html = '<p class="pr-origin-note" style="margin-top:0;">Every value is as it was first put on file. Nothing has come from a reply or been corrected yet.</p>';
-  const mail = propsMail.get(rec.pid);
-  if (mail){
-    html += '<button type="button" class="bv-mail-btn pr-mail" title="' + escapeHtml('Read the reply' + (mail.fromName ? ' from ' + mail.fromName : '') + (mail.receivedAt ? ', ' + shortDate(mail.receivedAt) : '')) + '">' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>View email</button>';
-  } else if (replies.size){
-    html += '<p class="pr-origin-note">The reply email itself can be read here once the project is shared or its Team View is opened: that is when a copy of it is kept.</p>';
-  }
-  return html;
-}
-// The reply email kept for a property, opened over the panel. It is the copy kept when the project was shared.
-async function openPropMail(rec){
-  const project = propsProject;
-  const head = document.getElementById('propsMailHead'), text = document.getElementById('propsMailText'), note = document.getElementById('propsMailNote');
-  document.getElementById('propsMailH').textContent = 'Reply email \u2014 ' + propStreet(rec);
-  head.textContent = 'Opening the email\u2026';
-  text.textContent = ''; text.style.display = 'none'; note.textContent = '';
-  openPop('propsMailDialog');
-  try {
-    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/emails/' + encodeURIComponent(rec.pid)));
-    if (!data.ok) throw new Error(data.error || 'The email could not be opened.');
-    if (propsProject !== project) return;
-    const m = data.email;
-    head.innerHTML = '<span><b>From</b> ' + escapeHtml(m.fromName || m.fromEmail) + (m.fromName && m.fromEmail ? ' &lt;' + escapeHtml(m.fromEmail) + '&gt;' : '') + '</span> ' +
-      (m.receivedAt ? '<span><b>Received</b> ' + escapeHtml(shortDate(m.receivedAt)) + '</span>' : '') +
-      (m.subject ? '<br><b>Subject</b> ' + escapeHtml(m.subject) : '');
-    text.textContent = m.text;
-    text.style.display = '';
-    note.textContent = 'The latest email of the thread, with the earlier ones quoted under it, as it was in ' + (m.keptByName ? m.keptByName + '\u2019s' : 'the sender\u2019s') + ' mailbox' +
-      (m.keptAt ? ' on ' + shortDate(m.keptAt) : '') + '.' + (m.cut ? ' It was longer than what is kept here: the end is left out.' : '') + ' Attachments are not shown here; the files that were kept are listed under Files.';
-  } catch (err) {
-    head.textContent = err.message;
-  }
-}
-document.getElementById('propsPanelBody').addEventListener('click', function(e){
-  if (!e.target.closest('.pr-mail')) return;
-  const rec = propOf(propsOpenPid);
-  if (rec) openPropMail(rec);
-});
 
 // One labelled value that saves itself when the field is left.
 function propField(rec, part, key, label, value, type, item){
@@ -11816,18 +10411,35 @@ function propField(rec, part, key, label, value, type, item){
   input.setAttribute('aria-label', label);
   input.dataset.part = part;
   input.dataset.key = key;
-  input.addEventListener('change', function(){ savePropValue(rec, part, key, input, mark, item); });
+  input.addEventListener('change', function(){ queuePropSave(rec, part, key, input, mark, item); });
   wrap.appendChild(lab);
   wrap.appendChild(input);
   return wrap;
 }
-async function savePropValue(rec, part, key, input, mark, item){
+
+// Saves run one after another per property, so quick edits to two fields never collide.
+function queuePropSave(rec, part, key, input, mark, item){
+  const run = () => savePropValue(rec, part, key, input, mark, item);
+  rec._queue = (rec._queue || Promise.resolve()).then(run, run);
+}
+async function savePropValue(rec, part, key, input, mark, item, project){
   const ind = item.querySelector('.note-save');
-  const change = {};
-  if (part === 'status') change.status = input.value;
-  else if (part === 'elimination') change.elimination = input.value;
-  else { change[part] = {}; change[part][key] = input.value; }
-  const saved = () => {
+  const projectId = project || propsProject.id, waitKey = 'prop:' + projectId + ':' + rec.pid + ':' + part + ':' + (key || '');
+  ind.textContent = 'Saving…';
+  ind.className = 'note-save';
+  try {
+    const change = {};
+    if (part === 'status') change.status = input.value;
+    else if (part === 'elimination') change.elimination = input.value;
+    else { change[part] = {}; change[part][key] = input.value; }
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(rec.pid), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(change)
+    });
+    const data = await readApiJson(res);
+    if (!data.ok) throw new Error(data.error || 'The change was not saved.');
+    Object.assign(rec, data.property);
     // Show the value as it was stored (a rate or a date is tidied on the way in).
     const stored = (part === 'status' ? rec.status : part === 'elimination' ? rec.elimination : part === 'row' ? rec.row[key] : rec.data[key]) || '';
     if (document.activeElement !== input) input.value = stored;
@@ -11838,59 +10450,45 @@ async function savePropValue(rec, part, key, input, mark, item){
       if (part === 'status') elim.querySelector('select').value = rec.elimination || '';
     }
     setPropMark(rec, key, mark);
+    fillPropSummary(rec, item.querySelector('summary'));
+    item.querySelector('.pd-source').textContent = propFootText(rec);
+    saveSettled(waitKey);
     ind.textContent = 'Saved ✓';
     ind.className = 'note-save ok';
-  };
-  const failed = err => {
-    ind.textContent = err.waits ? SAVE_WAIT_TEXT : 'Not saved — ' + err.message;
-    ind.className = 'note-save error' + (err.waits ? ' wait' : '');
-    if (!err.waits) propConflict(err);
-  };
-  // A value that waited for the server: said in the panel when it still shows this property.
-  const late = err => {
-    const here = propsOpenPid === rec.pid && item.contains(input);
-    if (!err) propChanged(propOf(rec.pid) || rec);
-    if (here){ if (err) failed(err); else saved(); }
-    else if (err) showToast('Not saved — ' + err.message);
-  };
-  ind.textContent = 'Saving…';
-  ind.className = 'note-save';
-  try {
-    await propPatch(rec, change, late);
-    saved();
-    propChanged(rec);
     return true;
   } catch (err) {
-    failed(err);
+    propNotSaved(ind, err, waitKey, () => savePropValue(rec, part, key, input, mark, item, projectId));
     return false;
   }
 }
+/** A value of a Property Report that did not save: it waits for the server, or says what went wrong. */
+function propNotSaved(ind, err, waitKey, again){
+  const waits = serverDown(err) && saveLater(waitKey, again);
+  ind.textContent = waits ? SAVE_WAIT_TEXT : 'Not saved — ' + err.message;
+  ind.className = 'note-save error' + (waits ? ' wait' : '');
+}
 
-// What the panel shows of one property, from the top: our status and the team's final selections,
-// where its values came from, its files, then every field it holds, by category.
 function buildPropBody(rec, item){
   const body = item.querySelector('.pd-body');
   body.innerHTML = '';
-  propPanelHead(rec, item);
   const fields = (appConfig && appConfig.fields) || [];
   const cats = (appConfig && appConfig.categories) || [];
-  const title = text => {
+  const group = title => {
     const h = document.createElement('div');
     h.className = 'pd-group';
-    h.textContent = text;
-    body.appendChild(h);
-    return h;
-  };
-  const group = text => {
-    title(text);
+    h.textContent = title;
     const g = document.createElement('div');
     g.className = 'pd-grid';
+    body.appendChild(h);
     body.appendChild(g);
     return g;
   };
 
+  const g0 = group('Outreach columns');
+  REVIEW_COLS.forEach(c => g0.appendChild(propField(rec, 'row', c.key, c.label, (rec.row || {})[c.key], 'text', item)));
+
   // How the property stands: decides later which properties go on to a survey.
-  const gs = group('Our status');
+  const gs = group('Status');
   const sw = document.createElement('div');
   sw.className = 'pd-field';
   const sl = document.createElement('label');
@@ -11904,7 +10502,7 @@ function buildPropBody(rec, item){
   ss.dataset.key = 'status';
   ss.innerHTML = '<option value="">No status</option>' + Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '">' + STATUS_LABELS[k] + '</option>').join('');
   ss.value = rec.status || '';
-  ss.addEventListener('change', function(){ savePropValue(rec, 'status', 'status', ss, sm, item); });
+  ss.addEventListener('change', function(){ queuePropSave(rec, 'status', 'status', ss, sm, item); });
   sw.appendChild(sl);
   sw.appendChild(ss);
   gs.appendChild(sw);
@@ -11923,49 +10521,11 @@ function buildPropBody(rec, item){
   es.dataset.key = 'elimination';
   es.innerHTML = '<option value="">Not set</option>' + reasons.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
   es.value = rec.elimination || '';
-  es.addEventListener('change', function(){ savePropValue(rec, 'elimination', 'elimination', es, em, item); });
+  es.addEventListener('change', function(){ queuePropSave(rec, 'elimination', 'elimination', es, em, item); });
   ew.appendChild(el);
   ew.appendChild(es);
   ew.style.display = rec.status === 'non-affirmative' && reasons.length ? '' : 'none';
   gs.appendChild(ew);
-
-  // What the team chose in the Team View. Changed there, shown here.
-  const bk = rec.broker || {};
-  const gb = group('Team\u2019s final selections');
-  [['Affirmatives', bk.affirmatives, true], ['Team Choice', bk.brokerChoice, true], ['Elimination Reason', bk.eliminationReason], ['Team Comments', bk.comment]].filter(x => x[2] || x[1]).forEach(x => {
-    const w = document.createElement('div');
-    w.className = 'pd-field' + (x[0] === 'Team Comments' ? ' wide' : '');
-    const l = document.createElement('label');
-    l.textContent = x[0];
-    const val = document.createElement('div');
-    val.className = 'pd-readonly';
-    val.dataset.broker = x[0];
-    val.textContent = x[1] || '\u2014';
-    w.appendChild(l);
-    w.appendChild(val);
-    gb.appendChild(w);
-  });
-  const bn = document.createElement('p');
-  bn.className = 'pr-team-note';
-  bn.textContent = 'Made in the Team View' + (bk.by ? ', last by ' + bk.by + (shortDate(bk.at) ? ' on ' + shortDate(bk.at) : '') : '') + '. They are shown here and changed there.';
-  gb.appendChild(bn);
-
-  title('Where the values came from');
-  const origins = document.createElement('div');
-  origins.className = 'pr-origins';
-  origins.innerHTML = propOriginsHtml(rec);
-  body.appendChild(origins);
-
-  if (filesReady()){
-    title('Files');
-    const box = document.createElement('div');
-    box.className = 'pd-files';
-    body.appendChild(box);
-    buildPropFiles(rec, item, box);
-  }
-
-  const g0 = group('Outreach columns');
-  REVIEW_COLS.forEach(c => g0.appendChild(propField(rec, 'row', c.key, c.label, (rec.row || {})[c.key], 'text', item)));
 
   // Notes: what the replies said that no field holds, and anything the team adds. Always shown,
   // filled or not, so they are seen and can be typed here. (The Team View calls them Property Comments.)
@@ -11974,6 +10534,26 @@ function buildPropBody(rec, item){
   nf.querySelector('textarea').placeholder = 'Nothing noted yet. Notes added from a reply show here; type to add your own.';
   nf.querySelector('textarea').rows = Math.min(10, Math.max(3, String((rec.data || {}).notes || '').split('\n').length + 1));
   gn.appendChild(nf);
+
+  // What the team chose in the Team View. Changed there, shown here.
+  const bk = rec.broker || {};
+  const bkRows = [['Affirmatives', bk.affirmatives], ['Team Choice', bk.brokerChoice], ['Elimination Reason', bk.eliminationReason], ['Team Comments', bk.comment]].filter(x => x[1]);
+  if (bkRows.length){
+    const gb = group('Team\u2019s selections' + (bk.by ? ' \u2014 ' + bk.by + (shortDate(bk.at) ? ', ' + shortDate(bk.at) : '') : ''));
+    bkRows.forEach(x => {
+      const w = document.createElement('div');
+      w.className = 'pd-field' + (x[0] === 'Team Comments' ? ' wide' : '');
+      const l = document.createElement('label');
+      l.textContent = x[0];
+      const val = document.createElement('div');
+      val.className = 'pd-readonly';
+      val.dataset.broker = x[0];
+      val.textContent = x[1];
+      w.appendChild(l);
+      w.appendChild(val);
+      gb.appendChild(w);
+    });
+  }
 
   const data = rec.data || {};
   const shown = { notes: true };       // under Notes, above
@@ -12027,19 +10607,33 @@ function buildPropBody(rec, item){
     body.appendChild(add);
   }
 
+  if (filesReady()){
+    const h = document.createElement('div');
+    h.className = 'pd-group';
+    h.textContent = 'Files';
+    const box = document.createElement('div');
+    box.className = 'pd-files';
+    body.appendChild(h);
+    body.appendChild(box);
+    buildPropFiles(rec, item, box);
+  }
+
   const extra = rec.extra || {};
   if (Object.keys(extra).length){
-    title('Other columns from the file');
+    const h = document.createElement('div');
+    h.className = 'pd-group';
+    h.textContent = 'Other columns from the file';
     const p = document.createElement('p');
     p.className = 'pd-extra';
     p.innerHTML = Object.keys(extra).map(k => '<b>' + escapeHtml(k) + ':</b> ' + escapeHtml(extra[k])).join(' &middot; ');
+    body.appendChild(h);
     body.appendChild(p);
   }
 
-  // The foot of the panel stays in view: where the property came from, what was just saved, and Remove.
-  item.querySelector('.pd-source').textContent = propFootText(rec);
-  const end = item.querySelector('.pd-foot-end');
-  end.querySelectorAll('.pd-remove').forEach(b => b.remove());
+  const foot = document.createElement('div');
+  foot.className = 'pd-foot';
+  foot.innerHTML = '<span class="pd-source"></span><span class="pd-foot-end"><span class="note-save"></span></span>';
+  foot.querySelector('.pd-source').textContent = propFootText(rec);
   // A property a person added can be taken off the report again: a duplicate, or one that does not belong.
   if (propRemovable(rec)){
     const del = document.createElement('button');
@@ -12048,8 +10642,9 @@ function buildPropBody(rec, item){
     del.textContent = 'Remove this property';
     del.title = 'Takes this property off the Property Report, with its details and files. Asks once more first.';
     del.addEventListener('click', function(){ removeProp(rec, item, this); });
-    end.appendChild(del);
+    foot.querySelector('.pd-foot-end').appendChild(del);
   }
+  body.appendChild(foot);
 }
 
 // ---- a property taken off the report ----
@@ -12097,10 +10692,10 @@ async function removeProp(rec, item, btn){
 // The page's own copies follow a removal: the report, the project lists, and the replies of the same project.
 function propGone(projectId, pid, propertyCount){
   if (propsProject && propsProject.id === projectId){
-    // Its line leaves the table, and the panel it was open in closes.
+    // Its line leaves the list; the properties left open stay as they are.
     propsRecords = propsRecords.filter(x => x.pid !== pid);
-    if (propsOpenPid === pid) closePropPanel();
-    renderProps();
+    document.querySelectorAll('#propsList .pd-item').forEach(el => { if (el.dataset.pid === pid) el.remove(); });
+    propsMatching();
   }
   const pr = allProjects.find(x => x.id === projectId);
   if (pr){ pr.propertyCount = propertyCount !== undefined ? propertyCount : Math.max(0, (pr.propertyCount || 0) - 1); renderProjects(); }
@@ -12202,7 +10797,7 @@ function buildPropFiles(rec, item, box){
   };
   const refresh = () => {
     buildPropFiles(rec, item, box);
-    propChanged(rec);
+    fillPropSummary(rec, item.querySelector('summary'));
   };
   (rec.files || []).forEach(f => {
     const line = document.createElement('div');
@@ -12339,17 +10934,50 @@ function buildPropFiles(rec, item, box){
   box.appendChild(add);
 }
 
-// Where the project has been shared: listed under its Property Report once it has been, each time
+// The records the search box leaves, and the line over the list that counts them.
+function propsMatching(){
+  const q = document.getElementById('propsSearch').value.trim().toLowerCase();
+  const matches = q ? propsRecords.filter(rec => propSearchText(rec).indexOf(q) !== -1) : propsRecords;
+  const countEl = document.getElementById('propsCount');
+  countEl.style.display = propsRecords.length ? '' : 'none';
+  countEl.textContent = !matches.length
+    ? 'No properties match "' + q + '".'
+    : (q ? matches.length + ' of ' + propsRecords.length + ' properties match.' :
+       propsRecords.length + ' propert' + (propsRecords.length === 1 ? 'y' : 'ies') + ' on file. Open one to see or correct its details.');
+  return matches;
+}
+function renderProps(){
+  const list = document.getElementById('propsList');
+  const matches = propsMatching();
+  list.innerHTML = '';
+  matches.forEach(rec => {
+    const item = document.createElement('details');
+    item.className = 'pd-item';
+    item.dataset.pid = rec.pid;
+    const summary = document.createElement('summary');
+    fillPropSummary(rec, summary);
+    const body = document.createElement('div');
+    body.className = 'pd-body';
+    item.appendChild(summary);
+    item.appendChild(body);
+    item.addEventListener('toggle', function(){
+      if (item.open && !body.firstChild) buildPropBody(rec, item);
+    });
+    list.appendChild(item);
+  });
+}
+
+// Where the project has been shared: listed over its Property Report once it has been, each time
 // with who it went to, where they are with it, and the link to its Team View.
 async function loadPropsShared(){
   const card = document.getElementById('propsSharedCard'), list = document.getElementById('propsSharedList');
   const pr = propsProject;
-  if (!pr){ card.style.display = 'none'; list.innerHTML = ''; return; }
+  card.style.display = 'none';
+  list.innerHTML = '';
+  if (!pr) return;
   try {
     const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(pr.id) + '/shares'));
-    if (propsProject !== pr) return;
-    list.innerHTML = '';
-    if (!data.ok || !(data.shares || []).length){ card.style.display = 'none'; return; }
+    if (propsProject !== pr || !data.ok || !(data.shares || []).length) return;
     document.getElementById('propsSharedName').textContent = '\u2014 ' + pr.name;
     data.shares.forEach(sh => list.appendChild(shareRow(pr.id, sh)));
     card.style.display = 'block';
@@ -12357,101 +10985,53 @@ async function loadPropsShared(){
 }
 document.getElementById('propsSharedList').addEventListener('click', shareLinkClick);
 
-// Which properties have a reply email kept (for "View email" beside the table). The report does not wait for it.
-async function loadPropsMail(){
-  const pr = propsProject;
-  try {
-    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(pr.id) + '/emails'));
-    if (propsProject !== pr || !data.ok) return;
-    propsMail = new Map((data.emails || []).map(m => [m.pid, m]));
-    const rec = propOf(propsOpenPid), o = document.querySelector('#propsPanel .pr-origins');
-    if (rec && o) o.innerHTML = propOriginsHtml(rec);
-  } catch (err) { /* no View email link, nothing else lost */ }
-}
-
 async function loadProps(){
   if (!propsProject) return;
-  const pr = propsProject, turn = ++propsTurn;
-  propsBusy = true;
   loadPropsShared();
-  loadPropsMail();
-  if (!propsRecords.length) setStatus('propsStatus', 'Loading…', '');
+  document.getElementById('propsList').innerHTML = '';
+  document.getElementById('propsCount').style.display = 'none';
+  setStatus('propsStatus', 'Loading…', '');
   try {
     await loadConfig();
-    const res = await apiFetch('/api/projects/' + encodeURIComponent(pr.id) + '/properties');
+    const res = await apiFetch('/api/projects/' + encodeURIComponent(propsProject.id) + '/properties');
     const data = await readApiJson(res);
-    if (turn !== propsTurn) return;
     if (!data.ok) throw new Error(data.error || 'The properties could not be loaded.');
     propsRecords = data.properties || [];
     renderProps();
-    // A property open beside the table shows what is on file now; one that is gone closes.
-    const d = document.getElementById('propsPanel');
-    if (d.open){ const rec = propOf(propsOpenPid); if (rec) buildPropBody(rec, d); else closePropPanel(); }
-    if (propsAsk){ const want = propsAsk; propsAsk = ''; propShow(want); }
     setStatus('propsStatus', propsRecords.length ? '' :
-      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Add to Property Report on Review Emails, or here with + Add a property.', '');
+      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Add to Property Report on Review Emails.', '');
   } catch (err) {
-    if (turn !== propsTurn) return;
     propsRecords = [];
-    renderProps();
-    closePropPanel();
     setStatus('propsStatus', err.message, 'error');
-  } finally {
-    if (turn === propsTurn) propsBusy = false;
   }
 }
 
-function openProps(id, name, pid){
-  const same = !!propsProject && propsProject.id === id;
+function openProps(id, name){
   propsProject = { id, name: name || projectName(id) };
-  propsAsk = pid || '';
   setWorkProject(id);
-  if (!same){
-    // Another project: its own lines, from the top, with nothing left of the last one.
-    propsTurn++;
-    propsRecords = [];
-    propsMail = new Map();
-    propsUnsaved.clear();
-    propsUi.filter = 'all';
-    document.getElementById('propsSearch').value = '';
-    document.getElementById('propsSharedCard').style.display = 'none';
-    closePropPanel();
-    renderProps();
-  }
-  document.getElementById('propsProjectName').textContent = propsProject.name;
+  document.getElementById('propsProjectName').textContent = '— ' + propsProject.name;
+  document.getElementById('propsSearch').value = '';
   document.getElementById('propsCard').style.display = 'block';
-  document.getElementById('reportsPickCard').style.display = 'none';
-  propMenuClose();
-  propsPickPlace();
   closePops();
-  loadProps();
   goTo('#/reports');
-  propsHead();
+  loadProps();
 }
 function closeProps(){
   propsProject = null;
   propsRecords = [];
-  propsMail = new Map();
-  propsUnsaved.clear();
-  propsTurn++;
-  propsBusy = false;
-  closePropPanel();
-  propMenuClose();
   document.getElementById('propsCard').style.display = 'none';
   document.getElementById('propsSharedCard').style.display = 'none';
-  document.getElementById('reportsPickCard').style.display = '';
-  document.getElementById('propsTable').innerHTML = '';
-  propsPickPlace();
-  propsHead();
+  document.getElementById('propsList').innerHTML = '';
 }
-// Coming back to the page shows what is on file now: a colleague may have worked the project since.
-function propsRevisit(){
-  if (propsProject && !propsBusy) loadProps();
-}
-document.getElementById('propsHowBtn').addEventListener('click', function(){ openPop('propsHowDialog'); });
+document.getElementById('propsSearch').addEventListener('input', renderProps);
+document.getElementById('propsReloadBtn').addEventListener('click', loadProps);
 document.getElementById('propsShareBtn').addEventListener('click', function(){ if (propsProject) openShare(propsProject.id); });
 document.getElementById('propsTeamBtn').addEventListener('click', function(){
   if (propsProject) openTeamView(propsProject.id, this, text => setStatus('propsStatus', text, 'error'));
+});
+document.getElementById('propsCloseBtn').addEventListener('click', function(){
+  document.getElementById('reportsProject').value = '';
+  closeProps();
 });
 
 // ================= Restore a previously finalized list =================
@@ -13746,7 +12326,6 @@ const PAGES = {
   }
 };
 
-let shownPage = '';
 function showPage(){
   const asked = (location.hash || '').replace(/^#\/?/, '').split('?');
   const parts = asked[0].split('/');
@@ -13771,9 +12350,6 @@ function showPage(){
   if (name === 'generate') growTemplates();
   if (name !== 'followup') closePops();
   document.body.classList.toggle('wide', name === 'share');      // the Team View is a wide table
-  const arrived = shownPage !== name;
-  shownPage = name;
-  propsHead();                                                   // on Property Reports an open project's name is the title
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
   // Saved projects load themselves the first time a page that works a project is opened.
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
@@ -13781,7 +12357,6 @@ function showPage(){
   }
   if (name === 'errors') loadErrors();
   if (name === 'home') homeShow();
-  if (name === 'reports' && arrived) propsRevisit();
   routeRun();
   window.scrollTo(0, 0);
 }
@@ -13990,12 +12565,12 @@ function hmCard(p){
   }
   if (s && s.landlords){
     // The bar is as long as the share of landlords who replied, split the way the project's properties stand.
-    const st = s.status, pend = st.pending || 0, known = st.affirmative + st.possible + pend + st.nonAffirmative, fill = Math.min(100, 100 * s.replied / s.landlords);
+    const st = s.status, known = st.affirmative + st.possible + st.nonAffirmative, fill = Math.min(100, 100 * s.replied / s.landlords);
     const seg = (cls, n) => n ? '<span class="hm-seg ' + cls + '" style="width:' + (fill * n / known).toFixed(2) + '%"></span>' : '';
     const item = (cls, key, n) => '<li><i class="hm-seg ' + cls + '"></i>' + STATUS_LABELS[key] + ' <b>' + n + '</b></li>';
     h += '<div><p class="hm-count"><span><b>' + s.replied + '</b> of ' + s.landlords + ' replied</span><span class="pct">' + Math.round(100 * s.replied / s.landlords) + '%</span></p>' +
-      '<div class="hm-track">' + (!s.replied ? '' : known ? seg('a', st.affirmative) + seg('p', st.possible) + seg('d', pend) + seg('n', st.nonAffirmative) : '<span class="hm-seg u" style="width:' + fill.toFixed(2) + '%"></span>') + '</div>' +
-      (s.properties ? '<ul class="hm-legend" aria-label="Properties by status"><li>Properties</li>' + item('a', 'affirmative', st.affirmative) + item('p', 'possible', st.possible) + item('d', 'pending', pend) + item('n', 'non-affirmative', st.nonAffirmative) + '</ul>' : '') + '</div>';
+      '<div class="hm-track">' + (!s.replied ? '' : known ? seg('a', st.affirmative) + seg('p', st.possible) + seg('n', st.nonAffirmative) : '<span class="hm-seg u" style="width:' + fill.toFixed(2) + '%"></span>') + '</div>' +
+      (s.properties ? '<ul class="hm-legend" aria-label="Properties by status"><li>Properties</li>' + item('a', 'affirmative', st.affirmative) + item('p', 'possible', st.possible) + item('n', 'non-affirmative', st.nonAffirmative) + '</ul>' : '') + '</div>';
   }
   const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'The reply numbers of this project are not available right now' };
   h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
@@ -14322,151 +12897,6 @@ document.addEventListener('keydown', function(e){
 document.getElementById('mmSignIn').addEventListener('click', function(){ closeMenu(); document.getElementById('signInBtn').click(); });
 document.getElementById('mmSignOut').addEventListener('click', function(){ closeMenu(); document.getElementById('signOutBtn').click(); });
 
-// ================= Search (Ctrl+K) =================
-// One box for the whole tool: the pages, the team's saved projects and their properties. The
-// pages are matched here; projects and properties are asked of the server (GET /api/search),
-// which needs the sign-in. A project opens its Property Report (Replies and Share are beside
-// it); a property opens that report with the property open beside the table.
-const FIND_PAGES = [
-  { label: 'Home', sub: 'Your projects, and what each needs next', hash: '#/', words: 'dashboard' },
-  { label: 'Start Outreach: Upload files', sub: 'Generate emails from a property report or Excel list', hash: '#/generate', words: 'generate emails drafts pdf costar new project' },
-  { label: 'Start Outreach: Read mailbox', sub: 'New project from outreach you already sent in Outlook', hash: '#/review?new=mailbox', words: 'collect new project' },
-  { label: 'Start Outreach: Pipedrive connect', sub: 'Email the people you own in Pipedrive', hash: '#/generate?source=pipedrive', words: 'broker contacts' },
-  { label: 'Review Emails', sub: 'Replies, statuses and follow-ups', hash: '#/review', words: 'responses check for replies followups' },
-  { label: 'Property Reports', sub: 'What is on file for each property', hash: '#/reports', words: 'table' },
-  { label: 'Share', sub: 'Update Monday.com, or share with the team', hash: '#/share', words: 'team view board' },
-  { label: 'Errors', sub: 'What people ran into', hash: '#/errors', words: 'admin', admin: true },
-  { label: 'Tutorial', sub: 'Practice each step on sample data', href: '/tutorial.html', words: 'help learn' },
-  { label: 'How to Use Outreach', sub: 'The written guide', href: '/guide.html', words: 'help guide instructions' },
-];
-const finder = { items: [], at: 0, seq: 0, timer: 0, got: new Map(), q: '' };
-const findFold = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-function findOpen(){
-  const d = document.getElementById('findDialog');
-  if (d.open) return;
-  closeMenu();
-  startMenu(false);
-  finder.got.clear();
-  const input = document.getElementById('findInput');
-  input.value = '';
-  d.showModal();
-  findRun();
-  input.focus();
-}
-function findClose(){
-  const d = document.getElementById('findDialog');
-  if (!d.open) return;
-  clearTimeout(finder.timer);
-  finder.seq++;
-  d.close();
-}
-/** The saved projects the page already knows, newest first, for the box before anything is typed. */
-function findRecent(){
-  const list = allProjects.length ? allProjects : home.projects;
-  return list.slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 5);
-}
-const findProject = p => ({ kind: 'project', label: p.name, sub: [p.propertyCount ? p.propertyCount + ' propert' + (p.propertyCount === 1 ? 'y' : 'ies') : '', p.owner || ''].filter(Boolean).join(' \u00B7 '),
-  hash: '#/reports?project=' + encodeURIComponent(p.id),
-  acts: [['Replies', '#/review?project=' + encodeURIComponent(p.id)], ['Share', '#/share?project=' + encodeURIComponent(p.id)]] });
-const findProperty = r => ({ kind: 'property', label: r.address, sub: [r.name, r.company || r.contact, r.projectName].filter(Boolean).join(' \u00B7 '), status: r.status,
-  hash: '#/reports?project=' + encodeURIComponent(r.projectId) + '&property=' + encodeURIComponent(r.pid) });
-/** What the box shows for what is typed in it now. */
-function findRun(){
-  const raw = document.getElementById('findInput').value, q = findFold(raw), words = q ? q.split(' ') : [];
-  finder.q = q;
-  const pages = FIND_PAGES.filter(p => (!p.admin || errorsAdmin) && words.every(w => findFold(p.label + ' ' + p.sub + ' ' + p.words).indexOf(w) !== -1))
-    .map(p => Object.assign({ kind: 'page' }, p));
-  clearTimeout(finder.timer);
-  const seq = ++finder.seq;
-  if (!q){ findDraw(pages, signedIn() ? findRecent().map(findProject) : [], [], signedIn() ? '' : 'Sign in to search projects and properties.', true); return; }
-  if (!signedIn()){ findDraw(pages, [], [], 'Sign in to search projects and properties.'); return; }
-  if (q.length < 2){ findDraw(pages, [], [], 'Type another letter to search projects and properties.'); return; }
-  const had = finder.got.get(q);
-  if (had){ findDraw(pages, had.projects.map(findProject), had.properties.map(findProperty), ''); return; }
-  // What is on screen stays while the answer is on its way, less what no longer matches.
-  findDraw(pages, finder.items.filter(x => x.kind === 'project' && words.every(w => findFold(x.label + ' ' + x.sub).indexOf(w) !== -1)),
-    finder.items.filter(x => x.kind === 'property' && words.every(w => findFold(x.label + ' ' + x.sub).indexOf(w) !== -1)), 'Searching\u2026');
-  finder.timer = setTimeout(async () => {
-    let data = null, why = '';
-    try {
-      data = await readApiJson(await apiFetch('/api/search?q=' + encodeURIComponent(q)));
-      if (!data.ok) throw new Error(data.error || 'The search did not work.');
-    } catch (err) { data = null; why = serverDown(err) ? 'The server is not answering: only the pages are searched.' : 'Projects and properties could not be searched: ' + err.message; }
-    if (seq !== finder.seq) return;
-    if (data) finder.got.set(q, data);
-    findDraw(pages, data ? data.projects.map(findProject) : [], data ? data.properties.map(findProperty) : [], why);
-  }, 180);
-}
-function findDraw(pages, projects, properties, say, recent){
-  const groups = [[recent ? 'Go to' : 'Pages', pages], [recent ? 'Recent projects' : 'Projects', projects], ['Properties', properties]].filter(g => g[1].length);
-  finder.items = [].concat(pages, projects, properties);
-  finder.at = Math.min(finder.at, Math.max(0, finder.items.length - 1));
-  if (finder.q !== finder.drawn){ finder.at = 0; finder.drawn = finder.q; }
-  let n = 0;
-  const list = document.getElementById('findList');
-  list.innerHTML = groups.map(g => '<p class="find-group">' + g[0] + '</p>' + g[1].map(x => {
-    const i = n++;
-    return '<div class="find-opt" role="option" id="findOpt' + i + '" data-i="' + i + '" aria-selected="' + (i === finder.at) + '"><span class="find-main"><b>' + escapeHtml(x.label) + '</b>' +
-      (x.sub ? '<span>' + escapeHtml(x.sub) + '</span>' : '') + '</span>' +
-      (x.kind === 'property' && x.status && STATUS_LABELS[x.status] ? '<span class="find-pill ' + escapeHtml(x.status) + '">' + STATUS_LABELS[x.status] + '</span>' : '') +
-      (x.acts ? '<span class="find-acts">' + x.acts.map((a, k) => '<button type="button" class="find-act" data-i="' + i + '" data-act="' + k + '" title="' + escapeHtml(a[0] + ' of ' + x.label) + '">' + a[0] + '</button>').join('') + '</span>' : '') +
-      '</div>';
-  }).join('')).join('') || '<p class="find-none">' + escapeHtml(say === 'Searching\u2026' ? 'Searching\u2026' : 'Nothing matches \u201C' + document.getElementById('findInput').value.trim() + '\u201D.') + '</p>';
-  document.getElementById('findSay').textContent = say || (finder.q && finder.items.length ? finder.items.length + ' result' + (finder.items.length === 1 ? '' : 's') : '');
-  findMark(false);
-}
-function findMark(scroll){
-  const input = document.getElementById('findInput');
-  document.querySelectorAll('#findList .find-opt').forEach(o => o.setAttribute('aria-selected', String(Number(o.dataset.i) === finder.at)));
-  const on = document.getElementById('findOpt' + finder.at);
-  if (on) input.setAttribute('aria-activedescendant', on.id); else input.removeAttribute('aria-activedescendant');
-  if (on && scroll) on.scrollIntoView({ block: 'nearest' });
-}
-/** Opens a result: a page, a project's Property Report (or its replies, or Share), a property beside its report. */
-function findGo(i, act){
-  const x = finder.items[i];
-  if (!x) return;
-  const hash = act === undefined ? x.hash : x.acts[act][1];
-  findClose();
-  if (!hash){ location.href = x.href; return; }
-  closePops();
-  closePropPanel();
-  if (location.hash === hash) return;
-  goTo(hash);
-}
-document.getElementById('findInput').addEventListener('input', findRun);
-document.getElementById('findInput').addEventListener('keydown', function(e){
-  const n = finder.items.length;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){
-    e.preventDefault();
-    if (n){ finder.at = (finder.at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; findMark(true); }
-  } else if (e.key === 'Enter'){
-    e.preventDefault();
-    findGo(finder.at);
-  }
-});
-document.getElementById('findList').addEventListener('click', function(e){
-  const act = e.target.closest('.find-act'), opt = e.target.closest('.find-opt');
-  if (act) findGo(Number(act.dataset.i), Number(act.dataset.act));
-  else if (opt) findGo(Number(opt.dataset.i));
-});
-document.getElementById('findList').addEventListener('mousemove', function(e){
-  const opt = e.target.closest('.find-opt');
-  if (opt && Number(opt.dataset.i) !== finder.at){ finder.at = Number(opt.dataset.i); findMark(false); }
-});
-document.getElementById('findDialog').addEventListener('click', function(e){ if (e.target === this) this.close(); });
-// Closed (Esc included): a search on its way is dropped. The event can arrive after the box has been opened again; then it is not for this visit.
-document.getElementById('findDialog').addEventListener('close', function(){ if (this.open) return; clearTimeout(finder.timer); finder.seq++; });
-document.getElementById('findBtn').addEventListener('click', findOpen);
-document.getElementById('mmFind').addEventListener('click', findOpen);
-if (/Mac|iPhone|iPad/.test(navigator.platform || '')) document.getElementById('findKey').textContent = '\u2318K';
-// Ctrl+K (⌘K on a Mac) from anywhere, a box being typed in included; pressed again, it closes.
-document.addEventListener('keydown', function(e){
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'k') return;
-  e.preventDefault();
-  if (document.getElementById('findDialog').open) findClose(); else findOpen();
-});
-
 // ---- what an address asks for beyond its page ----
 /** Called by showPage with the page and the part of the address after "?". What is asked is kept for routeRun, and taken off the address. */
 function routeAsk(name, query){
@@ -14477,8 +12907,7 @@ function routeAsk(name, query){
   const q = new URLSearchParams(query);
   const project = String(q.get('project') || '').trim();
   let ask = null;
-  const property = String(q.get('property') || '').trim();
-  if (/^[\w-]{1,80}$/.test(project) && ['followup', 'reports', 'sharing'].indexOf(name) !== -1) ask = { page: name, project, property: name === 'reports' && /^[\w-]{1,80}$/.test(property) ? property : '' };
+  if (/^[\w-]{1,80}$/.test(project) && ['followup', 'reports', 'sharing'].indexOf(name) !== -1) ask = { page: name, project };
   else if (name === 'followup' && q.get('new') === 'mailbox') ask = { page: name, start: 'mailbox' };
   else if (name === 'generate' && q.get('source') === 'pipedrive') ask = { page: name, start: 'pipedrive' };
   if (!ask) return;
@@ -14512,7 +12941,7 @@ async function routeRun(){
   const p = found();
   if (!p){ if (projectsLoaded) showToast('That project is not among the saved projects any more.'); return; }
   if (r.page === 'followup') checkRepliesFor(p.id);
-  else if (r.page === 'reports') openProps(p.id, p.name, r.property);
+  else if (r.page === 'reports') openProps(p.id, p.name);
   else openSharing(p.id);
 }
 

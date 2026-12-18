@@ -79,12 +79,6 @@ function findRecord(records, row) {
     if (row.city && rec.row.city && norm(row.city) !== norm(rec.row.city)) continue;
     return rec;
   }
-  // … or the address it had before it was corrected by hand (see records.patch): a reading kept
-  // with the project names the property as the reply did.
-  for (const rec of records) {
-    const was = rec.meta && rec.meta.address && Array.isArray(rec.meta.address.was) ? rec.meta.address.was : [];
-    if (was.some(a => looseStreet(a) === street)) return rec;
-  }
   return null;
 }
 
