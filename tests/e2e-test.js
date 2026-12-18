@@ -5713,8 +5713,8 @@ async function homeDashboard() {
   const panel = await page.locator('#startPanel').evaluate(p => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 300; });
   ok(panel, 'and Start Outreach opens within the screen');
   await page.click('#burger');
-  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Dark mode', 'Sign out'],
-    'the phone menu has the three ways to start in place of Generate Emails');
+  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Dark mode', 'Sign out'],
+    'the phone menu has Search, and the three ways to start in place of Generate Emails');
   await shot(page, 'home-phone');
   eq(s.errors, [], 'no script errors on a phone');
   await s.close();
@@ -5834,6 +5834,168 @@ async function savedBeforeSignIn() {
   eq(s.errors, [], 'no script errors');
   await s.close();
   await reset(4380);
+}
+
+async function globalSearch() {
+  console.log('Search (Ctrl+K): pages, projects and properties from anywhere, and a property opened beside its report');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const api = async (method, url, body) => (await fetch(base(4380) + url, { method, headers: { 'X-TSG-Auth': tok, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).json();
+  const mk = async (name, rows) => {
+    const id = (await api('POST', '/api/projects', { name, subjects: rows.map(x => x[0]), drafts: rows.map(x => ({ email: x[5], name: x[3], subject: x[0] })) })).id;
+    await api('PUT', `/api/projects/${id}/properties`, { properties: rows.map(x => ({ row: { address: x[0], propertyName: x[1], leasingCompany: x[2], firstName: x[3], lastName: x[4], email: x[5], city: 'Plano', state: 'TX', zip: '75024' } })) });
+    return id;
+  };
+  const plano = await mk('Plano Office', [
+    ['4100 Meridian Pkwy', 'Meridian Park Three', 'Northfield Realty Partners', 'Jane', 'Alvarez', 'jane@northfield.example'],
+    ['5700 Granite Pkwy', 'Granite Park V', 'Granite Properties', 'Dana', 'Ruiz', 'dana@granite.example'],
+    ['915 Alder St', 'Alder Centre II', 'CBRE', 'Marcus', 'Lee', 'marcus.lee@cbre.example']]);
+  const frisco = await mk('Frisco Retail', [['12 Wren Ct', 'Wren Court', 'Halberd Co', 'Tor', 'Vance', 'tor@halberd.example']]);
+  const props = async id => (await api('GET', `/api/projects/${id}/properties`)).properties;
+  const mer = (await props(plano)).find(r => r.row.address === '4100 Meridian Pkwy').pid;
+  await api('PATCH', `/api/projects/${plano}/properties/${mer}`, { status: 'affirmative' });
+
+  const KEY = 'Control+k';
+  const isOpen = page => page.locator('#findDialog').evaluate(d => d.open);
+  const opts = page => page.locator('#findList .find-opt').evaluateAll(os => os.map(o => o.querySelector('b').textContent));
+  const groups = page => page.locator('#findList .find-group').allInnerTexts();
+  const say = page => page.locator('#findSay').innerText();
+  const typed = async (page, q) => { await page.fill('#findInput', q); await page.waitForFunction(() => !/Searching/.test(document.getElementById('findSay').textContent) && !/Searching/.test(document.getElementById('findList').textContent)); };
+  const active = page => page.locator('#findList .find-opt[aria-selected="true"] b').innerText();
+
+  // ---- Not signed in: the box opens, and finds the pages. ----
+  let s = await open(4380, { hash: '#/' });
+  let page = s.page.raw;
+  const findBtn = () => page.locator('#findBtn').innerText().then(x => x.replace(/\s+/g, ' ').trim());
+  eq([await findBtn(), await page.locator('#findBtn').getAttribute('aria-keyshortcuts'), await page.locator('#findBtn').evaluate(b => b.closest('#menuBar') !== null && b.getBoundingClientRect().right < document.getElementById('acct').getBoundingClientRect().left)],
+    ['Search', 'Control+K Meta+K', true], 'the menu row has a Search box, before the account');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  eq([await findBtn(), await page.evaluate(() => document.getElementById('menuBar').getBoundingClientRect().height < 70)], ['Search Ctrl K', true], 'on a wide window it says its shortcut, and the row is still one line');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.keyboard.press(KEY);
+  await page.waitForSelector('#findDialog[open]');
+  eq([await groups(page), (await opts(page)).slice(0, 3), (await opts(page)).includes('Errors'), await say(page), await page.evaluate(() => document.activeElement.id)],
+    [['GO TO'], ['Home', 'Start Outreach: Upload files', 'Start Outreach: Read mailbox'], false, 'Sign in to search projects and properties.', 'findInput'],
+    'Ctrl+K opens it with the pages listed and the keyboard in the box; signed out, it says projects need the sign-in');
+  await typed(page, 'reports');
+  eq([await opts(page), await say(page)], [['Property Reports'], 'Sign in to search projects and properties.'], 'a page is found by its name');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('viewReports').classList.contains('active'));
+  eq([await isOpen(page), await page.evaluate(() => location.hash)], [false, '#/reports'], 'Enter opens it and closes the box');
+  await page.keyboard.press(KEY);
+  await page.waitForSelector('#findDialog[open]');
+  eq(await page.inputValue('#findInput'), '', 'opened again, the box is empty');
+  await page.keyboard.press(KEY);
+  eq(await isOpen(page), false, 'Ctrl+K again closes it');
+  await page.click('#findBtn');
+  await page.waitForSelector('#findDialog[open]');
+  await page.keyboard.press('Escape');
+  eq(await isOpen(page), false, 'the Search box in the menu opens it too, and Esc closes it');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- Signed in: projects and properties. ----
+  s = await open(4380, { hash: '#/', signedIn: ME });
+  page = s.page.raw;
+  await page.waitForSelector('#hmGrid .hm-card');
+  await page.keyboard.press(KEY);
+  await page.waitForSelector('#findDialog[open]');
+  eq([await groups(page), (await opts(page)).slice(-2), await say(page)], [['GO TO', 'RECENT PROJECTS'], ['Frisco Retail', 'Plano Office'], ''], 'signed in, the newest projects are offered before anything is typed');
+  await typed(page, 'p');
+  eq(await say(page), 'Type another letter to search projects and properties.', 'one letter searches the pages only, and says so');
+  await typed(page, 'plano');
+  eq([await groups(page), await opts(page)], [['PROJECTS', 'PROPERTIES'], ['Plano Office', '12 Wren Ct, Plano, TX 75024', '4100 Meridian Pkwy, Plano, TX 75024', '5700 Granite Pkwy, Plano, TX 75024', '915 Alder St, Plano, TX 75024']],
+    'a word finds the project named for it and the properties in that city, across projects, the newest project\u2019s first');
+  const firstRow = page.locator('#findList .find-opt').first();
+  eq([(await firstRow.locator('.find-main span').innerText()), await firstRow.locator('.find-act').allInnerTexts()], ['3 properties \u00B7 ' + ME, ['Replies', 'Share']], 'a project says how many properties it holds and whose it is, with Replies and Share beside it');
+  await typed(page, 'meridian');
+  const hit = page.locator('#findList .find-opt');
+  eq([await opts(page), await hit.locator('.find-main span').innerText(), await hit.locator('.find-pill').innerText(), await say(page), await page.getAttribute('#findInput', 'aria-activedescendant')],
+    [['4100 Meridian Pkwy, Plano, TX 75024'], 'Meridian Park Three \u00B7 Northfield Realty Partners \u00B7 Plano Office', 'Affirmative', '1 result', 'findOpt0'],
+    'a property is found by its street, with its name, leasing company, project and status');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('propsPanel').open);
+  eq([await isOpen(page), await page.evaluate(() => location.hash), await text(page, '#propsProjectName'), await text(page, '#propsPanelH'), await page.locator(PR_ROWS).count()],
+    [false, '#/reports', 'Plano Office', '4100 Meridian Pkwy', 3], 'Enter opens the project\u2019s Property Report with that property open beside the table');
+
+  // From there: another project's property, by its contact; the arrows move through the results.
+  await page.keyboard.press(KEY);
+  await page.waitForSelector('#findDialog[open]');
+  await typed(page, 'vance');
+  eq(await opts(page), ['12 Wren Ct, Plano, TX 75024'], 'a contact\u2019s name finds their property, with a property already open');
+  await typed(page, 'pkwy');
+  eq([await opts(page), await active(page)], [['4100 Meridian Pkwy, Plano, TX 75024', '5700 Granite Pkwy, Plano, TX 75024'], '4100 Meridian Pkwy, Plano, TX 75024'], 'the first result is the one Enter opens');
+  await page.keyboard.press('ArrowDown');
+  eq(await active(page), '5700 Granite Pkwy, Plano, TX 75024', 'the down arrow moves to the next');
+  await page.keyboard.press('ArrowDown');
+  eq(await active(page), '4100 Meridian Pkwy, Plano, TX 75024', 'and round to the first again');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('propsPanel').open && document.getElementById('propsPanelH').textContent === '5700 Granite Pkwy');
+  eq(await text(page, '#propsProjectName'), 'Plano Office', 'another property of the same report opens in place of the first');
+
+  // A property hidden by a chip is shown: the filter is cleared for it.
+  await page.click('#propsPanelClose');
+  await page.locator('#propsChips .pr-chip', { hasText: 'Affirmative' }).first().click();
+  await page.waitForFunction(prCount(1));
+  await page.keyboard.press(KEY);
+  await typed(page, 'alder');
+  await page.locator('#findList .find-opt').click();
+  await page.waitForFunction(() => document.getElementById('propsPanel').open && document.getElementById('propsPanelH').textContent === '915 Alder St');
+  eq([await page.locator(PR_ROWS).count(), await page.locator('#propsChips .pr-chip[aria-pressed="true"]').innerText().then(x => x.replace(/\s+/g, ' ').trim())], [3, 'All 3'], 'a result that is clicked opens too; a chip that hid the property is cleared for it');
+  await page.click('#propsPanelClose');
+
+  // A project: Enter opens its Property Report; Replies and Share open those pages on it.
+  await page.keyboard.press(KEY);
+  await typed(page, 'frisco');
+  eq(await opts(page), ['Frisco Retail'], 'a project is found by its name');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('propsProjectName').textContent === 'Frisco Retail' && document.querySelectorAll('#propsTable tbody tr[data-pid]').length === 1);
+  eq(await page.evaluate(() => document.getElementById('propsPanel').open), false, 'Enter on a project opens its Property Report, with no property open');
+  await page.keyboard.press(KEY);
+  await typed(page, 'plano office');
+  await page.locator('#findList .find-act', { hasText: 'Share' }).click();
+  await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+  eq([await isOpen(page), await page.evaluate(() => location.hash)], [false, '#/share'], 'Share beside a project opens the Share page on it');
+  await page.keyboard.press(KEY);
+  await typed(page, 'zzz nothing');
+  eq([await opts(page), await text(page, '#findList .find-none')], [[], 'Nothing matches \u201Czzz nothing\u201D.'], 'what matches nothing says so');
+
+  await page.keyboard.press('Escape');
+  eq(await isOpen(page), false, 'Esc closes the box with something typed in it');
+
+  // A property that was removed since: the report opens, and says the property is gone.
+  await page.evaluate(h => { location.hash = h; }, `#/reports?project=${frisco}&property=nosuchpid`);
+  await page.waitForFunction(() => /not on this report any more/.test(document.getElementById('toast').textContent));
+  eq([await text(page, '#propsProjectName'), await page.evaluate(() => document.getElementById('propsPanel').open)], ['Frisco Retail', false], 'a link to a property that is gone opens its report and says so');
+
+  // The server not answering: the pages are still found.
+  const down = route => route.abort();
+  await page.route('**/api/search**', down);
+  await page.keyboard.press(KEY);
+  await typed(page, 'share');
+  eq([await opts(page), /could not be searched|not answering/.test(await say(page))], [['Share'], true], 'when the search cannot reach the server the pages are still found, and the box says why the rest is missing');
+  await page.unroute('**/api/search**', down);
+  await page.keyboard.press('Escape');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- A phone: Search is in the menu. ----
+  s = await open(4380, { hash: '#/', signedIn: ME });
+  page = s.page.raw;
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForSelector('#hmGrid .hm-card');
+  eq(await page.locator('#findBtn').isVisible(), false, 'on a phone the row has no room for the box');
+  await page.click('#burger');
+  await page.click('#mmFind');
+  await page.waitForSelector('#findDialog[open]');
+  eq([await page.locator('#mobileMenu').isHidden(), await page.evaluate(() => { const r = document.getElementById('findDialog').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })], [true, true], 'Search in the phone menu opens it, within the screen');
+  await typed(page, 'wren');
+  await page.locator('#findList .find-opt').click();
+  await page.waitForFunction(() => document.getElementById('propsPanel').open && document.getElementById('propsPanelH').textContent === '12 Wren Ct');
+  ok(true, 'and a property opens from there');
+  await s.close();
 }
 
 async function generateClarity() {
@@ -6065,7 +6227,7 @@ async function generateClarity() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, generateClarity];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();

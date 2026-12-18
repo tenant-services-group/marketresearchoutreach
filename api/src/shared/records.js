@@ -256,6 +256,16 @@ async function listOrdered(projectId) {
   return out;
 }
 
+/** Every project's records, as little of each as a search needs: → [{ projectId, pid, row, status }] */
+async function listAll() {
+  const client = await store.table(TABLE);
+  const out = [];
+  for await (const e of client.listEntities({ queryOptions: { select: ['partitionKey', 'rowKey', 'rowJson', 'status'] } })) {
+    out.push({ projectId: e.partitionKey, pid: e.rowKey, row: cleanRow(parse(e.rowJson, {})), status: e.status || '' });
+  }
+  return out;
+}
+
 async function count(projectId) {
   const client = await store.table(TABLE);
   let n = 0;
@@ -686,4 +696,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, listAll, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
