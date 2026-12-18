@@ -1364,8 +1364,11 @@ async function propertyTable() {
   ok(/Jane Alvarez’s reply, 12\/9\/2026, saved by ben@tsgtest\.com/.test(origins) && /SF Available/.test(origins) && /NNN Est\./.test(origins), 'Where the values came from names the reply, its date, who saved it and the values it gave', origins);
   ok(/Plano office report\.pdf, page 1\. Added .* by ben@tsgtest\.com\./.test(await panel.locator('.pd-source').innerText()) && await panel.locator('.pd-remove').count() === 0, 'the source line says where the property came from, and one from the project\'s list cannot be removed', await panel.locator('.pd-source').innerText());
   await shot(page, 'report-table-panel');
-  await panel.locator('[data-key="rate"]').fill('35');
-  await panel.locator('[data-key="rate"]').press('Tab');
+  // The property holds two suites, so its rate is a box a suite: the same rate typed in both is one rate for the property.
+  await panel.locator('[data-key="rate"] input').nth(0).fill('35');
+  await panel.locator('[data-key="rate"] input').nth(1).fill('35');
+  await panel.locator('[data-key="rate"] input').nth(1).press('Tab');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#propsTable tbody tr[data-pid]')).find(r => /4100 Meridian/.test(r.textContent)).querySelector('td[data-col="d.rate"] .pr-val').innerText === '$35.00');
   await prSaved(page);
   eq([await prCell(page, '4100 Meridian Pkwy', 'd.rate').locator('.pr-val').innerText(), await prCell(page, '4100 Meridian Pkwy', 'd.rate').locator('.pr-dot').count(), /Edited by hand by ben@tsgtest\.com/.test((await panel.locator('.pr-origins').innerText()).replace(/\s+/g, ' '))], ['$35.00', 0, true],
     'a value corrected in the panel shows in the table behind it, and the panel says it was edited by hand');
