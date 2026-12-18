@@ -67,6 +67,9 @@ async function readDocument(file, name, token) {
     }
     const cfg = await api('GET', '/api/config', null, { token: null });
     ok(cfg.status === 200 && cfg.data.entra.clientId && cfg.data.features.reader === true && cfg.data.fields.length > 50, '/api/config is open and lists what is set up', cfg.data.features);
+    eq(cfg.data.fields.filter(f => /Est\. \(\$\/SF\/Yr\)$/.test(f.label)).map(f => [f.key, f.label, f.cat, f.type]),
+      [['expenses', 'NNN Est. ($/SF/Yr)', 'financial', 'currency'], ['eest', 'E Est. ($/SF/Yr)', 'financial', 'currency'], ['janitorial', 'Janitorial Est. ($/SF/Yr)', 'financial', 'currency']],
+      'the expense estimates a property can hold, each its own field: NNN, electric and janitorial');
     const bad = {
       'signed with another key': await tok('wrongKey=1'),
       'issued for another app': await tok('aud=someone-else'),

@@ -26,6 +26,7 @@ const FIELDS = [
   F('price', 'Price', 'text', 'financial'),
   F('expenses', 'NNN Est. ($/SF/Yr)', 'currency', 'financial'),
   F('eest', 'E Est. ($/SF/Yr)', 'currency', 'financial'),
+  F('janitorial', 'Janitorial Est. ($/SF/Yr)', 'currency', 'financial'),
   F('utilcost', 'Utilities ($/SF/Yr)', 'currency', 'financial'),
   F('ltype', 'Lease Type', 'text', 'financial'),
   F('term', 'Term', 'text', 'financial'),

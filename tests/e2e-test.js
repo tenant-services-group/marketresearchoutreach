@@ -3762,6 +3762,35 @@ async function followups() {
   await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 6 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
   eq(await badges(), { ann: 'Reply not read yet', bo: 'Follow-up 1 due', cy: 'Call', dee: 'Reply not read yet', eve: 'Reply not read yet', fay: 'Reply not read yet' },
     'after Check for replies, each landlord shows where they stand: the replies are not read yet, one who never replied is due, and one sent two follow-ups is someone to call');
+
+  // A landlord who has not replied has no reply card to set a status on: each of their properties takes its status on their follow-up card.
+  {
+    const onFile = async addr => { const e = (await tables(4380)).OutreachProperties.find(x => x.address === addr) || {}; return [e.status || '', e.elimination || '']; };
+    const st = email => rowOf(email).locator('select.fu-status');
+    const badgeIs = (email, re) => page.waitForFunction(([em, src]) => { const r = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => x.textContent.indexOf(em) !== -1); return r && new RegExp(src).test(r.querySelector('.fu-badge').textContent); }, [email, re.source]);
+    eq([await st('bo@').count(), await st('cy@').count(), await st('ann@').count(), await st('bo@').inputValue(), await rowOf('bo@').locator('.fu-st-addr').innerText(), await st('bo@').getAttribute('aria-label'),
+      await st('bo@').locator('option').allInnerTexts(), await rowOf('bo@').locator('.fu-elim').count()],
+      [1, 1, 0, '', '9 Oak St', 'Our status for 9 Oak St', ['No status', 'Affirmative', 'Possible', 'Pending', 'Non-affirmative'], 0],
+      'a landlord who has not replied has a status to set for each property on their follow-up card; one who replied sets it on the reply\'s card');
+    await st('bo@').selectOption('pending');
+    await rowOf('bo@').locator('.fu-st-ind.ok').waitFor();
+    eq([await onFile('9 Oak St'), await rowOf('bo@').locator('.fu-st-ind').innerText(), await st('bo@').inputValue(), await st('bo@').evaluate(x => x.classList.contains('pending'))], [['pending', ''], 'Status saved \u2713', 'pending', true],
+      'a status chosen there is saved to the property as it is chosen, and the card says so');
+    await page.waitForTimeout(900);         // the list is checked again after a status changes
+    eq([await badge('bo@'), await st('bo@').inputValue()], ['Follow-up 1 due', 'pending'], 'Pending leaves the landlord\'s follow-ups as they were');
+    // Non-affirmative asks for its reason, and stops the follow-ups for a landlord whose every property is out.
+    await st('bo@').selectOption('non-affirmative');
+    await badgeIs('bo@', /Not available/);
+    await rowOf('bo@').locator('select.fu-elim').selectOption({ index: 1 });
+    const why = await rowOf('bo@').locator('select.fu-elim').inputValue();
+    await page.waitForFunction(() => /Reason saved/.test(Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /bo@/.test(x.textContent)).querySelector('.fu-st-ind').textContent));
+    eq([await onFile('9 Oak St'), !!why, await rowOf('bo@').locator('.fu-stopped').innerText()], [['non-affirmative', why], true, 'Follow-ups have stopped: every property in this thread is Non-affirmative. Nothing will be drafted or sent.'],
+      'Non-affirmative offers its reason, both are saved, and the follow-ups stop for a landlord whose every property is out');
+    // Put back, the landlord is followed up again.
+    await st('bo@').selectOption('');
+    await badgeIs('bo@', /Follow-up 1 due/);
+    eq([await onFile('9 Oak St'), await rowOf('bo@').locator('.fu-elim').count()], [['', ''], 0], 'set back to No status, the reason goes with it and the follow-up is due again');
+  }
   ok(/Anonymous/.test(await text(s.page, '#projectsList .result-row')), 'the project is marked Anonymous in Saved projects');
   ok(await page.locator('#respAnon').isVisible() && /Anonymous outreach\. Don’t name the client when you write to a landlord \(Acme, Acme Robotics\)/.test(await page.locator('#respAnon').innerText()), 'Review Emails says the outreach is anonymous, with the names to keep out', await page.locator('#respAnon').innerText());
   ok(/describe them as a regional manufacturer\./.test(await page.locator('#respAnon').innerText()), 'and how to describe the client when asked');

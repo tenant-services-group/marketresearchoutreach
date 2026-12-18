@@ -50,7 +50,7 @@ const ANSWERED_BY = {
 };
 // What a field is called in a quick question: "Do you have the rate and expenses?"
 const SHORT = {
-  rate: 'rate', price: 'price', sf: 'square footage', expenses: 'expenses', eest: 'electric estimate', suite: 'suite number',
+  rate: 'rate', price: 'price', sf: 'square footage', expenses: 'expenses', eest: 'electric estimate', janitorial: 'janitorial estimate', suite: 'suite number',
   floorplan: 'floor plan', flyer: 'flyer', parking: 'parking ratio', parkingspaces: 'parking', signage: 'signage',
   amenities: 'amenities', term: 'term', ti: 'TI allowance', availdate: 'available date', utilcost: 'utilities cost',
   clearheight: 'clear height', docks: 'dock-high doors', drivein: 'drive-in doors', power: 'power', columns: 'column spacing',

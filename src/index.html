@@ -1065,6 +1065,12 @@
   .fu-stopped{ font-weight:600; color:var(--primary); }
   .fu-manual{ margin:0 0 12px; padding:9px 13px; border-left:3px solid var(--navy); border-radius:var(--r); background:var(--inset-bg); font-size:13px; line-height:1.5; }
   .fu-missing{ font-size:13px; margin-top:6px; }
+  .fu-sts{ margin-top:8px; display:grid; gap:6px; font-size:13px; }
+  .fu-sts > b{ font-weight:600; }
+  .fu-st{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .fu-st-addr{ flex:0 1 250px; min-width:0; overflow-wrap:anywhere; }
+  .fu-st select.pr-status{ width:auto; min-width:168px; }
+  .fu-st select.fu-elim{ width:auto; padding:5px 9px; font-size:13px; }
   .fu-missing b{ font-weight:600; }
   .fu-missing .hi{ color:var(--accent-text); font-weight:600; }
   .fu-quote{ margin:8px 0 0; padding:6px 10px; border-left:3px solid var(--orange); background:var(--inset-bg); font-size:13px; overflow-wrap:anywhere; }
@@ -2157,6 +2163,7 @@
       <dl>
         <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
         <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
+        <dt>Status</dt><dd>A landlord who has not replied has no reply to set a status on, so each of their properties has <b>Our status</b> on their row here. It saves as you choose it and is the status the Property Report shows. Once they reply, the status is set on the reply&rsquo;s card.</dd>
         <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
         <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, nothing is drafted. Their words are shown for you to answer yourself. Follow-ups start again once you have replied in the thread.</dd>
         <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
@@ -4775,6 +4782,7 @@ const CK_RULES = [
   [/\b(rental rate|asking rate|quoted rate|lease rate|rates?|rent|rents|rental)\b/i, ['rate']],
   [/\b(purchase price|sale price|price|purchase)\b/i, ['price']],
   [/\belectric(?:ity|al)? (?:estimate|cost)s?\b/i, ['eest']],
+  [/\b(?:janitorial|cleaning) (?:estimate|cost)s?\b/i, ['janitorial']],
   [/\b(nnn|cam|opex|operating expenses?|expenses?|taxes)\b/i, ['expenses']],
   [/\b(sf|sq\.? ?ft\.?|square f(?:ee|oo)t(?:age)?|size)\b/i, ['sf']],
   [/\b(suites?|floor(?!\s*plan)|locations?|where it is)\b/i, ['suite']],
@@ -10842,6 +10850,85 @@ function fuMissingHtml(t){
   if (t.check.props.length === 1) return '<div class="fu-missing"><b>Still missing:</b> ' + part(props[0]) + '</div>';
   return '<div class="fu-missing"><b>Still missing:</b>' + props.map(p => '<div>' + escapeHtml(p.address) + ': ' + part(p) + '</div>').join('') + '</div>';
 }
+/**
+ * A landlord who has not replied has no reply card to set a status on, so each of their
+ * properties on file takes its status here, and the reason when it is Non-affirmative. It is the
+ * property's own status: the one the Property Report shows.
+ */
+function fuStatusHtml(t){
+  if (t.reply) return '';
+  const props = t.props.filter(p => p.pid && p.rec);
+  if (!props.length) return '';
+  const reasons = (appConfig && appConfig.eliminations) || [];
+  return '<div class="fu-sts"><b>Our status:</b>' + props.map(p => {
+    const st = p.pick !== undefined ? p.pick : p.rec.status || '';
+    const why = p.elimPick !== undefined ? p.elimPick : p.rec.elimination || '';
+    const known = !why || reasons.indexOf(why) !== -1 ? reasons : reasons.concat(why);
+    return '<div class="fu-st" data-pid="' + escapeHtml(p.pid) + '"><span class="fu-st-addr">' + escapeHtml(p.address) + '</span>' +
+      '<select class="pr-status fu-status ' + escapeHtml(st) + '" aria-label="' + escapeHtml('Our status for ' + p.address) + '"><option value="">No status</option>' +
+        Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '"' + (st === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>').join('') + '</select>' +
+      (st === 'non-affirmative' && known.length ? '<select class="fu-elim" aria-label="' + escapeHtml('Elimination reason for ' + p.address) + '"><option value="">Add a reason</option>' +
+        known.map(x => '<option value="' + escapeHtml(x) + '"' + (why === x ? ' selected' : '') + '>' + escapeHtml(x) + '</option>').join('') + '</select>' : '') +
+      '<span class="note-save fu-st-ind' + (p.said && p.said.cls ? ' ' + p.said.cls : '') + '" role="status">' + (p.said ? escapeHtml(p.said.text) : '') + '</span></div>';
+  }).join('') + '</div>';
+}
+// A card's status lines drawn again where they are: the rest of the card (a draft being typed) is left alone.
+function fuStatusPaint(t){
+  const row = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => x.dataset.key === t.key);
+  const box = row && row.querySelector('.fu-sts');
+  if (!box) return;
+  const a = document.activeElement, on = a && box.contains(a) ? a.closest('.fu-st').dataset.pid : '';
+  const which = on && a.classList.contains('fu-elim') ? '.fu-elim' : '.fu-status';
+  box.outerHTML = fuStatusHtml(t);
+  if (!on) return;
+  const line = Array.from(row.querySelectorAll('.fu-st')).find(x => x.dataset.pid === on);
+  const el = line && (line.querySelector(which) || line.querySelector('.fu-status'));
+  if (el) el.focus({ preventScroll: true });
+}
+async function fuSaveStatus(t, p, projectId){
+  const waitKey = 'status:' + projectId + ':' + p.pid;      // the key a reply card uses for the same property's status
+  const say = (text, cls) => { p.said = text ? { text, cls: cls || '' } : null; if (respProjectDetail && respProjectDetail.id === projectId) fuStatusPaint(t); };
+  const want = p.pick !== undefined ? p.pick : p.rec.status || '';
+  // The reason belongs to Non-affirmative: with any other status there is none to save.
+  const wantElim = want === 'non-affirmative' ? (p.elimPick !== undefined ? p.elimPick : p.rec.elimination || '') : '';
+  if (want === (p.rec.status || '') && wantElim === (p.rec.elimination || '')){
+    // Put back to what is on file while it waited for the server: there is nothing left to save.
+    if (p.waits){ p.waits = false; saveSettled(waitKey); }
+    delete p.pick; delete p.elimPick;
+    say('');
+    return true;
+  }
+  const onlyReason = want === (p.rec.status || '');
+  say('Saving\u2026');
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(p.pid), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: want, elimination: wantElim })
+    }));
+    if (!data.ok) throw new Error(data.error || 'The status was not saved.');
+    p.waits = false;
+    saveSettled(waitKey);
+    p.rec = data.property;
+    // What was chosen is on file now; a choice made since is saved next.
+    if (p.pick === want) delete p.pick;
+    if (p.elimPick === wantElim || want !== 'non-affirmative') delete p.elimPick;
+    if (respProps.list && respProps.id === projectId){
+      const at = respProps.list.findIndex(x => x.pid === p.pid);
+      if (at !== -1) respProps.list[at] = data.property;
+    }
+    if (propsProject && propsProject.id === projectId) loadProps();
+    say(onlyReason ? 'Reason saved \u2713' : 'Status saved \u2713', 'ok');
+    if (respProjectDetail && respProjectDetail.id === projectId){ renderRespMeta(); fuStatusChanged(); }
+    return true;
+  } catch (err) {
+    // Chosen, not pressed: there is no button to press again, so it is sent again when the server answers.
+    const again = () => fuSaveStatus(t, p, projectId);
+    if (serverDown(err) && saveLater(waitKey, again)){ p.waits = true; say(SAVE_WAIT_TEXT, 'error wait'); }
+    else say('Not saved \u2014 ' + (err.message || 'the site did not answer') + '. Choose the status again.', 'error');
+    return false;
+  }
+}
 function fuRender(){
   const list = document.getElementById('fuList');
   if (!list) return;
@@ -10851,6 +10938,9 @@ function fuRender(){
   document.getElementById('fuSummary').innerHTML = fuThreads.length
     ? '<b>' + counts.due + '</b> due today · <b>' + counts.you + '</b> for you to answer or call · <b>' + counts.wait + '</b> waiting · <b>' + counts.done + '</b> complete or stopped'
     : '';
+  // A status being chosen keeps the keyboard when the list is drawn again under it.
+  const act = document.activeElement, held = act && list.contains(act) && act.closest('.fu-st')
+    ? { key: act.closest('.fu-row').dataset.key, pid: act.closest('.fu-st').dataset.pid, which: act.classList.contains('fu-elim') ? '.fu-elim' : '.fu-status' } : null;
   const shown = fuThreads.slice().sort((a, b) => (FU_ORDER[a.state.code] - FU_ORDER[b.state.code]) || a.email.localeCompare(b.email))
     .filter(t => !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow));
   list.innerHTML = shown.map(t => {
@@ -10898,12 +10988,18 @@ function fuRender(){
     return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
       '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
       '<div class="fu-props">' + escapeHtml(t.props.map(p => p.address).join(' | ') || stripReplyPrefix(t.subject)) + '</div>' +
-      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + halt + ooo + quote + phone + note + fuMissingHtml(t) + draft +
+      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + halt + ooo + quote + phone + note + fuStatusHtml(t) + fuMissingHtml(t) + draft +
       '<div class="fu-call" hidden><textarea class="fu-call-note" placeholder="What you learned on the call (optional)" maxlength="500"></textarea>' + btn('copy-btn fu-call-save', 'Save call') + '</div>' +
       '<div class="fu-actions">' + acts.join('') + '<span class="note-save fu-ind"></span></div>' +
       '</div>';
   }).join('') || (fuThreads.length ? '<p class="hint">Nothing to do for any landlord right now.</p>' : '');
   document.getElementById('fuSendAllBtn').disabled = !fuThreads.some(t => t.draft);
+  if (held){
+    const row = Array.from(list.querySelectorAll('.fu-row')).find(x => x.dataset.key === held.key);
+    const line = row && Array.from(row.querySelectorAll('.fu-st')).find(x => x.dataset.pid === held.pid);
+    const el = line && (line.querySelector(held.which) || line.querySelector('.fu-status'));
+    if (el) el.focus({ preventScroll: true });
+  }
 }
 const fuThreadOf = el => fuThreads.find(t => t.key === el.closest('.fu-row').dataset.key);
 
@@ -10941,6 +11037,20 @@ document.getElementById('fuList').addEventListener('input', function(e){
   if (!e.target.classList.contains('fu-text')) return;
   const t = fuThreadOf(e.target);
   if (t && t.draft) t.draft.text = e.target.value;
+});
+// A status, or its reason, chosen for a property of a landlord who has not replied: saved as it is chosen.
+document.getElementById('fuList').addEventListener('change', function(e){
+  const el = e.target;
+  if (!el.classList.contains('fu-status') && !el.classList.contains('fu-elim')) return;
+  const t = fuThreadOf(el);
+  const p = t && t.props.find(x => x.pid === el.closest('.fu-st').dataset.pid);
+  if (!p || !respProjectDetail) return;
+  if (el.classList.contains('fu-status')){ p.pick = el.value; if (el.value !== 'non-affirmative') delete p.elimPick; }
+  else p.elimPick = el.value;
+  p.said = null;
+  fuStatusPaint(t);
+  const projectId = respProjectDetail.id, run = () => fuSaveStatus(t, p, projectId);
+  p.queue = (p.queue || Promise.resolve()).then(run, run);
 });
 document.getElementById('fuList').addEventListener('click', async function(e){
   const b = e.target.closest('button');
