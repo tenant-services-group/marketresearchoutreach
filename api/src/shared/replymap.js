@@ -28,6 +28,7 @@
  * and records.applyReply() stores what was confirmed.
  */
 const mapping = require('./mapping');
+const suites = require('./suites');
 const { sanitizeText } = require('./validate');
 const { FIELDS, BY_KEY } = require('./fields');
 const { makeRow } = require('./extractmap');
@@ -537,9 +538,9 @@ function perSfYear(found, rec) {
 }
 
 /**
- * SF Available is the size a survey compares on. When the model filed the size on offer only under
+ * Space / Square Footage is the size a survey compares on. When the model filed the size on offer only under
  * a narrower key (what is directly available, or the largest contiguous space), that same stated
- * size is SF Available too: it is copied, with its quote, and the narrower key is kept.
+ * size is Space / Square Footage too: it is copied, with its quote, and the narrower key is kept.
  */
 const SIZE_STANDINS = ['directavail', 'maxcontig'];
 function sizeOnOffer(found, entry) {
@@ -783,6 +784,25 @@ function cleanReply(raw, { records, known, text, sides }) {
   for (const entry of entries) {
     const rec = entry.rec;
     delete entry.rec;
+    // The size and the rate in the form both tools read: a rate that came on a size line is the
+    // rate, and the rates are a line per suite in the suites' order (suites.js).
+    const sizeV = entry.values.find(v => v.key === 'sf');
+    let rateV = entry.values.find(v => v.key === 'rate');
+    if (sizeV || rateV) {
+      const out = suites.alignSuites({ sf: sizeV ? sizeV.value : (rec && rec.data.sf) || '', rate: rateV ? rateV.value : '' });
+      if (sizeV && out.rate && !rateV) {
+        const f = BY_KEY.get('rate');
+        const meta = rec && rec.meta ? rec.meta.rate : null;
+        rateV = { key: 'rate', label: f.label, value: '', space: '', quote: sizeV.quote, verified: sizeV.verified, calc: null, stored: rec ? rec.data.rate || '' : '',
+          protected: !!(meta && meta.src === 'edit'), storedBy: meta ? { src: meta.src, by: meta.by || '', at: meta.at || '' } : null };
+        entry.values.splice(entry.values.indexOf(sizeV) + 1, 0, rateV);
+      }
+      for (const [v, value] of [[sizeV, out.sf], [rateV, out.rate]]) {
+        if (!v || !value || (v.value === value && v.state)) continue;
+        v.value = value;
+        v.state = !v.stored ? 'new' : v.stored === v.value ? 'same' : 'changed';
+      }
+    }
     entry.values.forEach(v => markReviewed(v, rec));
     entry.reviewedFiles = reviewedFiles(rec);
     // What a figure was worked out from is noted with the property, so the monthly amount the

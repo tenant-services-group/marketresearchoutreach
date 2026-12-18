@@ -45,6 +45,7 @@ const crypto = require('crypto');
 const config = require('./config');
 const store = require('./store');
 const mapping = require('./mapping');
+const suites = require('./suites');
 const { HttpError } = require('./http');
 const { sanitizeText } = require('./validate');
 const { FIELDS, BY_KEY, ROW_KEYS, ROW_LIMITS } = require('./fields');
@@ -78,6 +79,7 @@ function cleanData(raw, { normalize } = {}) {
     const v = normalize ? mapping.normalizeValue(f, text) : text;
     if (v) out[f.key] = v.slice(0, 2000);
   }
+  suites.alignData(out);          // the space and its rate, in the form the Market Survey tool reads
   return fit(out);
 }
 
@@ -402,6 +404,8 @@ async function patch(projectId, pid, change, user) {
     if (v) rec.data[key] = v; else delete rec.data[key];
     rec.meta[key] = mark; changed++;
   }
+  // The rate keeps step with the suites: a line for each, in their order.
+  if ('sf' in dataIn || 'rate' in dataIn) for (const key of suites.alignData(rec.data)) { rec.meta[key] = mark; changed++; }
   if (change && typeof change.status === 'string' && STATUSES.includes(change.status) && change.status !== rec.status) {
     rec.status = change.status; rec.meta.status = mark; changed++;
   }
@@ -509,6 +513,7 @@ async function applyReply(projectId, items, source, user) {
         if (rec.meta[key] && rec.meta[key].src === 'edit' && !force.has(key)) { kept.push(key); continue; }
         rec.data[key] = v; rec.meta[key] = mark; applied.push(key);
       }
+      if (applied.includes('sf') || applied.includes('rate')) for (const key of suites.alignData(rec.data)) { rec.meta[key] = mark; if (!applied.includes(key)) applied.push(key); }
       let rowChanged = false;
       if (!created && item.row && typeof item.row === 'object') {
         const filled = cleanRow(Object.assign({}, rec.row, { city: rec.row.city || item.row.city, state: rec.row.state || item.row.state, zip: rec.row.zip || item.row.zip }));

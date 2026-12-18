@@ -1126,6 +1126,10 @@ async function readDocument(file, name, token) {
     const B = { token: TEAMMATE };
     let view = (await api('GET', `${base}/shares/${sid}`, null, B)).data;
     eq(view.columns.map(c => c.label), ['Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'the Team View has the chosen columns');
+    // The space is "Space / Square Footage" where it is read and edited; the team keeps the name it knows.
+    const sfName = ((await api('GET', '/api/config', null, { token: null })).data.fields.find(f => f.key === 'sf') || {}).label;
+    eq([sfName, forForm.columns.find(c => c.key === 'f.sf').label, view.columns.find(c => c.key === 'f.sf').label], ['Space / Square Footage', 'SF Available', 'SF Available'],
+      'the space is named Space / Square Footage on cards and reports, and stays SF Available in the Team View and its column list');
     eq(view.properties.map(p => [p.address, p.place, p.cells]), [
       ['4100 Meridian Pkwy', 'Plano, TX 75024', { propertyName: 'Meridian Park Three', 'f.sf': '8,450 SF', 'f.rate': '$34.50/SF NNN' }],
       ['220 Lakeshore Blvd', 'Plano, TX 75024', { 'f.sf': '12,000 SF' }],
@@ -2174,6 +2178,51 @@ async function readDocument(file, name, token) {
     r = await api('PATCH', `/api/projects/${old2}`, { claim: true, outreachCompletedAt: true }, { token: TEAMMATE });
     eq([r.status, r.data.owner, !!r.data.outreachCompletedAt, (await row(old2)).owner], [200, 'second.user@tsgnational.com', true, 'second.user@tsgnational.com'], 'a colleague takes the one that is theirs', r.data);
     eq((await api('PATCH', `/api/projects/${old}`, { claim: 'yes' })).status, 400, 'claim is true or false, nothing else');
+  }
+
+  console.log('the space and its rate: one form for this tool and the Market Survey tool');
+  {
+    const { alignSuites } = require('../api/src/shared/suites');
+    const al = (sf, rate) => { const o = alignSuites({ sf, rate }); return [o.sf, o.rate]; };
+    const TWO = 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF';
+    eq(al(TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate already a line per suite, in the suites\' order, is left as it is');
+    eq(al(TWO + '\nSuite 400 | 5,100 SF', 'Suite 400 | $29.50 + NNN\nSuite 100 | $32.00 + NNN'), [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | —\nSuite 400 | $29.50 + NNN'],
+      'rates given in another order, or for some suites only, are put under their suites in the suites\' order, with a dash where a suite has none (the survey reads the lines by their place)');
+    eq(al(TWO, '100 | $32.00\nSte. 250 | $30.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | $30.00'], '"100" and "Ste. 250" are Suite 100 and Suite 250');
+    eq(al(TWO, '$32.00\n$30.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | $30.00'], 'rates that name no suite go by their place');
+    eq(al(TWO, '$28.00 + NNN'), [TWO, '$28.00 + NNN'], 'one rate for every suite stays one figure');
+    eq(al(TWO, 'Suite 100 | $32.00\nSuite 900 | $28.00'), [TWO, 'Suite 100 | $32.00\nSuite 250 | —\nSuite 900 | $28.00'], 'a rate for a suite the list does not have is kept, after the others');
+    eq(al('Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00/SF NNN', ''), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate written on a size line is moved to the rate: SF Available holds the suite and its size only');
+    eq(al('2,000 SF at $32.00/SF NNN', ''), ['2,000 SF', '$32.00 + NNN'], 'the same for one space');
+    eq(al('Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF', 'Suite 100 | $33.00 + NNN\nSuite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | $33.00 + NNN\nSuite 250 | $30.00 + NNN'], 'where the rate field has that suite\'s rate already, it stands');
+    eq(al('5,000 SF | $1,250,000', ''), ['5,000 SF | $1,250,000', ''], 'a price on a size line is not a rate, and is left where it is');
+    eq(al('1st Floor | 15,000-41,807 SF', '$24.00 MG'), ['1st Floor | 15,000-41,807 SF', '$24.00 MG'], 'one space and one rate are left as they are');
+    eq(al('', 'Suite 100 | $32.00\nSuite 250 | $30.00'), ['', 'Suite 100 | $32.00\nSuite 250 | $30.00'], 'rates with no sizes on file are left as they are');
+
+    // What is saved is in that form, however it arrives.
+    await fetch(BASE + '/mock/reset');
+    const pr = (await api('POST', '/api/projects', { name: 'Spaces', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5700 Granite Pkwy' }, data: { sf: 'Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00 NNN' }, source: { kind: 'ai' } },
+      { row: { address: '1 Main St' }, data: { sf: TWO + '\nSuite 400 | 5,100 SF', rate: 'Suite 400 | $29.50 NNN\nSuite 100 | $32.00 NNN' }, source: { kind: 'ai' } }] });
+    let recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    eq(recs.map(r => [r.data.sf, r.data.rate]), [[TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 NNN\nSuite 250 | —\nSuite 400 | $29.50 NNN']],
+      'a list saved with a rate on its size lines, or with its rates out of order, is stored with the size in Space / Square Footage and a rate line per suite');
+    let p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { rate: 'Suite 250 | $31.00 NNN\nSuite 100 | $33.00 NNN' } })).data.property;
+    eq(p.data.rate, 'Suite 100 | $33.00 + NNN\nSuite 250 | $31.00 + NNN', 'a rate corrected by hand is kept in the suites\' order');
+    p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { sf: 'Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF' } })).data.property;
+    eq([p.data.sf, p.data.rate, p.meta.rate.src], ['Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF', 'Suite 250 | $31.00 + NNN\nSuite 100 | $33.00 + NNN', 'edit'], 'when the suites are put in another order, the rate lines follow them');
+    const r = await api('POST', `/api/projects/${pr}/replies/apply`, { source: { from: 'jane@cw.example', date: '2026-12-02T15:00:00Z' }, items: [{ pid: recs[1].pid, data: { rate: 'Suite 250 | $30.00 NNN\nSuite 100 | $32.50 NNN' } }] });
+    eq(r.data.results[0].property.data.rate, 'Suite 100 | $32.50 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | —', 'a rate added from a reply is stored under the suites on file, in their order');
+
+    // What the reader hands to the card is in that form too.
+    const { cleanReply } = require('../api/src/shared/replymap');
+    const said = 'Suite 100 is 2,000 SF at $32.00 NNN and Suite 250 is 3,500 SF at $30.00 NNN.';
+    const rec = { pid: 'p1', row: { address: '5700 Granite Pkwy' }, data: {}, meta: {} };
+    const read = data => cleanReply({ properties: [{ known: 1, status: 'affirmative', status_quote: null, notes: [], data: data.map(d => ({ key: d[0], value: d[1], quote: said })) }], unassigned: [] }, { records: [rec], known: [rec], text: said }).entries[0].values.map(v => [v.key, v.value, v.state]);
+    eq(read([['sf', 'Suite 100 | 2,000 SF | $32.00 NNN\nSuite 250 | 3,500 SF | $30.00 NNN']]), [['sf', TWO, 'new'], ['rate', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'new']],
+      'a reading that puts the rate on the size lines gives the card a size and a rate, each in its own field');
+    eq(read([['sf', TWO], ['rate', 'Suite 250 | $30.00 NNN\nSuite 100 | $32.00 NNN']]), [['sf', TWO, 'new'], ['rate', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'new']], 'and rates read in another order are under their suites');
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);
