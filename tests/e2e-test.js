@@ -3652,6 +3652,86 @@ async function largeAttachments() {
   await reset(4380);
 }
 
+async function attachmentsListedFirst() {
+  console.log('Check for replies: attachments are listed before they are downloaded, and the check says how far it has got');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const people = [['omar@stream.example', 'Omar Reyes', '42 Lake Rd'], ['ann@cbre.example', 'Ann Lee', '77 Hand St'], ['cy@jll.example', 'Cy Park', '9 Oak St']];
+  const pr = (await call('POST', '/api/projects', { name: 'Listed first', subjects: people.map(x => x[2]), drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], email: x[0], city: 'Cypress', state: 'TX', zip: '77429' }, source: { kind: 'layout', file: 'r.pdf' } })) });
+  const MB = 1024 * 1024;
+  const pdfOf = bytes => Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(bytes - 9, 0x20)]).toString('base64');
+  // As Graph keeps them: a list asked for with $select carries no contents; a file's contents come when it is asked for by its id.
+  const FILE = '#microsoft.graph.fileAttachment';
+  const store = {
+    m1: [{ id: 'a1', name: 'logo.png', isInline: true, size: 5000 }, { id: 'a2', name: 'Lake Flyer.pdf', size: 2 * MB },
+      { id: 'a3', type: '#microsoft.graph.itemAttachment', name: 'Fwd: tour', size: 4000 }],
+    m2: [{ id: 'b1', name: 'Brochure.pdf', size: 21 * MB }, { id: 'b2', name: 'Plan.pdf', size: 1000 }, { id: 'b3', name: 'c.pdf', size: 1001 },
+      { id: 'b4', name: 'd.pdf', size: 1002 }, { id: 'b5', name: 'e.pdf', size: 1003 }],
+    m3: [{ id: 'c1', name: 'Oak Flyer.pdf', size: 3000 }],
+  };
+  const messages = people.map((x, i) => ({ id: 'm' + (i + 1), from: { emailAddress: { address: x[0], name: x[1] } }, subject: 'RE: ' + x[2], receivedDateTime: `2026-12-0${3 + i}T10:00:00Z`, hasAttachments: true, webLink: '', body: { content: 'Flyer attached.' } }));
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const { page } = s;
+  const asked = [];
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = decodeURIComponent(route.request().url());
+    if (/\/me\/slow/.test(u)) return new Promise(() => {});            // never answers
+    const one = /\/messages\/(m\d)\/attachments\/([^/?]+)/.exec(u);
+    if (one) {
+      asked.push(one[2]);
+      if (one[2] === 'c1') return route.fulfill({ json: { error: { message: 'The server is busy.' } } });
+      const a = store[one[1]].find(x => x.id === one[2]);
+      return route.fulfill({ json: { '@odata.type': a.type || FILE, id: a.id, name: a.name, size: a.size, isInline: !!a.isInline, contentBytes: pdfOf(a.size) } });
+    }
+    const list = /\/messages\/(m\d)\/attachments\?\$select=/.exec(u);
+    if (list) return route.fulfill({ json: { value: store[list[1]].map(a => ({ '@odata.type': a.type || FILE, id: a.id, name: a.name, size: a.size, isInline: !!a.isInline })) } });
+    if (/\/attachments/.test(u)) { asked.push('the whole list'); return route.fulfill({ json: { value: [] } }); }
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await page.evaluate(() => {
+    window.__said = [];
+    const el = document.getElementById('respStatus');
+    new MutationObserver(() => window.__said.push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 60000 });
+
+  const said = await page.evaluate(() => window.__said);
+  ok(said.some(t => /^Searching your mailbox… 3 emails since .+ looked through\.$/.test(t)) && said.some(t => t === 'Found 3 replies. Reading their text… 3 of 3 done.') &&
+    said.some(t => t === 'Loading the attachments of 3 replies… 0 of 3 done.') && said.some(t => t === 'Loading the attachments of 3 replies… 3 of 3 done.'),
+    'while it works, the check says what it is doing and how far it has got', said);
+  eq((await statusOf(page, 'respStatus')).text, '', 'and once the replies are listed, nothing is left to say');
+
+  const meta = async name => row(name).locator('.result-meta .subj').evaluateAll(ps => ps.map(p => p.querySelector('.att-open')
+    ? Array.from(p.querySelectorAll('.att-open'), a => a.textContent).join(', ')
+    : p.innerText.replace(/^\S+\s/, '')));
+  eq((await meta('Omar Reyes')).slice(1), ['Lake Flyer.pdf'], 'the flyer is held; the picture in the signature and a forwarded email are not');
+  eq((await meta('Ann Lee')).slice(1), ['Plan.pdf, c.pdf, d.pdf', 'Not read here, kept in Outlook: Brochure.pdf (21.0 MB: over the 20 MB limit); e.pdf (only the first 3 attachments of a reply are read)'],
+    'a file over 20 MB and a fourth file are left in Outlook, with the reason, as before');
+  eq((await meta('Cy Park')).slice(1), ['Not read here, kept in Outlook: Oak Flyer.pdf (it could not be downloaded: Microsoft Graph: The server is busy)'],
+    'a file that does not arrive is left in Outlook with the reason, and the check goes on');
+  eq(asked.slice().sort(), ['a2', 'b2', 'b3', 'b4', 'c1'], 'only the files held are downloaded: never the signature picture, the forwarded email, the file over the limit or the fourth file');
+
+  // Read with AI: the file fetched by its id is the whole flyer.
+  await row('Omar Reyes').locator('.resp-read').click();
+  let di = [];
+  for (let i = 0; i < 120 && !di.length; i++) { await page.waitForTimeout(250); di = (await (await fetch(base(4380) + '/mock/log')).json()).filter(x => x.svc === 'di'); }
+  ok(di.length >= 1 && di.every(x => x.bytes === 2 * MB), 'Read with AI sends the flyer to the document reader, whole', di);
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => /Omar Reyes/.test(x.textContent)); return r && !/Reading |Sorting what/.test(r.textContent); }, null, { timeout: 30000 });
+
+  // A request Microsoft never answers is given up on, not waited for without end.
+  eq(await page.evaluate(() => graphJson('https://graph.microsoft.com/v1.0/me/slow', 'x', 2000).then(() => 'answered', e => e.message)),
+    'Microsoft Graph did not answer within 2 seconds.', 'a Graph request with no answer fails after its time');
+  eq(s.errors, [], 'no page errors');
+  await s.close();
+  await reset(4380);
+}
+
 async function forwardedThread() {
   console.log('Project Follow-up: a forwarded thread is read whole, and the email is shown without link-protection addresses');
   await reset(4380);
@@ -6441,7 +6521,7 @@ async function generateClarity() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();

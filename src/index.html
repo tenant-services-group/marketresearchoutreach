@@ -7184,17 +7184,74 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
 const RESP_LIST = '$select=id,from,subject,receivedDateTime,hasAttachments,webLink';
 const RESP_PAGE = 250, RESP_PAGES = 12;   // up to 3,000 emails since the project's date
 const RESP_SENDERS = 120;                 // beyond this many contacts, senders are not asked for one by one
+const GRAPH_WAIT = 60 * 1000;             // one Graph request: one that has not answered by then is given up on
+const ATTACH_WAIT = 3 * 60 * 1000;        // the contents of one attachment (up to 20 MB)
+const ATTACH_AT_ONCE = 3;                 // replies whose attachments are fetched together (a mailbox takes four requests at a time)
 let respProps = { id: '', list: null };   // the properties on file of the project being worked
 
-/** One Graph request as JSON. A "too many requests" answer is waited out and tried again. */
-async function graphJson(url, token){
+/**
+ * One Graph request as JSON. A "too many requests" answer is waited out and tried again. A request
+ * that gets no answer within `wait` (a minute unless said) fails, so no step waits without end.
+ */
+async function graphJson(url, token, wait){
+  const ms = wait || GRAPH_WAIT;
   for (let attempt = 0; ; attempt++){
-    const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' } });
-    if (res.status === 429 && attempt < 2){ await sleep(Math.min(8000, (Number(res.headers.get('Retry-After')) || 2) * 1000)); continue; }
-    const data = await res.json();
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    let data = null, retry = 0;
+    try {
+      const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token, 'Prefer': 'outlook.body-content-type="text"' }, signal: ctl.signal });
+      if (res.status === 429 && attempt < 2) retry = Math.min(8000, (Number(res.headers.get('Retry-After')) || 2) * 1000);
+      else data = await res.json();
+    } catch (err) {
+      if (ctl.signal.aborted) throw new Error('Microsoft Graph did not answer within ' + Math.round(ms / 1000) + ' seconds.');
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (retry){ await sleep(retry); continue; }
     if (data.error) throw new Error('Microsoft Graph: ' + data.error.message);
     return data;
   }
+}
+/**
+ * The attachments of one email that the page holds: the first three files, 20 MB each and together.
+ * `msgUrl` is the email's own Graph address. They are listed first without their contents, so a
+ * picture in a signature, a file over the limit and a fourth file are never downloaded; each file
+ * held is then fetched on its own, with time to arrive. One that does not arrive is left in Outlook
+ * with the reason, like a file over the limit. → { held: [{ name, contentBytes }], skipped: [name], why: { name: reason } }
+ */
+async function heldAttachments(msgUrl, token){
+  const out = { held: [], skipped: [], why: {} };
+  let list;
+  try { list = await graphJson(msgUrl + '/attachments?$select=id,name,size,isInline', token); }
+  catch (err) { list = await graphJson(msgUrl + '/attachments', token, ATTACH_WAIT); }     // listed with their contents
+  let b64Used = 0;
+  const whyNot = (bytes, b64) => bytes > ATTACH_MAX ? mbText(bytes) + ': over the 20 MB limit' :
+    out.held.length >= ATTACH_PER_REPLY ? 'only the first ' + ATTACH_PER_REPLY + ' attachments of a reply are read' :
+    b64Used + b64 > ATTACH_HOLD_B64 ? mbText(bytes) + ': this reply\u2019s attachments come to over 20 MB together' : '';
+  for (const a of list.value || []){
+    if (a.isInline) continue;
+    // Only a file has contents: a forwarded email or a link to a file in OneDrive is left as it is.
+    const type = String(a['@odata.type'] || '');
+    if (type && !/fileAttachment$/i.test(type)) continue;
+    if (!a.contentBytes && !a.id) continue;
+    const name = a.name || 'attachment';
+    let contentBytes = a.contentBytes || '';
+    const size = contentBytes ? Math.floor(contentBytes.length * 3 / 4) : Number(a.size) || 0;
+    let why = whyNot(size, contentBytes ? contentBytes.length : Math.ceil(size / 3) * 4);
+    if (!why && !contentBytes){
+      try { contentBytes = (await graphJson(msgUrl + '/attachments/' + encodeURIComponent(a.id), token, ATTACH_WAIT)).contentBytes || ''; }
+      catch (err) { why = 'it could not be downloaded: ' + String((err && err.message) || err).replace(/\.$/, ''); }
+      if (!why && !contentBytes) continue;
+      // Its size as it came, which the list gave only roughly.
+      if (!why) why = whyNot(Math.floor(contentBytes.length * 3 / 4), contentBytes.length);
+    }
+    if (why){ out.skipped.push(name); out.why[name] = why; continue; }
+    b64Used += contentBytes.length;
+    out.held.push({ name, contentBytes });
+  }
+  return out;
 }
 /** Run `work` over a list, `n` at a time. The first failure is passed on once the others have stopped. */
 async function inTurns(list, n, work){
@@ -7208,8 +7265,8 @@ async function inTurns(list, n, work){
   await Promise.all(Array.from({ length: Math.min(n, list.length) }, worker));
   if (failed) throw failed;
 }
-/** Every email in one mailbox since a date from these senders, each asked for by address. */
-async function mailFromSenders(mbx, token, senders, since){
+/** Every email in one mailbox since a date from these senders, each asked for by address. `tell`: the search's progress. */
+async function mailFromSenders(mbx, token, senders, since, tell){
   const out = [];
   await inTurns(senders, 4, async sender => {
     let url = mbxBase(mbx) + '/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=50&$filter=' +
@@ -7219,6 +7276,7 @@ async function mailFromSenders(mbx, token, senders, since){
       (gdata.value || []).forEach(m => out.push(m));
       url = gdata['@odata.nextLink'] || null;
     }
+    if (tell){ tell.asked++; tell.say(); }
   });
   return out;
 }
@@ -7227,7 +7285,7 @@ async function mailFromSenders(mbx, token, senders, since){
  * them are looked through). More mail than was looked through: the project's senders are asked
  * for by address, so an older reply is not missed. Only if that fails is the person told.
  */
-async function mailSince(mbx, token, since, senders){
+async function mailSince(mbx, token, since, senders, tell){
   let url = mbxBase(mbx) + '/messages?' + RESP_LIST + '&$orderby=receivedDateTime desc&$top=' + RESP_PAGE +
     '&$filter=receivedDateTime ge ' + encodeURIComponent(since);
   const messages = [];
@@ -7235,13 +7293,15 @@ async function mailSince(mbx, token, since, senders){
     const gdata = await graphJson(url, token);
     (gdata.value || []).forEach(m => messages.push(m));
     url = gdata['@odata.nextLink'] || null;
+    if (tell){ tell.looked += (gdata.value || []).length; tell.say(); }
   }
   let cutShort = !!url;
   const looked = messages.length;
   if (cutShort && senders.size <= RESP_SENDERS){
     try {
       const have = new Set(messages.map(m => m.id));
-      (await mailFromSenders(mbx, token, Array.from(senders), since)).forEach(m => { if (!have.has(m.id)){ have.add(m.id); messages.push(m); } });
+      if (tell){ tell.of += senders.size; tell.say(); }
+      (await mailFromSenders(mbx, token, Array.from(senders), since, tell)).forEach(m => { if (!have.has(m.id)){ have.add(m.id); messages.push(m); } });
       messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
       cutShort = false;
     } catch (err) { /* the warning says what was looked through */ }
@@ -7292,11 +7352,17 @@ async function fetchReplies(projectId){
     const boxes = await includeMailbox(respProjectDetail.owner);
     const tokens = new Map();
     const missed = [];
+    // What the check is doing is on the screen as it goes: a large project takes a while.
+    const say = text => setStatus('respStatus', text, '');
+    const tell = { looked: 0, asked: 0, of: 0, say(){
+      say('Searching ' + mailboxSummary(boxes) + '\u2026 ' + this.looked.toLocaleString() + ' email' + (this.looked === 1 ? '' : 's') + ' since ' + shortDate(since) + ' looked through' +
+        (this.of ? '; asking for the project\u2019s ' + this.of + ' contacts one by one: ' + this.asked + ' of ' + this.of + ' done' : '') + '.');
+    } };
     const found = await Promise.all(boxes.map(async mbx => {
       try {
         const token = await tokenFor(mbx);
         tokens.set(mbx.address, token);
-        return await mailSince(mbx, token, since, senderSet);
+        return await mailSince(mbx, token, since, senderSet, tell);
       } catch (err) {
         if (mbx.own) throw err;
         missed.push(mbx.address);
@@ -7351,10 +7417,16 @@ async function fetchReplies(projectId){
     }).slice(0, collect ? COLLECT_MAX : 50);
 
     // The text of each reply, a few at a time.
+    const nReplies = n => n + (collect ? (n === 1 ? ' email' : ' emails') : (n === 1 ? ' reply' : ' replies'));
+    let texts = 0;
+    const sayTexts = () => say('Found ' + nReplies(respReplies.length) + '. Reading ' + (respReplies.length === 1 ? 'its' : 'their') + ' text\u2026 ' + texts + ' of ' + respReplies.length + ' done.');
+    if (respReplies.length) sayTexts();
     await inTurns(respReplies, 4, async r => {
       const m = await graphJson(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) + '?$select=body', tokens.get(r.mbx.address));
       r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
       r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
+      texts++;
+      sayTexts();
     });
 
     // The replies of this project that were read with AI are kept with it (GET …/replies): the
@@ -7404,30 +7476,26 @@ async function fetchReplies(projectId){
       } catch (err) { /* the replies still list; Read with AI finds the properties */ }
     }
 
-    // Attachments: names + file bytes (\u226410MB, \u22643 per reply) so PDFs can be
-    // uploaded straight into the Monday item's File column
-    for (const r of respReplies){
-      // A reply a colleague read: the attachments kept with the reading, from the project's own storage.
-      if (r.kept){ await loadTeamFiles(projectId, r); continue; }
-      if (!r.hasAttachments || !r.id) continue;
+    // Attachments: names + file bytes (\u226420MB, \u22643 per reply) so they can be read with AI, opened,
+    // kept with a property and uploaded straight into the Monday item's File column. A reply a
+    // colleague read: the attachments kept with the reading, from the project's own storage.
+    // A few replies at a time, the count on screen; a file that does not arrive is left in Outlook.
+    const withFiles = respReplies.filter(r => r.kept ? (r.teamFiles || []).length > 0 : r.hasAttachments && !!r.id);
+    let filesDone = 0;
+    const sayFiles = () => say('Loading the attachments of ' + nReplies(withFiles.length) + '\u2026 ' + filesDone + ' of ' + withFiles.length + ' done.');
+    if (withFiles.length) sayFiles();
+    await inTurns(withFiles, ATTACH_AT_ONCE, async r => {
       try {
-        const ares = await fetch(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) +
-          '/attachments', { headers: { 'Authorization': 'Bearer ' + tokens.get(r.mbx.address) } });
-        const adata = await ares.json();
-        let b64Used = 0;
-        (adata.value || []).forEach(a => {
-          if (a.isInline || !a.contentBytes) return;
-          const name = a.name || 'attachment';
-          const bytes = Math.floor(a.contentBytes.length * 3 / 4);
-          const why = bytes > ATTACH_MAX ? mbText(bytes) + ': over the 20 MB limit' :
-            r.attachments.length >= ATTACH_PER_REPLY ? 'only the first ' + ATTACH_PER_REPLY + ' attachments of a reply are read' :
-            b64Used + a.contentBytes.length > ATTACH_HOLD_B64 ? mbText(bytes) + ': this reply\u2019s attachments come to over 20 MB together' : '';
-          if (why){ r.skippedAttachments.push(name); r.skippedWhy[name] = why; return; }
-          b64Used += a.contentBytes.length;
-          r.attachments.push({ name: a.name, contentBytes: a.contentBytes });
-        });
+        if (r.kept) await loadTeamFiles(projectId, r);
+        else {
+          const got = await heldAttachments(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id), tokens.get(r.mbx.address));
+          got.held.forEach(a => r.attachments.push(a));
+          got.skipped.forEach(n => { r.skippedAttachments.push(n); r.skippedWhy[n] = got.why[n]; });
+        }
       } catch (err) { /* attachments are best-effort */ }
-    }
+      filesDone++;
+      sayFiles();
+    });
 
     // Completed marks and typed notes are saved on the project, so they
     // survive page exits and re-fetches of the mailbox
@@ -7775,16 +7843,8 @@ async function sweepTeamFiles(){
         const m = (found.value || []).find(x => ((x.from && x.from.emailAddress && x.from.emailAddress.address) || '').toLowerCase() === p.fromEmail &&
           normalizeSubject(x.subject) === subject);
         if (m && m.hasAttachments){
-          const adata = await graphJson(GRAPH + '/me/messages/' + encodeURIComponent(m.id) + '/attachments', token);
           // Held as Check for replies holds them: the first three, 20 MB each and together.
-          const held = [];
-          let used = 0;
-          (adata.value || []).forEach(a => {
-            if (a.isInline || !a.contentBytes) return;
-            if (b64Size(a.contentBytes) > ATTACH_MAX || held.length >= ATTACH_PER_REPLY || used + a.contentBytes.length > ATTACH_HOLD_B64) return;
-            used += a.contentBytes.length;
-            held.push({ name: a.name || 'attachment', contentBytes: a.contentBytes });
-          });
+          const held = (await heldAttachments(GRAPH + '/me/messages/' + encodeURIComponent(m.id), token)).held;
           for (const a of teamFilesTodo(held, p.files).todo){
             try { await postTeamFile(p.projectId, p.rid, a); done.kept++; }
             catch (err) { if (!err.refused) retry = true; }
@@ -7802,12 +7862,15 @@ async function loadTeamFiles(projectId, r){
   if (!r.rid || !(r.teamFiles || []).length) return;
   const got = [];
   for (const f of r.teamFiles){
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ATTACH_WAIT);
     try {
-      const res = await apiFetch(replyFileUrl(projectId, r.rid, f.id));
+      const res = await apiFetch(replyFileUrl(projectId, r.rid, f.id), { signal: ctl.signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       r.attachments.push({ name: f.name, contentBytes: bytesBase64(new Uint8Array(await res.arrayBuffer())) });
       got.push(f);
     } catch (err) { /* it stays listed by name, as in the colleague's mailbox */ }
+    finally { clearTimeout(timer); }
   }
   // What is listed by name only: the attachments that are not held here.
   const held = got.map(f => fileExt(f.name) + '|' + f.name.toLowerCase());
