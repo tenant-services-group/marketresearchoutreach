@@ -1162,8 +1162,9 @@ async function propertyTable() {
   eq(await col('status').locator('select').evaluateAll(xs => xs.map(x => x.value)), ['affirmative', 'affirmative', 'possible', 'possible', 'non-affirmative', 'non-affirmative', '', ''], 'the default order is Affirmative, Possible, Non-affirmative, No status');
   eq(await count(), 'Showing 8 of 8 properties · sorted by status · click a column name to sort · click any value to edit', 'a line under the toolbar says how many are showing and how they are sorted');
   const m = prRow(page, '4100 Meridian Pkwy');
-  eq([await m.locator('.pr-addr').innerText(), await m.locator('.pr-name').innerText(), await m.locator('.pr-tag').count()], ['4100 Meridian Pkwy', 'Meridian Park Three', 0], 'the Property column shows the address with the property name under it');
-  eq([await page.locator(`${PR_ROWS} .pr-tag`).count(), await prRow(page, '88 Harbor Point Dr').locator('.pr-tag').innerText()], [1, 'Added from a reply'], 'a property that was not on the original list is tagged Added from a reply');
+  eq([await m.locator('.pr-addr').innerText(), await m.locator('.pr-name').innerText()], ['4100 Meridian Pkwy', 'Meridian Park Three'], 'the Property column shows the address with the property name under it');
+  eq([await page.locator('#propsTable .pr-tag').count(), /Added from a reply/.test(await page.locator('#propsTable').innerText()), await page.locator(`${PR_ROWS} .pr-read`).count()], [0, false, 0],
+    'no line is tagged Added from a reply; with no reply email kept for the project, none has Read Email either');
   eq(await prCell(page, '4100 Meridian Pkwy', 'd.sf').locator('.pr-val').innerText(), 'Ste 300 | 8,450 SF\nSte 520 | 12,100 SF', 'several suites wrap inside the cell, one to a line');
   const fixed = await page.evaluate(() => {
     const w = document.getElementById('propsList'), td = document.querySelector('#propsTable tbody td.pr-prop'), th = document.querySelector('#propsTable thead th.pr-prop'), other = document.querySelector('#propsTable tbody td[data-col="d.notes"]');
@@ -3275,11 +3276,22 @@ async function shareWithBroker() {
   // The reply email kept when the project was shared is read from the property's panel.
   const mailed = await page.evaluate(() => { const r = propsRecords.find(x => propsMail.has(x.pid)); return r ? r.row.address : ''; });
   ok(!!mailed, 'a reply email is kept for a property of the project', mailed);
+  // Read Email, under the address in the table, opens it without opening the panel.
+  const mailPids = await page.evaluate(() => propsRecords.filter(x => propsMail.has(x.pid)).length);
+  const rb = prRow(page, mailed).locator('td.pr-prop .pr-read');
+  eq([await page.locator(`${PR_ROWS} .pr-read`).count(), (await rb.innerText()).trim(), /^Read the reply/.test(await rb.getAttribute('title')), await page.locator('#propsTable .pr-tag').count()], [mailPids, 'Read Email', true, 0],
+    'each property with a reply email kept has Read Email under its address, where Added from a reply used to be');
+  await rb.click();
+  await page.waitForFunction(() => document.getElementById('propsMailDialog').open && document.getElementById('propsMailText').textContent.length > 0);
+  eq([await page.locator('#propsMailH').textContent(), /From .+Received /.test((await text(page, '#propsMailHead')).replace(/\s+/g, ' ')), await page.evaluate(() => document.getElementById('propsPanel').open)], ['Reply email — ' + mailed, true, false],
+    'Read Email opens the reply over the table: the panel stays closed', await text(page, '#propsMailHead'));
+  await page.click('#propsMailDialog .pop-x');
   const mp = await prOpen(page, mailed);
+  eq((await mp.locator('.pr-mail').innerText()).trim(), 'Read Email', 'the panel has the same button, under Where the values came from');
   await mp.locator('.pr-mail').click();
   await page.waitForFunction(() => document.getElementById('propsMailDialog').open && document.getElementById('propsMailText').textContent.length > 0);
   eq([await page.locator('#propsMailH').textContent(), /From .+Received /.test((await text(page, '#propsMailHead')).replace(/\s+/g, ' ')), await mp.evaluate(d => d.open)], ['Reply email — ' + mailed, true, true],
-    'View email, under Where the values came from, opens the reply over the panel', await text(page, '#propsMailHead'));
+    'there it opens the reply over the panel', await text(page, '#propsMailHead'));
   await page.click('#propsMailDialog .pop-x');
   eq([await page.evaluate(() => document.getElementById('propsMailDialog').open), await mp.evaluate(d => d.open)], [false, true], 'closing it goes back to the panel');
   // Property Reports lists what the project has been shared as, with the link to each Team View.
