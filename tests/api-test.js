@@ -305,6 +305,50 @@ async function readDocument(file, name, token) {
     ok(usage.length === 1 && usage[0].pages === 2, 'pages read are counted once per document, per person', usage);
   }
 
+  console.log('the text read from a reply\'s attachment: kept by the file\'s fingerprint, so the same file is not read twice');
+  {
+    const flyer = fs.readFileSync(path.join(__dirname, 'fx', 'flyer.pdf'));
+    const other = fs.readFileSync(path.join(__dirname, 'fx', 'blocks.pdf'));
+    const diCalls = async () => (await (await fetch(BASE + '/mock/log')).json()).filter(l => l.svc === 'di').length;
+    const docText = async () => (await (await fetch(BASE + '/mock/tables')).json()).OutreachDocText || [];
+    const start = (file, name, keep) => api('POST', '/api/extract/start', file, { headers: Object.assign({ 'x-file-name': name }, keep ? { 'x-keep-text': '1' } : {}) });
+    const finish = async (opId, key) => {
+      let result;
+      for (let i = 0; i < 20; i++) {
+        result = await api('GET', '/api/extract/result/' + opId + (key ? '?k=' + key : ''));
+        if (result.data.status !== 'running') break;
+        await sleep(50);
+      }
+      return result;
+    };
+    const report = await start(flyer, 'flyer.pdf', false);
+    await finish(report.data.opId);
+    ok(report.status === 202 && report.data.key === undefined && (await docText()).length === 0, 'a report is read as before, and nothing is kept of it', report.data);
+
+    const first = await start(flyer, 'flyer.pdf', true);
+    const firstDone = await finish(first.data.opId, first.data.key);
+    ok(first.status === 202 && /^[0-9a-f]{96}$/.test(first.data.key) && firstDone.data.status === 'succeeded' && firstDone.data.sections.length > 0,
+      'a reply\'s attachment is read the first time, and the page is given a key for its text', first.data);
+    const kept = await docText();
+    ok(kept.length === 1 && /^[0-9a-f]{64}$/.test(kept[0].rowKey) && !/flyer\.pdf/.test(JSON.stringify(kept[0])) && kept[0].pageCount >= 1,
+      'its text is kept under the file\'s fingerprint, without the file or its name', kept);
+
+    const used = async () => ((await (await fetch(BASE + '/mock/tables')).json()).OutreachUsage || []).reduce((n, u) => n + u.pages, 0);
+    const pagesBefore = await used(), callsBefore = await diCalls();
+    const again = await start(flyer, 'Same flyer, another name.pdf', true);
+    eq([again.status, again.data.status, again.data.kept, again.data.sections, await diCalls() - callsBefore, await used() - pagesBefore], [200, 'succeeded', true, firstDone.data.sections, 0, 0],
+      'the same file again, under any name, is answered at once with the same text: the reader is not asked, and no page is counted');
+
+    // A key given for one reading cannot keep another file's text.
+    const forged = await start(other, 'blocks.pdf', true);
+    await finish(forged.data.opId, first.data.key);
+    ok((await docText()).length === 1, 'a key from another reading keeps nothing', await docText());
+    const notKept = await start(other, 'blocks.pdf', true);
+    ok(notKept.status === 202, 'so that file is read afresh the next time', notKept.data);
+    await finish(notKept.data.opId, notKept.data.key);
+    ok((await docText()).length === 2, 'and kept then, with its own key');
+  }
+
   console.log('the report reader: spreadsheets');
   {
     const sheet = (rows, fileName = 'list.xlsx', token) => api('POST', '/api/extract/sheet', { fileName, data: sheetFile(rows) }, { token });

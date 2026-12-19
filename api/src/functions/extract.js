@@ -6,8 +6,9 @@
  * Excel upload beside it run in the browser and never call these routes.
  *
  * Documents — PDF and images, digital or scanned:
- *   POST /api/extract/start            raw file body → { opId }       (starts OCR)
- *   GET  /api/extract/result/{opId}    → running | failed | sections[] (the browser polls)
+ *   POST /api/extract/start            raw file body → { opId, key? }  (starts OCR); with x-keep-text: 1,
+ *                                      a file read before → { status: 'succeeded', sections[], kept }
+ *   GET  /api/extract/result/{opId}?k= → running | failed | sections[] (the browser polls; k: the key)
  *   POST /api/extract/map              { text, fileName } → rows for one section
  *
  * Spreadsheets — .xlsx / .xlsm / .csv:
@@ -17,7 +18,9 @@
  * tool's field keys, extra: spreadsheet columns that matched no field, page }.
  *
  * Uploaded files are processed in memory and never written to storage. Each step is its own
- * short request because Static Web Apps API calls are capped at 45 seconds.
+ * short request because Static Web Apps API calls are capped at 45 seconds. The text read from a
+ * reply's attachment (x-keep-text: 1) is kept by the file's fingerprint, so the same file is not
+ * read twice (shared/doctext.js); a report's is not.
  *
  * The reading itself (docintel.js, openai.js, chunker.js, sheet.js, xlsx.js, mapping.js, costar.js)
  * is the Market Survey tool's code, unchanged, so both tools read a file the same way.
@@ -27,6 +30,7 @@ const config = require('../shared/config');
 const docintel = require('../shared/docintel');
 const openai = require('../shared/openai');
 const usage = require('../shared/usage');
+const doctext = require('../shared/doctext');
 const sheet = require('../shared/sheet');
 const mapping = require('../shared/mapping');
 const costar = require('../shared/costar');
@@ -72,11 +76,23 @@ app.http('extractStart', {
     }
     if (!docintel.isConfigured()) throw new HttpError(503, 'The report reader is not set up yet.', 'DOCINTEL_* settings are missing.');
     if (!openai.isConfigured()) throw new HttpError(503, 'The report reader is not set up yet.', 'AZURE_OPENAI_* settings are missing.');
-    const quota = await usage.assertWithinLimit(user.id);
+    const keep = request.headers.get('x-keep-text') === '1';
     const buf = await readBody(request, config.limits.maxUploadBytes);
     if (!sniffDocument(buf, ext)) throw new HttpError(415, `"${fileName}" is not a valid .${ext} file.`);
+    // A reply's attachment read before: what was read then is the answer, and no page is counted.
+    const kept = keep ? await doctext.get(buf) : null;
+    if (kept) {
+      const today = await usage.read(user.id);
+      return json(200, {
+        ok: true, status: 'succeeded', kept: true,
+        sections: chunkPages(kept.filter(p => p.text), config.limits.maxMapChars),
+        pageCount: kept.length, pageCap: config.limits.maxPagesPerFile,
+        pagesUsedToday: today.pages, dailyLimit: config.limits.dailyPagesPerUser,
+      });
+    }
+    const quota = await usage.assertWithinLimit(user.id);
     const opId = await docintel.start(buf, { multiPage: ext === 'pdf' || ext === 'tif' || ext === 'tiff' });
-    return json(202, { ok: true, opId, pagesUsedToday: quota.used, dailyLimit: quota.limit });
+    return json(202, { ok: true, opId, key: keep ? doctext.token(buf, opId) : undefined, pagesUsedToday: quota.used, dailyLimit: quota.limit });
   }),
 });
 
@@ -93,6 +109,9 @@ app.http('extractResult', {
       return json(200, { ok: true, status: 'failed', error: r.message, debug: config.debug ? r.detail : undefined });
     }
     const used = await usage.record(user.id, opId, r.pages.length);
+    // A reply's attachment: what was read is kept by the file's fingerprint, for the next time.
+    const fp = doctext.fromToken(opId, request.query && request.query.get ? request.query.get('k') : '');
+    if (fp) await doctext.put(fp, r.pages);
     return json(200, {
       ok: true,
       status: 'succeeded',

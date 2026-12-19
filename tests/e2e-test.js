@@ -1497,7 +1497,8 @@ async function replies() {
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   await page.selectOption('#respProject', pr);
   await page.click('#respFetchBtn');
-  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3);
+  // The replies are listed first; the check is done once their attachments are in too.
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3 && !document.getElementById('respFetchBtn').disabled);
   eq(await statusOf(page, 'respStatus').then(x => x.text), '', 'replies are found as before (only the project\'s contacts)');
   eq(await page.locator('#respList .resp-read').count(), 3, 'each reply has a Read with AI button');
   const row = i => page.locator('#respList .result-row').nth(i);
@@ -3727,6 +3728,63 @@ async function attachmentsListedFirst() {
   // A request Microsoft never answers is given up on, not waited for without end.
   eq(await page.evaluate(() => graphJson('https://graph.microsoft.com/v1.0/me/slow', 'x', 2000).then(() => 'answered', e => e.message)),
     'Microsoft Graph did not answer within 2 seconds.', 'a Graph request with no answer fails after its time');
+  eq(s.errors, [], 'no page errors');
+  await s.close();
+  await reset(4380);
+}
+
+async function repliesBeforeFiles() {
+  console.log('Check for replies: the replies are listed before their attachments are in; a flyer read once is not read again');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const people = [['omar@stream.example', 'Omar Reyes', '42 Lake Rd'], ['ann@cbre.example', 'Ann Lee', '77 Hand St']];
+  const pr = (await call('POST', '/api/projects', { name: 'Files behind', subjects: people.map(x => x[2]), drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], email: x[0], city: 'Cypress', state: 'TX', zip: '77429' }, source: { kind: 'layout', file: 'r.pdf' } })) });
+  // Both landlords sent the same flyer, under different names.
+  const flyer = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const files = { m1: [{ name: 'Lake Flyer.pdf', isInline: false, size: flyer.length, contentBytes: flyer.toString('base64') }],
+    m2: [{ name: 'Hand St brochure.pdf', isInline: false, size: flyer.length, contentBytes: flyer.toString('base64') }] };
+  const messages = people.map((x, i) => ({ id: 'm' + (i + 1), from: { emailAddress: { address: x[0], name: x[1] } }, subject: 'RE: ' + x[2], receivedDateTime: `2026-12-0${3 + i}T10:00:00Z`, hasAttachments: true, webLink: '', body: { content: 'See attached.' } }));
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const { page } = s;
+  let release;
+  const held = new Promise(done => { release = done; });         // the attachments come when the test says so
+  await s.context.route('https://graph.microsoft.com/**', async route => {
+    const u = route.request().url();
+    const m = /\/messages\/(m\d)\/attachments/.exec(u);
+    if (m) { await held; return route.fulfill({ json: { value: files[m[1]] || [] } }); }
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  const flyerReads = async () => (await (await fetch(base(4380) + '/mock/log')).json()).filter(x => x.svc === 'di' && x.bytes === flyer.length && !/output=figures/.test(x.q)).length;
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+
+  // The list is there while the attachments are still on their way.
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2, null, { timeout: 30000 });
+  eq([await page.locator('#respFetchBtn').isDisabled(), await row('Omar Reyes').locator('.att-wait').innerText(), await row('Omar Reyes').locator('.resp-add').isDisabled(), /See attached\./.test(await row('Omar Reyes').innerText())],
+    [true, '📎 Loading this reply’s attachments…', true, true], 'the replies and their text are listed before their attachments are in; Add a property waits for them');
+  ok(/^Loading the attachments of 2 replies… 0 of 2 done\.$/.test(await text(page, '#respStatus')), 'and the status line says what is still loading', await text(page, '#respStatus'));
+
+  // Read with AI pressed now waits for the reply's own attachments, then reads them.
+  await row('Omar Reyes').locator('.resp-read').click();
+  await page.waitForFunction(() => /Waiting for this reply’s attachments/.test(document.getElementById('respList').textContent));
+  ok(true, 'Read with AI pressed before the files are in says it is waiting for them');
+  release();
+  await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  eq([await row('Omar Reyes').locator('.att-open').allInnerTexts(), await row('Ann Lee').locator('.att-open').allInnerTexts(), await row('Omar Reyes').locator('.att-wait').count(), await row('Ann Lee').locator('.resp-add').isDisabled()],
+    [['Lake Flyer.pdf'], ['Hand St brochure.pdf'], 0, false], 'once they are in, each reply shows its attachments, and Add a property is ready');
+  eq((await statusOf(page, 'respStatus')).text, '', 'the status line has nothing left to say');
+  const readDone = name => page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); return r && /Read again/.test(r.textContent) && !/Reading |Sorting what|Waiting for/.test(r.textContent); }, name, { timeout: 30000 });
+  await readDone('Omar Reyes');
+  eq(await flyerReads(), 1, 'the flyer was read by the document reader once');
+
+  // The same flyer from the second landlord: its text is already kept, so the reader is not asked again.
+  await row('Ann Lee').locator('.resp-read').click();
+  await readDone('Ann Lee');
+  eq([await flyerReads(), /could not be read|had no readable text/.test(await row('Ann Lee').innerText())], [1, false], 'the same flyer in another reply is not read a second time, and nothing says it was left out');
   eq(s.errors, [], 'no page errors');
   await s.close();
   await reset(4380);
@@ -6521,7 +6579,7 @@ async function generateClarity() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();

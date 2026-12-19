@@ -3014,18 +3014,21 @@ function mergeAiRows(sectionRows){
 }
 
 // Hands a document to the reader and waits for its text, in sections.
-async function aiDocumentText(file, name, say){
-  const start = await aiJson('/api/extract/start', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
-    body: file
-  });
+/**
+ * The text of a document, from the report reader. `keep`: a reply's attachment, whose text is kept
+ * by the file's fingerprint, so a file read before is answered at once (a report's is not kept).
+ */
+async function aiDocumentText(file, name, say, keep){
+  const headers = { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) };
+  if (keep) headers['x-keep-text'] = '1';
+  const start = await aiJson('/api/extract/start', { method: 'POST', headers, body: file });
+  if (start.status === 'succeeded') return start;
   let result = null;
   const began = Date.now();
   while (!result){
     if (Date.now() - began > 6 * 60 * 1000) throw new Error('The reader is taking longer than expected. Try again in a few minutes, or split the report into smaller files.');
     await sleep(2000);
-    const r = await aiJson('/api/extract/result/' + encodeURIComponent(start.opId));
+    const r = await aiJson('/api/extract/result/' + encodeURIComponent(start.opId) + (start.key ? '?k=' + encodeURIComponent(start.key) : ''));
     if (r.status === 'failed') throw new Error(r.error || 'The reader could not read this file.');
     if (r.status === 'succeeded') result = r;
     else say('Reading the report… ' + Math.round((Date.now() - began) / 1000) + ' s');
@@ -3783,6 +3786,8 @@ document.getElementById('respList').addEventListener('click', function(e){
 const respAdded = {};         // by reply key: the files added in this visit, so a new check of the mailbox does not lose them
 function replyAttsHtml(r, idx){
   const note = r.addNote || {};
+  if (r.attLoading) return '<div class="subj att-wait">&#128206; Loading this reply\u2019s attachments\u2026' +
+    (note.text ? ' <span class="note-save' + (note.cls ? ' ' + note.cls : '') + '" role="status">' + escapeHtml(note.text) + '</span>' : '') + '</div>';
   return (r.attachments.length ? '<div class="subj att-list">&#128206; ' + r.attachments.map((a, n) =>
       '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
       '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button>' +
@@ -3812,6 +3817,7 @@ async function addReplyFiles(idx, fileList, entryIdx){
   const ai = respAi[r.key];
   const say = (text, cls) => { r.addNote = { text, cls: cls || '' }; renderReplyAtts(idx); };
   if (ai && ai.state === 'reading'){ say('This reply is being read. Add the file when the reading is done.', 'error'); return; }
+  if (r.attLoading){ say('Add the file once this reply\u2019s attachments are in.', 'error'); return; }
   const added = [], problems = [];
   let held = r.attachments.reduce((n, a) => n + a.contentBytes.length, 0);
   for (const f of files){
@@ -7476,27 +7482,6 @@ async function fetchReplies(projectId){
       } catch (err) { /* the replies still list; Read with AI finds the properties */ }
     }
 
-    // Attachments: names + file bytes (\u226420MB, \u22643 per reply) so they can be read with AI, opened,
-    // kept with a property and uploaded straight into the Monday item's File column. A reply a
-    // colleague read: the attachments kept with the reading, from the project's own storage.
-    // A few replies at a time, the count on screen; a file that does not arrive is left in Outlook.
-    const withFiles = respReplies.filter(r => r.kept ? (r.teamFiles || []).length > 0 : r.hasAttachments && !!r.id);
-    let filesDone = 0;
-    const sayFiles = () => say('Loading the attachments of ' + nReplies(withFiles.length) + '\u2026 ' + filesDone + ' of ' + withFiles.length + ' done.');
-    if (withFiles.length) sayFiles();
-    await inTurns(withFiles, ATTACH_AT_ONCE, async r => {
-      try {
-        if (r.kept) await loadTeamFiles(projectId, r);
-        else {
-          const got = await heldAttachments(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id), tokens.get(r.mbx.address));
-          got.held.forEach(a => r.attachments.push(a));
-          got.skipped.forEach(n => { r.skippedAttachments.push(n); r.skippedWhy[n] = got.why[n]; });
-        }
-      } catch (err) { /* attachments are best-effort */ }
-      filesDone++;
-      sayFiles();
-    });
-
     // Completed marks and typed notes are saved on the project, so they
     // survive page exits and re-fetches of the mailbox
     const completedSet = new Set(respProjectDetail.completed || []);
@@ -7526,16 +7511,16 @@ async function fetchReplies(projectId){
     });
     // A reading kept with the project is shown on its reply: unless the reply has been read in
     // this visit, or a later email has come in on the thread since (that one is read afresh).
+    // Attachments load behind the list (below). A reply whose files are still to come is marked,
+    // and its kept reading waits for them: its cards offer the files to keep with each property.
+    const withFiles = respReplies.filter(r => r.kept ? (r.teamFiles || []).length > 0 : r.hasAttachments && !!r.id);
+    withFiles.forEach(r => { r.attLoading = true; r.attReady = new Promise(res => { r.attDone = res; }); });
     keptReads.forEach(k => {
       const r = respReplies.find(x => x.key === k.key);
       if (!r || (!r.kept && Math.abs(Date.parse(r.receivedAt) - Date.parse(k.receivedAt)) > SAME_EMAIL_MS)) return;
       r.readBy = k.readBy || ''; r.readByName = k.readByName || ''; r.readAt = k.readAt || '';
-      // The email is in a mailbox searched here: any attachment not yet kept with its reading is kept now, for the team.
-      if (!r.kept) keepTeamFiles(r, k.id, k.files);
-      const have = respAi[r.key];
-      if (have && (have.read || have.state === 'reading' || (have.entries || []).length)) return;
-      respAi[r.key] = { state: 'done', msg: '', entries: coverReply(r, readingEntries(r, k, []), k.unassigned), unassigned: k.unassigned || [], listed: k.listed !== false,
-        notes: k.notes || [], did: k.reply || null, read: true };
+      if (r.attLoading) r.keptRead = k;
+      else applyKeptRead(r, k);
     });
     const teamNote = fromTeam ? ' ' + fromTeam + ' repl' + (fromTeam === 1 ? 'y is' : 'ies are') + ' not in your mailbox: ' + (fromTeam === 1 ? 'it was' : 'they were') + ' read by a colleague and ' + (fromTeam === 1 ? 'is' : 'are') + ' shown from the copy kept with the project.' : '';
 
@@ -7556,9 +7541,46 @@ async function fetchReplies(projectId){
     respFetched = projectId;
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
-    setStatus('respStatus', (cutShort
+    const said = (cutShort
       ? 'Only the ' + looked.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older ' + (collect ? 'thread' : 'reply') + ' of this project may be missing.'
-      : '') + missedNote + teamNote, cutShort || missedNote ? 'warn' : '');
+      : '') + missedNote + teamNote;
+    const saidCls = cutShort || missedNote ? 'warn' : '';
+    setStatus('respStatus', said, saidCls);
+
+    // Attachments: names + file bytes (\u226420MB, \u22643 per reply) so they can be read with AI, opened,
+    // kept with a property and uploaded straight into the Monday item's File column. A reply a
+    // colleague read: the attachments kept with the reading, from the project's own storage.
+    // They load behind the list, a few replies at a time, the count on screen; each reply is drawn
+    // again when its files are in. Read with AI on a reply waits for its files, and the Monday step
+    // for all of them; Check for replies is done (its button free again) once every reply has them.
+    let filesDone = 0;
+    const statusEl = document.getElementById('respStatus');
+    const sayFiles = () => {
+      if (statusEl.dataset.unsaved) return;          // a save that failed is said until it is dealt with
+      setStatus('respStatus', 'Loading the attachments of ' + nReplies(withFiles.length) + '\u2026 ' + filesDone + ' of ' + withFiles.length + ' done.' + (said ? ' ' + said.trim() : ''), saidCls);
+    };
+    if (withFiles.length) sayFiles();
+    await inTurns(withFiles, ATTACH_AT_ONCE, async r => {
+      // Files added by hand in this visit come after the email's own, as before.
+      const added = r.attachments.filter(a => a.added);
+      r.attachments = r.attachments.filter(a => !a.added);
+      try {
+        if (r.kept) await loadTeamFiles(projectId, r);
+        else {
+          const got = await heldAttachments(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id), tokens.get(r.mbx.address));
+          got.held.forEach(a => r.attachments.push(a));
+          got.skipped.forEach(n => { r.skippedAttachments.push(n); r.skippedWhy[n] = got.why[n]; });
+        }
+      } catch (err) { /* attachments are best-effort */ }
+      added.forEach(a => { if (!r.attachments.some(x => x.name === a.name)) r.attachments.push(a); });
+      r.attLoading = false;
+      if (r.keptRead){ const k = r.keptRead; delete r.keptRead; applyKeptRead(r, k); }
+      r.attDone();
+      redrawReplyRow(r);
+      filesDone++;
+      sayFiles();
+    });
+    if (withFiles.length && !statusEl.dataset.unsaved) setStatus('respStatus', said, saidCls);
     // The board lists, for whoever sends the replies to a board. A board is optional, so a
     // Monday.com that is not set up or not answering does not stand in the way of the replies.
     try {
@@ -7857,6 +7879,24 @@ async function sweepTeamFiles(){
   }
   return done;
 }
+/**
+ * A reading kept with the project, shown on its reply: unless the reply has been read in this
+ * visit, or a later email has come in on the thread since (that one is read afresh). Called once
+ * the reply's attachments are in, so its cards offer them.
+ */
+function applyKeptRead(r, k){
+  // The email is in a mailbox searched here: any attachment not yet kept with its reading is kept now, for the team.
+  if (!r.kept) keepTeamFiles(r, k.id, k.files);
+  const have = respAi[r.key];
+  if (have && (have.read || have.state === 'reading' || (have.entries || []).length)) return;
+  respAi[r.key] = { state: 'done', msg: '', entries: coverReply(r, readingEntries(r, k, []), k.unassigned), unassigned: k.unassigned || [], listed: k.listed !== false,
+    notes: k.notes || [], did: k.reply || null, read: true };
+}
+/** Waits until every reply listed has its attachments (they load behind the list). */
+async function respAttachmentsIn(){
+  const waiting = respReplies.filter(r => r.attLoading).map(r => r.attReady);
+  if (waiting.length) await Promise.all(waiting);
+}
 /** A reply a colleague read: its kept attachments are fetched, and held like those of a reply in your own mailbox. */
 async function loadTeamFiles(projectId, r){
   if (!r.rid || !(r.teamFiles || []).length) return;
@@ -7888,6 +7928,18 @@ async function loadTeamFiles(projectId, r){
   }
 }
 
+/** The text of one attached flyer, from the report reader. A reader too busy is asked again after a pause. */
+async function flyerText(a){
+  for (let attempt = 0; ; attempt++){
+    try {
+      const result = await aiDocumentText(base64Blob(a.contentBytes), a.name, () => {}, true);
+      return (result.sections || []).map(sec => sec.text).join('\n');
+    } catch (err) {
+      if (attempt >= 2 || !/busy/i.test((err && err.message) || '')) throw err;
+      await sleep(6000 * (attempt + 1));
+    }
+  }
+}
 async function readReply(idx, show){
   const r = respReplies[idx];
   if (!r || !respProjectDetail || r.kept) return;
@@ -7900,27 +7952,29 @@ async function readReply(idx, show){
   const ai = respAi[r.key] = { state: 'reading', msg: 'Reading the reply…', fields: before.fields, addAddresses: before.addAddresses, read: !!before.read };
   const say = msg => { ai.msg = msg; renderReplyAi(respReplies.indexOf(r)); };
   say(ai.msg);
+  if (r.attLoading){ say('Waiting for this reply\u2019s attachments\u2026'); await r.attReady; say('Reading the reply\u2026'); }
   try {
-    // Attached flyers (PDFs and images) are read first; other kinds of file are left as they are.
+    // Attached flyers (PDFs and images) are read first, all of them at once; other kinds of file are left as they are.
     const notes = [];
     const attachments = [];
+    const reader = !!(appConfig.features && appConfig.features.reader);
+    // A flyer is read once: "Read again" uses the text it already has, and one read before (in any
+    // reply, by anyone) is answered from the text kept for it.
+    r.docText = r.docText || {};
+    const toRead = reader ? r.attachments.filter(a => AI_DOC_EXT.indexOf(fileExt(a.name)) !== -1 && r.docText[a.name] === undefined) : [];
+    const failed = {};
+    if (toRead.length) say(toRead.length === 1 ? 'Reading ' + toRead[0].name + '…' : 'Reading ' + toRead.length + ' attachments: ' + toRead.map(a => a.name).join(', ') + '…');
+    await Promise.all(toRead.map(async a => {
+      try { r.docText[a.name] = await flyerText(a); }
+      catch (err) { failed[a.name] = err.message; }
+    }));
     for (const a of r.attachments){
       if (AI_DOC_EXT.indexOf(fileExt(a.name)) === -1){ notes.push(a.name + ' was not read (only PDFs and images are).'); continue; }
-      if (!(appConfig.features && appConfig.features.reader)){ notes.push(a.name + ' was not read (the document reader isn’t set up on this site).'); continue; }
-      try {
-        // A flyer is read once: "Read again" uses the text it already has.
-        r.docText = r.docText || {};
-        if (r.docText[a.name] === undefined){
-          say('Reading ' + a.name + '…');
-          const result = await aiDocumentText(base64Blob(a.contentBytes), a.name, () => {});
-          r.docText[a.name] = (result.sections || []).map(sec => sec.text).join('\n');
-        }
-        const text = r.docText[a.name];
-        if (text.trim()) attachments.push({ name: a.name, text });
-        else notes.push(a.name + ' had no readable text.');
-      } catch (err) {
-        notes.push(a.name + ' could not be read: ' + err.message);
-      }
+      if (!reader){ notes.push(a.name + ' was not read (the document reader isn’t set up on this site).'); continue; }
+      if (failed[a.name] !== undefined){ notes.push(a.name + ' could not be read: ' + failed[a.name]); continue; }
+      const text = r.docText[a.name];
+      if (text.trim()) attachments.push({ name: a.name, text });
+      else notes.push(a.name + ' had no readable text.');
     }
     (r.skippedAttachments || []).forEach(n => notes.push(n + ' was not read' + ((r.skippedWhy || {})[n] ? ' (' + r.skippedWhy[n] + ')' : '') + ' \u2014 open it in Outlook.'));
     say('Sorting what the reply says by property…');
@@ -9560,7 +9614,8 @@ async function saveReplyAi(idx, btn, ind){
   }
 }
 
-/** Reads replies with AI, two at a time. A reply the reader was too busy for is tried once more after a pause. */
+const READ_AT_ONCE = 4;      // replies read together by Read all with AI and today's check
+/** Reads replies with AI, a few at a time. A reply the reader was too busy for is tried once more after a pause. */
 async function readRepliesWithAi(todo, onEach){
   let at = 0;
   const worker = async () => {
@@ -9575,7 +9630,7 @@ async function readRepliesWithAi(todo, onEach){
       if (onEach) onEach(r);
     }
   };
-  await Promise.all([worker(), worker()]);
+  await Promise.all(Array.from({ length: READ_AT_ONCE }, worker));
 }
 document.getElementById('respReadAllBtn').addEventListener('click', async function(){
   const todo = respReplies.filter(r => !r.completed && !r.kept && !(respAi[r.key] && respAi[r.key].read));
@@ -9804,8 +9859,23 @@ function renderRespList(){
   const list = document.getElementById('respList');
   list.innerHTML = '';
   respDrawing = true;
+  const rows = [];
   respReplies.forEach((r, idx) => {
     if (respHideDone && r.completed) return;
+    const row = replyRowEl(r, idx);
+    list.appendChild(row);
+    rows.push(row);
+    drawReplyAbout(idx);
+    renderReplyAi(idx);
+  });
+  respDrawing = false;
+  document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
+  rows.forEach(bindReplyRow);
+  renderRespMeta();
+  syncOpen();
+}
+/** One reply of the list, as a row. */
+function replyRowEl(r, idx){
     const row = document.createElement('div');
     row.className = 'result-row' + (r.completed ? ' sent' : '') + (r.open ? ' open' : '');
     row.dataset.idx = idx;
@@ -9836,7 +9906,7 @@ function renderRespList(){
         (replyReaderReady() && !r.kept ? ra('<button type="button" class="copy-btn resp-read" data-idx="' + idx + '"' + (reading ? ' disabled aria-busy="true"' : '') + '>' +
           (reading ? '<span class="spin" aria-hidden="true"></span>Reading…' : respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>',
           'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Property Report until you add it.') : '') +
-        ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '">Add a property</button>', 'Adds a blank property card to this reply, to fill in by hand.') +
+        ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '"' + (r.attLoading ? ' disabled title="Ready once this reply\u2019s attachments are in"' : '') + '>Add a property</button>', 'Adds a blank property card to this reply, to fill in by hand.') +
         ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Add to Property Report</button>', 'Saves the ticked values, the status and the ticked files to this project’s Property Report.') +
         ra('<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button>',
           r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing.') +
@@ -9874,29 +9944,27 @@ function renderRespList(){
       '</div>' +
       '</div>' +
       '</div>';
-    list.appendChild(row);
-    drawReplyAbout(idx);
-    renderReplyAi(idx);
-  });
-  respDrawing = false;
-  document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
-  list.querySelectorAll('.reply-head').forEach(head => {
+    return row;
+}
+/** What the buttons and the note of a reply's row do. */
+function bindReplyRow(row){
+  row.querySelectorAll('.reply-head').forEach(head => {
     head.addEventListener('click', function(){
       const r = respReplies[Number(this.parentNode.dataset.idx)];
       r.open = !r.open;
       syncOpen();
     });
   });
-  list.querySelectorAll('.resp-read').forEach(btn => {
+  row.querySelectorAll('.resp-read').forEach(btn => {
     btn.addEventListener('click', function(){ readReply(Number(this.dataset.idx), true); });
   });
-  list.querySelectorAll('.resp-add').forEach(btn => {
+  row.querySelectorAll('.resp-add').forEach(btn => {
     btn.addEventListener('click', function(){ addHandProperty(Number(this.dataset.idx)); });
   });
-  list.querySelectorAll('.rr-save').forEach(btn => {
+  row.querySelectorAll('.rr-save').forEach(btn => {
     btn.addEventListener('click', function(){ saveReplyAi(Number(this.dataset.idx), this, this.parentNode.querySelector('.note-save')); });
   });
-  list.querySelectorAll('.resp-done').forEach(btn => {
+  row.querySelectorAll('.resp-done').forEach(btn => {
     btn.addEventListener('click', async function(){
       const r = respReplies[Number(this.dataset.idx)];
       const marking = !r.completed;
@@ -9928,19 +9996,19 @@ function renderRespList(){
       }
     });
   });
-  list.querySelectorAll('.resp-remove').forEach(btn => {
+  row.querySelectorAll('.resp-remove').forEach(btn => {
     btn.addEventListener('click', function(){
       const r = respReplies[Number(this.dataset.idx)];
       if (r) confirmRemoveThread(this, r.key, this.parentNode.querySelector('.note-save'));
     });
   });
-  list.querySelectorAll('.resp-out').forEach(btn => {
+  row.querySelectorAll('.resp-out').forEach(btn => {
     btn.addEventListener('click', function(){
       const r = respReplies[Number(this.dataset.idx)];
       if (r) confirmRemoveReply(this, r, this.parentNode.querySelector('.note-save'));
     });
   });
-  list.querySelectorAll('.resp-note').forEach(ta => {
+  row.querySelectorAll('.resp-note').forEach(ta => {
     const idx = Number(ta.dataset.idx);
     ta.addEventListener('input', function(){
       respReplies[idx].note = this.value;
@@ -9950,6 +10018,28 @@ function renderRespList(){
       if (noteSaveTimers[idx] !== undefined) flushNoteSave(idx);
     });
   });
+}
+/**
+ * One reply drawn again in place: its attachments have come in. Left for a moment while the person
+ * is typing in it (its note), and drawn once they leave it. A reply folded away under "hide
+ * completed" is drawn with the list next time.
+ */
+function redrawReplyRow(r){
+  const idx = respReplies.indexOf(r);
+  if (idx === -1) return;
+  const old = document.querySelector('#respList .result-row[data-idx="' + idx + '"]');
+  if (!old) return;
+  if (old.contains(document.activeElement) && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName)){
+    old.addEventListener('focusout', () => setTimeout(() => redrawReplyRow(r), 0), { once: true });
+    return;
+  }
+  respDrawing = true;
+  const row = replyRowEl(r, idx);
+  old.replaceWith(row);
+  drawReplyAbout(idx);
+  renderReplyAi(idx);
+  respDrawing = false;
+  bindReplyRow(row);
   renderRespMeta();
   syncOpen();
 }
@@ -10296,7 +10386,14 @@ document.getElementById('respGoBtn').addEventListener('click', async function(){
 async function repliesForSharing(){
   const id = sharePicked.length === 1 ? sharePicked[0] : sharePicked.length ? '' : document.getElementById('respProject').value;
   if (!id){ setStatus('respGoStatus', sharePicked.length > 1 ? 'Monday.com is updated one project at a time. Keep one project chosen.' : 'Choose a project first.', 'warn'); return false; }
-  if (respProjectDetail && respProjectDetail.id === id && respFetched === id) return true;
+  if (respProjectDetail && respProjectDetail.id === id && respFetched === id){
+    if (respReplies.some(r => r.attLoading)){
+      setStatus('respGoStatus', 'Waiting for the replies\u2019 attachments to finish loading\u2026', '');
+      await respAttachmentsIn();
+      setStatus('respGoStatus', '', '');
+    }
+    return true;
+  }
   if (!signedIn() && !(await ensureSignedIn())){ setStatus('respGoStatus', 'Sign in (top of the page) to search your mailbox.', 'warn'); return false; }
   setStatus('respGoStatus', 'Looking in your mailbox for this project\u2019s replies\u2026', '');
   setWorkProject(id);
@@ -10749,7 +10846,7 @@ async function fuRun(){
   const btn = document.getElementById('fuRunBtn');
   btn.disabled = true;
   try {
-    // 1. Replies not read yet (in this visit or before) are read, two at a time.
+    // 1. Replies not read yet (in this visit or before) are read, a few at a time.
     const unread = fuThreads.filter(t => t.reply && !fuLog(t).done && !fuReadOf(t)).map(t => t.reply);
     if (unread.length && replyReaderReady()){
       let done = 0;
