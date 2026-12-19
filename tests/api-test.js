@@ -1906,7 +1906,7 @@ async function readDocument(file, name, token) {
       { pid: pidOf('5700 Granite Pkwy'), status: 'affirmative', elimination: 'Availability Issues', data: { sf: 'Suite 300 | 6,167 SF' } },
     ] })).data;
     let now = (await api('GET', base + '/properties')).data.properties;
-    eq([applied.ok, now.find(x => x.row.address === '1 Main St').elimination, now.find(x => x.row.address === '5700 Granite Pkwy').elimination], [true, 'Availability Issues', ''], 'Add to Property Report saves the reason with a Non-affirmative status, and none with any other');
+    eq([applied.ok, now.find(x => x.row.address === '1 Main St').elimination, now.find(x => x.row.address === '5700 Granite Pkwy').elimination], [true, 'Availability Issues', ''], 'Save Changes saves the reason with a Non-affirmative status, and none with any other');
     list = (await api('GET', base + '/replies', null, { token: TEAMMATE })).data.replies;
     const again = list.find(x => x.key === k.key).entries;
     const sf = again.find(e => e.row.address === '5700 Granite Pkwy').values.find(v => v.key === 'sf');
