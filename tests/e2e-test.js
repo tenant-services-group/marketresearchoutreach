@@ -5001,8 +5001,8 @@ async function replyProperties() {
     'read with AI, the reply has a card for each property: two on file, and two the landlord brought up');
 
   // Which cards are on the Property Report: said on every card, and in the bookmarks.
-  eq(await tim.locator('.rr-prop .rr-where').allInnerTexts(), ['On the Property Report', 'On the Property Report', 'Not on the Property Report yet', 'Not on the Property Report yet'],
-    'each card says whether its property is on the Property Report');
+  eq(await tim.locator('.rr-prop .rr-where').allInnerTexts(), ['On the Property Report', 'On the Property Report — 1 ticked item not saved yet', 'Not on the Property Report yet', 'Not on the Property Report yet'],
+    'each card says whether its property is on the Property Report, and one that is says what on it is not saved yet');
   eq(await subs(), ['424 S Sullivan Rd'], 'a property the landlord brought up is not listed under the reply until it is ticked');
   await card('6607 E Broadway').locator('.rr-new input').check();
   eq([await subs(), (await props()).length], [['424 S Sullivan Rd', '6607 E Broadway AveNot on the Property Report yet'], 2],
@@ -5010,8 +5010,8 @@ async function replyProperties() {
   await card('6607 E Broadway').locator('.rr-status').selectOption('possible');
   await page.waitForFunction(() => /6607 E Broadway Ave/.test(document.querySelector('#respList .ab-names').textContent) || document.querySelectorAll('#respList .ab-names')[1] && /6607 E Broadway Ave/.test(document.querySelectorAll('#respList .ab-names')[1].textContent), null, { timeout: 15000 });
   eq([await props(), await card('6607 E Broadway').locator('.rr-where').innerText(), await subs(), await about()],
-    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], 'On the Property Report', ['424 S Sullivan Rd', '6607 E Broadway Ave'], '1005 N Pines Rd | 424 S Sullivan Rd | 6607 E Broadway Ave'],
-    'choosing its status adds it to the Property Report: the card, the bookmark and the reply\'s addresses say so');
+    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], 'On the Property Report — 1 ticked item not saved yet', ['424 S Sullivan Rd', '6607 E Broadway Ave'], '1005 N Pines Rd | 424 S Sullivan Rd | 6607 E Broadway Ave'],
+    'choosing its status adds it to the Property Report with the status alone: the card, the bookmark and the reply\'s addresses say so, and the card says its size is not saved yet');
   // The same building a second time, as the landlord wrote it: a duplicate on the report.
   await card('424 S Sullivan, Spokane').locator('.rr-status').selectOption('non-affirmative');
   await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .ab-names')).some(el => /\| 424 S Sullivan$/.test(el.textContent)), null, { timeout: 15000 });
@@ -5076,7 +5076,7 @@ async function replyProperties() {
   await tim.locator('.ab-off .ab-back').first().click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
   eq([await cards(), await about(), await offOf(), await card('424 S Sullivan Rd').locator('.rr-where').innerText()],
-    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report'],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report — 1 ticked item not saved yet'],
     'Put back returns the property to the reply, with its card');
   ok(/1,800 SF/.test(await card('424 S Sullivan Rd').innerText()), 'and with what the reader found for it');
   // From the reply's address line: the small button next to an address asks the same thing.
