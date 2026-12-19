@@ -1997,7 +1997,7 @@
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
-    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Check replies</b> opens the project&rsquo;s replies on this page. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need. A project saved before sign-in was required has no owner yet: <b>Add to my projects</b> puts it on your list.</p>
+    <p class="hint">Every project, whether its emails were sent from this tool or from Outlook. <b>Open replies</b> opens the project&rsquo;s replies on this page, as its last check found them; <b>Check for replies</b> looks for new ones. <b>Property Report</b> shows what is on file for its properties, and <b>Share</b> updates Monday.com or shares the report with the team. Regenerating drafts updates the project you just saved instead of adding a second one, and Delete removes a project you no longer need. A project saved before sign-in was required has no owner yet: <b>Add to my projects</b> puts it on your list.</p>
     <div class="proj-toolbar">
       <span class="search-wrap">
         <input type="search" id="projectSearch" placeholder="Search projects by name, date, or owner&hellip;" autocomplete="off">
@@ -5491,7 +5491,7 @@ function renderProjects(){
             : 'Shared with the team' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')) + '</span>' : '') + '</div>' +
       '</div>' +
       '<div class="result-actions">' +
-        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails and looks in your mailbox for its replies">Check replies</button>' +
+        '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails with the replies found when it was last checked">Open replies</button>' +
         '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' +
         (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with the team">Share</button>' : '') +
         (pr.unclaimed ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" data-on="1" title="Saved before sign-in was required, so it is on nobody\u2019s list. Puts it on yours.">Add to my projects</button>'
@@ -5500,9 +5500,9 @@ function renderProjects(){
     list.appendChild(row);
   });
 
-  // Check replies: the project is chosen in the response report and its replies are looked for.
+  // Open replies: the project is chosen in the response report, with the replies its last check found.
   list.querySelectorAll('.proj-replies').forEach(btn => {
-    btn.addEventListener('click', function(){ checkRepliesFor(this.dataset.id); });
+    btn.addEventListener('click', function(){ openRepliesFor(this.dataset.id); });
   });
 
   list.querySelectorAll('.proj-data').forEach(btn => {
@@ -5992,6 +5992,7 @@ document.getElementById('lockSignInBtn').addEventListener('click', function(){ d
 document.getElementById('signOutBtn').addEventListener('click', async function(){
   this.disabled = true;
   const account = msalAccount;
+  await savedRepliesClear(currentUser());
   try {
     if (msalApp && account && typeof msalApp.logoutRedirect === 'function') await msalApp.logoutRedirect({ account, onRedirectNavigate: () => false });
   } catch (err) { /* forgotten below all the same */ }
@@ -6360,7 +6361,11 @@ function goTo(hash){
   location.hash = hash;
   showPage();
 }
-document.getElementById('respProject').addEventListener('change', function(){ setWorkProject(this.value); });
+document.getElementById('respProject').addEventListener('change', function(){
+  setWorkProject(this.value);
+  // The project's replies as its last check found them; Check for replies looks for new ones.
+  if (this.value && signedIn()) fetchReplies(this.value, { saved: true });
+});
 document.getElementById('reportsProject').addEventListener('change', function(){
   setWorkProject(this.value);
   if (this.value) openProps(this.value, projectName(this.value)); else closeProps();
@@ -6399,8 +6404,9 @@ document.getElementById('respNextMondayBtn').addEventListener('click', function(
   const pr = respPicked();
   if (pr) openMondayStep(pr.id);
 });
-// "Check replies" on a saved project: the same as choosing it in the response report and pressing Check for replies.
-async function checkRepliesFor(id){
+// "Open replies" on a saved project: the project on Review Emails, with the replies its last check
+// found. The mailbox is searched only when Check for replies is pressed.
+async function openRepliesFor(id){
   const sel = document.getElementById('respProject');
   if (!Array.from(sel.options).some(o => o.value === id)) return;
   closePops();
@@ -6411,7 +6417,9 @@ async function checkRepliesFor(id){
     return;
   }
   updateRespReady();
-  await fetchReplies(id);
+  // Already on screen from this visit: shown as it is.
+  if (respFetched === id && respProjectDetail && respProjectDetail.id === id) return;
+  await fetchReplies(id, { saved: true });
 }
 
 async function graphToken(){
@@ -7326,14 +7334,84 @@ async function loadRespProps(){
   return respProps.list;
 }
 
+// ---- the replies found by the last check, kept in this browser ----
+// Opening a project does not search the mailbox: it shows the replies the last Check for replies
+// found, as they were then, and Check for replies looks for new ones. They are kept in this
+// browser only (IndexedDB), per person and project: the email's text, who sent it and when, and
+// its place in the mailbox. Nothing more is stored by TSG for it; another computer, or another
+// browser, shows them once Check for replies has been pressed there. Signing out forgets them.
+const SAVED_DB = 'tsg_outreach_replies', SAVED_STORE = 'checks', SAVED_MAX = 40;   // projects kept per person
+function savedDb(){
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB){ reject(new Error('no storage')); return; }
+    const req = indexedDB.open(SAVED_DB, 1);
+    req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(SAVED_STORE)) req.result.createObjectStore(SAVED_STORE); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function savedStep(mode, work){
+  return savedDb().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(SAVED_STORE, mode);
+    let out;
+    Promise.resolve(work(tx.objectStore(SAVED_STORE), v => { out = v; })).catch(reject);
+    tx.oncomplete = () => { db.close(); resolve(out); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+  }));
+}
+const savedKey = projectId => currentUser() + '|' + projectId;
+/** The last check of a project kept in this browser for the person signed in, or null. */
+async function savedRepliesGet(projectId){
+  if (!currentUser()) return null;
+  try {
+    return await savedStep('readonly', (st, done) => { const q = st.get(savedKey(projectId)); q.onsuccess = () => done(q.result || null); });
+  } catch (err) { return null; }
+}
+/** Keeps a check's replies in this browser; the oldest projects of the person beyond SAVED_MAX go. */
+async function savedRepliesPut(projectId, value){
+  const me = currentUser();
+  if (!me) return;
+  try {
+    await savedStep('readwrite', st => {
+      st.put(value, savedKey(projectId));
+      const mine = [];
+      const cur = st.openCursor();
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (c){ if (String(c.key).indexOf(me + '|') === 0) mine.push([c.key, (c.value && c.value.at) || '']); c.continue(); return; }
+        mine.sort((a, b) => a[1] < b[1] ? 1 : -1).slice(SAVED_MAX).forEach(x => st.delete(x[0]));
+      };
+    });
+  } catch (err) { /* the next open asks for Check for replies */ }
+}
+/** Forgets every check kept in this browser for one person (on sign-out). */
+async function savedRepliesClear(who){
+  if (!who) return;
+  try {
+    await savedStep('readwrite', st => {
+      const cur = st.openCursor();
+      cur.onsuccess = () => { const c = cur.result; if (!c) return; if (String(c.key).indexOf(who + '|') === 0) c.delete(); c.continue(); };
+    });
+  } catch (err) { /* nothing was kept */ }
+}
+const savedWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+let respGen = 0;              // each opening or check of a project; attachments still loading for an earlier one stop
+
 let respFetched = '';         // the project whose replies were looked for in this visit
 document.getElementById('respFetchBtn').addEventListener('click', function(){ fetchReplies(document.getElementById('respProject').value); });
-/** Looks in the mailboxes searched (your own and the shared ones) for a project's replies and lists them. True when they were read. */
-async function fetchReplies(projectId){
+/**
+ * Looks in the mailboxes searched (your own and the shared ones) for a project's replies and lists
+ * them. True when they were read. With { saved: true } the mailbox is not searched: the replies
+ * the last check found (kept in this browser) are listed, and their attachments load behind them.
+ */
+async function fetchReplies(projectId, opts){
   if (!projectId || !msalAccount) return false;
+  opts = opts || {};
+  const gen = ++respGen;
+  const checkedAt = new Date().toISOString();
   const btn = document.getElementById('respFetchBtn');
-  setBusy(btn, true, 'Checking\u2026');
-  setStatus('respStatus', 'Loading project and searching your mailbox\u2026', '');
+  setBusy(btn, true, opts.saved ? 'Opening\u2026' : 'Checking\u2026');
+  setStatus('respStatus', opts.saved ? 'Loading this project\u2019s replies\u2026' : 'Loading project and searching your mailbox\u2026', '');
   try {
     const pres = await apiFetch('/api/projects/' + encodeURIComponent(projectId));
     const pdata = await readApiJson(pres);
@@ -7352,89 +7430,126 @@ async function fetchReplies(projectId){
     respProjectDetail.drafts.forEach(d => { subjectMap[normalizeSubject(d.subject)] = d; });
 
     const since = ((collect && collect.since) || respProjectDetail.createdAt || '').slice(0, 19) + 'Z';
-    // Every mailbox searched, the project owner's among them when it can be opened (the replies
-    // to a colleague's outreach are in their mailbox). The text is then fetched for the
-    // project's own replies only. A shared mailbox that cannot be read now is left out and named.
-    const boxes = await includeMailbox(respProjectDetail.owner);
+    // What the check is doing is on the screen as it goes: a large project takes a while.
+    const say = text => { if (gen === respGen) setStatus('respStatus', text, ''); };
+    const nReplies = n => n + (collect ? (n === 1 ? ' email' : ' emails') : (n === 1 ? ' reply' : ' replies'));
+    // Opened, not checked: the replies the last check found, as they were then.
+    let saved = null;
+    if (opts.saved){
+      saved = await savedRepliesGet(projectId);
+      if (gen !== respGen) return false;
+      if (!saved){
+        respReplies = [];
+        respFetched = '';
+        renderRespRemoved();
+        document.getElementById('respFound').style.display = 'none';
+        setStatus('respStatus', 'Press Check for replies to look in your mailbox for this project\u2019s replies.', '');
+        return false;
+      }
+    }
     const tokens = new Map();
     const missed = [];
-    // What the check is doing is on the screen as it goes: a large project takes a while.
-    const say = text => setStatus('respStatus', text, '');
-    const tell = { looked: 0, asked: 0, of: 0, say(){
-      say('Searching ' + mailboxSummary(boxes) + '\u2026 ' + this.looked.toLocaleString() + ' email' + (this.looked === 1 ? '' : 's') + ' since ' + shortDate(since) + ' looked through' +
-        (this.of ? '; asking for the project\u2019s ' + this.of + ' contacts one by one: ' + this.asked + ' of ' + this.of + ' done' : '') + '.');
-    } };
-    const found = await Promise.all(boxes.map(async mbx => {
-      try {
-        const token = await tokenFor(mbx);
-        tokens.set(mbx.address, token);
-        return await mailSince(mbx, token, since, senderSet, tell);
-      } catch (err) {
-        if (mbx.own) throw err;
-        missed.push(mbx.address);
-        return { messages: [], looked: 0, cutShort: false };
-      }
-    }));
-    // Each mailbox lists newest first; the mailboxes together are put in that order again.
-    const messages = [].concat.apply([], found.map(f => f.messages));
-    if (found.length > 1) messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
-    const looked = found.reduce((n, f) => n + f.looked, 0);
-    const cutShort = found.some(f => f.cutShort);
-    const searched = boxes.filter(m => missed.indexOf(m.address) === -1);
-    const missedNote = (missed.length ? ' ' + missed.join(', ') + ' could not be opened this time, so ' + (missed.length === 1 ? 'it was' : 'they were') + ' not searched.' : '') +
-      (mbxState.why ? ' ' + mbxState.why : '');
+    let looked = 0, cutShort = false, searched = [], missedNote = '';
+    if (saved){
+      const keyOfSaved = r => r.fromEmail + '|' + normalizeSubject(r.subject);
+      respReplies = (saved.replies || []).filter(r => senderSet.has(r.fromEmail) && !(threads && !threads.has(keyOfSaved(r))) && !isRemoved(keyOfSaved(r)))
+        .map(r => Object.assign({}, r, { addresses: (r.addresses || []).slice(), attachments: [], skippedAttachments: [], skippedWhy: {} }));
+      looked = saved.looked || 0;
+      cutShort = !!saved.cutShort;
+      searched = saved.searched || [];
+    } else {
+      // Every mailbox searched, the project owner's among them when it can be opened (the replies
+      // to a colleague's outreach are in their mailbox). The text is then fetched for the
+      // project's own replies only. A shared mailbox that cannot be read now is left out and named.
+      const boxes = await includeMailbox(respProjectDetail.owner);
+      const tell = { looked: 0, asked: 0, of: 0, say(){
+        say('Searching ' + mailboxSummary(boxes) + '\u2026 ' + this.looked.toLocaleString() + ' email' + (this.looked === 1 ? '' : 's') + ' since ' + shortDate(since) + ' looked through' +
+          (this.of ? '; asking for the project\u2019s ' + this.of + ' contacts one by one: ' + this.asked + ' of ' + this.of + ' done' : '') + '.');
+      } };
+      const found = await Promise.all(boxes.map(async mbx => {
+        try {
+          const token = await tokenFor(mbx);
+          tokens.set(mbx.address, token);
+          return await mailSince(mbx, token, since, senderSet, tell);
+        } catch (err) {
+          if (mbx.own) throw err;
+          missed.push(mbx.address);
+          return { messages: [], looked: 0, cutShort: false };
+        }
+      }));
+      // Each mailbox lists newest first; the mailboxes together are put in that order again.
+      const messages = [].concat.apply([], found.map(f => f.messages));
+      if (found.length > 1) messages.sort((a, b) => (a.receivedDateTime || '') < (b.receivedDateTime || '') ? 1 : -1);
+      looked = found.reduce((n, f) => n + f.looked, 0);
+      cutShort = found.some(f => f.cutShort);
+      searched = boxes.filter(m => missed.indexOf(m.address) === -1);
+      missedNote = (missed.length ? ' ' + missed.join(', ') + ' could not be opened this time, so ' + (missed.length === 1 ? 'it was' : 'they were') + ' not searched.' : '') +
+        (mbxState.why ? ' ' + mbxState.why : '');
 
-    respReplies = [];
-    messages.forEach(m => {
-      const from = m.from && m.from.emailAddress ? m.from.emailAddress : {};
-      const sender = (from.address || '').toLowerCase();
-      if (!senderSet.has(sender)) return;
-      const norm = normalizeSubject(m.subject);
-      if (threads && !threads.has(sender + '|' + norm)) return;
-      if (isRemoved(sender + '|' + norm)) return;
-      let draft = subjectMap[norm] || null;
-      if (!draft){
-        // fall back: any draft from this sender whose subject the reply subject contains
-        draft = respProjectDetail.drafts.find(d => d.email.toLowerCase() === sender && norm.indexOf(normalizeSubject(d.subject)) !== -1) || null;
-      }
-      respReplies.push({
-        id: m.id,
-        fromEmail: sender,
-        fromName: from.name || '',
-        receivedAt: m.receivedDateTime || '',
-        subject: m.subject || '',
-        bodyText: '',
-        addresses: collect ? [] : (draft ? addressesFromSubject(draft.subject) : []),
-        hasAttachments: !!m.hasAttachments,
-        webLink: m.webLink || '',
-        mbx: m.mbx,
-        attachments: [],
-        skippedAttachments: [],
-        skippedWhy: {}
+      respReplies = [];
+      messages.forEach(m => {
+        const from = m.from && m.from.emailAddress ? m.from.emailAddress : {};
+        const sender = (from.address || '').toLowerCase();
+        if (!senderSet.has(sender)) return;
+        const norm = normalizeSubject(m.subject);
+        if (threads && !threads.has(sender + '|' + norm)) return;
+        if (isRemoved(sender + '|' + norm)) return;
+        let draft = subjectMap[norm] || null;
+        if (!draft){
+          // fall back: any draft from this sender whose subject the reply subject contains
+          draft = respProjectDetail.drafts.find(d => d.email.toLowerCase() === sender && norm.indexOf(normalizeSubject(d.subject)) !== -1) || null;
+        }
+        respReplies.push({
+          id: m.id,
+          fromEmail: sender,
+          fromName: from.name || '',
+          receivedAt: m.receivedDateTime || '',
+          subject: m.subject || '',
+          bodyText: '',
+          addresses: collect ? [] : (draft ? addressesFromSubject(draft.subject) : []),
+          hasAttachments: !!m.hasAttachments,
+          webLink: m.webLink || '',
+          mbx: m.mbx,
+          attachments: [],
+          skippedAttachments: [],
+          skippedWhy: {}
+        });
       });
-    });
-    // keep only the latest reply per sender+subject (a reply sent to two of the mailboxes is listed once)
-    const seen = new Set();
-    respReplies = respReplies.filter(r => {
-      const k = r.fromEmail + '|' + normalizeSubject(r.subject);
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    }).slice(0, collect ? COLLECT_MAX : 50);
+      // keep only the latest reply per sender+subject (a reply sent to two of the mailboxes is listed once)
+      const seen = new Set();
+      respReplies = respReplies.filter(r => {
+        const k = r.fromEmail + '|' + normalizeSubject(r.subject);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      }).slice(0, collect ? COLLECT_MAX : 50);
 
-    // The text of each reply, a few at a time.
-    const nReplies = n => n + (collect ? (n === 1 ? ' email' : ' emails') : (n === 1 ? ' reply' : ' replies'));
-    let texts = 0;
-    const sayTexts = () => say('Found ' + nReplies(respReplies.length) + '. Reading ' + (respReplies.length === 1 ? 'its' : 'their') + ' text\u2026 ' + texts + ' of ' + respReplies.length + ' done.');
-    if (respReplies.length) sayTexts();
-    await inTurns(respReplies, 4, async r => {
-      const m = await graphJson(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) + '?$select=body', tokens.get(r.mbx.address));
-      r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
-      r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
-      texts++;
-      sayTexts();
-    });
-
+      // The text of each reply, a few at a time.
+      let texts = 0;
+      const sayTexts = () => say('Found ' + nReplies(respReplies.length) + '. Reading ' + (respReplies.length === 1 ? 'its' : 'their') + ' text\u2026 ' + texts + ' of ' + respReplies.length + ' done.');
+      if (respReplies.length) sayTexts();
+      await inTurns(respReplies, 4, async r => {
+        const m = await graphJson(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id) + '?$select=body', tokens.get(r.mbx.address));
+        r.bodyText = tidyMailText((m.body && m.body.content) || '').slice(0, MAIL_TEXT_MAX);
+        r.safeLinks = safeLinkMap((m.body && m.body.content) || '');
+        texts++;
+        sayTexts();
+      });
+      // New since the last check: a reply that was not in the list the last check on this computer
+      // found, or a later email on its thread. The first check here has nothing to compare with.
+      const before = await savedRepliesGet(projectId);
+      if (gen !== respGen) return false;
+      const was = before ? new Map((before.replies || []).map(x => [x.fromEmail + '|' + normalizeSubject(x.subject), x.receivedAt])) : null;
+      respReplies.forEach(r => {
+        const k = r.fromEmail + '|' + normalizeSubject(r.subject);
+        r.newCheck = !!was && (!was.has(k) || Date.parse(r.receivedAt) - Date.parse(was.get(k)) > SAME_EMAIL_MS);
+      });
+      // Kept in this browser, so opening the project next time shows them without searching again.
+      savedRepliesPut(projectId, { at: checkedAt, looked, cutShort, searched: searched.map(m => ({ address: m.address, own: !!m.own })),
+        replies: respReplies.map(r => ({ id: r.id, fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText,
+          safeLinks: r.safeLinks || {}, addresses: r.addresses.slice(), hasAttachments: r.hasAttachments, webLink: r.webLink, mbx: { address: r.mbx.address, own: !!r.mbx.own },
+          newCheck: !!r.newCheck })) });
+    }
     // The replies of this project that were read with AI are kept with it (GET …/replies): the
     // email as it was read, and what was read from it. One that is not in a mailbox searched
     // here was read by a colleague, from theirs: it is listed from that copy, so the work on a
@@ -7530,7 +7645,7 @@ async function fetchReplies(projectId){
       const savedBy = String(respProjectDetail.owner || '').toLowerCase();
       const theirsNote = savedBy && savedBy !== currentUser() && !sharedOn()
         ? ' This project was saved by ' + savedBy + ', so its replies may be in their mailbox. If you can open that mailbox in Outlook, tick \u201cAlso search shared mailboxes\u201d and check again.' : '';
-      setStatus('respStatus', (collect
+      setStatus('respStatus', saved ? 'No replies were found when this project was checked on ' + savedWhen(saved.at) + '. Press Check for replies to look again.' : (collect
         ? 'None of this project\u2019s emails were found since ' + shortDate(since) + ' in ' + mailboxSummary(searched) + '.'
         : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote + theirsNote, 'warn');
       document.getElementById('respFound').style.display = 'none';
@@ -7541,7 +7656,8 @@ async function fetchReplies(projectId){
     respFetched = projectId;
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
-    const said = (cutShort
+    const savedNote = saved ? 'These are the replies found when this project was checked on ' + savedWhen(saved.at) + '. Press Check for replies to look for new ones.' : '';
+    const said = savedNote + (savedNote && cutShort ? ' ' : '') + (cutShort
       ? 'Only the ' + looked.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older ' + (collect ? 'thread' : 'reply') + ' of this project may be missing.'
       : '') + missedNote + teamNote;
     const saidCls = cutShort || missedNote ? 'warn' : '';
@@ -7555,19 +7671,22 @@ async function fetchReplies(projectId){
     // for all of them; Check for replies is done (its button free again) once every reply has them.
     let filesDone = 0;
     const statusEl = document.getElementById('respStatus');
+    const tokenAt = mbx => { if (!tokens.has(mbx.address)) tokens.set(mbx.address, tokenFor(mbx)); return tokens.get(mbx.address); };
     const sayFiles = () => {
-      if (statusEl.dataset.unsaved) return;          // a save that failed is said until it is dealt with
+      if (gen !== respGen || statusEl.dataset.unsaved) return;          // a save that failed is said until it is dealt with
       setStatus('respStatus', 'Loading the attachments of ' + nReplies(withFiles.length) + '\u2026 ' + filesDone + ' of ' + withFiles.length + ' done.' + (said ? ' ' + said.trim() : ''), saidCls);
     };
     if (withFiles.length) sayFiles();
-    await inTurns(withFiles, ATTACH_AT_ONCE, async r => {
+    const loading = inTurns(withFiles, ATTACH_AT_ONCE, async r => {
+      // The project was opened or checked again meanwhile: these replies are no longer on screen.
+      if (gen !== respGen){ r.attLoading = false; r.attDone(); return; }
       // Files added by hand in this visit come after the email's own, as before.
       const added = r.attachments.filter(a => a.added);
       r.attachments = r.attachments.filter(a => !a.added);
       try {
         if (r.kept) await loadTeamFiles(projectId, r);
         else {
-          const got = await heldAttachments(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id), tokens.get(r.mbx.address));
+          const got = await heldAttachments(mbxBase(r.mbx) + '/messages/' + encodeURIComponent(r.id), await tokenAt(r.mbx));
           got.held.forEach(a => r.attachments.push(a));
           got.skipped.forEach(n => { r.skippedAttachments.push(n); r.skippedWhy[n] = got.why[n]; });
         }
@@ -7579,8 +7698,9 @@ async function fetchReplies(projectId){
       redrawReplyRow(r);
       filesDone++;
       sayFiles();
-    });
-    if (withFiles.length && !statusEl.dataset.unsaved) setStatus('respStatus', said, saidCls);
+    }).then(() => { if (withFiles.length && gen === respGen && !statusEl.dataset.unsaved) setStatus('respStatus', said, saidCls); });
+    // A check is done once every reply has its attachments; an opening lets them come in behind.
+    if (saved) loading.catch(() => {}); else await loading;
     // The board lists, for whoever sends the replies to a board. A board is optional, so a
     // Monday.com that is not set up or not answering does not stand in the way of the replies.
     try {
@@ -9852,10 +9972,12 @@ function renderRespList(){
   const pending = respReplies.filter(r => !r.completed).length;
   const matched = respReplies.filter(r => r.addresses.length).length;
   const done = respReplies.length - pending;
+  const fresh = respReplies.filter(r => r.newCheck).length;
   document.getElementById('respSummary').innerHTML =
     '<b>' + respReplies.length + '</b> repl' + (respReplies.length === 1 ? 'y' : 'ies') + ' found — <b>' +
     matched + '</b> matched to properties, <b>' + pending + '</b> pending' +
-    (done ? ', ' + done + ' completed (excluded' + (respHideDone ? ', hidden' : '') + ')' : '') + '.';
+    (done ? ', ' + done + ' completed (excluded' + (respHideDone ? ', hidden' : '') + ')' : '') +
+    (fresh ? ', <b>' + fresh + '</b> new since the check before' : '') + '.';
   const list = document.getElementById('respList');
   list.innerHTML = '';
   respDrawing = true;
@@ -9897,7 +10019,8 @@ function replyRowEl(r, idx){
       '<button type="button" class="reply-head" aria-expanded="' + (r.open ? 'true' : 'false') + '">' +
         '<span class="tw" aria-hidden="true">&#9656;</span>' +
         '<span class="rh-main"><span class="name">' + escapeHtml(r.fromName || r.fromEmail) + (r.completed ? '<span class="sent-badge">&#10003; Completed</span>' : '') +
-          (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>' : '') + '</span>' +
+          (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>'
+            : r.newCheck ? '<span class="new-badge new-check" title="Not among the replies the check before this one found">New</span>' : '') + '</span>' +
         '<span class="rh-subj">' + escapeHtml(stripReplyPrefix(r.subject) || '(no subject)') + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</span></span>' +
         '<span class="rh-chips"></span></button>' +
       '<div class="reply-body">' +
@@ -14327,7 +14450,7 @@ applyTheme();
 // Home lists the saved projects as cards, with what is known about each from what is saved with it
 // (GET /api/projects?summary=1): no mailbox is searched and nothing is read with AI to draw it.
 // This part also carries what the menu's Start Outreach opens, and what a card's links ask of the
-// project pages: #/review?project=<id> opens the project and checks for replies, #/reports?project=<id>
+// project pages: #/review?project=<id> opens the project with the replies its last check found, #/reports?project=<id>
 // and #/share?project=<id> open their page on it.
 // Declared with `var` and no value: showPage runs once before this line is reached, and may already have set one.
 var routeReady, pendingRoute, projectsWait;
@@ -14467,7 +14590,7 @@ function hmCard(p){
   }
   const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'The reply numbers of this project are not available right now' };
   h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
-  return h + '<div class="hm-acts"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Check replies</a>' + links +
+  return h + '<div class="hm-acts"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open replies</a>' + links +
     '<button type="button" class="hm-act" data-done="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Outreach completed</button></div></article>';
 }
 
@@ -14478,7 +14601,7 @@ function hmLooseCard(p){
   return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
     '<p class="hm-next wait">' + HM_ICONS.clock + '<span>No owner yet</span></p>' +
     '<div class="hm-acts"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Add to my projects</button>' +
-    '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Check replies</a>' +
+    '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open replies</a>' +
     '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a></div></article>';
 }
 /** The note that says there are projects with no owner, until it is dismissed or they are opened. */
@@ -14979,7 +15102,7 @@ async function routeRun(){
   pendingRoute = null;
   const p = found();
   if (!p){ if (projectsLoaded) showToast('That project is not among the saved projects any more.'); return; }
-  if (r.page === 'followup') checkRepliesFor(p.id);
+  if (r.page === 'followup') openRepliesFor(p.id);
   else if (r.page === 'reports') openProps(p.id, p.name, r.property);
   else openSharing(p.id);
 }

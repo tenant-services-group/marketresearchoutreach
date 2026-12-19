@@ -1078,6 +1078,8 @@ async function propertyData() {
   ok(true, 'and its Property data explains why it is empty');
   // The response report still opens the project (sign-in carried on that call too).
   await s4.page.selectOption('#respProject', { index: 1 });
+  // Picking it opens what its last check found (nothing here yet); then the button is free.
+  await s4.page.waitForFunction(() => /Press Check for replies/.test(document.getElementById('respStatus').textContent));
   ok(await s4.page.locator('#respFetchBtn').isEnabled(), 'the response report is ready for a signed-in person');
   eq(s4.errors, [], 'no script errors');
   await s4.close();
@@ -2114,7 +2116,7 @@ async function repliesByHand() {
   await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
   await raw.click('#projectsOpenBtn');
   ok(await raw.locator('#projectsDialog').isVisible() && await raw.locator('#projectsList .result-row').first().isVisible(), 'Saved projects opens the list in a box over the page');
-  eq(await raw.locator('#projectsList .result-row button').allInnerTexts(), ['Check replies', 'Property Report', 'Share', 'Delete'], 'a saved project offers its three steps in order');
+  eq(await raw.locator('#projectsList .result-row button').allInnerTexts(), ['Open replies', 'Property Report', 'Share', 'Delete'], 'a saved project offers its three steps in order');
   eq(await raw.locator('#projectsList .result-row button').evaluateAll(bs => bs.map(b => !!b.title)), [true, true, true, true], 'each of them says what it does when pointed at');
   const tops = await raw.locator('#projectsList .result-row button').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top)));
   const rowBox = await raw.locator('#projectsList .result-row').first().boundingBox();
@@ -2127,10 +2129,13 @@ async function repliesByHand() {
   ok(!(await raw.locator('#collectDialog').isVisible()), 'which Escape closes');
   ok(!(await raw.locator('#respNext').isVisible()), 'the next steps wait for a project\'s replies');
 
-  // "Check replies" on a project opens its report and searches the mailbox.
+  // "Open replies" on a project opens its report; Check for replies searches the mailbox.
+  const askedBefore = asked.length;
   await page.click('#projectsList .proj-replies');
-  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2, null, { timeout: 30000 });
-  eq(await page.inputValue('#respProject'), pr, 'Check replies opens the response report on that project');
+  await page.waitForFunction(() => /Press Check for replies/.test(document.getElementById('respStatus').textContent) && !document.getElementById('respFetchBtn').disabled);
+  eq([await page.inputValue('#respProject'), asked.slice(askedBefore).filter(u => /\/me\/messages/.test(u)).length], [pr, 0], 'Open replies opens the response report on that project, and searches nothing');
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
   const lists = asked.filter(u => /\/me\/messages\?/.test(u) && !/from\/emailAddress/.test(u));
   ok(lists.length === 12 && !lists.some(u => /\$select=[^&]*\bbody\b/.test(u)), 'the mailbox is listed without the text of the emails, twelve pages at most', lists.length);
   eq(['jane@cw.example', 'omar@stream.example'].map(a => asked.filter(u => u.includes("from/emailAddress/address eq '" + a + "'")).length), [1, 1],
@@ -2261,6 +2266,9 @@ async function repliesByHand() {
   page = s.page;
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   await page.click('#projectsList .proj-replies');
+  // A browser that never checked this project: opened, then checked.
+  await page.waitForFunction(() => /Press Check for replies/.test(document.getElementById('respStatus').textContent) && !document.getElementById('respFetchBtn').disabled);
+  await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2, null, { timeout: 30000 });
   eq([await page.isChecked('input[name="respTarget"][value="existing"]'), await text(page, '#respGoBtn')], [true, 'Process replies & update Monday'], 'with Monday.com set up, updating a board is offered as before');
   ok(/A board is not needed\./.test(await text(page, '#respMondayHint')), 'and it says a board is not needed');
@@ -2269,6 +2277,7 @@ async function repliesByHand() {
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   await page.click('#projectsList .proj-replies');
+  // Opened again on this computer: the replies of that check, without searching.
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2, null, { timeout: 30000 });
   eq(await page.isChecked('input[name="respTarget"][value="none"]'), true, 'the choice is remembered on that computer');
   eq(s.errors, [], 'no script errors');
@@ -3790,6 +3799,75 @@ async function repliesBeforeFiles() {
   await reset(4380);
 }
 
+async function openWithoutCheck() {
+  console.log('Opening a project shows the replies its last check found, without searching the mailbox; New marks what that check added');
+  await reset(4380);
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=ben@tsgtest.com')).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const people = [['omar@stream.example', 'Omar Reyes', '42 Lake Rd'], ['ann@cbre.example', 'Ann Lee', '77 Hand St']];
+  const pr = (await call('POST', '/api/projects', { name: 'Cypress Texas', subjects: people.map(x => x[2]), drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], email: x[0], city: 'Cypress', state: 'TX', zip: '77429' }, source: { kind: 'layout', file: 'r.pdf' } })) });
+  const mail = (i, body) => ({ id: 'm' + (i + 1), from: { emailAddress: { address: people[i][0], name: people[i][1] } }, subject: 'RE: ' + people[i][2], receivedDateTime: `2026-12-0${3 + i}T10:00:00Z`, hasAttachments: false, webLink: '', body: { content: body } });
+  const messages = [mail(0, 'Lake Rd is available.')];
+  const s = await open(4380, { signedIn: 'ben@tsgtest.com', hash: '#/followup' });
+  const page = s.page.raw || s.page;
+  const route = ctx => ctx.route('https://graph.microsoft.com/**', r => r.fulfill({ json: mailAnswer(r.request().url(), messages) }));
+  await route(s.context);
+  // The mailbox is searched (the inbox listed, or an email's text fetched): Sent Items, read for the follow-ups, is not this.
+  const searches = () => s.requests.filter(u => /graph\.microsoft\.com\/v1\.0\/me\/messages(\?|\/m\d\?\$select=body)/.test(decodeURIComponent(u))).length;
+  const rows = () => page.locator('#respList .result-row').evaluateAll(rs => rs.map(r => [r.querySelector('.name').firstChild.textContent, !!r.querySelector('.new-check')]));
+  const saved = () => page.evaluate(() => new Promise(done => {
+    const q = indexedDB.open('tsg_outreach_replies', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('checks');
+    q.onsuccess = () => { const c = q.result.transaction('checks').objectStore('checks').count(); c.onsuccess = () => { q.result.close(); done(c.result); }; };
+  }));
+
+  // Opened for the first time: nothing is searched, and the page says how to look.
+  await page.click('#projectsOpenBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 1);
+  await page.click('#projectsList .proj-replies');
+  await page.waitForFunction(() => /^Press Check for replies to look in your mailbox for this project’s replies\.$/.test(document.getElementById('respStatus').textContent) && !document.getElementById('respFetchBtn').disabled);
+  eq([searches(), await page.locator('#respList .result-row').count()], [0, 0], 'a project opened before it was ever checked here searches nothing and lists nothing');
+
+  // Check for replies: the first check here has nothing to compare with, so nothing is marked New.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled);
+  for (let i = 0; i < 40 && await saved() < 1; i++) await page.waitForTimeout(100);
+  eq([await rows(), /new since/.test(await text(page, '#respSummary')), await saved()], [[['Omar Reyes', false]], false, 1], 'the check lists the reply and keeps the list in this browser; nothing is New on a first check');
+
+  // A new visit: the project opens with that list, without searching again.
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1 || document.getElementById('respProject').options.length > 1);
+  const searched = searches();
+  await page.evaluate(id => { location.hash = '#/review?project=' + id; }, pr);
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 15000 });
+  ok(/^These are the replies found when this project was checked on .+\. Press Check for replies to look for new ones\.$/.test(await text(page, '#respStatus')), 'it says when that list was found, and how to look for new ones', await text(page, '#respStatus'));
+  eq([searches() - searched, /Lake Rd is available\./.test(await page.locator('#respList .result-row').first().textContent())], [0, true], 'opening the project again searches nothing: the reply and its text come from the last check');
+
+  // A later check: the reply that was not there before is New; the other is not.
+  messages.push(mail(1, 'Hand St is leased.'));
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled);
+  eq([(await rows()).sort(), /, 1 new since the check before\.$/.test(await text(page, '#respSummary'))], [[['Ann Lee', true], ['Omar Reyes', false]], true], 'the reply the last check did not have is marked New, and the summary counts it');
+
+  // Opened again, the badge is still there; the next check clears it, with nothing to press.
+  await page.reload();
+  await page.evaluate(id => { location.hash = '#/review?project=' + id; }, pr);
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 15000 });
+  eq((await rows()).sort(), [['Ann Lee', true], ['Omar Reyes', false]], 'opened again, the same reply is still New');
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled);
+  eq([(await rows()).sort(), /new since/.test(await text(page, '#respSummary'))], [[['Ann Lee', false], ['Omar Reyes', false]], false], 'the next check, with nothing new, marks nothing New');
+
+  // Signing out forgets what was kept in this browser.
+  await page.click('#signOutBtn');
+  await page.waitForFunction(() => { const b = document.getElementById('signInBtn'); return b && !b.hidden; });
+  eq(await saved(), 0, 'signing out forgets the replies kept in this browser');
+  eq(s.errors, [], 'no page errors');
+  await s.close();
+  await reset(4380);
+}
+
 async function forwardedThread() {
   console.log('Project Follow-up: a forwarded thread is read whole, and the email is shown without link-protection addresses');
   await reset(4380);
@@ -4293,6 +4371,10 @@ async function sharedMailboxes() {
   await page.check('#showAllProjects');
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-replies').length === 2);
   await page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  // Opening the project searches nothing: Check for replies does.
+  await page.waitForFunction(() => /Press Check for replies/.test(document.getElementById('respStatus').textContent) && !document.getElementById('respFetchBtn').disabled);
+  ok(!asked.some(u => u.includes('/messages')), 'opening the project does not search the mailbox', asked);
+  await page.click('#respFetchBtn');
   await page.waitForFunction(() => /No replies found/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
   eq([asked.some(u => u.includes('/me/messages?')), asked.filter(u => u.includes('/users/')), (await page.evaluate(() => window.__msal.asked)).includes('Mail.Read.Shared'), await page.isChecked('#respMbxShared'), await page.isEnabled('#respMbxShared')],
     [true, [], false, false, true], 'by default only Ben\'s own mailbox is searched: no shared mailbox is asked for anything, and the permission to read them is not asked for');
@@ -4377,6 +4459,8 @@ async function sharedMailboxes() {
   await s2.page.check('#respMbxShared');                 // Ben asks for shared mailboxes, which Microsoft does not allow here
   await s2.page.click('#projectsOpenBtn');
   await s2.page.click('#projectsList .proj-replies[data-id="' + pr + '"]');
+  await s2.page.waitForFunction(() => /Press Check for replies/.test(document.getElementById('respStatus').textContent) && !document.getElementById('respFetchBtn').disabled);
+  await s2.page.click('#respFetchBtn');
   await s2.page.waitForFunction(() => /Mail\.Read\.Shared/.test(document.getElementById('respStatus').textContent), null, { timeout: 15000 });
   ok(!asked2.some(u => u.includes('/users/')), 'no shared mailbox is asked for anything');
   ok(/in your mailbox\. Shared mailboxes are not searched/.test(await text(s2.page, '#respStatus')), 'the page says only Ben\'s own mailbox was searched, and why', await text(s2.page, '#respStatus'));
@@ -5873,7 +5957,7 @@ async function homeDashboard() {
   delete a.meta;
   eq(a, { chip: 'Office · Plano, TX', anon: 'Anonymous', name: 'Kelly Services: Plano office', count: '1 of 2 replied50%', bar: ['a 25', 'n 25'],
     legend: ['Properties', 'Affirmative 1', 'Possible 0', 'Pending 0', 'Non-affirmative 1'], next: ['hm-next replies', '1 reply to review'],
-    acts: [['Check replies', `#/review?project=${A}`, true], ['Property report', `#/reports?project=${A}`, false], ['Share', `#/share?project=${A}`, false], ['Outreach completed', null, false]] },
+    acts: [['Open replies', `#/review?project=${A}`, true], ['Property report', `#/reports?project=${A}`, false], ['Share', `#/share?project=${A}`, false], ['Outreach completed', null, false]] },
     'the card: asset type and market, Anonymous, the name, how many replied with the bar split by status, what is next, and its four buttons');
   eq(await card(B).evaluate(c => [!!c.querySelector('.hm-chip'), !!c.querySelector('.hm-anon'), c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), c.querySelectorAll('.hm-track .hm-seg').length, !!c.querySelector('.hm-legend'), c.querySelector('.hm-next').textContent]),
     [false, false, '0 of 2 replied0%', 0, false, 'Waiting on first replies'], 'a project with no survey, no properties and no replies shows no tag, an empty bar, and that it is waiting on first replies');
@@ -5897,10 +5981,11 @@ async function homeDashboard() {
   eq([await cards(page), await card(C).locator('.hm-next').innerText(), /· Ben$/.test(await card(C).locator('.hm-meta').innerText()), await text(page, '#hmStats .hm-stat:nth-child(4) .v'), await page.evaluate(() => localStorage.getItem('home_scope'))],
     [['Kelly Services: Plano office', 'Fort Worth industrial', 'Frisco retail'], '1 of 1 replied — ready to share', true, '40%', 'team'], 'Whole team lists everyone\'s projects with their owner; one whose replies are all dealt with is ready to share');
 
-  // A colleague's project opened from its card: Check replies opens it on Review Emails and searches the mailbox.
-  await Promise.all([page.waitForRequest(/graph\.microsoft\.com/), card(C).locator('[data-act="check"]').click()]);
-  await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id, C);
-  eq([await page.evaluate(() => location.hash), graphAsked(s) > 0, await page.isChecked('#showAllProjects')], ['#/review', true, true], 'Check replies opens Review Emails on that project and runs the check, with the id taken off the address');
+  // A colleague's project opened from its card: Open replies opens it on Review Emails; the mailbox is searched only when Check for replies is pressed.
+  const graphBefore = graphAsked(s);
+  await card(C).locator('[data-act="check"]').click();
+  await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id && /Press Check for replies/.test(document.getElementById('respStatus').textContent), C);
+  eq([await page.evaluate(() => location.hash), graphAsked(s) - graphBefore, await page.isChecked('#showAllProjects')], ['#/review', 0, true], 'Open replies opens Review Emails on that project, with the id taken off the address, and searches nothing');
   await goHome(page);
   eq(await page.locator('#hmScope').inputValue(), 'team', 'Home remembers whose projects it was showing');
   await page.selectOption('#hmScope', 'mine');
@@ -6109,7 +6194,7 @@ async function savedBeforeSignIn() {
     acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
     [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *'], 0, true,
-      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Check replies', `#/review?project=${OLD2}`, false], ['Property report', `#/reports?project=${OLD2}`, false]] }],
+      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Open replies', `#/review?project=${OLD2}`, false], ['Property report', `#/reports?project=${OLD2}`, false]] }],
     'Show them opens the tab: a card per project with no owner, newest first, each with Add to my projects');
 
   // Add to my projects, and its Undo.
@@ -6124,7 +6209,7 @@ async function savedBeforeSignIn() {
   await page.click('#home .hm-tab[data-tab="active"]');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
   const mine = await page.locator(`#hmGrid .hm-card[data-id="${OLD1}"]`).evaluate(c => ({ count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => x.textContent) }));
-  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Check replies', 'Property report', 'Share', 'Outreach completed'] }, '1 project has no owner yet'],
+  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Open replies', 'Property report', 'Share', 'Outreach completed'] }, '1 project has no owner yet'],
     'among the active projects it is a card like any other, with its numbers; the note is about the one that is left');
   // Whole team: every project as before, with no tab for those with no owner.
   await page.selectOption('#hmScope', 'team');
@@ -6142,7 +6227,7 @@ async function savedBeforeSignIn() {
   await page.click('#home .hm-tab[data-tab="loose"]');
   await page.click(`#hmGrid .hm-card[data-id="${OLD2}"] [data-act="check"]`);
   await page.waitForFunction(id => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('respProject').value === id, OLD2, { timeout: 15000 });
-  ok(true, 'Check replies on a project with no owner opens it on Review Emails');
+  ok(true, 'Open replies on a project with no owner opens it on Review Emails');
 
   // Saved projects: the same projects are listed, with the same button; Not mine takes one off again.
   await s.page.click('#projectsOpenBtn');
@@ -6579,7 +6664,7 @@ async function generateClarity() {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
-    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
+    const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
