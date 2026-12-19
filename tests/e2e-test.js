@@ -1578,8 +1578,8 @@ async function replies() {
   await rate.locator('input[type=checkbox]').check();
   await oak.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
-  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
-  ok(/Added ✓ 6 values to the Property Report, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  ok(/Saved ✓ 6 values to the Property Report, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
   eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
   t = await tables(4380);
@@ -1651,9 +1651,9 @@ async function replies() {
   const blobsNow = async () => (await (await fetch(base(4380) + '/mock/blobs')).json()).filter(b => !/\/replies\./.test(b.name));
   eq((await blobsNow()).length, 0, 'nothing is kept with a property before Save');
   await row(1).locator('.rr-save').click();
-  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
-  ok(/Added ✓ 4 values to the Property Report, 2 files kept\. 1 property in this reply is not on the project’s list and was not added to the Property Report: 88 Pine St\. Tick “Tick to add it to the Property Report” on its card and press Add to Property Report again\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg),
+  ok(/Saved ✓ 4 values to the Property Report, 2 files kept\. 1 property in this reply is not on the project’s list and was not added to the Property Report: 88 Pine St\. Tick “Tick to add it to the Property Report” on its card and press Save Changes again\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg),
     'saving keeps the ticked files, says which one could not be kept, and which property of the reply was not added', savedMsg);
   ok(/flyer\.pdf is kept with this property ✓/.test(await lake.innerText()) && (await lake.locator('.rr-keep').count()) === 1, 'a kept file shows as kept; the one that failed can be tried again');
   t = await tables(4380);
@@ -1858,12 +1858,12 @@ async function replyDropFiles() {
   await said('Jane Smith', /^Added Floor plan\.png\. Ticked for 1 Main St/);
   eq([await keep('1 Main St', 'Floor plan.png').locator('input[type=checkbox]').isChecked(), await keep('5700 Granite Pkwy', 'Floor plan.png').locator('input[type=checkbox]').isChecked(), await keep('1 Main St', 'Floor plan.png').locator('.rr-keep-as input').inputValue(), await names(jane)],
     [true, false, 'Floor Plan', ['5700 Granite Pkwy - Flyer.pdf', 'Floor plan.png']], 'dropped on a card, the file is ticked for that property and only offered on the other');
-  ok(/press Add to Property Report to keep it\./.test(await note(jane)) && /Read again reads it too\.$/.test(await note(jane)), 'the reply says how to keep it, and that Read again reads it', await note(jane));
+  ok(/press Save Changes to keep it\./.test(await note(jane)) && /Read again reads it too\.$/.test(await note(jane)), 'the reply says how to keep it, and that Read again reads it', await note(jane));
   await shot(page, 'review-drop-file');
 
-  // ---- Add to Property Report keeps each ticked file with its property, as a file the person attached. ----
+  // ---- Save Changes keeps each ticked file with its property, as a file the person attached. ----
   await jane.locator('.rr-save').click();
-  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(y => y.textContent.includes('Jane Smith')); return /Added/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, null, { timeout: 30000 });
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(y => y.textContent.includes('Jane Smith')); return /Saved ✓/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, null, { timeout: 30000 });
   const recs = await stored();
   const filesOf = addr => (recs.find(r => r.row.address === addr).files || []).map(f => [f.name, f.label || '', f.src, f.by, f.from || '']);
   eq([filesOf('5700 Granite Pkwy'), filesOf('1 Main St'), (await blobsNow()).length], [[['5700 Granite Pkwy - Flyer.pdf', 'Flyer', 'upload', ME, '']], [['Floor plan.png', 'Floor Plan', 'upload', ME, '']], 2],
@@ -2096,7 +2096,7 @@ async function repliesByHand() {
   let { page } = s;
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   const row = name => page.locator('#respList .result-row', { hasText: name });
-  const savedMsg = name => page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); return r && /Added/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, name);
+  const savedMsg = name => page.waitForFunction(n => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(x => x.textContent.includes(n)); return r && /Saved ✓/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, name);
   const records = async () => (await tables(4380)).OutreachProperties;
 
   // The page is the response report under two buttons. Saved projects and New project from my mailbox
@@ -2228,7 +2228,7 @@ async function repliesByHand() {
   eq(await row('Omar Reyes').locator('.rr-prop').count(), 2, 'and one added by mistake removed');
   await row('Omar Reyes').locator('.rr-save').click();
   await savedMsg('Omar Reyes');
-  ok(/Added ✓ 4 values to the Property Report, 1 property added\./.test(await row('Omar Reyes').locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row('Omar Reyes').locator('.rr-msg.ok').innerText());
+  ok(/Saved ✓ 4 values to the Property Report, 1 property added\./.test(await row('Omar Reyes').locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row('Omar Reyes').locator('.rr-msg.ok').innerText());
   recs = await records();
   const vm = parse(rec('609 Virginia Dr'), 'metaJson');
   eq([parse(rec('609 Virginia Dr'), 'dataJson'), rec('609 Virginia Dr').status, vm.rate.src, vm.rate.from], [{ rate: '$32.00 + NNN', expenses: '$7.55', notes: 'Second-generation dental space.' }, 'possible', 'reply', 'omar@stream.example'],
@@ -2446,14 +2446,14 @@ async function collectFromMailbox() {
   await row(1).locator('.rr-use').click();
   await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-prop').textContent));
   await row(1).locator('.rr-save').click();
-  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
   await row(0).locator('.resp-read').click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   const lake = row(0).locator('.rr-prop');
   ok(/Not on this project’s list/.test(await lake.innerText()) && !(await lake.locator('.rr-new input').isChecked()), 'with a list on file, a property outside it waits for a tick');
   await lake.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
-  await page.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
   const rec = a => t.OutreachProperties.find(e => e.address === a);
   eq([parse(rec('5700 Granite Pkwy'), 'dataJson').rate, rec('5700 Granite Pkwy').status], ['$38.00 + NNN', 'affirmative'], 'the values go to the listed property');
@@ -2519,7 +2519,7 @@ async function collectFromMailbox() {
   await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   ok(/Not on file yet — untick to leave it out/.test(await r2(0).locator('.rr-prop').innerText()) && await r2(0).locator('.rr-new input').isChecked(), 'with no list, a property found in a reply starts ticked');
   await r2(0).locator('.rr-save').click();
-  await p2.waitForFunction(() => /Added/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await p2.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
   const fo = t.OutreachProjects.find(e => e.name === 'Folder only');
   eq([parse(fo, 'collectJson').folder, t.OutreachProperties.filter(e => e.partitionKey === fo.rowKey).map(e => e.address)], ['Inbox / Plano search', ['42 Lake Rd']], 'the property is created from the reply alone');
@@ -2650,9 +2650,9 @@ async function tutorial() {
   eq([await page.locator('#readOut .rr-status').first().inputValue(), await page.locator('#readOut .rr-use').first().innerText()], ['', 'Use Affirmative'], 'the status starts at No status, with the reader\'s suggestion offered');
   await page.click('#readOut .rr-use');
   eq(await page.locator('#readOut .rr-status').first().inputValue(), 'affirmative', 'Use takes the suggestion');
-  eq(await page.locator('#readSave').innerText(), 'Add to Property Report', 'the save is named for where the values go');
+  eq(await page.locator('#readSave').innerText(), 'Save Changes', 'the save is named Save Changes');
   await page.click('#readSave');
-  ok(/Added to the Property Report: 7 values on 2 properties\. 1 hand-corrected value was kept\./.test(await page.locator('#readSaved').innerText()), 'saving says what was kept', await page.locator('#readSaved').innerText());
+  ok(/Saved to the Property Report: 7 values on 2 properties\. 1 hand-corrected value was kept\./.test(await page.locator('#readSaved').innerText()), 'saving says what was kept', await page.locator('#readSaved').innerText());
   await allDone('chapter 5 can be completed');
 
   // 6. The record and the board change with the reply.
@@ -3447,7 +3447,7 @@ async function reviewFlow() {
   ok(!(await page.locator('#propsSharedCard').isVisible()), 'with no project chosen there is no Shared with Team card');
   ok(/Choose a project to open its Property Report/.test(await page.locator('#reportsPickCard .hint').innerText()), 'Property Reports asks for a project first');
   const how = await page.locator('#propsHowDialog .pr-how-text').textContent();
-  ok(/A property gets here in one of three ways/.test(how) && /Add to Property Report/.test(how) && /Add a property/.test(how), 'How this works says how a property gets there', how);
+  ok(/A property gets here in one of three ways/.test(how) && /Save Changes/.test(how) && /Add a property/.test(how), 'How this works says how a property gets there', how);
   ok(!(await page.locator('#propsCard').isVisible()), 'and shows no report until a project is chosen');
 
   // Review Emails: the replies are folded, and listed by subject beside the report.
@@ -3478,12 +3478,12 @@ async function reviewFlow() {
 
   // What each button does is written under it, and in one place over the list.
   eq(await jane.locator('.reply-actions .ra').evaluateAll(as => as.map(a => [a.querySelector('button').textContent, a.querySelector('small').textContent.length > 20])),
-    [['Read with AI', true], ['Add a property', true], ['Add to Property Report', true], ['Mark completed', true]], 'the four buttons of a reply sit together, each with what it does');
-  ok(await jane.locator('.rr-save').isDisabled() && /Nothing goes to the Property Report until you add it/.test(await jane.locator('.reply-actions .ra', { hasText: 'Read with AI' }).locator('small').innerText()) && /Saves nothing else, removes nothing/.test(await jane.locator('.reply-actions .ra', { hasText: 'Mark completed' }).locator('small').innerText()),
-    'Add to Property Report waits for something to add; Read with AI and Mark completed say they put nothing in the report');
+    [['Read with AI', true], ['Add a property', true], ['Save Changes', true], ['Mark completed', true]], 'the four buttons of a reply sit together, each with what it does');
+  ok(await jane.locator('.rr-save').isDisabled() && /Nothing goes to the Property Report until you press Save Changes/.test(await jane.locator('.reply-actions .ra', { hasText: 'Read with AI' }).locator('small').innerText()) && /Saves nothing else, removes nothing/.test(await jane.locator('.reply-actions .ra', { hasText: 'Mark completed' }).locator('small').innerText()),
+    'Save Changes waits for something to add; Read with AI and Mark completed say they put nothing in the report');
   eq(await jane.locator('.reply-actions .ra button').evaluateAll(bs => bs.map(b => b.scrollWidth <= b.clientWidth + 1)), [true, true, true, true], 'no button\'s name is cut off');
   const help = await page.locator('#respHow').evaluate(d => d.textContent.replace(/\s+/g, ' '));
-  ok(['Check for replies', 'Read with AI', 'Status', 'Add a property', 'Add to Property Report', 'Mark completed'].every(w => help.includes(w)) && /latest email/i.test(help), '"What each button does" explains them all, and that the latest email of a thread is read', help);
+  ok(['Check for replies', 'Read with AI', 'Status', 'Add a property', 'Save Changes', 'Mark completed'].every(w => help.includes(w)) && /latest email/i.test(help), '"What each button does" explains them all, and that the latest email of a thread is read', help);
 
   // Read with AI: "$29.50 NNN" is the rate; "about $1,700 per month" is worked out per SF per year.
   await jane.locator('.resp-read').click();
@@ -3518,12 +3518,12 @@ async function reviewFlow() {
   await page.waitForFunction(() => document.querySelector('#respProgress .rp-pct').textContent === '50%');
   ok(true, 'taking the status away takes the reply out of the rate; choosing one puts it back');
 
-  // Add to Property Report keeps the values; it does not mark the reply completed.
+  // Save Changes keeps the values; it does not mark the reply completed.
   await jane.locator('.rr-save').click();
-  await page.waitForFunction(() => /Added/.test((document.querySelector('#respList .rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .rr-msg.ok') || {}).textContent || ''));
   const rec = (await records()).find(r => r.address === '6065 Sports Village Rd');
   eq([parse(rec, 'dataJson'), rec.status, await completed(), await jane.evaluate(r => r.classList.contains('sent'))],
-    [{ sf: '2,366 SF', rate: '$29.50 + NNN', expenses: '$8.62', notes: 'NNN Est. worked out from $1,700.00 per month over 2,366 SF.' }, 'possible', 0, false], 'Add to Property Report keeps the values and the status, and does not mark the reply completed');
+    [{ sf: '2,366 SF', rate: '$29.50 + NNN', expenses: '$8.62', notes: 'NNN Est. worked out from $1,700.00 per month over 2,366 SF.' }, 'possible', 0, false], 'Save Changes keeps the values and the status, and does not mark the reply completed');
 
   // Mark completed folds the reply; it adds nothing to the report and removes nothing.
   const before = JSON.stringify((await records()).map(r => [r.address, r.status, r.dataJson]));
@@ -4581,7 +4581,7 @@ async function secondReading() {
   for (let i = 0; i < 80; i++) { list = await recs(); if (rec(list, '88 Birch Ln').address) break; await page.waitForTimeout(250); }
   const birch = (await tables(4380)).OutreachProperties.find(e => e.address === '88 Birch Ln') || {};
   eq([birch.status, await row.locator('.rr-prop', { hasText: '88 Birch Ln' }).locator('.rr-hand').count()], ['non-affirmative', 0],
-    'once the street is typed, the property is added to the Property Report with the status chosen, without pressing Add to Property Report');
+    'once the street is typed, the property is added to the Property Report with the status chosen, without pressing Save Changes');
   ok((await subs()).indexOf('88 Birch Ln') !== -1, 'and it is in the bookmarks');
 
   // ---- Completed: a mark that could not be saved is said, and the same email in another mailbox is not a new reply. ----
@@ -5001,8 +5001,8 @@ async function replyProperties() {
     'read with AI, the reply has a card for each property: two on file, and two the landlord brought up');
 
   // Which cards are on the Property Report: said on every card, and in the bookmarks.
-  eq(await tim.locator('.rr-prop .rr-where').allInnerTexts(), ['On the Property Report', 'On the Property Report', 'Not on the Property Report yet', 'Not on the Property Report yet'],
-    'each card says whether its property is on the Property Report');
+  eq(await tim.locator('.rr-prop .rr-where').allInnerTexts(), ['On the Property Report', 'On the Property Report — 1 ticked item not saved yet', 'Not on the Property Report yet', 'Not on the Property Report yet'],
+    'each card says whether its property is on the Property Report, and one that is says what on it is not saved yet');
   eq(await subs(), ['424 S Sullivan Rd'], 'a property the landlord brought up is not listed under the reply until it is ticked');
   await card('6607 E Broadway').locator('.rr-new input').check();
   eq([await subs(), (await props()).length], [['424 S Sullivan Rd', '6607 E Broadway AveNot on the Property Report yet'], 2],
@@ -5010,8 +5010,8 @@ async function replyProperties() {
   await card('6607 E Broadway').locator('.rr-status').selectOption('possible');
   await page.waitForFunction(() => /6607 E Broadway Ave/.test(document.querySelector('#respList .ab-names').textContent) || document.querySelectorAll('#respList .ab-names')[1] && /6607 E Broadway Ave/.test(document.querySelectorAll('#respList .ab-names')[1].textContent), null, { timeout: 15000 });
   eq([await props(), await card('6607 E Broadway').locator('.rr-where').innerText(), await subs(), await about()],
-    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], 'On the Property Report', ['424 S Sullivan Rd', '6607 E Broadway Ave'], '1005 N Pines Rd | 424 S Sullivan Rd | 6607 E Broadway Ave'],
-    'choosing its status adds it to the Property Report: the card, the bookmark and the reply\'s addresses say so');
+    [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave'], 'On the Property Report — 1 ticked item not saved yet', ['424 S Sullivan Rd', '6607 E Broadway Ave'], '1005 N Pines Rd | 424 S Sullivan Rd | 6607 E Broadway Ave'],
+    'choosing its status adds it to the Property Report with the status alone: the card, the bookmark and the reply\'s addresses say so, and the card says its size is not saved yet');
   // The same building a second time, as the landlord wrote it: a duplicate on the report.
   await card('424 S Sullivan, Spokane').locator('.rr-status').selectOption('non-affirmative');
   await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .ab-names')).some(el => /\| 424 S Sullivan$/.test(el.textContent)), null, { timeout: 15000 });
@@ -5076,7 +5076,7 @@ async function replyProperties() {
   await tim.locator('.ab-off .ab-back').first().click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
   eq([await cards(), await about(), await offOf(), await card('424 S Sullivan Rd').locator('.rr-where').innerText()],
-    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report'],
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report — 1 ticked item not saved yet'],
     'Put back returns the property to the reply, with its card');
   ok(/1,800 SF/.test(await card('424 S Sullivan Rd').innerText()), 'and with what the reader found for it');
   // From the reply's address line: the small button next to an address asks the same thing.
@@ -5172,7 +5172,7 @@ async function suitesAndTeamView() {
   let recs = [];
   for (let i = 0; i < 80; i++) { recs = (await tables(4380)).OutreachProperties; if (dataOf(recs, '1 Main St').sf && dataOf(recs, '5700 Granite Pkwy').sf) break; await page.waitForTimeout(250); }
   eq([dataOf(recs, '5700 Granite Pkwy').sf, dataOf(recs, '5700 Granite Pkwy').expenses, dataOf(recs, '1 Main St').sf, dataOf(recs, '1 Main St').parking, dataOf(recs, '1 Main St').signage, dataOf(recs, '5700 Granite Pkwy').parking || ''],
-    ['Suite 100 | 2,000 SF', '$7.55', 'Suite A | 4,200 SF\nSuite B | 1,800 SF', '4/1,000 SF', 'Monument, Building', ''], 'Add to Property Report saves them');
+    ['Suite 100 | 2,000 SF', '$7.55', 'Suite A | 4,200 SF\nSuite B | 1,800 SF', '4/1,000 SF', 'Monument, Building', ''], 'Save Changes saves them');
   await granite.locator('.rr-onfile').waitFor({ timeout: 20000 });
   ok(/Suite 100 \| 2,000 SF/.test(await granite.locator('.rr-onfile').innerText()) && (await field(granite, 'sf').count()) === 0 && (await granite.locator('.rr-add-suite').innerText()) === '+ Add a suite',
     'once saved, the card lists the suite as on file, and offers “+ Add a suite” for another', await granite.locator('.rr-onfile').innerText());
@@ -5183,7 +5183,7 @@ async function suitesAndTeamView() {
   eq([await val(granite, 'sf'), await val(granite, 'rate'), await val(granite, 'expenses')],
     ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN', 'Suite 100 | $7.55\nSuite 250 | $8.10'],
     'a second suite from a later reply is added under the one on file, with its own rate and NNN, and nothing on file is replaced');
-  eq((await subs(granite)).slice(0, 2), ['Already on file: Suite 100 | 2,000 SF', 'New in this reply: Suite 250 | 3,500 SF. Not saved until you press Add to Property Report.'], 'the card says which suite is already on file and which is new and not saved yet');
+  eq((await subs(granite)).slice(0, 2), ['Already on file: Suite 100 | 2,000 SF', 'New in this reply: Suite 250 | 3,500 SF. Not saved until you press Save Changes.'], 'the card says which suite is already on file and which is new and not saved yet');
   eq([await suites(granite), await boxes(granite, 'rate'), await boxes(granite, 'expenses'), await tags(granite)],
     [[['Suite 100', '2,000 SF'], ['Suite 250', '3,500 SF']], [['Suite 100', '$32.00 + NNN'], ['Suite 250', '$30.00 + NNN']], [['Suite 100', '$7.55'], ['Suite 250', '$8.10']], ['On file', 'New — not saved yet']],
     'each suite has its row, its own rate box and its own NNN box, and the rows mark the one on file and the new one');
@@ -5202,7 +5202,7 @@ async function suitesAndTeamView() {
   for (let i = 0; i < 80; i++) { recs = (await tables(4380)).OutreachProperties; if (/Suite 400/.test(dataOf(recs, '5700 Granite Pkwy').sf || '')) break; await page.waitForTimeout(250); }
   eq([dataOf(recs, '5700 Granite Pkwy').sf, dataOf(recs, '5700 Granite Pkwy').rate, dataOf(recs, '5700 Granite Pkwy').expenses],
     ['Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN\nSuite 400 | $29.50 + NNN', 'Suite 100 | $7.55\nSuite 250 | $8.10\nSuite 400 | $8.25'],
-    'Add to Property Report saves every suite with its own rate and NNN');
+    'Save Changes saves every suite with its own rate and NNN');
   // A card that shows no space (it is all on file): “+ Add a suite” brings the suites on file onto it, with a row for the new one.
   await granite.locator('.rr-add-suite').waitFor({ timeout: 20000 });
   await granite.locator('.rr-add-suite').click();
@@ -5611,7 +5611,7 @@ async function keptAttachments() {
   const card = jane.locator('.rr-prop', { hasText: '5700 Granite Pkwy' });
   eq(await card.locator('.rr-keep').evaluateAll(ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['Keep Granite Flyer.pdf with this property', true]], 'the kept attachment is offered for the property, ticked');
   await jane.locator('.rr-save').click();
-  ok(await waitBlobs(3), 'Add to Property Report keeps it with the property', await blobsNow());
+  ok(await waitBlobs(3), 'Save Changes keeps it with the property', await blobsNow());
   const rec = (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy');
   eq((JSON.parse(rec.filesJson || '[]')).map(f => [f.name, f.src, f.by]), [['Granite Flyer.pdf', 'reply', ANA]], 'and the property record lists it, from the reply, kept by her');
   await show('Omar Reyes');
@@ -5755,7 +5755,7 @@ async function teamHandoff() {
   await row.locator('.rr-save').click();
   const dataOf = addr => parse(recs.find(e => e.address === addr), 'dataJson');
   for (let i = 0; i < 80; i++) { recs = (await tables(4380)).OutreachProperties; if (dataOf('5700 Granite Pkwy').sf) break; await page.waitForTimeout(250); }
-  ok(/6,167 SF/.test(dataOf('5700 Granite Pkwy').sf || '') && /single tenant/.test(dataOf('5700 Granite Pkwy').notes || ''), 'Add to Property Report saves the values and the notes', dataOf('5700 Granite Pkwy'));
+  ok(/6,167 SF/.test(dataOf('5700 Granite Pkwy').sf || '') && /single tenant/.test(dataOf('5700 Granite Pkwy').notes || ''), 'Save Changes saves the values and the notes', dataOf('5700 Granite Pkwy'));
 
   // The reading is kept with the project: the email's text, and what was read from it.
   const kept = (await tables(4380)).OutreachReplyReads || [];
@@ -6660,13 +6660,108 @@ async function generateClarity() {
   await reset(4380);
 }
 
+async function saveChanges() {
+  console.log('Save Changes: orange, named for what it does; a status alone saves no value; Not saved and Saved; Edit fields');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com', ANA = 'ana@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Handoff', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const BODY = ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN. The landlord prefers a single tenant for the floor.', '1 Main St: nothing available, the building is fully leased.', 'Jane'].join('\r\n');
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: BODY } }];
+  const openReplies = async (who, mail) => {
+    const s = await open(4380, { signedIn: who, hash: '#/followup' });
+    await s.context.route('https://graph.microsoft.com/**', route => {
+      const u = route.request().url();
+      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+      return route.fulfill({ json: mailAnswer(u, mail) });
+    });
+    const page = s.page.raw || s.page;
+    if (who !== BEN) await s.page.check('#showAllProjects');
+    await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+    await s.page.selectOption('#respProject', pr);
+    await s.page.click('#respFetchBtn');
+    await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+    const row = page.locator('#respList .result-row').first();
+    if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
+    return { s, page, row };
+  };
+  const data = async addr => parse((await tables(4380)).OutreachProperties.find(e => e.address === addr), 'dataJson');
+  const stat = async addr => (await tables(4380)).OutreachProperties.find(e => e.address === addr).status;
+
+  let { s, page, row } = await openReplies(BEN, messages);
+  const btn = which => row.locator(which || '.rr-save').evaluate(b => [b.textContent, b.disabled, b.classList.contains('edit'), getComputedStyle(b).backgroundColor]);
+  const mark = () => row.locator('.reply-head .save-state').innerText();
+  const ORANGE = 'rgb(244, 125, 72)';
+  eq([await btn(), await mark()], [['Save Changes', true, false, ORANGE], ''], 'the button is named Save Changes and is orange; before a reply is read it has nothing to save, and the reply carries no mark');
+  await row.locator('.resp-read').click();
+  await row.locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
+  const g = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), m = row.locator('.rr-prop', { hasText: '1 Main St' });
+  eq([await btn(), await btn('.rr-save-foot'), await mark(), await g.locator('.rr-where').innerText(), await m.locator('.rr-where').innerText()],
+    [['Save Changes', false, false, ORANGE], ['Save Changes', false, false, ORANGE], 'Not saved', 'On the Property Report — 3 ticked items not saved yet', 'On the Property Report'],
+    'read: the reply is marked Not saved, the card says how many ticked items wait, and the button is there again under the last card');
+  ok(await row.locator('.rr-save-foot').evaluate((b, sel) => { const cards = Array.from(document.querySelectorAll(sel)); return b.getBoundingClientRect().top >= cards[cards.length - 1].getBoundingClientRect().bottom; }, '#respList .rr-prop'), 'the second button is under the last card');
+
+  // ---- A status is saved as it is chosen, and it alone: the values on the card are not touched. ----
+  await g.locator('.rr-status').selectOption('affirmative');
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .rr-prop').textContent), null, { timeout: 20000 });
+  eq([await stat('5700 Granite Pkwy'), await data('5700 Granite Pkwy'), await mark(), await g.locator('.rr-where').innerText(), (await btn())[0]],
+    ['affirmative', {}, 'Not saved', 'On the Property Report — 3 ticked items not saved yet', 'Save Changes'],
+    'choosing a status saves the status and no value: the property is on the report with nothing else, and the page says the values are not saved');
+  await g.locator('.rr-val input[type=checkbox]').first().uncheck();
+  eq(await g.locator('.rr-where').innerText(), 'On the Property Report — 2 ticked items not saved yet', 'the count follows a tick at once');
+  await g.locator('.rr-val input[type=checkbox]').first().check();
+
+  // ---- Save Changes, pressed under the last card. ----
+  await row.locator('.rr-save-foot').click();
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .rr') || {}).textContent || ''), null, { timeout: 20000 });
+  eq([await data('5700 Granite Pkwy'), await row.locator('.rr-msg.ok').innerText()],
+    [{ sf: 'Suite 300 | 6,167 SF', rate: '$38.00 + NNN', notes: 'The landlord prefers a single tenant for the floor.' }, 'Saved ✓ 3 values to the Property Report. The notes were copied to your note below.'],
+    'Save Changes puts the ticked values on the Property Report and says so');
+  eq([(await btn()).slice(0, 3), (await btn('.rr-save-foot')).slice(0, 3), (await btn())[3] !== ORANGE, await mark(), await g.locator('.rr-where').innerText()],
+    [['Edit fields', false, true], ['Edit fields', false, true], true, '✓ Saved', 'On the Property Report'],
+    'once saved both buttons read Edit fields and are no longer orange, the reply is marked Saved, and the card has nothing waiting');
+
+  // ---- Edit fields opens what was saved; what is changed is saved by Save Changes. ----
+  await row.locator('.rr-save').click();
+  eq([(await btn())[0], await mark(), await g.locator('.rr-val [data-detail]').evaluateAll(x => x.map(i => i.dataset.detail + '=' + (i.dataset.value !== undefined ? i.dataset.value : i.value))), await g.locator('.rr-val input[type=checkbox]').evaluateAll(b => b.map(x => x.checked))],
+    ['Save Changes', '✓ Saved', ['sf=Suite 300 | 6,167 SF', 'rate=$38.00 + NNN', 'notes=The landlord prefers a single tenant for the floor.'], [true, true, true]],
+    'Edit fields puts the saved values back on the card as boxes, holding what is on file; nothing is waiting until one is changed');
+  await g.locator('.rr-val [data-detail="notes"]').fill('The landlord prefers a single tenant for the floor.\nTour Friday.');
+  eq([await mark(), await g.locator('.rr-where').innerText()], ['Not saved', 'On the Property Report — 1 ticked item not saved yet'], 'a value typed over is waiting, and the reply says Not saved');
+  await row.locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved ✓ 1 value/.test((document.querySelector('#respList .rr') || {}).textContent || ''), null, { timeout: 20000 });
+  eq([(await data('5700 Granite Pkwy')).notes, (await data('5700 Granite Pkwy')).sf, (await btn())[0], await mark()], ['The landlord prefers a single tenant for the floor.\nTour Friday.', 'Suite 300 | 6,167 SF', 'Edit fields', '✓ Saved'], 'the change is saved, the other values are as they were, and the button is Edit fields again');
+  await row.locator('.rr-save').click();
+  await row.locator('.rr-save').click();
+  await page.waitForFunction(() => /Nothing was changed/.test((document.querySelector('#respList .rr') || {}).textContent || ''), null, { timeout: 20000 });
+  eq([await row.locator('.rr-msg.ok').innerText(), (await btn())[0]], ['Nothing was changed: the values are as on the Property Report.', 'Edit fields'], 'Edit fields and Save Changes with nothing changed says so, and changes nothing');
+
+  // ---- Saved sits beside Completed, and holds on a later visit, for a colleague too. ----
+  await row.locator('.resp-done').click();
+  await page.waitForFunction(() => /Completed/.test(document.querySelector('#respList .reply-head .name').textContent));
+  eq(await page.locator('#respList .reply-head .name').first().evaluate(n => Array.from(n.querySelectorAll('.sent-badge, .saved-badge'), x => x.textContent.trim())), ['✓ Completed', '✓ Saved'], 'a completed reply shows Saved beside Completed');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  ({ s, page, row } = await openReplies(ANA, []));
+  await page.waitForFunction(() => !!document.querySelector('#respList .reply-head .saved-badge'), null, { timeout: 20000 });
+  eq([await page.locator('#respList .reply-head .name').first().evaluate(n => Array.from(n.querySelectorAll('.saved-badge, .unsaved-badge'), x => x.textContent.trim())), await row.locator('.rr-save').evaluate(b => b.textContent)],
+    [['✓ Saved'], 'Edit fields'], 'a colleague who opens the project later sees the reply as Saved, with Edit fields');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

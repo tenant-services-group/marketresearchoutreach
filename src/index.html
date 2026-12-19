@@ -763,8 +763,19 @@
   .resp-removed li b{ color:var(--text); }
   .resp-removed .link-btn{ padding:4px 11px; font-size:12px; }
   .resp-removed .note-save{ min-height:0; }
-  .rr-save{ background:var(--navy); color:#fff; border-color:var(--navy); }
-  .rr-save:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
+  /* Save Changes: the one press that puts a reply's ticked values on the Property Report. Orange while there is
+     something to save; once it is saved the same button reads Edit fields, and is quiet. */
+  .rr-save, .rr-save-foot{ background:var(--orange); color:#fff; border-color:var(--orange); }
+  .rr-save:hover:not(:disabled), .rr-save-foot:hover:not(:disabled){ background:var(--orange-dark); border-color:var(--orange-dark); }
+  .rr-save:disabled, .rr-save-foot:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
+  .rr-save.edit, .rr-save-foot.edit{ background:transparent; color:var(--accent-text); border-color:var(--orange); }
+  .rr-save.edit:hover:not(:disabled), .rr-save-foot.edit:hover:not(:disabled){ background:var(--accent-50); border-color:var(--orange); }
+  .rr-savefoot{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  .rr-savefoot .note-save{ min-height:0; }
+  .saved-badge, .unsaved-badge{ display:inline-flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); margin-left:8px; }
+  .saved-badge{ color:var(--primary); background:var(--inset-bg); border:1px solid var(--line-strong); }
+  .unsaved-badge{ color:var(--accent-text); background:var(--accent-50); border:1px solid var(--orange); }
+  .rr-where .rr-unsaved{ color:var(--accent-text); }
   details.reply-mail{ margin-top:8px; }
   details.reply-mail pre{ max-height:420px; overflow:auto; }
   /* An open reply: the email, and beside it what was read from it. On a narrow screen, and until
@@ -2097,13 +2108,13 @@
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible, Pending or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it (it never suggests Pending). For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
-        <dt>Add to Property Report</dt><dd>Saves the ticked values, the status and the ticked attachments of this reply to the project&rsquo;s Property Report. It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
+        <dt>Save Changes</dt><dd>Saves the ticked values and the ticked attachments of this reply to the project&rsquo;s Property Report, and from there to the Team View and the Market Survey tool. <b>Nothing on a card is on the report until it is pressed</b>: a status is saved as you choose it, and it alone. The button is orange, at the top of the reply and again under the last card. Once everything is saved it reads <b>Edit fields</b>, which opens the saved values again to change them, and the reply is marked <b>Saved</b> beside the sender (<b>Not saved</b> while something ticked is waiting). It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
         <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
         <dt>Remove from project</dt><dd>On a project sent from Generate Emails: takes an email that is not about the project off the report for everyone. It asks once more first. The email stays in your mailbox, the Property Report is not changed, and <b>Put back</b> under “Removed from this project” lists it again with its note and its reading.</dd>
         <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
         <dt>Edit address</dt><dd>Beside the title of a property the reader found or you added by hand. Use it when the title is not the street address (a building&rsquo;s name read from a flyer, for instance): correct the street, property name, city, state and zip. The property keeps its values, status and files, and no second property is made. For a property already on the Property Report the change is saved at once; otherwise it is saved when the property is added. A property from the project&rsquo;s own list has no Edit address here, because its replies are found by that address.</dd>
         <dt>Remove (on a property)</dt><dd>On each property card of a reply, and as the small &times; next to each address under the sender. <b>Take off this reply</b>: the reply stops listing that property &mdash; another broker handles it, or it was placed there by mistake. The property stays on the Property Report, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: takes a duplicate, or a property added by mistake, off the Property Report as well. It asks once more first and cannot be undone; a property that came with the project&rsquo;s list cannot be deleted.</dd>
-        <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Add to Property Report</b>.</dd>
+        <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Save Changes</b>. A card that is on the report says how many ticked items on it are not saved yet.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
         <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures), or <b>Download</b> beside it to save the file. Files kept with a property open the same way from the Property Report and the Team View. Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
       </dl>
@@ -2128,7 +2139,7 @@
       <div class="resp-progress" id="respProgress"></div>
       <div class="review-summary" id="respSummary"></div>
       <div class="resp-toolbar">
-        <button type="button" class="link-btn" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you add it to the Property Report.">Read all with AI</button>
+        <button type="button" class="link-btn" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you press Save Changes on a reply.">Read all with AI</button>
         <button type="button" class="link-btn" id="respOpenAllBtn" title="Opens or folds every reply in the list.">Open all</button>
         <button type="button" class="link-btn" id="respAllDoneBtn" title="Marks every reply as done and folds it away. Saves nothing else and removes nothing.">Mark all completed</button>
         <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
@@ -2274,7 +2285,7 @@
   <div class="card">
     <div class="pop-head"><h2 id="propsHowH">How the Property Report works</h2><button type="button" class="pop-x" data-close="propsHowDialog" aria-label="Close">&times;</button></div>
     <div class="pr-how-text">
-      <p>A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Add to Property Report</b> on a reply in Review Emails, or it was added by hand, there with <b>Add a property</b> or here with <b>+ Add a property</b>. The reports are shared with the team.</p>
+      <p>A project&rsquo;s Property Report is what is on file for each of its properties. A property gets here in one of three ways: it was on the list when the project&rsquo;s drafts were generated (or typed into New project from my mailbox), you pressed <b>Save Changes</b> on a reply in Review Emails, or it was added by hand, there with <b>Add a property</b> or here with <b>+ Add a property</b>. The reports are shared with the team.</p>
       <p>What is on file for each property of this project: the outreach columns, plus the details kept from the report and from the replies. To correct a value, click it and type over it &mdash; it saves when you leave the cell, and a corrected value is kept if the list is sent again. A value that came from a reply has an orange dot; point at it to see whose reply, and when. <b>Affirmatives</b> and <b>Team Choice</b> are the team&rsquo;s final selections: they are made in the Team View and only shown here.</p>
       <p><b>Open</b>, at the end of a line (or a click on its address), shows the whole property: its status, where its values came from, every other field, and its files. Flyers kept from a reply are listed under Files, where a file can also be attached by hand. A property that was added by hand or from a reply (a duplicate, or one that does not belong) can be taken off the report: open it and press <b>Remove this property</b>. A market survey takes these records and flyers without anything being attached again: in the Market Survey tool, Import from Reports &rarr; Pull from Outreach.</p>
     </div>
@@ -3851,8 +3862,8 @@ async function addReplyFiles(idx, fileList, entryIdx){
     const names = added.map(a => a.name).join(', ');
     const readable = added.some(a => AI_DOC_EXT.indexOf(fileExt(a.name)) !== -1) && replyReaderReady() && !r.kept;
     text = 'Added ' + names + '.' +
-      (!filesReady() ? '' : target ? ' Ticked for ' + (rowLine(target.row) || 'this property') + ': press Add to Property Report to keep it.'
-        : entries.length ? ' Tick it on a property and press Add to Property Report to keep it.'
+      (!filesReady() ? '' : target ? ' Ticked for ' + (rowLine(target.row) || 'this property') + ': press Save Changes to keep it.'
+        : entries.length ? ' Tick it on a property and press Save Changes to keep it.'
         : ' Read with AI or Add a property gives it a property to be kept with.') +
       (readable ? (ai && ai.read ? ' Read again reads it too.' : ' Read with AI reads it too.') : '');
   }
@@ -7723,7 +7734,7 @@ async function fetchReplies(projectId, opts){
 // ---- a reply read with AI: one entry per property, confirmed before it is kept ----
 // "Read with AI" sends the reply's text, and the text of its attached flyers, to the reply
 // reader. What comes back is sorted by property, each value with the words it was taken from.
-// Nothing is stored until "Add to Property Report": ticked values go to the project's
+// Nothing is stored until "Save Changes": ticked values go to the project's
 // records (marked as coming from this reply), a property the broker added is created, and the
 // Monday step then writes each address its own Square footage and Flyer Link.
 const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
@@ -8147,7 +8158,7 @@ async function readReply(idx, show){
 // ---- a property or a detail added by hand ----
 // The reader does not find everything, and a reply can be about a property it could not place.
 // "Add a property" puts a card on the reply for a property on file or a new one, and "Add a
-// detail" puts a field on any card. They are saved with the rest, by Add to Property Report.
+// detail" puts a field on any card. They are saved with the rest, by Save Changes.
 function replyPanel(r){
   let ai = respAi[r.key];
   if (!ai) ai = respAi[r.key] = { state: 'done', msg: '', entries: [], unassigned: [], notes: [], listed: true };
@@ -8743,13 +8754,13 @@ function notAddedText(list){
   const names = list.map(e => e.row.address || e.row.propertyName).filter(Boolean);
   return (list.length === 1 ? '1 property in this reply is' : list.length + ' properties in this reply are') + ' not on the project’s list and ' + (list.length === 1 ? 'was' : 'were') +
     ' not added to the Property Report: ' + names.slice(0, 4).join('; ') + (names.length > 4 ? '; and ' + (names.length - 4) + ' more' : '') +
-    '. Tick “Tick to add it to the Property Report” on ' + (list.length === 1 ? 'its card' : 'their cards') + ' and press Add to Property Report again.';
+    '. Tick “Tick to add it to the Property Report” on ' + (list.length === 1 ? 'its card' : 'their cards') + ' and press Save Changes again.';
 }
 // A value someone dealt with before, in an earlier reading of this property: left unticked, or
 // saved in their own wording. The card leaves it out unless it is asked for ("Show").
 const setAside = v => !!(v && v.reviewed && !v.shown);
 /**
- * What of a card the person is dealing with by pressing Add to Property Report without taking it
+ * What of a card the person is dealing with by pressing Save Changes without taking it
  * as read: a value left unticked, or one whose wording they changed. → { key: [text] }, a line an
  * entry for the suites and the notes, '#files' for the attachments left unticked. The server
  * notes it with the property, and a later reading does not offer it again.
@@ -9016,9 +9027,9 @@ function drawReplyAi(idx){
   const ai = r && respAi[r.key];
   if (!slot) return;
   slot.innerHTML = '';
-  // "Add to Property Report" has something to save once the reply holds a property card.
-  const saveBtn = document.querySelector('#respList .rr-save[data-idx="' + idx + '"]');
-  if (saveBtn) saveBtn.disabled = !(ai && ai.entries && ai.entries.length) || ai.state === 'reading';
+  // "Save Changes" has something to save once the reply holds a property card; with everything
+  // saved it reads "Edit fields" (syncSaveState).
+  syncSaveState(idx);
   if (!respDrawing) renderRespMeta();
   if (!ai || (!ai.msg && !ai.entries)) return;
   const box = document.createElement('div');
@@ -9082,8 +9093,13 @@ function drawReplyAi(idx){
     const saved = !!(e.pid && !e.isNew);
     where.className = 'rr-where' + (saved ? ' on' : '');
     where.textContent = saved ? 'On the Property Report' : 'Not on the Property Report yet';
-    where.title = saved ? 'This property is in the project\u2019s Property Report.'
-      : 'It is added to the Property Report when you choose its status, or tick it and press Add to Property Report.';
+    where.title = saved ? 'This property is in the project\u2019s Property Report. Its status is saved as you choose it; the values and files ticked on this card are saved by Save Changes.'
+      : 'It is added to the Property Report when you choose its status, or tick it and press Save Changes.';
+    // On the report with its status is not the same as saved: what is ticked here and not saved yet is said.
+    const waits = document.createElement('span');
+    waits.className = 'rr-unsaved';
+    waits.textContent = unsavedLine(e);
+    where.appendChild(waits);
     // The address as the reader took it can be wrong (a building's name where the street belongs):
     // it is corrected on the card. A property the email itself was sent about keeps its address
     // here, since the reply is found by it.
@@ -9390,7 +9406,8 @@ function drawReplyAi(idx){
       }
       card.appendChild(line);
       if (v.byHand && rows){
-        if (v.state === 'changed') sub('What is on file is shown — add a suite, or correct one, here.');
+        // Said once, under the space, when the rate and the NNN estimate are open beside it.
+        if (v.state === 'changed' && (v.key === 'sf' || !space.sf)) sub('What is on file is shown — add a suite, or correct one, here.');
       } else if (v.byHand){
         if (v.state === 'changed') sub(v.key === 'notes' ? 'The notes on file are shown — add yours on a new line.' : 'On file: ' + v.stored.replace(/\n/g, '; ') + ' — what you type here replaces it.');
       } else if (v.key === 'notes'){
@@ -9404,7 +9421,7 @@ function drawReplyAi(idx){
         const sizeOnFile = cardStored(e, 'sf');
         const d = suiteDiff(v.stored, v.edited, sizeOnFile.indexOf('\n') === -1 && sizeOnFile.indexOf('|') !== -1 ? sizeOnFile.split('|')[0].trim() : '');
         sub('Already on file: ' + d.had.join('; '), 'onfile');
-        if (d.added.length) sub('New in this reply: ' + d.added.join('; ') + '. Not saved until you press Add to Property Report.', 'fresh');
+        if (d.added.length) sub('New in this reply: ' + d.added.join('; ') + '. Not saved until you press Save Changes.', 'fresh');
         if (d.gone.length) sub('Adding this takes off: ' + d.gone.join('; ') + '.', 'check');
       } else if (v.reviewed){
         sub('Reviewed before' + (v.stored ? ' — on file: ' + v.stored.replace(/\n/g, '; ') : '') + '. Tick it to use it after all.');
@@ -9567,7 +9584,110 @@ function drawReplyAi(idx){
   }
   (ai.notes || []).forEach(n => msg(n));
 
+  // The same button again under the last card: the one at the top is a long way up once several
+  // properties have been checked.
+  if (entries.length){
+    const foot = document.createElement('div');
+    foot.className = 'rr-savefoot';
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'copy-btn rr-save-foot';
+    again.textContent = 'Save Changes';
+    const footInd = document.createElement('span');
+    footInd.className = 'note-save';
+    footInd.setAttribute('role', 'status');
+    again.addEventListener('click', function(){
+      const at = respReplies.indexOf(r);
+      if (this.classList.contains('edit')) editReplyFields(at); else saveReplyAi(at, this, footInd);
+    });
+    foot.appendChild(again);
+    foot.appendChild(footInd);
+    box.appendChild(foot);
+  }
+
   slot.appendChild(box);
+  syncSaveState(idx);
+}
+
+// ---- Save Changes, Edit fields, and the Saved mark ----
+// A status is saved the moment it is chosen, and it alone: the values and files ticked on a card
+// reach the Property Report (and so the Team View and the Market Survey tool) only with Save
+// Changes. So the page says, wherever the reply is seen, whether something on it is still waiting.
+/** What a card holds that is ticked and not saved yet: values, files, a city found for the address, a property to add. */
+function entryUnsaved(e){
+  if (e.isNew && !e.include) return 0;
+  let n = e.values.filter(v => v.tick && v.state !== 'same' && !setAside(v) && String(v.edited || '').trim() && String(v.edited).trim() !== (v.stored || '')).length;
+  n += (e.keep || []).filter(k => k.tick && !k.saved).length;
+  if (e.pid && !e.isNew && e.place && e.placeTick) n++;
+  if (!n && (e.isNew || !e.pid) && !(e.manual && !(e.row.address || '').trim())) n = 1;      // the property itself
+  return n;
+}
+function replyUnsaved(r){
+  const ai = r && respAi[r.key];
+  return ai && ai.entries && ai.state !== 'reading' ? ai.entries.reduce((n, e) => n + entryUnsaved(e), 0) : 0;
+}
+/** Whether something this reply said is on the Property Report: saved in this visit, or marked on a record as coming from it. */
+function replySaved(r){
+  const ai = r && respAi[r.key];
+  if (!r) return false;
+  if (ai && (ai.state === 'saved' || ai.editing)) return true;
+  if (ai && ai.entries && ai.entries.some(e => e.pid && (e.values.some(v => v.state === 'same') || (e.keep || []).some(k => k.saved)))) return true;
+  const from = (r.fromEmail || '').toLowerCase();
+  const mine = m => !!m && m.src === 'reply' && m.from === from && m.date === r.receivedAt;
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  return list.some(rec => Object.keys(rec.meta || {}).some(k => k !== 'status' && k !== 'elimination' && mine(rec.meta[k])) || (rec.files || []).some(mine));
+}
+function unsavedLine(e){
+  const n = entryUnsaved(e);
+  return !n || !(e.pid && !e.isNew) ? '' : ' \u2014 ' + n + ' ticked item' + (n === 1 ? '' : 's') + ' not saved yet';
+}
+/** The button of a reply (Save Changes or Edit fields), the mark beside its sender, and what each card says is waiting. */
+function syncSaveState(idx){
+  const r = respReplies[idx];
+  const row = document.querySelector('#respList .result-row[data-idx="' + idx + '"]');
+  if (!r || !row) return;
+  const ai = respAi[r.key];
+  const entries = (ai && ai.entries) || [];
+  const reading = !!ai && ai.state === 'reading';
+  const unsaved = replyUnsaved(r);
+  const open = entries.some(e => e.values.some(v => v.state !== 'same' && !setAside(v)));
+  const onFile = entries.some(e => e.pid && e.values.some(v => v.state === 'same'));
+  // Edit fields: nothing is waiting, and there are saved values to open again.
+  const edit = !reading && !unsaved && onFile && (ai.state === 'saved' || !open);
+  row.querySelectorAll('.rr-save, .rr-save-foot').forEach(btn => {
+    btn.textContent = edit ? 'Edit fields' : 'Save Changes';
+    btn.classList.toggle('edit', edit);
+    btn.disabled = !entries.length || reading;
+    btn.title = edit ? 'Opens the values saved from this reply, to change them. Save Changes saves what you change.'
+      : unsaved ? unsaved + ' ticked item' + (unsaved === 1 ? ' is' : 's are') + ' not on the Property Report yet.' : '';
+  });
+  const mark = row.querySelector('.save-state');
+  if (mark){
+    const saved = !unsaved && !reading && replySaved(r);
+    mark.innerHTML = unsaved ? '<span class="unsaved-badge" title="' + unsaved + ' ticked item' + (unsaved === 1 ? '' : 's') + ' on this reply ' + (unsaved === 1 ? 'is' : 'are') + ' not on the Property Report yet. Open the reply and press Save Changes.">Not saved</span>'
+      : saved ? '<span class="saved-badge" title="What was ticked on this reply is on the Property Report.">&#10003; Saved</span>' : '';
+  }
+  row.querySelectorAll('.rr-slot .rr-prop').forEach(card => {
+    const e = entries[Number(card.dataset.entry)], line = card.querySelector('.rr-where .rr-unsaved');
+    if (e && line) line.textContent = unsavedLine(e);
+  });
+}
+/** Edit fields: the values saved from this reply come back onto their cards as boxes, to be changed and saved again. */
+function editReplyFields(idx){
+  const r = respReplies[idx], ai = r && respAi[r.key];
+  if (!ai || !ai.entries) return;
+  ai.entries.forEach(e => {
+    let any = false;
+    e.values.forEach(v => {
+      if (v.state !== 'same') return;
+      const now = v.stored || v.edited || '';
+      Object.assign(v, { state: 'changed', byHand: true, tick: true, edited: now, value: now, stored: now, reviewed: false, shown: false });
+      any = true;
+    });
+    if (any) delete e.suites;      // the suite rows are read again from what is on file
+  });
+  ai.state = 'done'; ai.msg = ''; ai.editing = true;
+  renderReplyAi(idx);
 }
 
 async function saveReplyAi(idx, btn, ind){
@@ -9618,7 +9738,7 @@ async function saveReplyAi(idx, btn, ind){
   // Attachments ticked to be kept: on a property already on file, or on one being added now.
   const withFiles = ai.entries.filter(e => !(e.isNew && !e.include) && (e.keep || []).some(k => k.tick && !k.saved));
   if (!items.length && !withFiles.length){
-    ind.textContent = 'Nothing is ticked to add.' + (notAdded.length ? ' ' + notAddedText(notAdded) : '');
+    ind.textContent = (ai.editing ? 'Nothing was changed.' : 'Nothing is ticked to save.') + (notAdded.length ? ' ' + notAddedText(notAdded) : '');
     ind.className = 'note-save' + (notAdded.length ? ' error' : '');
     return;
   }
@@ -9708,11 +9828,12 @@ async function saveReplyAi(idx, btn, ind){
     r.fields = fields;
     mergeAddresses(r, addAddresses);
     ai.state = 'saved';
+    ai.editing = false;
     const what = [];
     if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the Property Report');
     if (added) what.push(added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added');
     if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' kept');
-    ai.msg = (!changes && !filesKept && leftOut ? 'Nothing was added' : 'Added ✓ ' + what.join(', ')) +
+    ai.msg = (!changes && !filesKept ? (leftOut ? 'Nothing was added' : 'Nothing was changed: the values are as on the Property Report') : 'Saved ✓ ' + what.join(', ')) +
       (kept ? '. ' + kept + ' hand-corrected value' + (kept === 1 ? ' was' : 's were') + ' kept' : '') + '.' +
       (leftOut ? ' What you left unticked or reworded will not be offered again.' : '') +
       (notAdded.length ? ' ' + notAddedText(notAdded) : '') +
@@ -9931,7 +10052,7 @@ function renderRespNav(){
       sb.innerHTML = (x.status ? '' : '<span class="rn-mark none" title="No status yet">●</span>') + '<span class="rn-addr">' + escapeHtml(x.address) + '</span>' +
         (x.saved ? '' : '<span class="rn-unsaved">Not on the Property Report yet</span>');
       sb.title = x.address + ' — ' + (x.status ? STATUS_LABELS[x.status] : 'no status yet') + '. Not named in the subject line of this reply.' +
-        (x.saved ? '' : ' Not on the Property Report yet: choose its status, or press Add to Property Report.');
+        (x.saved ? '' : ' Not on the Property Report yet: choose its status, or press Save Changes.');
       sb.addEventListener('click', function(){
         openReply(idx, true);
         // Its card, when the reply has been read: the page moves to it once the reply is open.
@@ -10007,7 +10128,7 @@ function replyRowEl(r, idx){
     const who = r.readByName || r.readBy || 'a colleague';
     const keptNote = r.kept
       ? '<div class="reply-kept"><b>Read by ' + escapeHtml(who) + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '.</b> This email is in their mailbox, not yours: you see the copy kept when it was read, and what was read from it. ' +
-        'Check the values, set the status and add them to the Property Report as usual. ' +
+        'Check the values, set the status and press Save Changes as usual. ' +
         (r.attachments.length ? 'Its attachments were kept with it: they open below, and can be added to a property.' + (r.keptAttachments && r.keptAttachments.length ? ' The ones named without a link stay in their mailbox.' : '')
           : r.keptAttachments && r.keptAttachments.length ? (r.filesPending
             ? 'Its attachments are not kept here yet: they are copied from ' + escapeHtml(who) + '’s mailbox the next time ' + escapeHtml(who) + ' opens this tool. Check for replies again after that.'
@@ -10019,6 +10140,7 @@ function replyRowEl(r, idx){
       '<button type="button" class="reply-head" aria-expanded="' + (r.open ? 'true' : 'false') + '">' +
         '<span class="tw" aria-hidden="true">&#9656;</span>' +
         '<span class="rh-main"><span class="name">' + escapeHtml(r.fromName || r.fromEmail) + (r.completed ? '<span class="sent-badge">&#10003; Completed</span>' : '') +
+          '<span class="save-state"></span>' +
           (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>'
             : r.newCheck ? '<span class="new-badge new-check" title="Not among the replies the check before this one found">New</span>' : '') + '</span>' +
         '<span class="rh-subj">' + escapeHtml(stripReplyPrefix(r.subject) || '(no subject)') + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</span></span>' +
@@ -10028,11 +10150,11 @@ function replyRowEl(r, idx){
       '<div class="reply-actions">' +
         (replyReaderReady() && !r.kept ? ra('<button type="button" class="copy-btn resp-read" data-idx="' + idx + '"' + (reading ? ' disabled aria-busy="true"' : '') + '>' +
           (reading ? '<span class="spin" aria-hidden="true"></span>Reading…' : respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>',
-          'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Property Report until you add it.') : '') +
+          'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Property Report until you press Save Changes.') : '') +
         ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '"' + (r.attLoading ? ' disabled title="Ready once this reply\u2019s attachments are in"' : '') + '>Add a property</button>', 'Adds a blank property card to this reply, to fill in by hand.') +
-        ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Add to Property Report</button>', 'Saves the ticked values, the status and the ticked files to this project’s Property Report.') +
+        ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Save Changes</button>', 'Saves the ticked values and the ticked files to this project’s Property Report. Nothing on a card is on the report until this is pressed. Once saved it reads Edit fields.') +
         ra('<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button>',
-          r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing.') +
+          r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing: press Save Changes first.') +
       '</div>' +
       // Collected from a mailbox: an email ticked by mistake can be taken out of the project again.
       (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" class="link-btn resp-remove" data-idx="' + idx + '" title="Takes this email out of the project. Asks once more first.">Remove from project</button>' +
@@ -10085,7 +10207,21 @@ function bindReplyRow(row){
     btn.addEventListener('click', function(){ addHandProperty(Number(this.dataset.idx)); });
   });
   row.querySelectorAll('.rr-save').forEach(btn => {
-    btn.addEventListener('click', function(){ saveReplyAi(Number(this.dataset.idx), this, this.parentNode.querySelector('.note-save')); });
+    btn.addEventListener('click', function(){
+      if (this.classList.contains('edit')) editReplyFields(Number(this.dataset.idx));
+      else saveReplyAi(Number(this.dataset.idx), this, this.parentNode.querySelector('.note-save'));
+    });
+  });
+  // A tick, or a value typed on a card: the button, the Saved mark and each card say at once what is not saved yet.
+  row.querySelectorAll('.rr-slot').forEach(slot => {
+    const changed = function(){
+      const r = respReplies[Number(slot.dataset.idx)], ai = r && respAi[r.key];
+      // Something ticked or typed after a save: the reply is no longer as saved.
+      if (ai && ai.state === 'saved' && replyUnsaved(r)) ai.state = 'done';
+      syncSaveState(Number(slot.dataset.idx));
+    };
+    slot.addEventListener('change', changed);
+    slot.addEventListener('input', changed);
   });
   row.querySelectorAll('.resp-done').forEach(btn => {
     btn.addEventListener('click', async function(){
@@ -12980,7 +13116,7 @@ async function loadProps(){
     if (d.open){ const rec = propOf(propsOpenPid); if (rec) buildPropBody(rec, d); else closePropPanel(); }
     if (propsAsk){ const want = propsAsk; propsAsk = ''; propShow(want); }
     setStatus('propsStatus', propsRecords.length ? '' :
-      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Add to Property Report on Review Emails, or here with + Add a property.', '');
+      'No properties are on file for this project. They are saved when drafts are generated — a project saved before this was added has none until its drafts are generated again. A property is also added from a reply, with Save Changes on Review Emails, or here with + Add a property.', '');
   } catch (err) {
     if (turn !== propsTurn) return;
     propsRecords = [];
