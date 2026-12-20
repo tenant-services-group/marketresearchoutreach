@@ -743,6 +743,12 @@ const server = http.createServer((req, res) => {
         const dump = {}; for (const [n, t] of tables) dump[n] = Array.from(t.values());
         res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(dump));
       }
+      if (url.pathname === '/mock/row') {         // POST { table, entity }: a row as an earlier version of the tool left it
+        const { table, entity } = JSON.parse(body.toString('utf8') || '{}');
+        if (!tables.has(table)) tables.set(table, new Map());
+        tables.get(table).set(keyOf(entity), Object.assign({}, entity));
+        res.writeHead(200); return res.end('ok');
+      }
       if (url.pathname === '/mock/unown') {       // ?id=<project id>: the project as one saved before sign-in was required, with no owner
         const row = (tables.get('OutreachProjects') || new Map()).get(`project\u0000${url.searchParams.get('id')}`);
         if (row) { row.owner = ''; delete row.ownerClaimedAt; }

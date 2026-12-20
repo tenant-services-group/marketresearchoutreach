@@ -1167,7 +1167,8 @@ async function readDocument(file, name, token) {
     const sid = made.data.share && made.data.share.id;
     eq([made.status, made.data.share.to, made.data.share.columns, made.data.share.state, made.data.share.createdBy], [200, ['second.user@tsgnational.com'], ['propertyName', 'f.sf', 'f.rate'], 'open', 'dev.user@tsgnational.com'], 'a share is saved: who to, which columns (in the tool\'s order), by whom');
     eq((await api('GET', '/api/projects')).data.projects[0].share.state, 'open', 'the project list says it is shared');
-    eq((await api('PATCH', `${base}/shares/${sid}`, { email: 'sent' })).data.share.email, 'sent', 'how the email went is recorded');
+    eq((await api('PATCH', `${base}/shares/${sid}`, { email: 'sent' })).data.line.email, 'sent', 'how the email went is recorded on its line of the history');
+    eq((await api('PATCH', `${base}/shares/report`, { email: 'sent' })).data.line, undefined, 'the report itself has no email to note');
 
     // The Team View, as the broker.
     const B = { token: TEAMMATE };
@@ -1244,6 +1245,16 @@ async function readDocument(file, name, token) {
     await mondayNow('?set=' + encodeURIComponent('220 Lakeshore Blvd:elim:Pending'));
     const all = await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], message: '', columns: 'all', boardId: '77', boardName: 'Outreach board' });
     const sid2 = all.data.share.id;
+    // One link per report: sharing it again gives no second view. Both shares, and the report's own
+    // link, open the same one, as it was shared last; that the team had finished is not undone.
+    eq([all.data.report.id, all.data.report.state, all.data.report.columns, all.data.report.boardId], ['report', 'finished', 'all', '77'], 'sharing a report again changes its one view and leaves the finished mark alone');
+    const three = await Promise.all([sid, sid2, 'report'].map(async x => (await api('GET', `${base}/shares/${x}`, null, B)).data));
+    eq(three.map(v => [v.share.id, v.columns.length, v.share.to]), [['report', 7, ['second.user@tsgnational.com']], ['report', 7, ['second.user@tsgnational.com']], ['report', 7, ['second.user@tsgnational.com']]],
+      'an earlier link, a later one and the report\'s own link all open the same view');
+    eq((await api('GET', base + '/shares')).data.shares.map(x => [x.id, x.method, x.to, x.createdByName, x.email, x.boardName]),
+      [[sid2, 'email', ['second.user@tsgnational.com'], 'Dev User', '', 'Outreach board'], [sid, 'email', ['second.user@tsgnational.com'], 'Dev User', 'sent', '']],
+      'the history lists each time it was shared: who to, by whom, how, newest first');
+    await api('PATCH', `${base}/shares/report`, { state: 'open' }, B);
     view = (await api('GET', `${base}/shares/${sid2}`, null, B)).data;
     eq(view.columns.map(c => c.key), ['propertyName', 'f.sf', 'f.rate', 'f.flyer', 'city', 'state', 'zip'], '"include all" shows every column that holds something, the city, state and zip last');
     eq([view.board.state, view.board.url], ['ok', 'https://tsg.monday.example/boards/77'], 'the board is linked');
@@ -1331,6 +1342,57 @@ async function readDocument(file, name, token) {
     eq([late.data.share.state, late.data.share.draftAt === draft.data.share.draftAt, listed.state, listed.draftAt], ['finished', true, 'finished', ''], 'finished selections are not turned back into a draft');
     await fetch(BASE + '/mock/reset');
   }
+  // One link per Property Report: the history, a Monday.com update, and shares saved before there was one link.
+  {
+    const B = { token: TEAMMATE };
+    const mk = async name => (await api('POST', '/api/projects', { name, subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
+    const put = entity => fetch(BASE + '/mock/row', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ table: 'OutreachShares', entity }) });
+    const rowsOf = async pr => ((await (await fetch(BASE + '/mock/tables')).json()).OutreachShares || []).filter(e => e.partitionKey === pr).map(e => e.rowKey).sort();
+
+    // A project with no Property Report: it cannot be shared, and a Monday.com update is still noted.
+    const bare = await mk('No report');
+    eq((await api('GET', `/api/projects/${bare}/shares`)).data.report, null, 'a project with nothing on file has no shared view');
+    eq((await api('POST', `/api/projects/${bare}/shares`, { view: true })).status, 400, 'and none is made for it');
+    ok((await api('POST', `/api/projects/${bare}/shares`, { method: 'monday' })).status === 400, 'a Monday.com update says which board');
+    const mon = await api('POST', `/api/projects/${bare}/shares`, { method: 'monday', boardId: '77', boardName: 'Outreach board' }, B);
+    eq([mon.status, mon.data.share.method, mon.data.share.to, mon.data.share.boardName, mon.data.share.createdByName, mon.data.report], [200, 'monday', [], 'Outreach board', 'Second User', null], 'a Monday.com update is a line of the history: the board, by whom');
+    const bareNow = (await api('GET', `/api/projects/${bare}/shares`)).data;
+    eq([bareNow.shares.map(x => x.method), (await api('GET', '/api/projects')).data.projects.find(x => x.id === bare).share], [['monday'], null], 'it is listed, and the project is not marked as shared with the team');
+
+    // Shares saved before there was one link per report: each had a link, columns, a board and a finished state.
+    const pr = await mk('Earlier shares');
+    const base = `/api/projects/${pr}`;
+    await api('PUT', base + '/properties', { properties: [{ row: { address: '1 Main St', city: 'Dallas' }, data: { sf: '2,000 SF', rate: '$30' }, source: { kind: 'layout' } }] });
+    const old = { partitionKey: pr, subject: 's', columnsJson: 'all', boardId: '', boardName: '', emailState: 'sent', state: 'open' };
+    const [first, second, looked] = ['9000000000003-aaaaaa', '9000000000002-bbbbbb', '9000000000001-cccccc'];      // oldest first: ids run newest first
+    await put(Object.assign({}, old, { rowKey: first, toJson: '["second.user@tsgnational.com"]', message: 'First.', boardId: '77', boardName: 'Outreach board', createdBy: 'dev.user@tsgnational.com', createdByName: 'Dev User', createdAt: '2026-11-02T15:00:00.000Z' }));
+    await put(Object.assign({}, old, { rowKey: second, toJson: '["third.user@tsgnational.com"]', message: 'Second.', columnsJson: '["f.sf"]', createdBy: 'second.user@tsgnational.com', createdByName: 'Second User', createdAt: '2026-11-09T15:00:00.000Z',
+      state: 'finished', finishedBy: 'third.user@tsgnational.com', finishedByName: 'Third User', finishedAt: '2026-11-10T15:00:00.000Z', finishNote: 'Done.' }));
+    await put(Object.assign({}, old, { rowKey: looked, toJson: '[]', message: '', emailState: '', createdBy: 'dev.user@tsgnational.com', createdByName: 'Dev User', createdAt: '2026-11-12T15:00:00.000Z' }));
+    const viaOld = (await api('GET', `${base}/shares/${first}`, null, B)).data;
+    eq([viaOld.share.id, viaOld.share.createdBy, viaOld.share.message, viaOld.share.columns, viaOld.share.state, viaOld.share.finishedByName, viaOld.share.finishNote, viaOld.share.boardId, viaOld.sharedBy.name],
+      ['report', 'second.user@tsgnational.com', 'Second.', ['f.sf'], 'finished', 'Third User', 'Done.', '77', 'Second User'],
+      'a link sent earlier opens the report\'s one view: as it was shared last, finished or not as that share was, with the board of the latest share that named one');
+    eq(viaOld.columns.map(c => c.key), ['f.sf'], 'with the columns of the latest share');
+    eq((await api('GET', `${base}/shares/${second}`, null, B)).data.share.id, 'report', 'every earlier link opens the same one');
+    const hist = (await api('GET', base + '/shares')).data;
+    eq(hist.shares.map(x => [x.id, x.to, x.createdByName, x.createdAt.slice(0, 10), x.method]), [[second, ['third.user@tsgnational.com'], 'Second User', '2026-11-09', 'email'], [first, ['second.user@tsgnational.com'], 'Dev User', '2026-11-02', 'email']],
+      'the earlier shares are its history; a view that was only opened went to no one and is not listed');
+    eq(await rowsOf(pr), [looked, second, first, 'report'].sort(), 'no earlier share is deleted: the report\'s own row is added beside them');
+    // Shared again: a line more, the same link, and the finished mark stays until someone reopens it.
+    const more = await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], subject: 's', message: 'Third.', columns: 'all' });
+    eq([more.data.report.state, more.data.report.boardId, more.data.report.message, more.data.report.columns, (await api('GET', base + '/shares')).data.shares.length], ['finished', '77', 'Third.', 'all', 3],
+      'sharing again adds a line; with no board named the report keeps its board');
+    eq((await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], columns: 'all', boardId: '' })).data.report.boardId, '', 'a share that says no board takes the board off');
+    eq((await api('GET', '/api/projects')).data.projects.find(x => x.id === pr).share.state, 'finished', 'the project list follows the report');
+    // A report never emailed whose view someone had opened and finished keeps that.
+    const solo = await mk('Only looked at');
+    await api('PUT', `/api/projects/${solo}/properties`, { properties: [{ row: { address: '9 Elm St' }, source: { kind: 'layout' } }] });
+    await put(Object.assign({}, old, { partitionKey: solo, rowKey: looked, toJson: '[]', emailState: '', createdBy: 'dev.user@tsgnational.com', createdAt: '2026-11-12T15:00:00.000Z', draftBy: 'dev.user@tsgnational.com', draftByName: 'Dev User', draftAt: '2026-11-13T15:00:00.000Z' }));
+    const soloView = (await api('GET', `/api/projects/${solo}/shares/${looked}`)).data.share;
+    eq([soloView.id, soloView.createdBy, soloView.to, soloView.draftByName, (await api('GET', `/api/projects/${solo}/shares`)).data.shares], ['report', '', [], 'Dev User', []], 'a view that was only opened becomes the report\'s, with its draft mark, and no history');
+    await fetch(BASE + '/mock/reset');
+  }
   {
     const pr = (await api('POST', '/api/projects', { name: 'Gone', subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
     const base = `/api/projects/${pr}`;
@@ -1346,7 +1408,8 @@ async function readDocument(file, name, token) {
     view = (await api('GET', `${base}/shares/${sid3}`)).data;
     ok(view.board.state === 'unreachable' && view.properties.length === 1, 'a board that cannot be read does not stop the Team View', view.board);
     eq((await api('GET', base + '/shares')).data.shares.map(x => x.id), [sid3, sid], 'a project lists its shares, newest first');
-    ok((await api('GET', `/api/projects/9999999999999-abcdef/shares/${sid}`)).status === 404 && (await api('GET', `${base}/shares/9999999999999-abcdef`)).status === 404, 'a share is found only under its own project');
+    ok((await api('GET', `/api/projects/9999999999999-abcdef/shares/${sid}`)).status === 404 && (await api('GET', `${base}/shares/not-a-share`)).status === 404, 'a share is found only under its own project, and a link that is not one is a 404');
+    eq((await api('GET', `${base}/shares/9999999999999-abcdef`)).data.share.id, 'report', 'a link whose share is not on file still opens the report');
     await api('DELETE', base);
     const t = await (await fetch(BASE + '/mock/tables')).json();
     eq((t.OutreachShares || []).filter(e => e.partitionKey === pr).length, 0, 'deleting a project removes its shares');
@@ -1833,9 +1896,9 @@ async function readDocument(file, name, token) {
     eq((await api('POST', base + '/shares', { columns: 'all' })).status, 400, 'a share still needs someone to go to');
     const v1 = (await api('POST', base + '/shares', { view: true, columns: 'all' })).data;
     const v2 = (await api('POST', base + '/shares', { view: true, columns: 'all' })).data;
-    eq([v1.ok, v1.share.to, v1.share.state, v2.share.id === v1.share.id, (await api('GET', base + '/shares')).data.shares.length], [true, [], 'open', true, 1], 'the Team View opens without sharing: a view sent to no one, made once');
-    const view = (await api('GET', `${base}/shares/${v1.share.id}`)).data;
-    eq([view.ok, view.properties.length, view.share.to], [true, 1, []], 'it shows the project\'s properties like any Team View');
+    eq([v1.ok, v1.share.id, v1.report.id, v1.report.to, v1.report.state, v2.report.id, (await api('GET', base + '/shares')).data.shares.length], [true, 'report', 'report', [], 'open', 'report', 0], 'the Team View opens without sharing: the report\'s one view, sent to no one, with nothing added to the history');
+    const view = (await api('GET', `${base}/shares/report`)).data;
+    eq([view.ok, view.properties.length, view.share.to, view.sharedBy], [true, 1, [], null], 'it shows the project\'s properties like any Team View, shared by no one');
     const listed = (await api('GET', '/api/projects')).data.projects.find(p => p.id === pr);
     eq(listed.share, null, 'a project only looked at is not listed as shared with the team');
     const sh = (await api('POST', base + '/shares', { to: ['second.user@tsgnational.com'], subject: 's', message: '', columns: 'all' })).data;

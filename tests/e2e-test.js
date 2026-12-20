@@ -1142,7 +1142,7 @@ async function propertyTable() {
   eq([await page.locator('h1#propsProjectName').innerText(), await page.title(), await page.evaluate(() => location.hash), await page.locator('#pageH1').isVisible()],
     [NAME, NAME + ' — Property Report — TSG Outreach', '#/reports', false], 'a link with ?project= opens that project; its name is the title of the page and of the tab');
   eq([await page.locator('#propsCard .pr-back').innerText(), await page.locator('#propsCard .pr-back').getAttribute('href'), await oneLine(page.locator('#propsCard .pr-actions > button, #propsCard .pr-actions .pr-menu > button'))],
-    ['← Home', '#/', ['Change project', 'Open Team View', 'Share with Team']], 'the header has ← Home, Change project, Open Team View and Share with Team');
+    ['← Home', '#/', ['Change project', 'Open Team View', 'Share ▾']], 'the header has ← Home, Change project, Open Team View and Share');
   const sub = (await page.locator('#propsCard .pr-sub').innerText()).replace(/\s+/g, ' ').trim();
   ok(/What landlords said about each property\. Changes save automatically\. How this works$/.test(sub) && await page.locator('#propsCard .pr-head p').count() === 1, 'one line says what the page is, with How this works beside it', sub);
   await page.click('#propsHowBtn');
@@ -1418,12 +1418,36 @@ async function propertyTable() {
   eq([(await stored()).length, await panel.evaluate(d => d.open)], [8, false], 'a property added by hand is removed from its panel, after asking once');
 
   // ---- The header's other buttons, and leaving the page. ----
+  // Share is one button with a menu: Copy Link, Email Team, Update Monday.com.
+  await s.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const onShare = () => page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
+  const backToReport = async () => { await page.click('#menuBar [data-nav="reports"]'); await page.waitForFunction(prCount(8)); };
+  ok(await page.locator('#propsSharePop').isHidden() && !(await page.locator('#propsCard .pr-head button', { hasText: 'Share with Team' }).count()), 'one Share button stands where Share with Team was, its menu closed until it is pressed');
   await page.click('#propsShareBtn');
-  await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
-  eq(await page.locator(`#sharingPicked .pick-chip[data-id="${id}"]`).count(), 1, 'Share with Team opens the Share page on this project');
+  eq([await page.locator('#propsSharePop button').allInnerTexts(), await page.getAttribute('#propsShareBtn', 'aria-expanded'), await page.evaluate(() => document.activeElement.id)],
+    [['Copy Link', 'Email Team', 'Update Monday.com'], 'true', 'propsShareCopy'], 'Share opens a menu: Copy Link, Email Team and Update Monday.com');
+  await page.keyboard.press('Escape');
+  ok(await page.locator('#propsSharePop').isHidden(), 'Escape closes it');
+  await page.click('#propsShareBtn');
+  await page.click('#propsShareCopy');
+  await page.waitForFunction(() => !document.getElementById('toast').hidden && /^Link copied/.test(document.getElementById('toastText').textContent));
+  eq([await page.evaluate(() => navigator.clipboard.readText()), await text(page, '#toastText'), await page.locator('#propsSharePop').isHidden(), await page.locator('#viewReports').evaluate(v => v.classList.contains('active'))],
+    [base(4380) + '/#/share/' + id, 'Link copied. It is the same link for everyone this report is shared with.', true, true], 'Copy Link copies the report\'s one shared link, made of the project alone, and says so; the report stays open');
+  await page.click('#propsShareBtn');
+  await page.click('#propsShareMonday');
+  await onShare();
+  eq([await page.locator(`#sharingPicked .pick-chip[data-id="${id}"]`).count(), await page.getAttribute('#shareOptMonday', 'aria-pressed'), await page.locator('#mondayCard').isVisible(), await page.locator('#shareSendCard').isVisible()],
+    [1, 'true', true, false], 'Update Monday.com opens the Update Monday.com card on this project');
+  await backToReport();
+  await page.click('#propsShareBtn');
+  await page.click('#propsShareEmail');
+  await onShare();
+  await page.waitForFunction(() => !document.getElementById('shareSendBtn').disabled);
+  eq([await page.locator(`#sharingPicked .pick-chip[data-id="${id}"]`).count(), await page.getAttribute('#shareOptBroker', 'aria-pressed'), await page.locator('#shareSendCard').isVisible(), await page.locator('#mondayCard').isVisible(),
+      await page.locator('#shareLinks input').evaluateAll(els => els.map(e => [e.value, e.readOnly])), (await page.locator('#shareLinkLabel').innerText()).replace(/\s+/g, ' ')],
+    [1, 'true', true, false, [[base(4380) + '/#/share/' + id, true]], 'REPORT LINK — THE SAME LINK FOR EVERYONE'], 'Email Team opens the Share with Team card on this project, with the report\'s link already in it');
   ok(!/Plano Office/.test(await page.title()) && await page.locator('#pageH1').isVisible(), 'away from the report the tab and the page have their usual titles', await page.title());
-  await page.click('#menuBar [data-nav="reports"]');
-  await page.waitForFunction(prCount(8));
+  await backToReport();
   await page.click('#propsCard .pr-back');
   await page.waitForFunction(() => document.getElementById('viewHome').classList.contains('active'));
   ok(true, '← Home goes to Home');
@@ -1983,6 +2007,12 @@ async function repliesToBoard() {
     'the broker\'s message is on the item\'s updates');
   eq([lake.files.map(f => f.name), (await boardRow('77 Hand St')).values.notes], [['flyer.pdf', '42 Lake Rd - Floor Plan.pdf'], 'Yes, 2,500 SF available.'], 'both attachments are in the File column, and a row with no note typed gets the broker\'s message in Notes');
   eq(await page.locator('#respList .sent-badge').count(), 2, 'the replies are marked completed');
+  // The update is a line in the project's Shared Details history.
+  const mondayLines = async () => ((await tables(4380)).OutreachShares || []).filter(e => e.method === 'monday');
+  for (let i = 0; i < 40 && !(await mondayLines()).length; i++) await page.waitForTimeout(250);
+  const noted = await mondayLines();
+  eq([noted.length, noted[0] && noted[0].boardId, noted[0] && noted[0].toJson, !!(noted[0] && noted[0].boardName), !!(noted[0] && noted[0].createdBy)], [1, '77', '[]', true, true],
+    'the update is kept in the project\'s share history as a Monday.com update: the board, who ran it and when, and no recipients');
   let t = await tables(4380);
   const filesOf = (tt, a) => JSON.parse(tt.OutreachProperties.find(e => e.address === a).filesJson || '[]');
   eq([filesOf(t, '42 Lake Rd').map(f => [f.name, f.label, f.src, f.from]), filesOf(t, '77 Hand St')], [[['flyer.pdf', 'Flyer', 'reply', 'omar@stream.example'], ['42 Lake Rd - Floor Plan.pdf', 'Floor Plan', 'reply', 'omar@stream.example']], []],
@@ -2110,8 +2140,8 @@ async function repliesByHand() {
     'the Property Report and the two ways to share are on pages of their own, not under the response report');
   await raw.click('#menuBar [data-nav="sharing"]');
   await raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
-  eq([await raw.locator('#shareOptions button .tool-l').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [['Update Monday.com', 'Share with Team'], true, true, 'Choose a project first.'],
-    'the Share page offers Monday.com and Share with Team, and both wait for a project');
+  eq([await raw.locator('#shareOptions button .tool-l').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [['Update Monday.com', 'Share with Team'], false, false, 'Choose Update Monday.com or Share with Team, then the project.'],
+    'the Share page offers Monday.com and Share with Team first, then the project');
   await raw.click('#menuBar [data-nav="followup"]');
   await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
   await raw.click('#projectsOpenBtn');
@@ -2953,16 +2983,23 @@ async function shareWithBroker() {
   await page.click('#projectsList .proj-share');
   await page.raw.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active') && !document.getElementById('shareOptBroker').disabled);
   eq([await page.raw.locator('#sharingPicked .pick-chip').count() === 1, await page.raw.locator('#shareOptions button .tool-l').allInnerTexts(), await page.raw.locator('#sharingStatus').innerText(), await page.raw.locator('#shareCard').isVisible(), await page.raw.locator('#mondayCard').isVisible()],
-    [true, ['Update Monday.com', 'Share with Team'], 'Choose what to do with this project.', false, false], 'the Share page opens on the project and offers Monday.com and Share with Team');
+    [true, ['Update Monday.com', 'Share with Team'], 'Choose Update Monday.com or Share with Team.', false, false], 'the Share page opens on the project and offers Monday.com and Share with Team');
 
   // The form.
   await page.raw.click('#shareOptBroker');
   await page.waitForFunction(() => !document.getElementById('shareSendBtn').disabled);
   ok(/North Dallas/.test(await text(page, '#shareProjectName')), 'the form opens for the project');
+  const pid0 = await page.raw.locator('#sharingPicked .pick-chip').getAttribute('data-id');
+  const link0 = base(4380) + '/#/share/' + pid0;
+  eq(await page.raw.locator('#sharingNote').evaluate(n => [n.hidden, n.textContent, getComputedStyle(n).color]), [false, 'Displaying active projects with Property Reports', await page.raw.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--accent-text)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; })],
+    'with Share with Team chosen, a note in orange says which projects the list offers');
+  eq(await page.raw.locator('#sharingPicked .pick-one .share-copy').evaluateAll(bs => bs.map(b => [b.textContent, b.dataset.url])), [['Copy link', link0]], 'the project chosen has a Copy link button beside it: the one link of its Property Report');
+  eq(await page.raw.locator('#shareLinks input').evaluateAll(els => els.map(e => [e.value, e.readOnly])), [[link0, true]], 'and the same link is in the form before anything is sent');
   eq(await page.inputValue('#shareSubject'), 'North Dallas: Properties For Your Review', 'a subject is suggested, each word with a capital');
   eq([await page.inputValue('#shareMessage'), (await page.locator('label[for="shareMessage"]').textContent()).trim()], ['', 'Message (optional)'], 'no message is suggested: one goes with the share only when it is typed');
   eq(await page.raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-view-btn').textContent, g.querySelector('.share-view-status').textContent])),
     [['Open Team View', 'Not shared yet. Opening it emails no one.']], 'a project that has not been shared offers its Team View all the same');
+  eq(await page.raw.locator('#shareCard h2').innerText(), 'SHARED DETAILS', 'the card is titled Shared Details');
   ok(!/share it to your own address/.test(await text(page, '#shareSendCard')) && /Sharing is not needed to see the Team View yourself/.test(await text(page, '#shareSendCard')), 'the form no longer says to share it to yourself to see it');
   const sig = async () => ({ text: (await text(page, '#shareSig')).replace(/\s+/g, ' ').trim(), logo: await page.locator('#shareSig img').getAttribute('src') });
   let sg = await sig();
@@ -2983,7 +3020,7 @@ async function shareWithBroker() {
   await page.click('#shareSendBtn');
   await page.waitForFunction(() => /TSG addresses only/.test(document.getElementById('shareStatus').textContent));
   ok(true, 'an address outside TSG is refused');
-  eq((await tables(4380)).OutreachShares || [], [], 'and nothing is saved or sent for it');
+  eq(((await tables(4380)).OutreachShares || []).filter(e => e.rowKey !== 'report'), [], 'and nothing is saved or sent for it');
   eq(sent.length, 0, 'no email went out');
 
   // The mailbox refuses to send: the share is kept, and the email is offered as a draft.
@@ -2995,9 +3032,9 @@ async function shareWithBroker() {
   ok(/No replies were found in your mailbox for this project, so the Team View has no reply emails to open\./.test(warn) && !((await tables(4380)).OutreachReplyEmails || []).length, 'with no reply in the mailbox, sharing says there are no reply emails to open, and keeps none', warn);
   ok(/share is saved, but the email could not be sent from your mailbox/.test(warn) && /Access is denied/.test(warn) && (await page.locator('#shareResult').getAttribute('class')).includes('warn'), 'when the mailbox refuses, it says so and why', warn);
   const draft = decodeURIComponent(await page.locator('#shareDraftLink').getAttribute('href'));
-  ok(/^mailto:ben\.cho@tsgtest\.com\?subject=North Dallas: Properties For Your Review&body=Hi Benjamin,/.test(draft) && /#\/share\/[0-9]{13}-[a-z0-9]+\/[0-9]{13}-[a-z0-9]+/.test(draft) && /Ana Lopez\nMarket Research Analyst\nM: \(214\) 555-0100\nE: ana\.lopez@tsgtest\.com$/.test(draft), 'the draft carries the message, the link and the signature', draft);
-  await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 1 && /not emailed yet/.test(document.getElementById('shareList').textContent));
-  ok(true, 'the share is listed as not emailed yet');
+  ok(/^mailto:ben\.cho@tsgtest\.com\?subject=North Dallas: Properties For Your Review&body=Hi Benjamin,/.test(draft) && draft.includes('Open the Property Report:\n' + link0 + '\n') && /Ana Lopez\nMarket Research Analyst\nM: \(214\) 555-0100\nE: ana\.lopez@tsgtest\.com$/.test(draft), 'the draft carries the message, the link and the signature', draft);
+  await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 1 && /Email \(could not be sent\)/.test(document.getElementById('shareList').textContent));
+  ok(true, 'the share is listed in the history, as an email not sent yet');
   await page.evaluate(() => { const a = document.getElementById('shareDraftLink'); a.addEventListener('click', e => e.preventDefault()); a.click(); });
   await page.waitForFunction(() => /sent as a draft from Outlook/.test(document.getElementById('shareList').textContent));
   ok(true, 'opening the draft marks it as sent as a draft');
@@ -3016,6 +3053,7 @@ async function shareWithBroker() {
   await page.click('#projectsList .proj-data');
   await page.waitForFunction(prCount(4));
   await page.click('#propsShareBtn');
+  await page.click('#propsShareEmail');
   await page.waitForFunction(() => !document.getElementById('shareSendBtn').disabled);
   eq([await page.inputValue('#sigTitle'), await page.inputValue('#sigPhone')], ['Market Research Analyst', '(214) 555-0100'], 'Share with Team also opens from Property data, with the signature remembered');
   ok(await page.locator('#shareBoardField').isVisible(), 'a board can be named where Monday.com is set up');
@@ -3051,25 +3089,26 @@ async function shareWithBroker() {
   eq([sent[0].auth, mail.toRecipients.map(r => r.emailAddress.address), mail.subject, mail.body.contentType, sent[0].body.saveToSentItems],
     ['Bearer graph-token', [BEN], 'North Dallas: Top Picks For Your Review', 'HTML', true], 'it goes from the sender’s own mailbox, to the broker, and is kept in Sent Items; a subject typed in small letters is sent with capitals');
   ok((await page.evaluate(() => window.__msal.asked)).includes('Mail.Send'), 'permission to send is asked of Microsoft, as the person signed in');
-  ok(/Hi Benjamin, Ben, these are the four for North Dallas\. Please pick your top two\. Open the Team View/.test(plain), 'the email carries the greeting, the message and the button', plain);
+  ok(/Hi Benjamin, Ben, these are the four for North Dallas\. Please pick your top two\. Open the Property Report/.test(plain), 'the email carries the greeting, the message and the button', plain);
   ok(nameAsked.some(u => u.includes("from/emailAddress/address eq 'ben.cho@tsgtest.com'")) && !/Hi Ben\.cho|Hi Ben Cho/i.test(plain), 'the broker is greeted by the first name Microsoft shows for them ("Cho, Benjamin"), found in the sender’s mailbox, not by a name made from their address');
   const button = (/<table[^>]*>\s*<tr>\s*<td[^>]*bgcolor="#074A75"[^>]*>[\s\S]*?<\/td>/.exec(html) || [''])[0];
-  ok(/<td[^>]*bgcolor="#074A75"[^>]*padding:9px 18px/.test(button) && !/<a [^>]*padding/.test(button) && !/mso-padding-alt/.test(button) && /<a href="[^"]*#\/share\/[^"]+"[^>]*font-size:14px[^>]*color:#ffffff/.test(button) && />Open the Team View<\/span><\/a>/.test(button),
+  ok(/<td[^>]*bgcolor="#074A75"[^>]*padding:9px 18px/.test(button) && !/<a [^>]*padding/.test(button) && !/mso-padding-alt/.test(button) && /<a href="[^"]*#\/share\/[^"]+"[^>]*font-size:14px[^>]*color:#ffffff/.test(button) && />Open the Property Report<\/span><\/a>/.test(button),
     'the button is a small navy cell with white lettering: its padding is on the cell and none is on the link, so Outlook draws it at the size written', button);
   ok(new RegExp('If the button does not open, use this link: ' + link.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).test(plain), 'under it, the same link in full for a mail app that shows no buttons');
-  ok(new RegExp('^' + base(4380).replace(/\./g, '\\.') + '/#/share/[0-9]{13}-[a-z0-9]+/[0-9]{13}-[a-z0-9]+$').test(link), 'the button opens the Team View on this site', link);
+  eq(link, link0, 'the button opens the report\'s one link on this site: the same link as the first share\'s');
   ok(/Ana Lopez Market Research Analyst M: \(214\) 555-0100 E: ana\.lopez@tsgtest\.com Built for the Tenant\.\s*$/.test(plain) && html.includes(base(4380) + '/assets/tsg-logo-color.png'), 'it closes with the signature, logo and tagline', plain);
   ok(/#074A75/.test(html) && /#F47D48/.test(html), 'in the TSG colours');
-  await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 2 && /emailed/.test(document.querySelector('#shareList .result-row').textContent));
+  await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 2 && /Email$/.test(document.querySelector('#shareList .result-row').textContent.trim()));
   const first = await text(page, '#shareList .result-row >> nth=0');
-  ok(/ben\.cho@tsgtest\.com/.test(first) && /by Ana Lopez — emailed — board: Outreach board/.test(first) && /Waiting on the team/.test(first), 'Shared so far lists it first, with where it stands', first);
-  eq(await page.locator('#shareList .result-row >> nth=0').locator('a').getAttribute('href'), link, 'with a link to the Team View');
+  ok(/^ben\.cho@tsgtest\.com\s+Shared by Ana Lopez · .+\d{4}, \d{1,2}:\d\d.* · Email$/.test(first.trim()) && !/Waiting on the team|board:/.test(first), 'Shared Details lists it first: who it went to, who shared it, the date and time, and how', first);
+  eq([await page.raw.locator('#shareList .result-row a, #shareList .result-row button, #shareList .result-row .share-pill').count(), await page.raw.locator('#shareList .share-group .share-view-btn').allInnerTexts(), await page.raw.locator('#sharingPicked .share-copy').getAttribute('data-url')],
+    [0, ['Open Team View'], link], 'a line of the history has no link or button of its own: the report has one link, copied beside the project, and one Open Team View');
   // The list and the email are two cards: "Shared with Team", then "Share it with the Team".
   eq(await page.evaluate(() => { const list = document.getElementById('shareCard'), form = document.getElementById('shareSendCard');
       return [list.querySelector('h2').textContent.trim(), /^Share it with the Team/.test(form.querySelector('h2').textContent.trim()), list.contains(form) || form.contains(list), !!(list.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
         !!form.querySelector('#shareTo') && !!form.querySelector('#shareSendBtn') && !list.querySelector('#shareTo'), /Views shared so far/i.test(list.textContent + form.textContent),
         Array.from(list.querySelectorAll('.share-group .share-h')).map(h => h.textContent)]; }),
-    ['Team View', true, false, true, true, false, ['North Dallas']], 'the Team View of each project is a card of its own, listing the project; the email is a second card under it, and the old subtitle is gone');
+    ['Shared Details', true, false, true, true, false, ['North Dallas']], 'the Team View of each project is a card of its own, listing the project; the email is a second card under it, and the old subtitle is gone');
   // A later email in the thread: "Update the reply emails" replaces the copies, and emails nobody.
   inbox.unshift(replyMail('r2', '2026-12-06T09:00:00Z', replyText));
   await page.click('#shareList .share-mail-btn');
@@ -3091,7 +3130,7 @@ async function shareWithBroker() {
   await graph(b);
   page = b.page;
   await page.waitForFunction(() => /Sign in with your TSG Microsoft account/.test(document.getElementById('bvStatus').textContent));
-  eq(await text(page, '#pageH1'), 'Team View', 'the link opens the Team View');
+  eq(await text(page, '#pageH1'), 'Property Report', 'the link opens the shared view, titled Property Report');
   ok(await page.locator('#bvSignInBtn').isVisible() && !(await page.locator('#bvCard').isVisible()), 'signed out: asked to sign in, nothing shown');
   await page.click('#bvSignInBtn');
   await page.waitForFunction(() => document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4);
@@ -3161,14 +3200,14 @@ async function shareWithBroker() {
   ok(/^Draft saved at .+\. 2 of 4 properties have a Team Choice\. Open this page again from the same link to carry on, and press Finished Making Selections when you are done\.$/.test(await text(page, '#bvSaveStatus')), 'saving a draft says how far the review is and how to carry on', await text(page, '#bvSaveStatus'));
   ok(/^Draft saved by Ben Cho on .+\. The selections are still open\.$/.test(await text(page, '#bvDraft')), 'and the page shows who saved a draft, and when', await text(page, '#bvDraft'));
   const drafted = (await tables(4380)).OutreachShares.find(e => e.draftBy);
-  eq([drafted.draftBy, drafted.state, link.endsWith(drafted.rowKey)], [BEN, 'open', true], 'the share records the draft and stays open');
+  eq([drafted.draftBy, drafted.state, drafted.rowKey], [BEN, 'open', 'report'], 'the report\'s one view records the draft and stays open');
   const a2 = await open(4380, { signedIn: ANA, hash: '#/followup' });
   await a2.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   ok(/Team saved a draft/.test(await text(a2.page, '#projectsList')), 'Saved projects tells whoever shared it that a draft was saved', await text(a2.page, '#projectsList'));
   await a2.page.click('#projectsList .proj-share');
   await a2.page.click('#shareOptBroker');
   await a2.page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 2);
-  ok(/In progress: draft saved .+ — Ben Cho/.test(await text(a2.page, '#shareList .result-row >> nth=0')), 'and so does Shared so far', await text(a2.page, '#shareList .result-row >> nth=0'));
+  ok(!/saved a draft|In progress|Waiting/i.test(await text(a2.page, '#shareList')), 'Shared Details keeps to the history: where the team is with it is on Saved projects and in the Team View', await text(a2.page, '#shareList'));
   await a2.close();
   // Coming back from the same link: everything is as it was left.
   await page.reload();
@@ -3233,11 +3272,23 @@ async function shareWithBroker() {
   ok(/Your selections are saved and marked finished\. The email to Ana could not be sent from your mailbox \(consent_required.*\); they will see it under Review Emails\./.test(await text(page, '#bvStatus')) && sent.length === 2, 'without permission to send, the selections are still marked finished and it says the notice did not go', await text(page, '#bvStatus'));
   await shot(page, 'broker-view-finished');
 
-  // The first share carries every column. On a wide screen it is laid out to be read without scrolling sideways.
-  const firstLink = (/#\/share\/[0-9]{13}-[a-z0-9]+\/[0-9]{13}-[a-z0-9]+/.exec(draft) || [])[0];
+  // A link sent before there was one link per report named its share as well. It still opens: the
+  // report's one view, as it was shared last, and the address becomes the report's link.
+  const shareRows = (await tables(4380)).OutreachShares.filter(e => e.rowKey !== 'report').map(e => e.rowKey).sort();
+  eq(shareRows.length, 2, 'setup: the report has been shared twice');
+  const oldLink = '#/share/' + pid0 + '/' + shareRows[1];      // the first share: ids run newest first
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto(base(4380) + '/' + firstLink);
-  await page.waitForFunction(h => location.hash === h && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4 && /Property Comments/.test(document.querySelector('#bvTable thead').textContent), firstLink);
+  await page.goto(base(4380) + '/' + oldLink);
+  await page.waitForFunction(h => location.hash === h && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4, '#/share/' + pid0);
+  eq([(await page.$$eval('#bvTable thead th', ths => ths.length)), await page.locator('#bvBanner').evaluate(b => b.classList.contains('visible')), await page.title()], [8, true, 'North Dallas — Property Report — TSG Outreach'],
+    'a link sent for the first share opens the report\'s one link: the same view everyone has, with the columns shared last, finished as the team left it');
+  // Shared again with every column: the same link now shows them. On a wide screen it is laid out to be read without scrolling sideways.
+  const again = await (await fetch(`${base(4380)}/api/projects/${pid0}/shares`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': anaTok }, body: JSON.stringify({ to: [BEN], subject: 's', message: '', columns: 'all' }) })).json();
+  await fetch(`${base(4380)}/api/projects/${pid0}/shares/${again.share.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': anaTok }, body: JSON.stringify({ email: 'sent' }) });      // as the page records once the email has gone
+  eq([again.report.id, again.report.columns, again.report.state, again.report.boardName], ['report', 'all', 'finished', 'Outreach board'], 'setup: shared again with every column; the report keeps its board and its finished mark');
+  await page.reload();
+  if (await page.locator('#bvSignInBtn').isVisible().catch(() => false)) await page.click('#bvSignInBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4 && /Property Comments/.test(document.querySelector('#bvTable thead').textContent));
   const allHeads = await page.$$eval('#bvTable thead th', ths => ths.map(t => t.textContent));
   eq([allHeads.slice(0, 6), allHeads.slice(-4)], [['Property', 'Affirmatives', 'Team Choice', 'Elimination Reason', 'Team Comments', 'Property Comments'], ['Leasing Contact', 'Landlord', 'Property Manager', 'City, State, Zip']],
     'with every column shared: Property Comments follow the Team Comments, and who to contact and the city, state and zip close the table', allHeads);
@@ -3272,8 +3323,8 @@ async function shareWithBroker() {
   ok(/Team finished making selections/.test(await text(page, '#projectsList')), 'Saved projects shows the broker has finished', await text(page, '#projectsList'));
   await page.click('#projectsList .proj-share');
   await page.click('#shareOptBroker');
-  await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 2);
-  ok(/Finished making selections .* — Ben Cho/.test(await text(page, '#shareList .result-row >> nth=0')), 'Shared so far says who finished, and when', await text(page, '#shareList .result-row >> nth=0'));
+  await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 3);
+  ok(!/Finished making selections/.test(await text(page, '#shareList')) && /Shared by Ana Lopez/.test(await text(page, '#shareList .result-row >> nth=0')), 'Shared Details lists each time it was shared, and nothing else', await text(page, '#shareList .result-row >> nth=0'));
   await page.click('#projectsList .proj-data');
   await page.waitForFunction(prCount(4));
   const teamCell = prCell(page, '5700 Granite Pkwy', 'b.brokerChoice');
@@ -3304,13 +3355,14 @@ async function shareWithBroker() {
     'there it opens the reply over the panel', await text(page, '#propsMailHead'));
   await page.click('#propsMailDialog .pop-x');
   eq([await page.evaluate(() => document.getElementById('propsMailDialog').open), await mp.evaluate(d => d.open)], [false, true], 'closing it goes back to the panel');
-  // Property Reports lists what the project has been shared as, with the link to each Team View.
-  await page.waitForFunction(() => document.querySelectorAll('#propsSharedList .result-row').length === 2);
-  const sharedCard = await page.evaluate(() => { const c = document.getElementById('propsSharedCard'), a = c.querySelector('.result-row a');
-    return [c.getClientRects().length > 0, c.querySelector('h2').textContent.replace(/\s+/g, ' ').trim(), a.textContent, a.getAttribute('href'), !!c.querySelector('.result-row .share-copy'),
+  // Property Reports lists the report's share history under it: Shared Details.
+  await page.waitForFunction(() => document.querySelectorAll('#propsSharedList .result-row').length === 3);
+  const sharedCard = await page.evaluate(() => { const c = document.getElementById('propsSharedCard');
+    return [c.getClientRects().length > 0, c.querySelector('h2').textContent.replace(/\s+/g, ' ').trim(), c.querySelectorAll('.result-row a, .result-row button, .share-copy, .share-pill').length,
       !!(c.compareDocumentPosition(document.getElementById('propsCard')) & Node.DOCUMENT_POSITION_PRECEDING)]; });
-  eq(sharedCard, [true, 'Team View — North Dallas', 'Open Team View', link, true, true], 'Property Reports shows the Team Views of the project chosen under its report, each with the link to its Team View');
-  ok(/ben\.cho@tsgtest\.com/.test(await text(page, '#propsSharedList .result-row >> nth=0')) && /Finished making selections/.test(await text(page, '#propsSharedList .result-row >> nth=0')), 'with who it went to and where they are with it', await text(page, '#propsSharedList .result-row >> nth=0'));
+  eq(sharedCard, [true, 'Shared Details — North Dallas', 0, true], 'Property Reports shows the share history of the project chosen under its report, as Shared Details, with no link or button on a line');
+  const lastLine = (await text(page, '#propsSharedList .result-row >> nth=2')).trim();
+  ok(/^ben\.cho@tsgtest\.com\s+Shared by Ana Lopez · .+ · Email \(sent as a draft from Outlook\)$/.test(lastLine) && !/Finished making selections/.test(await text(page, '#propsSharedList')), 'each line says who it went to, who shared it, when and how', lastLine);
   eq(s.errors, [], 'no page errors afterwards');
   await s.close();
 
@@ -3325,9 +3377,9 @@ async function shareWithBroker() {
   page = s.page;
   const raw = page.raw;
   await raw.waitForFunction(id => Array.from(document.getElementById('sharingProject').options).some(o => o.value === id), second);
-  eq([await raw.locator('#sharingPicked .pick-chip').count(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [0, true, true, 'Choose a project first.'], 'the Share page starts with no project chosen');
+  eq([await raw.locator('#sharingPicked .pick-chip').count(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [0, false, false, 'Choose Update Monday.com or Share with Team, then the project.'], 'the Share page starts with no project chosen');
   await raw.selectOption('#sharingProject', firstId);
-  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker')], [['North Dallas'], false, false], 'a project chosen from the list becomes a chip, and both options open up');
+  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker')], [['North Dallas'], false, false], 'a project chosen from the list becomes a chip; both options are offered');
   await raw.selectOption('#sharingProject', second);
   eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText(), await raw.locator('#sharingProject option').evaluateAll(os => os.some(o => o.textContent === 'North Dallas' || o.textContent === 'Plano Office'))],
     [['North Dallas', 'Plano Office'], true, false, 'Choose Share with Team to share these projects. Monday.com is updated one project at a time: keep one project chosen to use it.', false],
@@ -3337,10 +3389,32 @@ async function shareWithBroker() {
     return ['shareOptMonday', 'shareOptBroker'].map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect(); return [Math.round(r.width) === Math.round(r.height), r.width <= 180, getComputedStyle(b).backgroundColor === want]; })
       .concat([[document.getElementById('shareOptBroker').getBoundingClientRect().right < main.left + main.width / 2]]); });
   eq(tiles, [[true, true, true], [true, true, true], [true]], 'the two options are small square cards filled light orange, not stretched across the page', tiles);
+  // The list offers the active projects; with Share with Team chosen, only those of them with a Property Report.
+  const done = (await mk('/api/projects', 'POST', { name: 'Wrapped up', subjects: ['5 Done St'], drafts: [{ email: 'd@done.example', name: 'Di', subject: '5 Done St' }] })).id;
+  await mk(`/api/projects/${done}/properties`, 'PUT', { properties: [{ row: { address: '5 Done St' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  await mk(`/api/projects/${done}`, 'PATCH', { outreachCompletedAt: true });
+  await raw.evaluate(() => loadProjects());
+  await raw.waitForFunction(id => allProjects.some(p => p.id === id && p.outreachCompletedAt), done);
+  const listed = () => raw.locator('#sharingProject option').evaluateAll(os => os.filter(o => o.value).map(o => o.textContent.replace(/ \(.*$/, '')).sort());
+  eq([await listed(), await raw.locator('#sharingNote').isHidden()], [['No list yet'], true], 'before a way is chosen the list offers the active projects not yet chosen, with or without a Property Report: one marked Outreach completed is not offered');
+  await raw.click(`#sharingPicked .pick-chip[data-id="${second}"] button`);
+  await raw.click('#shareOptMonday');
+  eq([await listed(), await raw.locator('#sharingNote').isHidden(), await raw.locator('#sharingPicked .share-copy').count()], [['No list yet', 'Plano Office'], true, 0], 'for Update Monday.com the list offers every active project, and no link is offered: a project without a Property Report can only be updated there');
+  await raw.selectOption('#sharingProject', second);
+  // A project with nothing on file, already chosen when Share with Team is pressed: it has no report to share, and is named.
+  await raw.selectOption('#sharingProject', empty);
   await raw.click('#shareOptBroker');
-  await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 2 && document.querySelectorAll('#shareList .result-row').length === 2 && document.querySelector('#shareList .share-none') && !/Loading/.test(document.getElementById('shareList').textContent));
+  await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 3 && /left out/.test(document.getElementById('shareStatus').textContent));
+  eq([await raw.locator('#shareStatus').innerText(), await raw.isDisabled('#shareSendBtn'), await listed(), await raw.locator('#sharingNote').innerText(), await raw.locator('#sharingProject option').first().innerText()],
+    ['No list yet has no properties on file yet and will be left out.', false, [], 'Displaying active projects with Property Reports', 'No other active project has a Property Report'],
+    'a project with no properties on file is named as left out, and the others can still be shared; the list now offers only active projects with a Property Report');
+  eq([await raw.locator('#sharingPicked .pick-one .share-copy').evaluateAll(bs => bs.map(b => b.dataset.url.split('/share/')[1])), await raw.locator(`#shareList .share-group[data-id="${empty}"] .share-none`).innerText(), await raw.locator('#shareLinks input').count()],
+    [[firstId, second], 'Nothing is on file for this project yet, so it has no Property Report to share. A project without a Property Report can only be updated in Monday.com.', 2],
+    'each project with a report has its Copy link, and its link in the form; the one without is told it can only be updated in Monday.com');
+  await raw.click(`#sharingPicked .pick-chip[data-id="${empty}"] button`);
+  await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 2 && document.querySelectorAll('#shareList .result-row').length === 3 && document.querySelector('#shareList .share-none') && !/Loading/.test(document.getElementById('shareList').textContent));
   eq(await raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-h').textContent, g.querySelectorAll('.result-row').length, g.querySelector('.share-view-btn') ? g.querySelector('.share-view-btn').textContent : ''])),
-    [['North Dallas', 2, ''], ['Plano Office', 0, 'Open Team View']], 'the card lists each project chosen: the shares of one, and the Team View of the other, which has not been shared');
+    [['North Dallas', 3, 'Open Team View'], ['Plano Office', 0, 'Open Team View']], 'the card lists each project chosen: the history of one, and the other, which has not been shared; each has its Open Team View');
   eq([await raw.locator('#shareProjectName').innerText(), await raw.inputValue('#shareSubject'), await raw.inputValue('#shareMessage')], ['— 2 projects', 'North Dallas, Plano Office: Properties For Your Review', ''], 'the subject is written for both projects, and no message is suggested');
   const sentBefore = sent.length, sharesBefore = (await tables(4380)).OutreachShares.map(e => e.rowKey);
   await raw.fill('#shareTo', BEN);
@@ -3351,30 +3425,28 @@ async function shareWithBroker() {
   eq([sent.length - sentBefore, both.subject, both.toRecipients.map(r => r.emailAddress.address), buttons], [1, 'North Dallas, Plano Office: Properties For Your Review', [BEN], [['Open North Dallas', firstId], ['Open Plano Office', second]]],
     'one email goes out for the two projects, with a button for each that opens that project’s Team View', buttons);
   ok(/Hi Benjamin, The properties for North Dallas and Plano Office are ready for your review\. /.test(bodyText(both.body.content)) && !/I will take it from there/.test(bodyText(both.body.content)), 'with no message typed, the email says in one line what the buttons open', bodyText(both.body.content).slice(0, 200));
-  eq((await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey)).map(e => e.message), ['', ''], 'and no note is kept with the share for the Team View to show');
-  const newShares = (await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey)).map(e => e.partitionKey).sort();
-  eq(newShares, [firstId, second].sort(), 'and each project has a share of its own');
+  eq((await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey) && e.rowKey !== 'report').map(e => e.message), ['', ''], 'and no note is kept with the share for the Team View to show');
+  const newShares = (await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey) && e.rowKey !== 'report').map(e => e.partitionKey).sort();
+  eq(newShares, [firstId, second].sort(), 'and each project has a line of its own in its history');
   ok(/Shared with ben\.cho@tsgtest\.com\. One email went from your mailbox, with a button for each project/.test(await raw.locator('#shareResult').innerText()) && await raw.locator('#shareResult .share-copy').count() === 2, 'the page says one email went, and gives both links to copy', await raw.locator('#shareResult').innerText());
-  await raw.waitForFunction(() => Array.from(document.querySelectorAll('#shareList .share-group')).map(g => g.querySelectorAll('.result-row').length).join() === '3,1' && !/not emailed yet/.test(document.getElementById('shareList').textContent));
+  await raw.waitForFunction(() => Array.from(document.querySelectorAll('#shareList .share-group')).map(g => g.querySelectorAll('.result-row').length).join() === '4,1' && !/not sent yet/.test(document.getElementById('shareList').textContent));
   ok(true, 'both projects now list the share');
-  // A project with nothing on file cannot be shared: it is left out, and named.
-  await raw.selectOption('#sharingProject', empty);
-  await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 3 && /left out/.test(document.getElementById('shareStatus').textContent));
-  eq([await raw.locator('#shareStatus').innerText(), await raw.isDisabled('#shareSendBtn')], ['No list yet has no properties on file yet and will be left out.', false], 'a project with no properties on file is named as left out, and the others can still be shared');
-  await raw.click(`#sharingPicked .pick-chip[data-id="${empty}"] button`);
   await raw.click(`#sharingPicked .pick-chip[data-id="${second}"] button`);
   await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 1);
   eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.locator('#shareList .share-h').evaluateAll(hs => hs.map(h => h.textContent)), await raw.locator('#shareProjectName').innerText()], [['North Dallas'], false, ['North Dallas'], '— North Dallas'],
     'the cross on a chip takes the project off again, and with one project left Monday.com is offered again');
   eq(s.errors, [], 'no page errors while sharing several projects');
 
-  // A link that leads nowhere says so.
-  await page.goto(base(4380) + '/#/share/' + link.split('/share/')[1].split('/')[0] + '/9999999999999-abcdef');
-  await page.waitForFunction(() => /was not found/.test(document.getElementById('bvStatus').textContent));
-  ok(!(await page.locator('#bvCard').isVisible()), 'a share that does not exist says so, and shows nothing');
-  await page.goto(base(4380) + '/#/share/only-half');
+  // A link whose share is no longer on file still opens the report; one for a project that is not there, or that is not a link, says so.
+  await page.goto(base(4380) + '/#/share/' + firstId + '/9999999999999-abcdef');
+  await page.waitForFunction(h => location.hash === h && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4, '#/share/' + firstId);
+  ok(true, 'a link that names a share no longer on file opens the report all the same');
+  await page.goto(base(4380) + '/#/share/9999999999999-abcdef');
+  await page.waitForFunction(() => /not found/i.test(document.getElementById('bvStatus').textContent));
+  ok(!(await page.locator('#bvCard').isVisible()), 'a link to a project that does not exist says so, and shows nothing');
+  await page.goto(base(4380) + '/#/share/not%20a%20link');
   await page.waitForFunction(() => /This link is incomplete/.test(document.getElementById('bvStatus').textContent));
-  ok(true, 'half a link says so');
+  ok(true, 'a link that is not one says so');
   await page.goto(base(4380) + '/#/followup');
   await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
   ok(await page.evaluate(() => !document.body.classList.contains('wide') && document.querySelector('main').getBoundingClientRect().width >= document.documentElement.clientWidth - 66), 'the other pages are not marked as the Team View, and have the width of the screen as well');
@@ -5214,18 +5286,17 @@ async function suitesAndTeamView() {
   const toShare = async () => {
     await page.goto(base(4380) + '/#/share');
     await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
-    if (await page.locator('#shareOptBroker').isDisabled()) await page.selectOption('#sharingProject', pr);      // the project in hand is chosen already
-    await page.waitForFunction(() => !document.getElementById('shareOptBroker').disabled);
     await page.click('#shareOptBroker');
+    if (!(await page.locator('#sharingPicked .pick-chip').count())) await page.selectOption('#sharingProject', pr);      // the project in hand is chosen already
   };
   await toShare();
   await page.locator('#shareList .share-view-btn').waitFor({ timeout: 20000 });
-  eq([(await page.locator('#shareCard h2').textContent()).trim(), await page.inputValue('#shareTo'), await page.inputValue('#shareMessage')], ['Team View', '', ''], 'the Team View card offers the view before anything is shared');
+  eq([(await page.locator('#shareCard h2').textContent()).trim(), await page.inputValue('#shareTo'), await page.inputValue('#shareMessage')], ['Shared Details', '', ''], 'the Shared Details card offers the view before anything is shared');
   await page.click('#shareList .share-view-btn');
-  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => /^#\/share\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
   let shares = (await tables(4380)).OutreachShares;
   eq([shares.length, shares[0].toJson, shares[0].message, sent.length, (await tables(4380)).OutreachProjects[0].shareState || ''], [1, '[]', '', 0, ''], 'the Team View opens without sharing: no one is emailed, and the project is not marked as shared');
-  ok(/^Opened by .* — not shared: no one was emailed$/.test(await page.locator('#bvMeta').innerText()) && !(await page.locator('#bvMessage').isVisible()), 'the page says it was opened, not shared, and carries no note', await page.locator('#bvMeta').innerText());
+  ok(/^Not shared by email: no one was emailed$/.test(await page.locator('#bvMeta').innerText()) && !(await page.locator('#bvMessage').isVisible()), 'the page says it was opened, not shared, and carries no note', await page.locator('#bvMeta').innerText());
   eq([await page.locator('#bvAuto').innerText(), await page.locator('#bvFinishBtn').evaluate(b => getComputedStyle(b).backgroundColor), (await page.locator('#bvCard .hint').innerText()).trim()],
     ['Changes save automatically', 'rgb(244, 125, 72)', 'Every change saves automatically. Press Finished Making Selections when you are done.'], 'it says changes save automatically, and Finished Making Selections is orange');
   ok(await page.locator('#bvTable .bv-mail-btn').count() >= 1, 'the reply emails were kept for it, so View Email is there');
@@ -5241,9 +5312,9 @@ async function suitesAndTeamView() {
 
   // Opened again, it is the same view; and the list shows it as not shared.
   await toShare();
-  await page.locator('#shareList .result-row').waitFor({ timeout: 20000 });
-  const listed = await page.locator('#shareList .result-row').first().innerText();
-  ok(/Not shared/.test(listed) && /no one was emailed/.test(listed) && /Open Team View/.test(listed), 'the list shows the view as not shared, with its button', listed);
+  await page.locator('#shareList .share-view-btn').waitFor({ timeout: 20000 });
+  const listed = await page.locator('#shareList .share-none').first().innerText();
+  ok(/Not shared yet/.test(listed) && /emails no one/.test(listed) && /Open Team View/.test(listed) && !(await page.locator('#shareList .result-row').count()), 'the history has no line for it, since no one was sent anything: the card says it is not shared yet, with its button', listed);
   // The Property Report opens the same Team View.
   await page.goto(base(4380) + '/#/reports');
   await page.waitForFunction(() => document.getElementById('viewReports').classList.contains('active') && document.querySelectorAll('#reportsProject option').length > 1);
@@ -5295,7 +5366,7 @@ async function suitesAndTeamView() {
     await page.click('#propsPanelClose');
   }
   await page.click('#propsTeamBtn');
-  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none', null, { timeout: 30000 });
+  await page.waitForFunction(() => /^#\/share\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none', null, { timeout: 30000 });
   shares = (await tables(4380)).OutreachShares;
   eq([shares.length, sent.length], [1, 0], 'Open Team View on the Property Report opens the same view: none is made twice, and no one is emailed');
   eq(s.errors, [], 'no script errors');
@@ -5495,12 +5566,11 @@ async function savesWaitForServer() {
   // ---- The Team View: a choice made while the server is down. ----
   await page.goto(base(4380) + '/#/share');
   await page.waitForFunction(() => document.getElementById('viewSharing').classList.contains('active'));
-  if (await page.locator('#shareOptBroker').isDisabled()) await page.selectOption('#sharingProject', pr);
-  await page.waitForFunction(() => !document.getElementById('shareOptBroker').disabled);
   await page.click('#shareOptBroker');
+  if (!(await page.locator('#sharingPicked .pick-chip').count())) await page.selectOption('#sharingProject', pr);
   await page.locator('#shareList .share-view-btn').waitFor({ timeout: 20000 });
   await page.click('#shareList .share-view-btn');
-  await page.waitForFunction(() => /^#\/share\/[^/]+\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => /^#\/share\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
   await outage.on();
   await page.locator('#bvTable tr[data-pid] select.bv-pick[data-key="brokerChoice"]').first().selectOption({ index: 1 });
   await noticeIs(/1 change on this page is not saved yet/);
