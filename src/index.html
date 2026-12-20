@@ -638,6 +638,10 @@
   .menu-bar .tool-item:hover{ border-color:transparent; background:var(--inset-bg); box-shadow:none; color:var(--accent-text); }
   .menu-bar .tool-item[aria-current="page"]{ border-color:transparent; background:var(--flag-bg); box-shadow:none; }
   .page-menu{ flex:0 1 auto; min-width:0; flex-wrap:wrap; gap:4px; margin:0; }
+  /* Start Survey made the row a link longer. On all but the widest windows the links sit a little closer, so the Search box and
+     the account keep their place in the one row; on a tablet or a phone, where the slide-in menu has it, it is left out of the row. */
+  @media (min-width:901px) and (max-width:1480px){ .menu-bar .tool-item{ gap:6px; padding:8px 10px; } }
+  @media (max-width:900px){ .menu-bar #menuSurvey{ display:none; } }
   /* Search (Ctrl+K): a quiet box at the end of the row, before the account. */
   .menu-find{ display:inline-flex; align-items:center; gap:8px; flex:0 0 auto; min-height:36px; margin-left:auto; padding:6px 10px 6px 12px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--paper); color:var(--text-soft); font:inherit; font-size:13px; cursor:pointer; }
   .menu-find:hover, .menu-find:focus-visible{ border-color:var(--primary); color:var(--text); }
@@ -1603,6 +1607,8 @@
     <a class="tool-item" data-nav="followup" href="#/review" title="Work the replies that came back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
     <a class="tool-item" data-nav="reports" href="#/reports" title="What is on file for each property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" data-nav="sharing" href="#/share" title="Update Monday.com or share it with the team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
+    <!-- Start Survey is not a page of this tool: it opens the Market Survey tool's Client Templates in a new tab. -->
+    <a class="tool-item" id="menuSurvey" href="https://gray-hill-0c2fd3e10.3.azurestaticapps.net/?templates=1" target="_blank" rel="noopener" title="Open Client Templates in the Market Survey tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 9v12"/></svg><span class="tool-l">Start Survey</span></a>
   </div>
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
   <a class="tool-item" id="menuTutorial" href="/tutorial.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
@@ -1935,7 +1941,9 @@
       </div>
       <div class="status" id="checklistStatus"></div>
     </div>
-    <div class="plan-box" id="surveyBox">
+    <!-- Hidden: a survey is started in the Market Survey tool (Start Survey, in the menu). The box and its code are
+         kept, and so is the survey saved with a project that has one. See surveyBoxOn() in the script. -->
+    <div class="plan-box" id="surveyBox" hidden>
       <div class="plan-title">Survey for this outreach <span class="plan-opt">Optional</span></div>
       <p class="plan-note" id="surveyNote">The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.</p>
       <div class="fields-grid" id="surveyTplRow">
@@ -2511,6 +2519,7 @@
   <a class="mm-item" data-nav="followup" href="#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
   <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
+  <a class="mm-item" href="https://gray-hill-0c2fd3e10.3.azurestaticapps.net/?templates=1" target="_blank" rel="noopener" title="Open Client Templates in the Market Survey tool"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 9v12"/></svg>Start Survey</a>
   <a class="mm-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>Errors</a>
   <div class="mm-sep"></div>
   <a class="mm-item" href="/tutorial.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
@@ -5011,12 +5020,24 @@ let surveyOptions = null;     // { connected, templates, people } once listed
 let surveyLoading = null;
 let surveyTried = false;      // listed without being asked once already: a failure is not retried on every keystroke
 
+// The Survey box of step 5 is hidden (the `hidden` on #surveyBox): a survey is started in the Market
+// Survey tool, from Start Survey in the menu. Everything of the box is kept, and so is the survey
+// saved with a project that has one (surveyJson), which Home still reads for its asset type and
+// market. While the box is hidden nothing is listed for it and no survey is sent with a save, so
+// what nobody can see or change is never saved; a save without a survey keeps the one on file.
+// showSurveyBox(true) brings the box back as it was.
+function surveyBoxOn(){ return !document.getElementById('surveyBox').hidden; }
+function showSurveyBox(on){
+  document.getElementById('surveyBox').hidden = !on;
+  if (on && contacts.length && listKind === 'property' && msalAccount && !surveyOptions) loadSurveyOptions(false);
+}
+
 // interactive: from the button, which may open the sign-in window and always tries again.
 // Otherwise only for someone already signed in, and only once.
 function loadSurveyOptions(interactive){
   if (surveyOptions) return Promise.resolve(surveyOptions);
   if (surveyLoading) return surveyLoading;
-  if (!interactive && (surveyTried || !msalAccount || signInExpired)) return Promise.resolve(null);
+  if (!interactive && (!surveyBoxOn() || surveyTried || !msalAccount || signInExpired)) return Promise.resolve(null);
   if (!interactive) surveyTried = true;
   surveyLoading = (async () => {
     const cfg = await loadConfig();
@@ -5141,6 +5162,7 @@ function anonFound(text, names){
 })();
 
 function surveyForSave(){
+  if (!surveyBoxOn()) return null;
   const val = id => document.getElementById(id).value.trim();
   const t = chosenSurveyTemplate();
   let brokers = [];

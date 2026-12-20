@@ -88,6 +88,10 @@ window.msal = { PublicClientApplication: function(cfg){
   this.acquireTokenPopup = this.acquireTokenSilent;
 } };`;
 
+// Start Survey, in the menu: the Market Survey tool's Client Templates.
+const SURVEY_SITE = 'https://gray-hill-0c2fd3e10.3.azurestaticapps.net';
+const SURVEY_LINK = SURVEY_SITE + '/?templates=1';
+
 const headHtml = execFileSync('git', ['show', 'HEAD:src/index.html'], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
 
 // Space / Square Footage, Rate and NNN Est. are edited a row a suite, not as text: their control on a
@@ -107,7 +111,8 @@ let browser;
     account), exp (seconds the first token lives),
     noApi (the API cannot be reached), head (serve the page as it is on the main branch),
     loginError (what the sign-in window fails with), realMsal (the sign-in library as the site
-    serves it, not the stand-in), noMsal / noPdf (that library does not download). */
+    serves it, not the stand-in), noMsal / noPdf (that library does not download), asShipped (the
+    Survey box of step 5 is left hidden, as the page ships: tests/shim.js shows it otherwise). */
 async function open(port, opts = {}) {
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: Number(process.env.SCALE) || 1 });   // SCALE=2 with SHOTS, for screenshots a person will look at
   const errors = [];
@@ -131,7 +136,7 @@ async function open(port, opts = {}) {
   await context.route(/fonts\.(googleapis|gstatic)\.com|raw\.githubusercontent\.com/, route => route.abort());
   if (opts.noApi) await context.route('**/api/**', route => route.abort());
   if (opts.head) await context.route(u => u.pathname === '/' || u.pathname === '/index.html', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: headHtml }));
-  const page = wrap(await context.newPage());     // tests/shim.js: controls that moved are found where they are now
+  const page = wrap(await context.newPage(), { survey: !opts.asShipped });     // tests/shim.js: controls that moved are found where they are now
   const requests = [];
   page.on('request', r => requests.push(r.url()));
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -441,6 +446,43 @@ async function collectPlan() {
   ok(await page.locator('#surveyBrokerText').isVisible(), 'not connected: broker names are typed');
   ok(await page.locator('#planBox').isVisible(), 'not connected: what to collect is still shown');
   eq(s.errors, [], 'not connected: no script errors');
+  await s.close();
+
+  // The page as it ships (asShipped: tests/shim.js does not show the box): the Survey box is hidden,
+  // nothing is listed for it and no survey is saved, for someone signed in and in the Team Directory.
+  await reset(4380);
+  s = await open(4380, { signedIn: 'dana.broker@tsgnational.com', asShipped: true });
+  page = s.page.raw;
+  await page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as '));
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await page.selectOption('#tplSelect', 'industry:Office');
+  await page.waitForFunction(() => document.querySelectorAll('#checklistRows .ck-row').length > 0);
+  eq([await page.locator('#planBox').isVisible(), await page.locator('#anonBox').isVisible(), await page.locator('#surveyBox').isVisible(), await page.locator('#surveyBox').count(), await page.locator('#surveyBox :visible').count()],
+    [true, true, false, 1, 0], 'as shipped: step 5 shows what to collect and Anonymous outreach, and the Survey box is in the page but hidden, with everything in it');
+  ok(!/Survey for this outreach/.test(await page.locator('#generateCard').innerText()), 'as shipped: step 5 does not say "Survey for this outreach"');
+  await page.check('#anonOn');
+  eq(await page.inputValue('#anonNames'), '', 'as shipped: ticking Anonymous asks for the names, with none filled in from a survey');
+  await page.uncheck('#anonOn');
+  await page.fill('#projectName', 'No survey');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /saved with/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(400);
+  const shipped = (await tables(4380)).OutreachProjects.find(e => e.name === 'No survey');
+  eq([parse(shipped, 'checklistJson').length > 3, shipped.surveyJson || ''], [true, ''], 'as shipped: the project is saved with what to collect and no survey, though the person is in the Team Directory and the email gives a size');
+  eq(s.requests.filter(u => /\/api\/survey\//.test(u)), [], 'as shipped: the client templates are never asked for');
+  // A project that has a survey keeps it when it is generated again from this page.
+  const tokD = (await (await fetch(base(4380) + '/mock/token?email=dana.broker@tsgnational.com')).json()).token;
+  const kept = { template: null, title: 'Dallas Office Survey', market: 'Dallas, TX', client: 'Acme Robotics', size: '5,000 SF', brokers: [] };
+  await fetch(base(4380) + '/api/projects/' + shipped.rowKey, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tokD }, body: JSON.stringify({ survey: kept }) });
+  eq(parse((await tables(4380)).OutreachProjects.find(e => e.name === 'No survey'), 'surveyJson').market, 'Dallas, TX', 'a survey is still saved with a project by the API');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /updated with/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(400);
+  const again = (await tables(4380)).OutreachProjects.filter(e => e.name === 'No survey');
+  eq([again.length, parse(again[0], 'surveyJson').market, parse(again[0], 'surveyJson').client], [1, 'Dallas, TX', 'Acme Robotics'], 'as shipped: generating a project again keeps the survey it already has');
+  eq(await page.evaluate(() => { showSurveyBox(true); const on = document.getElementById('surveyBox').getClientRects().length > 0; showSurveyBox(false); return [on, document.getElementById('surveyBox').getClientRects().length > 0]; }), [true, false], 'the page\'s own switch shows the box and hides it again');
+  eq(s.errors, [], 'as shipped: no script errors');
   await s.close();
 }
 
@@ -3417,7 +3459,16 @@ async function reviewFlow() {
 
   // The pages, in a navigation menu: Start Outreach (a button that opens the ways to start) and a link for each project page, each saying what it is for when pointed at.
   eq(await page.locator('#pageMenu .tool-item').evaluateAll(as => as.map(a => [a.querySelector('.tool-l').textContent, a.getAttribute('href'), !a.querySelector('.tool-d'), (a.getAttribute('title') || '').length > 10])),
-    [['Start Outreach', null, true, true], ['Review Emails', '#/review', true, true], ['Property Reports', '#/reports', true, true], ['Share', '#/share', true, true]], 'the menu has Start Outreach and a link for each project page, and each says what it is for when pointed at');
+    [['Start Outreach', null, true, true], ['Review Emails', '#/review', true, true], ['Property Reports', '#/reports', true, true], ['Share', '#/share', true, true], ['Start Survey', SURVEY_LINK, true, true]], 'the menu has Start Outreach, a link for each project page and Start Survey after Share, and each says what it is for when pointed at');
+  // Start Survey is not a page of this tool: it opens the Market Survey tool's Client Templates in a new tab.
+  eq(await page.locator('#menuSurvey').evaluate(a => [a.previousElementSibling.dataset.nav, a.className, a.target, a.rel, a.title, a.hasAttribute('data-nav'), a.querySelector('svg').getAttribute('stroke-width'), a.querySelector('svg').getBoundingClientRect().width === a.previousElementSibling.querySelector('svg').getBoundingClientRect().width]),
+    ['sharing', 'tool-item', '_blank', 'noopener', 'Open Client Templates in the Market Survey tool', false, '1.8', true], 'Start Survey is right after Share, marked up as the other links, with an icon drawn and sized as theirs, and opens in a new tab');
+  await s.context.route(SURVEY_SITE + '/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Market Survey stand-in</title>' }));
+  const [surveyTab] = await Promise.all([s.context.waitForEvent('page'), page.click('#menuSurvey')]);
+  await surveyTab.waitForLoadState();
+  eq([surveyTab.url(), await surveyTab.evaluate(() => window.opener === null), page.url().replace(/^.*#/, '#'), await page.locator('#menuSurvey').getAttribute('aria-current'), await page.locator('#menuBar [aria-current="page"] .tool-l').innerText()],
+    [SURVEY_LINK, true, '#/', null, 'Home'], 'Start Survey opens the Market Survey tool\'s Client Templates in a tab of its own that cannot reach this one, and this page stays where it was');
+  await surveyTab.close();
   await page.waitForSelector('#hmGrid .hm-card');
   eq(await page.locator('#hmGrid .hm-card .hm-name').allInnerTexts(), ['Frisco retail'], 'Home lists the saved project as a card');
   // One menu: there is no side menu, the logo is top left with the tagline opposite, and every page is in one row under the logo.
@@ -3429,8 +3480,8 @@ async function reviewFlow() {
       screen: main.width >= document.documentElement.clientWidth - 66, top: Math.round(bar.top), cut: seen.filter(a => a.scrollWidth > a.clientWidth + 1).length };
   });
   const menu = await menuRow();
-  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial'], 1, true, true, 0],
-    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach, the three project pages and the Tutorial', menu);
+  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Start Survey', 'Tutorial'], 1, true, true, 0],
+    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach, the three project pages, Start Survey and the Tutorial', menu);
   ok(await page.evaluate(() => !document.getElementById('rail') && !document.querySelector('aside')), 'there is no side menu');
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
@@ -3571,7 +3622,7 @@ async function reviewFlow() {
   await page.click('#respOpenAllBtn');
   await row('Omar Reyes').locator('.resp-add').click();
   await row('Omar Reyes').locator('.rr-hand').waitFor();
-  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#respList .result-row.open').count(), await page.locator('#pageMenu .tool-item').count()], [0, 2, 4],
+  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#respList .result-row.open').count(), await page.locator('#pageMenu .tool-item').count()], [0, 2, 5],
     'on a phone the page does not scroll sideways, with the cards over it and the replies open');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -6150,8 +6201,10 @@ async function homeDashboard() {
   const panel = await page.locator('#startPanel').evaluate(p => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 300; });
   ok(panel, 'and Start Outreach opens within the screen');
   await page.click('#burger');
-  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Dark mode', 'Sign out'],
-    'the phone menu has Search, and the three ways to start in place of Generate Emails');
+  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Start Survey', 'Tutorial', 'Dark mode', 'Sign out'],
+    'the phone menu has Search, the three ways to start in place of Generate Emails, and Start Survey after Share');
+  eq(await page.locator('#mobileMenu .mm-item', { hasText: 'Start Survey' }).evaluate(a => [a.getAttribute('href'), a.target, a.rel, a.title, a.previousElementSibling.dataset.nav]), [SURVEY_LINK, '_blank', 'noopener', 'Open Client Templates in the Market Survey tool', 'sharing'], 'in the phone menu Start Survey opens the same address in a new tab');
+  ok(!(await page.locator('#menuSurvey').isVisible()), 'on a phone Start Survey is in the phone menu and not in the row, which is as it was');
   await shot(page, 'home-phone');
   eq(s.errors, [], 'no script errors on a phone');
   await s.close();

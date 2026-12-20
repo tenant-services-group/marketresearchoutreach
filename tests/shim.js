@@ -15,9 +15,20 @@
    (or in the page's other boxes) leaves that box open, and the picker's menu is opened before the
    picker is used.
 
+   The menu then got a link that is not a page of the tool: Start Survey, after Share, which opens the
+   Market Survey tool in a new tab. It has no data-nav, so the menu's own links are still found by the
+   page each opens, and nothing here ever follows it. What the row holds is a check of the layout
+   itself (`page.raw`).
+
+   The Survey box of step 5 (Generate Emails) was hidden, with all of its code kept. The checks written
+   for it still run: the page's own switch, showSurveyBox, turns the box on as each page loads, so a
+   check finds it where it was and the kept code stays proven. A check of the page as it ships (the box
+   hidden, nothing listed for it, no survey saved) asks for a page without that: wrap(page, { survey: false }).
+
    This takes a check to the place its control moved to, so each check still says what it is checking.
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses
-   nothing but the page's own controls (the menu's links, the buttons that open a box, a reply's line).
+   nothing but the page's own controls (the menu's links, the buttons that open a box, a reply's line),
+   and for the hidden Survey box, which has no control, the page's own switch.
    A check that is about the new layout itself (a folded reply, a box that is closed) uses `page.raw`,
    the page as Playwright gives it. */
 
@@ -86,8 +97,19 @@ function wrapLocator(raw, loc, place, sel) {
   });
 }
 
-/** The page, with every control found where it now lives. `page.raw` is the page itself. */
-function wrap(raw) {
+/** The Survey box of step 5, shown again by the page's own switch as each page loads. Only the tool's
+    own page has it: the Tutorial and the other pages of their own are left as they are. */
+function showSurvey(raw) {
+  return raw.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => { if (typeof showSurveyBox === 'function') showSurveyBox(true); });
+  });
+}
+
+/** The page, with every control found where it now lives. `page.raw` is the page itself.
+    opts.survey false: the Survey box is left hidden, as the page ships. */
+function wrap(raw, opts = {}) {
+  // sent before anything the check does next, so it is in place for the first page that loads
+  if (opts.survey !== false) showSurvey(raw).catch(() => {});
   return new Proxy(raw, {
     get(target, prop) {
       if (prop === 'raw') return target;
