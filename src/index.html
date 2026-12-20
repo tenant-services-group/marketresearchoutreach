@@ -651,6 +651,11 @@
   @media (max-width:1340px){ .menu-find kbd{ display:none; } .menu-find{ padding-right:12px; } }
   @media (max-width:1240px){ .menu-find span{ display:none; } .menu-find{ width:36px; padding:0; justify-content:center; } .menu-find + .acct{ margin-left:6px; } }
   @media (max-width:1190px){ .menu-find{ display:none; } }   /* no room in the row: Ctrl+K still opens it, and the phone menu has Search */
+  /* An admin's row also has Errors (menuBar.admin, from checkErrorsAccess): the Search box gives way a link's width sooner, and the links sit closer still. */
+  @media (max-width:1440px){ .menu-bar.admin .menu-find kbd{ display:none; } .menu-bar.admin .menu-find{ padding-right:12px; } }
+  @media (max-width:1340px){ .menu-bar.admin .menu-find span{ display:none; } .menu-bar.admin .menu-find{ width:36px; padding:0; justify-content:center; } .menu-bar.admin .menu-find + .acct{ margin-left:6px; } }
+  @media (max-width:1240px){ .menu-bar.admin .menu-find{ display:none; } }
+  @media (min-width:901px) and (max-width:1290px){ .menu-bar.admin .tool-item{ gap:5px; padding:8px 7px; } }
   dialog.find{ width:min(640px, calc(100vw - 24px)); max-height:min(560px, calc(100vh - 48px)); margin:12vh auto auto; padding:0; border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--bg); color:var(--text); box-shadow:var(--sh-3); overflow:hidden; }
   dialog.find[open]{ display:flex; flex-direction:column; }
   dialog.find::backdrop{ background:rgba(7,29,44,.42); }
@@ -6235,6 +6240,7 @@ async function checkErrorsAccess(){
     errorsAdmin = !!(res.ok && data.ok && data.admin);
   } catch (err) { errorsAdmin = false; }
   document.querySelectorAll('[data-admin]').forEach(el => { el.style.display = errorsAdmin ? '' : 'none'; });
+  document.getElementById('menuBar').classList.toggle('admin', errorsAdmin);   // the row is a link longer: see .menu-bar.admin
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };

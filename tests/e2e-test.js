@@ -801,6 +801,12 @@ async function errorTracking() {
   await page.click('#menuBar [data-nav="errors"]');
   await page.waitForFunction(() => document.querySelectorAll('#errorsList .err-row').length > 0);
   eq(await text(page, '#pageH1'), 'Errors', 'the Errors link opens the Errors page');
+  // An admin's row has Errors and Start Survey: it is still one line with the account in it, and Search keeps its button.
+  const adminRow = async width => { await page.raw.setViewportSize({ width, height: 900 }); return page.raw.evaluate(() => { const bar = document.getElementById('menuBar'), top = e => Math.round(e.getBoundingClientRect().top - bar.getBoundingClientRect().top);
+    const seen = Array.from(bar.querySelectorAll('.tool-item')).filter(a => a.getClientRects().length);
+    return [bar.classList.contains('admin'), seen.map(a => a.querySelector('.tool-l').textContent).join(', '), new Set(seen.map(top)).size, top(document.getElementById('acct')) < 20, bar.getBoundingClientRect().height < 70, document.getElementById('findBtn').getClientRects().length > 0]; }); };
+  for (const width of [1200, 1280, 1366, 1440]) eq(await adminRow(width), [true, 'Home, Start Outreach, Review Emails, Property Reports, Share, Start Survey, Errors, Tutorial', 1, true, true, width >= 1280], 'an admin\'s menu at ' + width + ' px is one row with the account in it' + (width >= 1280 ? ', and the Search button' : ''));
+  await page.raw.setViewportSize({ width: 1280, height: 900 });
   const rows = await page.$$eval('#errorsList .err-row', a => a.map(r => ({ kind: r.querySelector('.err-kind').textContent, msg: r.querySelector('.err-msg').textContent, meta: r.querySelectorAll('.err-meta')[0].textContent, who: r.querySelectorAll('.err-meta')[1].textContent })));
   eq(rows.map(r => r.kind), ['No answer from the server', 'Error message', 'Server error', 'Script error', 'Error message', 'Error message', 'Sign-in'], 'every error is listed, the latest first', rows);
   const signInRow = rows[6];
@@ -2598,7 +2604,8 @@ async function tutorial() {
   asked.length = 0;   // what the tool's own page asked for while it was open does not count
   eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
   eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'share', 'connections', 'fields'], 'its nine chapters');
-  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
+  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Start Survey', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
+  eq(await page.locator('#menuSurvey').evaluate(a => [a.getAttribute('href'), a.target, a.rel, a.title, a.previousElementSibling.getAttribute('href')]), [SURVEY_LINK, '_blank', 'noopener', 'Open Client Templates in the Market Survey tool', '/#/share'], 'with Start Survey after Share, as in the tool');
   const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
   const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
 
@@ -2648,7 +2655,7 @@ async function tutorial() {
   await page.click('#coachNext');
   eq(await page.$$eval('#sendPlan .ck-row', rs => rs.map(r => [r.querySelector('.ck-text').textContent, !!r.querySelector('.ck-auto')])),
     [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 5 shows what to collect from each landlord, with the two the email does not ask for added');
-  ok(/Survey for this outreach/.test(await text(page, '#sendSurvey')), 'and the survey it is for');
+  ok(await page.locator('#sendSurvey').count() === 1 && !(await page.locator('#sendSurvey').isVisible()) && !/Survey for this outreach/.test(await page.locator('#sendPlan').locator('xpath=..').innerText()), 'and, as in the tool, no survey box');
   // The practice form is worded as the five-step form is: one template dropdown, the subject under the choice made, New project or an existing one.
   eq(await page.$$eval('#sendTplPick optgroup', gs => gs.map(g => g.label)), ['By industry', 'By client'], 'step 3 shows the one template dropdown and its two groups');
   eq(await page.$$eval('#sendSubj .option-title', ts => ts.map(t => t.textContent)), ['Use the property address(es) for that email', 'Add a label before the addresses', 'Use the same subject for every email'], 'step 4 names its three choices as the form does');
@@ -2750,6 +2757,8 @@ async function tutorial() {
   const pdConn = await page.locator('#connDetail').innerText();
   ok(!/Not connected/.test(pdConn) && /only reads Pipedrive/.test(pdConn) && /people without an email address, people who unsubscribed in Pipedrive, and a repeated email address/.test(pdConn) && /until you click Disconnect/.test(pdConn), 'the Pipedrive connection says what is read, that nothing is written, and what is stored', pdConn);
   eq(await page.locator('#connCard .conn-tile.off').count(), 0, 'no connection is listed as not connected');
+  await page.click('[data-conn="survey"]');
+  ok(/Start Survey, in the menu, opens the survey tool’s client templates/.test(await page.locator('#connDetail').innerText()) && /Nothing at present/.test(await page.locator('#connDetail').innerText()) && !/lists the survey tool’s client templates, so/.test(await page.locator('#connDetail').innerText()), 'the Market Survey connection says a survey is started from Start Survey, and that nothing comes in from it now');
   await allDone('chapter 8 can be completed');
 
   // 9. The field list is the API's own.
@@ -2780,6 +2789,7 @@ async function tutorial() {
   eq(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'on a phone the page does not scroll sideways');
   await page.click('#burger');
   ok(await page.locator('#mobileMenu a[aria-current="page"]').innerText() === 'Tutorial', 'the phone menu opens, with Tutorial marked');
+  eq([await page.locator('#mobileMenu .mm-item', { hasText: 'Start Survey' }).evaluate(a => [a.getAttribute('href'), a.target, a.rel, a.previousElementSibling.textContent.trim()]), await page.locator('#menuSurvey').isVisible()], [[SURVEY_LINK, '_blank', 'noopener', 'Share'], false], 'the phone menu has Start Survey after Share, and the row does not');
 
   // The written guide is still there, and the two point at each other.
   await page.goto(base(4380) + '/guide.html');
@@ -2787,6 +2797,7 @@ async function tutorial() {
   // Its pictures are all there, and the Generate Emails ones are of the five steps.
   await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; }); } });
   eq(await page.$$eval('img[src^="/assets/tutorial/"]', is => is.filter(i => !(i.naturalWidth > 0)).map(i => i.getAttribute('src'))), [], 'every picture in the guide loads');
+  ok(await page.locator('#generate').evaluate(g => /Start Survey/.test(g.textContent) && !/Survey for this outreach/.test(g.textContent)) && !/Survey for this outreach/.test(await page.locator('body').innerText()), 'the guide sends a survey to Start Survey, and no longer describes a survey box in step 5');
   eq(await page.$$eval('#contacts img, #review img, #template img, #subject img, #generate img', is => is.map(i => i.getAttribute('src').replace('/assets/tutorial/', ''))),
     ['step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
   ok(await page.evaluate(() => { const h = document.querySelector('.page-head'), c = getComputedStyle(h); return parseFloat(getComputedStyle(h.querySelector('h1')).fontSize) < 24 && c.borderBottomWidth === '1px'; }), 'and its title row is slim, as in the tool');

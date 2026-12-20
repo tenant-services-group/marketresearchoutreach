@@ -109,6 +109,9 @@
   .start-t{ display:block; font-family:var(--display); font-weight:700; font-size:14.5px; line-height:1.3; color:var(--text); }
   .start-d{ display:block; margin-top:2px; font-size:12.5px; line-height:1.4; color:var(--text-soft); }
   .page-menu{ display:flex; flex:0 1 auto; min-width:0; flex-wrap:wrap; gap:4px; margin:0; }
+  /* as in the tool: with Start Survey in the row the links sit a little closer, and on a tablet or a phone it is in the slide-in menu only */
+  @media (min-width:901px) and (max-width:1480px){ .menu-bar .tool-item{ gap:6px; padding:8px 10px; } }
+  @media (max-width:900px){ .menu-bar #menuSurvey{ display:none; } }
   @media (max-width:760px){
     .menu-bar{ flex-wrap:nowrap; align-items:stretch; gap:6px; padding:8px 0; }
     .menu-bar .tool-item{ flex-direction:column; gap:3px; min-height:54px; padding:6px 1px; font-size:10px; line-height:1.15; letter-spacing:-.01em; white-space:normal; }
@@ -535,6 +538,7 @@
     <a class="tool-item" href="/#/review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
     <a class="tool-item" href="/#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" href="/#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
+    <a class="tool-item" id="menuSurvey" href="https://gray-hill-0c2fd3e10.3.azurestaticapps.net/?templates=1" target="_blank" rel="noopener" title="Open Client Templates in the Market Survey tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 9v12"/></svg><span class="tool-l">Start Survey</span></a>
   </div>
   <a class="tool-item" id="menuTutorial" href="/tutorial.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
 </nav>
@@ -599,6 +603,7 @@
   <a class="mm-item" href="/#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
   <a class="mm-item" href="/#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" href="/#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
+  <a class="mm-item" href="https://gray-hill-0c2fd3e10.3.azurestaticapps.net/?templates=1" target="_blank" rel="noopener" title="Open Client Templates in the Market Survey tool"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 9h18M9 9v12"/></svg>Start Survey</a>
   <div class="mm-sep"></div>
   <a class="mm-item" href="/tutorial.html" aria-current="page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
   <button class="mm-item" type="button" id="mmTheme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark mode</button>
@@ -998,7 +1003,8 @@ function renderReview(stage){
 /* ───────────────────────── chapter 3: send from Outlook ───────────────────────── */
 function renderSend(stage){
   const st = S.send;
-  // What the Generate step reads from the email above (index.html, checklistFromText) and the survey saved with it.
+  // What the Generate step reads from the email above (index.html, checklistFromText). The Survey box under it is hidden,
+  // as it is in the tool (index.html, #surveyBox): a survey is started from Start Survey, in the menu.
   const CHECK = [
     ['Current availability', [], false, false],
     ['Asking rates', ['Rate'], true, false],
@@ -1033,7 +1039,7 @@ function renderSend(stage){
     CHECK.map(c => '<div class="ck-row' + (c[2] ? ' high' : '') + '"><span class="ck-text">' + esc(c[0]) + '</span><span class="ck-pri">' + (c[2] ? 'Priority' : '') + '</span>' +
       '<div class="ck-keys">' + (c[1].length ? c[1].map(k => '<span class="ck-key">' + esc(k) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>') +
       (c[3] ? '<span class="ck-auto">Added: always confirmed</span>' : '') + '</div></div>').join('') + '</div>' +
-    '<div class="plan-box" id="sendSurvey"><div class="plan-title">Survey for this outreach<span class="plan-opt">Optional</span></div>' +
+    '<div class="plan-box" id="sendSurvey" hidden><div class="plan-title">Survey for this outreach<span class="plan-opt">Optional</span></div>' +
     '<p class="plan-note">The client template from the Market Survey tool, and the survey’s details. Saved with the project.</p>' +
     '<dl class="plan-facts"><div><dt>Client template</dt><dd>Choose it later in the Market Survey tool</dd></div><div><dt>Market</dt><dd>Plano, TX</dd></div><div><dt>Size requirement</dt><dd>8,000 - 12,000 SF</dd></div></dl></div>' +
     '<button type="button" class="primary" id="sendGo">Generate drafts</button><div class="status" id="sendStatus"></div></div>' +
@@ -1556,7 +1562,7 @@ const CONNS = [
     note: 'Best effort: when it is not set up, the run still completes and those two columns stay blank. It never writes the Notes column; that is your own note, or the broker’s message when you typed none.' },
   { id: 'storage', name: 'TSG storage', sub: 'Projects, property records, kept files', dir: '⇄',
     what: 'TSG’s own Azure storage holds what the tool remembers between visits.',
-    out: ['Each project: the contact emails, subject lines, date, your notes and completed marks, what to collect from each landlord and the survey it is for.',
+    out: ['Each project: the contact emails, subject lines, date, your notes and completed marks, what to collect from each landlord, and the survey it is for on a project that was saved with one.',
           'One record per property: the nine columns, the details read from the report and the replies, and who changed what.',
           'Flyers you chose to keep with a property.',
           'Each reply you read with AI: the email’s text and what was read from it, so a colleague who opens the project can finish it. Its attachments are kept with it, for a colleague who cannot open the mailbox.',
@@ -1565,10 +1571,10 @@ const CONNS = [
           'Your Pipedrive connection, encrypted, until you disconnect.'],
     inn: ['The same, when a project is opened again, by you or a colleague.'],
     note: 'The records are the team’s: any signed-in TSG user can read and correct them. Kept files sit in a private container and are handed out only through the tool: a PDF or a picture is shown in a preview over the page, with Download beside it.' },
-  { id: 'survey', name: 'Market Survey tool', sub: 'Reads the outreach board; lends its client templates', dir: '⇄',
-    what: 'In the Market Survey tool, Sync from Outreach Board brings the outreach results into a survey. At Generate, this tool lists the survey tool’s client templates, so the survey can be chosen with the send.',
+  { id: 'survey', name: 'Market Survey tool', sub: 'Reads the outreach board; opened from Start Survey', dir: '→',
+    what: 'In the Market Survey tool, Sync from Outreach Board brings the outreach results into a survey. A survey is started there: Start Survey, in the menu, opens the survey tool’s client templates in a new tab.',
     out: ['From each board row: the address with City, State and Zip, Property Name, Leasing Company Name, the contact’s name and email, the Affirmatives status and the Elimination Reason.'],
-    inn: ['The names of the client templates (client, survey title, industry) and the Team Directory (name, title, phone, email), read only. Nothing is written to the survey tool.'],
+    inn: ['Nothing at present. The box at Generate that listed the survey tool’s client templates and Team Directory is hidden. Nothing is written to the survey tool.'],
     note: 'This is why Affirmatives matters: Affirmative and Possible Affirmative properties go to the survey’s comparison. Property records here are stored under the survey tool’s own field names.' },
 ];
 function renderConn(stage){
@@ -1706,7 +1712,7 @@ const CH = [
       'There is <b>one draft per unique email address</b>. Jane covers two of the properties, so she gets a single email that lists both.',
       'All five steps are on one page. In the tool, <b>Generate drafts</b> stays off until the contacts, the template and the project name are there, and what is still missing is listed right above it, each a link to where it is filled in.',
       'The choice you make in step 4 shows the subject your first contact’s draft will have, as you type.',
-      'Step 5 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
+      'Step 5 lists <b>what to collect from each landlord</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and is saved with the project. A survey is not chosen here: <b>Start Survey</b>, in the menu, opens the Market Survey tool’s client templates in a new tab.',
       '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Tick it, list the names to keep out and, if you like, how to describe the client when a landlord asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
       'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
       'To add more properties to a project that is already saved, choose <b>Add to existing project</b> in step 5 and pick it from the list, instead of typing a name. The new drafts and properties are added to that project, so its replies, Property Report and Team View stay in one place. Nothing already in it is changed.',
