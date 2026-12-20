@@ -1319,6 +1319,14 @@
   .pick-chip span{ overflow-wrap:anywhere; }
   .pick-chip button{ flex:none; width:22px; height:22px; border:0; border-radius:50%; background:transparent; color:var(--accent-text); font-size:16px; line-height:1; cursor:pointer; }
   .pick-chip button:hover{ background:rgba(244,125,72,.18); }
+  /* A project chosen for Share with Team: its chip, and beside it the button that copies its report's link. */
+  .pick-one{ display:inline-flex; align-items:center; gap:6px; max-width:100%; }
+  .share-note{ margin:6px 0 0; font-size:12.5px; font-weight:700; color:var(--accent-text); }
+  .share-link{ display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .share-link:first-child{ margin-top:0; }
+  .share-link input{ flex:1 1 auto; min-width:0; }
+  .share-link-name{ display:block; margin:8px 0 0; font-size:12.5px; font-weight:700; color:var(--primary); }
+  .share-link-name:first-child{ margin-top:0; }
   .share-group + .share-group{ margin-top:18px; }
   .share-group h3.share-h{ margin:0 0 8px; }
   .share-group .share-mail{ margin-top:8px; }
@@ -1432,6 +1440,11 @@
   .pr-menu{ position:relative; display:inline-flex; }
   .pr-pop{ position:absolute; z-index:30; top:calc(100% + 6px); left:0; width:min(340px, calc(100vw - 2 * var(--edge))); padding:14px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-3); }
   .pr-pop.end{ left:auto; right:0; }
+  /* The Share menu of a Property Report: Copy Link, Email Team, Update Monday.com. */
+  .pr-pop.menu{ display:grid; gap:2px; width:max-content; min-width:200px; padding:6px; }
+  .pr-pop.menu[hidden]{ display:none; }
+  .pr-pop.menu button{ display:block; width:100%; margin:0; padding:9px 12px; border:0; border-radius:8px; background:none; color:var(--text); font-family:var(--display); font-size:13.5px; font-weight:600; line-height:1.2; text-align:left; white-space:nowrap; cursor:pointer; }
+  .pr-pop.menu button:hover, .pr-pop.menu button:focus-visible{ background:var(--accent-50); }
   .pr-pop .field-item{ margin:0; }
   .pr-bar{ position:relative; z-index:7; padding:16px; margin-bottom:var(--sp-2); }
   .pr-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
@@ -2223,7 +2236,14 @@
           <div class="pr-pop" id="propsChangePop" hidden></div>
         </span>
         <button type="button" class="pr-btn line" id="propsTeamBtn" title="The table of this project&rsquo;s properties, as the team sees it. No one is emailed.">Open Team View</button>
-        <button type="button" class="pr-btn solid" id="propsShareBtn">Share with Team</button>
+        <span class="pr-menu">
+          <button type="button" class="pr-btn solid" id="propsShareBtn" data-pr-menu="propsSharePop" aria-haspopup="true" aria-expanded="false" aria-controls="propsSharePop">Share <span class="caret" aria-hidden="true">&#9662;</span></button>
+          <div class="pr-pop menu" id="propsSharePop" role="menu" aria-label="Share this Property Report" hidden>
+            <button type="button" role="menuitem" id="propsShareCopy" title="Copies this report&rsquo;s link. It is the same link for everyone the report is shared with.">Copy Link</button>
+            <button type="button" role="menuitem" id="propsShareEmail" title="Opens Share with Team for this project, with the report&rsquo;s link filled in.">Email Team</button>
+            <button type="button" role="menuitem" id="propsShareMonday" title="Opens Update Monday.com for this project.">Update Monday.com</button>
+          </div>
+        </span>
       </div>
     </div>
 
@@ -2261,10 +2281,10 @@
     </div>
   </div>
 
-  <!-- Where the chosen project has been shared: who with, how far along they are, and the link to its Team View. -->
+  <!-- Where the chosen project's report has gone: who it was shared with, by whom, when and how. -->
   <div class="card" id="propsSharedCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">Team View <span id="propsSharedName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint">This project&rsquo;s Team Views: who each was shared with (or that it was not shared), where they are with it, and the link that opens it.</p>
+    <h2 style="margin-bottom:4px;">Shared Details <span id="propsSharedName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
+    <p class="hint">Each time this Property Report was shared: who with, by whom, when and how. The report has one link, the same for everyone: <b>Share</b>, at the top of the report, copies it.</p>
     <div id="propsSharedList"></div>
   </div>
 
@@ -2328,18 +2348,19 @@
 
   <div class="card" id="sharePickCard">
     <h2 style="margin-bottom:4px;">Share</h2>
-    <p class="hint">Two ways to pass on what was collected. Use either, both or neither: everything you kept is in the Property Report whatever you choose here. More than one project can be shared with the team at once; Monday.com is updated one project at a time.</p>
+    <p class="hint">Two ways to pass on what was collected. Use either, both or neither: everything you kept is in the Property Report whatever you choose here. Choose one, then the project. Each Property Report has one link, the same for everyone it is shared with; a project without a Property Report can only be updated in Monday.com. More than one project can be shared with the team at once; Monday.com is updated one project at a time.</p>
+    <div class="tool-menu tiles" id="shareOptions">
+      <button type="button" class="tool-item tile" id="shareOptMonday" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span class="tool-l">Update Monday.com</span><span class="tool-d">Write a project&rsquo;s replies to a board</span></button>
+      <button type="button" class="tool-item tile" id="shareOptBroker" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Team</span><span class="tool-d">Email the Property Report for the team to review</span></button>
+    </div>
     <div class="fields-grid">
       <div class="field-item">
         <label for="sharingProject">Projects &mdash; choose one or more</label>
         <select id="sharingProject"><option value="">Load projects first&hellip;</option></select>
+        <p class="share-note" id="sharingNote" hidden>Displaying active projects with Property Reports</p>
       </div>
     </div>
     <div class="pick-chips" id="sharingPicked" aria-label="Projects chosen"></div>
-    <div class="tool-menu tiles" id="shareOptions">
-      <button type="button" class="tool-item tile" id="shareOptMonday" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span class="tool-l">Update Monday.com</span><span class="tool-d">Write a project&rsquo;s replies to a board</span></button>
-      <button type="button" class="tool-item tile" id="shareOptBroker" aria-pressed="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Team</span><span class="tool-d">Email the Property Report for the team to review</span></button>
-    </div>
     <div class="status" id="sharingStatus"></div>
   </div>
 
@@ -2390,10 +2411,10 @@
       <div class="status" id="respGoStatus"></div>
   </div>
 
-  <!-- What the chosen projects have been shared as so far: each row is the table of properties the team was sent. -->
+  <!-- Where the reports of the chosen projects have gone so far: who each was shared with, by whom, when and how. -->
   <div class="card" id="shareCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">Team View</h2>
-    <p class="hint"><b>Open Team View</b> shows the table of a project&rsquo;s properties as the team sees it. It does not need to be shared first, and opening it emails no one. What has been shared so far is listed under each project.</p>
+    <h2 style="margin-bottom:4px;">Shared Details</h2>
+    <p class="hint">Each time a project&rsquo;s Property Report was shared is listed under it: who with, by whom, when and how. A report has one link, the same for everyone: <b>Copy link</b>, beside the project above, copies it. <b>Open Team View</b> shows the table as the team sees it; it does not need to be shared first, and opening it emails no one.</p>
     <div id="shareList"></div>
   </div>
 
@@ -2403,6 +2424,10 @@
     <p class="hint">Email what was collected to the team. They open it here, in the Team View, instead of on the Monday.com board: they set Affirmatives, Team Choice and Elimination Reason, add comments, and mark their selections finished. You are told when they have. With more than one project chosen, one email goes out with a button for each. Sharing is not needed to see the Team View yourself: press <b>Open Team View</b> under the project above, and no one is emailed.</p>
     <div class="share-grid">
       <div>
+        <div class="field-item" id="shareLinkField">
+          <label id="shareLinkLabel">Report link &mdash; the same link for everyone</label>
+          <div id="shareLinks"></div>
+        </div>
         <div class="field-item">
           <label for="shareTo">To &mdash; TSG email addresses, separated by commas</label>
           <input type="text" id="shareTo" placeholder="first.last@tsgnational.com" autocomplete="off">
@@ -2418,7 +2443,7 @@
         <div class="field-item" id="shareBoardField" style="display:none;">
           <label for="shareBoard">Monday.com board (optional)</label>
           <select id="shareBoard"><option value="">Do not write to a board</option></select>
-          <p class="fields-note" style="margin:6px 0 0;">The team's three choices are also written to this board, on the item named for each address (Team Choice goes to the board's Broker Choice column). The choices offered are the board's own labels.</p>
+          <p class="fields-note" style="margin:6px 0 0;">The team's three choices are also written to this board, on the item named for each address (Team Choice goes to the board's Broker Choice column). The choices offered are the board's own labels. A report writes to one board: the one chosen here, for everyone, from now on.</p>
         </div>
       </div>
       <div>
@@ -2457,7 +2482,7 @@
   <div class="card" id="bvIntro">
     <div class="bv-from">
       <div>
-        <p class="bv-project" id="bvProject">Team View</p>
+        <p class="bv-project" id="bvProject">Property Report</p>
         <p class="bv-meta" id="bvMeta"></p>
         <p class="bv-message" id="bvMessage" style="display:none;"></p>
         <p class="bv-meta" id="bvBoard" style="margin-top:10px;"></p>
@@ -5939,7 +5964,7 @@ function setAccount(account, quiet){
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
   if (projectsLoaded || saveMode() === 'existing' || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) projectsWait = loadProjects();
   // A share link opened before signing in.
-  if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid, brokerAt.sid);
+  if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid);
 }
 
 // What went wrong with the sign-in, under the page title: the Sign in button is on every
@@ -6216,7 +6241,7 @@ async function checkErrorsAccess(){
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Team View' };
+const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Property Report (shared link)' };
 async function loadErrors(){
   const list = document.getElementById('errorsList');
   const mailNote = document.getElementById('errorsMail');
@@ -6386,7 +6411,7 @@ document.getElementById('sharingProject').addEventListener('change', function(){
   if (this.value) setSharePicked(sharePicked.concat(this.value));
 });
 document.getElementById('sharingPicked').addEventListener('click', function(e){
-  const b = e.target.closest('button');
+  const b = e.target.closest('.pick-chip button');
   if (!b) return;
   const id = b.closest('.pick-chip').dataset.id;
   setSharePicked(sharePicked.filter(x => x !== id));
@@ -10676,6 +10701,20 @@ function renderMondayPanel(){
     : '<b>' + pending + '</b> of <b>' + respReplies.length + '</b> repl' + (respReplies.length === 1 ? 'y' : 'ies') + (pending === 1 ? ' is' : ' are') + ' not completed and will be processed.';
 }
 
+/**
+ * A Monday.com board updated with a project's replies is a line of the project's share history
+ * (Shared Details): the board, by whom and when. Nothing waits on it, and the update itself is
+ * done whether or not the line is kept.
+ */
+function noteMondayUpdate(projectId, boardId, boardName){
+  if (!projectId || !(boardId || boardName)) return;
+  apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/shares', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'monday', boardId: String(boardId || ''), boardName: boardName || 'Monday.com board' })
+  }).then(function(){
+    if (shareSets.get(projectId)) refreshShares();
+    if (propsProject && propsProject.id === projectId) loadPropsShared();
+  }).catch(function(){});
+}
 // `existing`: '' asks first when the board already holds something; 'add', 'replace' and 'keep' are the answers.
 async function runRespond(existing){
   const btn = document.getElementById('respGoBtn');
@@ -10724,6 +10763,9 @@ async function runRespond(existing){
     if (!boardId){ setStatus('respGoStatus', 'Choose a board.', 'error'); return; }
     target = { type: 'existing', boardId };
   }
+  // The board's name, for the line the update leaves in the project's share history.
+  const boardPick = document.getElementById('respBoard');
+  const boardLabel = target.type === 'new' ? target.name : ((boardPick.options[boardPick.selectedIndex] || {}).textContent || '').trim();
   btn.disabled = true;
   // An existing board is asked first what it already holds. When the answer cannot be had, the
   // replies go on as before; the board itself then says what is wrong.
@@ -10805,6 +10847,7 @@ async function runRespond(existing){
       }
       doneReplies += batch.length;
     }
+    noteMondayUpdate(respProjectDetail && respProjectDetail.id, curTarget.boardId || '', boardLabel);
     const rowsWith = key => respResults.filter(x => x[key] && x[key].length).length;
     const replaced = rowsWith('replaced'), keptRows = rowsWith('kept'), addedRows = rowsWith('added');
     const tail = keptFilesText(files).trim();
@@ -10822,6 +10865,7 @@ async function runRespond(existing){
       (totals.boardUrl ? '. <a href="' + escapeHtml(totals.boardUrl) + '" target="_blank" rel="noopener">Open the board</a>' : '') +
       (tail ? (totals.boardUrl ? ' \u2014 ' : '. ') + escapeHtml(tail) : '');
   } catch (err) {
+    if (doneReplies > 0) noteMondayUpdate(respProjectDetail && respProjectDetail.id, curTarget.boardId || '', boardLabel);
     if (doneReplies > 0) err.message += ' — ' + doneReplies + ' of ' + pendingReplies.length +
       ' replies were already uploaded and are marked completed; click the button again to continue with the rest.';
     setStatus('respGoStatus', err.message, 'error');
@@ -12187,7 +12231,7 @@ document.getElementById('propsColsReset').addEventListener('click', function(){
   renderPropTable();
 });
 
-// ---- the small menus of the page: Change project, Columns ----
+// ---- the small menus of the page: Change project, Share, Columns ----
 function propMenuClose(){
   document.querySelectorAll('#viewReports .pr-pop').forEach(p => {
     if (p.hidden) return;
@@ -12205,7 +12249,7 @@ document.getElementById('viewReports').addEventListener('click', function(e){
   if (p.id === 'propsColsPop') renderPropCols();
   p.hidden = false;
   b.setAttribute('aria-expanded', 'true');
-  const first = p.querySelector('select, input:not(:disabled)');
+  const first = p.querySelector('select, input:not(:disabled), [role="menuitem"]');
   if (first) first.focus({ preventScroll: true });
 });
 document.addEventListener('click', function(e){ if (!e.target.closest('.pr-menu')) propMenuClose(); });
@@ -13065,8 +13109,8 @@ function buildPropFiles(rec, item, box){
   box.appendChild(add);
 }
 
-// Where the project has been shared: listed under its Property Report once it has been, each time
-// with who it went to, where they are with it, and the link to its Team View.
+// Where the report has gone: listed under it once it has been shared, each time with who it went
+// to, who shared it, when and how.
 async function loadPropsShared(){
   const card = document.getElementById('propsSharedCard'), list = document.getElementById('propsSharedList');
   const pr = propsProject;
@@ -13077,11 +13121,10 @@ async function loadPropsShared(){
     list.innerHTML = '';
     if (!data.ok || !(data.shares || []).length){ card.style.display = 'none'; return; }
     document.getElementById('propsSharedName').textContent = '\u2014 ' + pr.name;
-    data.shares.forEach(sh => list.appendChild(shareRow(pr.id, sh)));
+    data.shares.forEach(sh => list.appendChild(shareRow(sh)));
     card.style.display = 'block';
   } catch (err) { /* the report itself is not held up by this */ }
 }
-document.getElementById('propsSharedList').addEventListener('click', shareLinkClick);
 
 // Which properties have a reply email kept (for Read Email under each address, and in the panel). The report does not wait for it.
 async function loadPropsMail(){
@@ -13176,7 +13219,30 @@ function propsRevisit(){
   if (propsProject && !propsBusy) loadProps();
 }
 document.getElementById('propsHowBtn').addEventListener('click', function(){ openPop('propsHowDialog'); });
-document.getElementById('propsShareBtn').addEventListener('click', function(){ if (propsProject) openShare(propsProject.id); });
+// Share, on a Property Report: Copy Link, Email Team (the Share with Team form) and Update Monday.com.
+// A report with nothing on file has no link to share; it can still be updated in Monday.com.
+function propsShareable(){
+  if (propsRecords.length || propsBusy) return true;
+  setStatus('propsStatus', NO_REPORT_TEXT, 'warn');
+  return false;
+}
+document.getElementById('propsShareCopy').addEventListener('click', async function(){
+  propMenuClose();
+  if (!propsProject || !propsShareable()) return;
+  const url = shareUrl(propsProject.id);
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('Link copied. It is the same link for everyone this report is shared with.');
+  } catch (err) { window.prompt('Copy this link:', url); }
+});
+document.getElementById('propsShareEmail').addEventListener('click', function(){
+  propMenuClose();
+  if (propsProject && propsShareable()) openShare(propsProject.id);
+});
+document.getElementById('propsShareMonday').addEventListener('click', function(){
+  propMenuClose();
+  if (propsProject) openMondayStep(propsProject.id);
+});
 document.getElementById('propsTeamBtn').addEventListener('click', function(){
   if (propsProject) openTeamView(propsProject.id, this, text => setStatus('propsStatus', text, 'error'));
 });
@@ -13246,20 +13312,25 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
 })();
 
 // ================= Share with Team =================
-// What was collected for a project is emailed to the team, who review it in the Team View
-// (#/share/<project>/<share>) instead of on the Monday.com board. The email is sent from the
+// What was collected for a project is emailed to the team, who review it at the report's shared
+// link (#/share/<project>) instead of on the Monday.com board. The email is sent from the
 // signed-in person's own mailbox, with their own sign-in; the API never holds a mail credential.
-// More than one project can be shared at once: each gets a Team View of its own, and one email
+// More than one project can be shared at once: each has its own report and link, and one email
 // carries a button for each. The projects chosen are in sharePicked (declared with setWorkProject).
-const shareSets = new Map();   // by project id: { shares, columns, properties }, as last read
+const shareSets = new Map();   // by project id: { shares (the history), report, columns, properties }, as last read
 let shareFormKey = null;       // the choice of projects the form was last drawn for
 let shareDefaults = { subject: '', message: '' };   // what the form wrote itself: what a person typed instead is left alone
 let sigFilledFor = '';         // whose title and phone the signature fields were filled with
+let shareBoardFor = '';        // the choice of projects the board list was last set for
 let myPerson = null;        // the signed-in person's signature details: { email, name, title, phone }
 let brokerView = null;      // what the Team View shows
-let brokerAt = null;        // { pid, sid } of the Team View that is open
+let brokerAt = null;        // { pid, sid } of the shared report that is open (sid is always the report's own)
 
-const shareUrl = (pid, sid) => location.origin + '/#/share/' + pid + '/' + sid;
+// A Property Report has one shared link, the same for everyone: it is made of the project's id, so
+// it never changes and always shows the report as it stands. A link sent before there was one link
+// per report (#/share/<project>/<share>) opens it too.
+const shareUrl = pid => location.origin + '/#/share/' + pid;
+const REPORT_SHARE = 'report';      // what the API calls the report's one shared view
 // The first name in a person's name as Microsoft shows it: "Jason Brecheen, CCIM" and "Brecheen, Jason" both give "Jason".
 const firstNameOf = name => {
   const words = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -13401,6 +13472,24 @@ const namesList = names => names.length < 2 ? (names[0] || '') : names.slice(0, 
 function sharePickedProjects(){ return sharePicked.map(id => ({ id, name: projectName(id) })); }
 /** The projects chosen that can be shared: the ones with properties on file. */
 function shareable(){ return sharePickedProjects().filter(p => { const d = shareSets.get(p.id); return !!(d && d.properties); }); }
+/** Whether a project has a Property Report: something on file. What was read for sharing says so; before that, the saved projects' count does. */
+function hasReport(p){
+  const d = shareSets.get(p.id), pr = allProjects.find(x => x.id === p.id);
+  return d ? !!d.properties : !pr || pr.propertyCount > 0;
+}
+/**
+ * The projects the Share page's list offers: the active ones (not marked Outreach completed), and
+ * for Share with Team only those of them with a Property Report. A project saved a moment ago,
+ * not yet in the list as read, is offered.
+ */
+function shareOffered(){
+  return Array.from(document.getElementById('respProject').options).filter(o => {
+    if (!o.value) return false;
+    const pr = allProjects.find(x => x.id === o.value);
+    if (!pr) return true;
+    return !pr.outreachCompletedAt && (sharingOpt !== 'broker' || pr.propertyCount > 0);
+  });
+}
 /** The columns that hold something in any of the projects chosen, each once. */
 function shareColumns(){
   const seen = new Set(), cols = [];
@@ -13426,28 +13515,20 @@ function updateShareColsNote(){
     ? 'The team sees the address and every column that holds something for ' + (sharePicked.length > 1 ? 'each project' : 'this project') + ' (' + total + ' today), including what is collected later.'
     : 'The team sees the address and the ' + ticked + ' of ' + total + ' columns ticked. Their own three choices and comment are always there.';
 }
-function shareStateText(s){
-  if (s.state === 'finished') return 'Finished making selections' + (s.finishedAt ? ' ' + shortDate(s.finishedAt) : '') + (s.finishedByName || s.finishedBy ? ' — ' + (s.finishedByName || s.finishedBy) : '');
-  if (s.draftAt) return 'In progress: draft saved ' + shortDate(s.draftAt) + (s.draftByName || s.draftBy ? ' — ' + (s.draftByName || s.draftBy) : '');
-  return 'Waiting on the team';
-}
-/** One share as a row: who it went to, where they are with it, and the link to its Team View. */
-function shareRow(projectId, s){
+const shareWhen = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : ''; };
+/** One line of a report's share history: who it went to, who shared it, when, and how (email or Monday.com update). */
+function shareRow(s){
   const row = document.createElement('div');
-  row.className = 'result-row';
-  const url = shareUrl(projectId, s.id);
+  row.className = 'result-row share-line';
+  const monday = s.method === 'monday';
+  const how = monday ? 'Monday.com update'
+    : 'Email' + (s.email === 'draft' ? ' (sent as a draft from Outlook)' : s.email === 'failed' ? ' (could not be sent)' : s.email === 'sent' ? '' : ' (not sent yet)');
   row.innerHTML = '<div class="result-meta">' +
-    '<div class="name">' + escapeHtml(s.to.length ? s.to.join(', ') : 'Not shared') + '</div>' +
-    '<div class="email">' + (s.to.length ? 'Shared ' : 'Opened ') + escapeHtml(shortDate(s.createdAt)) + ' by ' + escapeHtml(s.createdByName || s.createdBy) +
-      (!s.to.length ? ' — no one was emailed' : s.email === 'sent' ? ' — emailed' : s.email === 'draft' ? ' — sent as a draft from Outlook' : ' — not emailed yet') +
-      (s.boardName ? ' — board: ' + escapeHtml(s.boardName) : '') + '</div>' +
-    '<div class="subj"><span class="share-pill ' + (s.state === 'finished' ? 'done' : 'wait') + '">' + escapeHtml(!s.to.length && s.state !== 'finished' && !s.draftAt ? 'Team View' : shareStateText(s)) + '</span>' +
-      (s.finishNote ? ' <span>“' + escapeHtml(s.finishNote) + '”</span>' : '') + '</div></div>' +
-    '<div class="result-actions"><a class="copy-btn" href="' + escapeHtml(url) + '" style="text-decoration:none;text-align:center;">Open Team View</a>' +
-    '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(url) + '">Copy link</button></div>';
+    '<div class="name">' + escapeHtml(monday ? 'Monday.com board' + (s.boardName ? ': ' + s.boardName : '') : s.to.join(', ')) + '</div>' +
+    '<div class="email">Shared by ' + escapeHtml(s.createdByName || s.createdBy) + ' \u00B7 ' + escapeHtml(shareWhen(s.createdAt)) + ' \u00B7 ' + escapeHtml(how) + '</div></div>';
   return row;
 }
-/** The Team View card: each project chosen, and under it its Team Views so far (shared, or opened without sharing). */
+/** The Shared Details card: each project chosen, and under it each time its report was shared. */
 function renderShareList(){
   const list = document.getElementById('shareList');
   list.innerHTML = '';
@@ -13460,36 +13541,37 @@ function renderShareList(){
     h.className = 'share-h';
     h.textContent = p.name;
     group.appendChild(h);
-    if (!d){
+    const say = text => {
       const none = document.createElement('p');
       none.className = 'fields-note share-none';
       none.style.margin = '0';
-      none.textContent = 'Loading…';
+      none.textContent = text;
       group.appendChild(none);
-    } else if (!d.shares.length && !d.properties){
-      const none = document.createElement('p');
-      none.className = 'fields-note share-none';
-      none.style.margin = '0';
-      none.textContent = 'Nothing is on file for this project yet, so there is no Team View to open.';
-      group.appendChild(none);
-    } else if (!d.shares.length){
-      // not shared, and it does not have to be: the Team View opens all the same
-      const none = document.createElement('div');
-      none.className = 'share-none';
-      none.innerHTML = '<button type="button" class="primary share-view-btn" data-id="' + escapeHtml(p.id) + '" style="width:auto;margin:0;">Open Team View</button>' +
-        '<span class="note-save share-view-status" style="margin-left:10px;">Not shared yet. Opening it emails no one.</span>';
-      group.appendChild(none);
-    } else {
-      d.shares.forEach(s => group.appendChild(shareRow(p.id, s)));
-      const mail = document.createElement('div');
-      mail.className = 'share-mail';
-      mail.innerHTML = '<button type="button" class="link-btn share-mail-btn" data-id="' + escapeHtml(p.id) + '" title="Reads this project’s replies in your mailbox again and replaces the copies the Team View opens. No email is sent to the team.">Update the reply emails</button>' +
-        '<span class="note-save share-mail-status" style="margin-left:8px;"></span>';
-      group.appendChild(mail);
+    };
+    if (!d) say('Loading…');
+    else {
+      d.shares.forEach(sh => group.appendChild(shareRow(sh)));
+      if (!d.properties) say(NO_REPORT_TEXT);
+      else if (!d.shares.length){
+        // not shared, and it does not have to be: the Team View opens all the same
+        const none = document.createElement('div');
+        none.className = 'share-none';
+        none.innerHTML = '<button type="button" class="primary share-view-btn" data-id="' + escapeHtml(p.id) + '" style="width:auto;margin:0;">Open Team View</button>' +
+          '<span class="note-save share-view-status" style="margin-left:10px;">Not shared yet. Opening it emails no one.</span>';
+        group.appendChild(none);
+      } else {
+        const mail = document.createElement('div');
+        mail.className = 'share-mail';
+        mail.innerHTML = '<button type="button" class="link-btn share-view-btn" data-id="' + escapeHtml(p.id) + '" title="The table of this project’s properties, as the team sees it. No one is emailed.">Open Team View</button> ' +
+          '<button type="button" class="link-btn share-mail-btn" data-id="' + escapeHtml(p.id) + '" title="Reads this project’s replies in your mailbox again and replaces the copies the Team View opens. No email is sent to the team.">Update the reply emails</button>' +
+          '<span class="note-save share-mail-status share-view-status" style="margin-left:8px;"></span>';
+        group.appendChild(mail);
+      }
     }
     list.appendChild(group);
   });
 }
+const NO_REPORT_TEXT = 'Nothing is on file for this project yet, so it has no Property Report to share. A project without a Property Report can only be updated in Monday.com.';
 async function copyText(text, btn){
   const was = btn.textContent;
   try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
@@ -13502,9 +13584,9 @@ function shareLinkClick(e){
 }
 document.getElementById('shareList').addEventListener('click', shareLinkClick);
 /**
- * The Team View of a project without sharing it. A view that goes to no one is made (or the one
- * made before is opened again), the reply emails are kept for it, and the page goes there. No
- * email is sent.
+ * The Team View of a project without sharing it: the report's one shared view is made if it is
+ * not there yet, the reply emails are kept for it, and the page goes to the report's link. No
+ * email is sent and nothing is added to the share history.
  */
 async function openTeamView(projectId, btn, say){
   setBusy(btn, true, 'Opening…');
@@ -13515,7 +13597,7 @@ async function openTeamView(projectId, btn, say){
     }));
     if (!res.ok) throw new Error(res.error || 'The Team View could not be opened.');
     await keepReplyEmails(projectId);      // so View Email has the replies; the view opens whatever comes of it
-    location.href = shareUrl(projectId, res.share.id);
+    location.href = shareUrl(projectId);
   } catch (err) {
     say(err.message);
   } finally {
@@ -13526,9 +13608,20 @@ document.getElementById('shareList').addEventListener('click', function(e){
   const btn = e.target.closest('.share-view-btn');
   if (!btn) return;
   const note = btn.parentNode.querySelector('.share-view-status');
-  openTeamView(btn.dataset.id, btn, text => { note.className = 'note-save share-view-status error'; note.textContent = text; });
+  openTeamView(btn.dataset.id, btn, text => { note.classList.add('error'); note.textContent = text; });
 });
 document.getElementById('shareResult').addEventListener('click', shareLinkClick);
+document.getElementById('shareLinks').addEventListener('click', shareLinkClick);
+document.getElementById('sharingPicked').addEventListener('click', shareLinkClick);
+/** The link of each report about to be shared, in the form: there to read and to copy before anything is sent. */
+function renderShareLinks(){
+  const box = document.getElementById('shareLinks');
+  const list = sharePickedProjects().filter(hasReport);
+  document.getElementById('shareLinkField').style.display = list.length ? '' : 'none';
+  box.innerHTML = list.map(p => { const url = shareUrl(p.id); return (list.length > 1 ? '<span class="share-link-name">' + escapeHtml(p.name) + '</span>' : '') +
+    '<div class="share-link"><input type="text" readonly value="' + escapeHtml(url) + '" aria-label="' + escapeHtml('Link to the Property Report of ' + p.name) + '">' +
+    '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(url) + '">Copy link</button></div>'; }).join('');
+}
 
 /** Reads what each project chosen has been shared as and what it holds, and readies the form. */
 async function loadShareForm(){
@@ -13555,6 +13648,8 @@ async function loadShareForm(){
     renderSignature();
     renderShareCols();
     renderShareList();
+    renderShareLinks();
+    renderSharePicked();      // a project found to have nothing on file has no link to copy
     // The board the choices are also written to: offered where Monday.com is set up.
     const field = document.getElementById('shareBoardField');
     field.style.display = 'none';
@@ -13565,13 +13660,20 @@ async function loadShareForm(){
         boardSel.innerHTML = '<option value="">Do not write to a board</option>' +
           boardsCache.map(b => '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.name) + '</option>').join('');
         if (had && boardsCache.some(b => String(b.id) === had)) boardSel.value = had;
+        // One project, whose report already writes to a board: that board is the one offered, so sharing again keeps it.
+        const rep = ids.length === 1 ? shareSets.get(ids[0]).report : null;
+        if (!had && rep && rep.boardId && shareBoardFor !== key){
+          if (!boardsCache.some(b => String(b.id) === rep.boardId)) boardSel.insertAdjacentHTML('beforeend', '<option value="' + escapeHtml(rep.boardId) + '">' + escapeHtml(rep.boardName || 'The board this report writes to') + '</option>');
+          boardSel.value = rep.boardId;
+        }
+        shareBoardFor = key;
         field.style.display = '';
       } catch (err) { /* sharing works without a board */ }
     }
     if (pickKey() !== key) return;
     const left = sharePickedProjects().filter(p => !shareSets.get(p.id).properties);
     if (left.length === ids.length){
-      setStatus('shareStatus', 'No properties are on file for ' + (ids.length > 1 ? 'these projects' : 'this project') + ' yet, so there is nothing to share. They are saved when drafts are generated.', 'warn');
+      setStatus('shareStatus', 'No properties are on file for ' + (ids.length > 1 ? 'these projects' : 'this project') + ' yet, so there is nothing to share. They are saved when drafts are generated. A project without a Property Report can only be updated in Monday.com.', 'warn');
       return;
     }
     btn.disabled = false;
@@ -13580,7 +13682,8 @@ async function loadShareForm(){
     if (pickKey() === key) setStatus('shareStatus', err.message, 'error');
   }
 }
-// The Share page: the projects chosen, and two things to do with what was collected for them.
+// The Share page: two things to do with what was collected, and the projects to do it for. The way
+// is chosen first, because it decides which projects are offered.
 let sharingOpt = '';          // 'monday' | 'broker' (Share with Team) | ''
 function setSharePicked(ids){
   sharePicked = Array.from(new Set(ids.filter(Boolean)));
@@ -13593,7 +13696,7 @@ function dropSharePicked(id){
   sharePicked = sharePicked.filter(x => x !== id);
   shareSets.delete(id);
 }
-/** The chips of the projects chosen, and the list that adds another. */
+/** The chips of the projects chosen (for Share with Team, each with the button that copies its report's link), and the list that adds another. */
 function renderSharePicked(){
   const box = document.getElementById('sharingPicked'), sel = document.getElementById('sharingProject');
   box.innerHTML = '';
@@ -13602,11 +13705,22 @@ function renderSharePicked(){
     chip.className = 'pick-chip';
     chip.dataset.id = p.id;
     chip.innerHTML = '<span>' + escapeHtml(p.name) + '</span><button type="button" title="Remove" aria-label="' + escapeHtml('Remove ' + p.name) + '">&times;</button>';
-    box.appendChild(chip);
+    if (sharingOpt !== 'broker' || !hasReport(p)){ box.appendChild(chip); return; }
+    const one = document.createElement('span');
+    one.className = 'pick-one';
+    one.appendChild(chip);
+    one.insertAdjacentHTML('beforeend', '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(shareUrl(p.id)) + '" title="' +
+      escapeHtml('Copies the link of this project’s Property Report. It is the same link for everyone it is shared with.') + '" aria-label="' + escapeHtml('Copy the link of ' + p.name) + '">Copy link</button>');
+    box.appendChild(one);
   });
-  const offered = Array.from(document.getElementById('respProject').options).filter(o => o.value);
-  sel.innerHTML = '<option value="">' + (!offered.length ? (projectsLoaded ? 'No saved projects yet' : 'Load projects first…') : sharePicked.length ? 'Add another project…' : 'Choose a project…') + '</option>' +
-    offered.filter(o => sharePicked.indexOf(o.value) === -1).map(o => '<option value="' + escapeHtml(o.value) + '">' + escapeHtml(o.textContent) + '</option>').join('');
+  const offered = shareOffered(), left = offered.filter(o => sharePicked.indexOf(o.value) === -1);
+  const any = Array.from(document.getElementById('respProject').options).some(o => o.value);
+  document.getElementById('sharingNote').hidden = sharingOpt !== 'broker';
+  sel.innerHTML = '<option value="">' + (!any ? (projectsLoaded ? 'No saved projects yet' : 'Load projects first…')
+    : !offered.length ? (sharingOpt === 'broker' ? 'No active project has a Property Report' : 'No active projects')
+    : !left.length ? (sharingOpt === 'broker' ? 'No other active project has a Property Report' : 'No other active projects')
+    : sharePicked.length ? 'Add another project…' : 'Choose a project…') + '</option>' +
+    left.map(o => '<option value="' + escapeHtml(o.value) + '">' + escapeHtml(o.textContent) + '</option>').join('');
   sel.value = '';
 }
 /** The form for the projects chosen. Adding or removing one keeps what was typed; a different choice altogether starts it afresh. */
@@ -13630,6 +13744,7 @@ function startShare(){
     document.getElementById('shareCols').innerHTML = '';
   }
   document.getElementById('shareResult').className = 'share-result';
+  renderShareLinks();
   renderShareList();
   loadShareForm();
 }
@@ -13640,19 +13755,19 @@ function showSharing(){
     sharePicked = sharePicked.filter(id => known.has(id));
     if (sharePicked.length && !document.getElementById('respProject').value) setWorkProject(sharePicked[0]);
   }
-  renderSharePicked();
   const n = sharePicked.length;
   const monday = document.getElementById('shareOptMonday'), broker = document.getElementById('shareOptBroker');
-  broker.disabled = !n;
-  monday.disabled = n !== 1;      // a board is updated with one project's replies at a time
-  if (!n || (n > 1 && sharingOpt === 'monday')) sharingOpt = '';
+  monday.disabled = n > 1;      // a board is updated with one project's replies at a time
+  if (n > 1 && sharingOpt === 'monday') sharingOpt = '';
+  renderSharePicked();          // the list offers what the way chosen can share
   monday.setAttribute('aria-pressed', sharingOpt === 'monday' ? 'true' : 'false');
   broker.setAttribute('aria-pressed', sharingOpt === 'broker' ? 'true' : 'false');
-  setStatus('sharingStatus', !n ? 'Choose a project first.'
-    : n > 1 ? (sharingOpt ? '' : 'Choose Share with Team to share these projects. ') + 'Monday.com is updated one project at a time: keep one project chosen to use it.'
-    : sharingOpt ? '' : 'Choose what to do with this project.', '');
-  document.getElementById('mondayCard').style.display = sharingOpt === 'monday' ? 'block' : 'none';
-  if (sharingOpt === 'monday'){
+  const one = 'Monday.com is updated one project at a time: keep one project chosen to use it.';
+  setStatus('sharingStatus', !sharingOpt ? (n > 1 ? 'Choose Share with Team to share these projects. ' + one : 'Choose Update Monday.com or Share with Team' + (n ? '.' : ', then the project.'))
+    : !n ? 'Choose a project.'
+    : n > 1 ? one : '', '');
+  document.getElementById('mondayCard').style.display = sharingOpt === 'monday' && n === 1 ? 'block' : 'none';
+  if (sharingOpt === 'monday' && n === 1){
     renderMondayPanel();
     // The board lists, the first time they are needed here.
     if (!document.getElementById('respBoard').options.length && !document.querySelector('input[name="respTarget"][value="existing"]').disabled){
@@ -13661,7 +13776,8 @@ function showSharing(){
       });
     }
   }
-  const team = sharingOpt === 'broker';
+  const team = sharingOpt === 'broker' && n > 0;
+  if (!team) shareFormKey = null;      // opened again, the form starts afresh
   document.getElementById('shareCard').style.display = team ? 'block' : 'none';
   document.getElementById('shareSendCard').style.display = team ? 'block' : 'none';
   if (team && shareFormKey !== pickKey()) startShare();
@@ -13753,14 +13869,17 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
       const saved = await readApiJson(await apiFetch('/api/me', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, phone }) }));
       if (saved.ok){ myPerson = Object.assign({}, me, saved.me, { name: saved.me.name || me.name }); me = myPerson; }
     }
-    // Each project is shared on its own: it has a Team View, and a link, of its own.
+    // Each project is shared on its own: its report has its one link, and a line is added to its history.
+    // A report writes to one board. One project: the board in the form is the report's from now on
+    // (none takes it off). Several: a board is set only when one is chosen, and none leaves each as it is.
+    const board = document.getElementById('shareBoardField').style.display !== 'none' && (!many || boardId) ? { boardId, boardName } : {};
     for (const project of projects){
       const res = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/shares', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to, subject, message, columns, boardId, boardName })
+        body: JSON.stringify(Object.assign({ to, subject, message, columns }, board))
       }));
       if (!res.ok) throw new Error((many ? project.name + ': ' : '') + (res.error || 'The share could not be saved.'));
-      made.push({ project, share: res.share, url: shareUrl(project.id, res.share.id) });
+      made.push({ project, share: res.share, url: shareUrl(project.id) });
     }
     // The reply emails are kept before the team is told, so they are there when the link is opened.
     setStatus('shareStatus', 'Keeping the reply emails for the Team View…', '');
@@ -13770,7 +13889,7 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     const first = sentTo.length === 1 ? await firstNameFor(sentTo[0], me) : '';
     const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
     const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
-    const links = made.map(m => ({ href: m.url, name: m.project.name, label: many ? 'Open ' + m.project.name : 'Open the Team View' }));
+    const links = made.map(m => ({ href: m.url, name: m.project.name, label: many ? 'Open ' + m.project.name : 'Open the Property Report' }));
     // With no message typed, the email says in one line what the button opens. It is not kept with the share.
     const ready = 'The properties for ' + namesList(made.map(m => m.project.name)) + ' are ready for your review.';
 
@@ -13797,7 +13916,7 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     } else {
       // The shares themselves are saved. Offer the same email as a draft in the person's mail app, and the links.
       const body = greeting + '\n\n' + (message || ready) + '\n\n' +
-        (many ? made.map(m => m.project.name + ':\n' + m.url).join('\n\n') : 'Open the Team View:\n' + made[0].url) + '\n\n' + after + '\n\n' + signatureText(me);
+        (many ? made.map(m => m.project.name + ':\n' + m.url).join('\n\n') : 'Open the Property Report:\n' + made[0].url) + '\n\n' + after + '\n\n' + signatureText(me);
       const href = 'mailto:' + encodeURIComponent(sentTo.join(',')) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       setStatus('shareStatus', '', '');
       result.className = 'share-result visible warn';
@@ -13869,7 +13988,7 @@ document.getElementById('shareList').addEventListener('click', async function(e)
   const id = btn.dataset.id;
   const say = (cls, text) => {      // the list may be drawn again while the mailbox is read
     const el = document.querySelector('#shareList .share-group[data-id="' + id + '"] .share-mail-status');
-    if (el){ el.className = 'note-save share-mail-status' + (cls ? ' ' + cls : ''); el.textContent = text; }
+    if (el){ el.className = 'note-save share-mail-status share-view-status' + (cls ? ' ' + cls : ''); el.textContent = text; }
   };
   btn.disabled = true;
   say('', 'Reading the replies in your mailbox…');
@@ -13891,7 +14010,7 @@ async function refreshShares(){
   await Promise.all(sharePicked.slice().map(async id => {
     try {
       const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id) + '/shares'));
-      if (data.ok && shareSets.get(id)) shareSets.get(id).shares = data.shares;
+      if (data.ok && shareSets.get(id)){ shareSets.get(id).shares = data.shares; shareSets.get(id).report = data.report; }
     } catch (err) { /* the list is read again the next time the form is opened */ }
   }));
   renderShareList();
@@ -14051,10 +14170,12 @@ function renderBrokerView(){
   const v = brokerView, s = v.share;
   const by = v.sharedBy || {};
   document.getElementById('pageSub').textContent = v.project.name;
-  document.title = v.project.name + ' — Team View — TSG Outreach';
+  document.title = v.project.name + ' — Property Report — TSG Outreach';
   document.getElementById('bvProject').textContent = v.project.name;
-  document.getElementById('bvMeta').textContent = (s.to.length ? 'Shared by ' : 'Opened by ') + (by.name || s.createdBy) + (by.title ? ', ' + by.title : '') + ' on ' + longDate(s.createdAt) +
-    (by.phone ? ' — ' + by.phone : '') + (by.email ? ' — ' + by.email : '') + (s.to.length ? '' : ' — not shared: no one was emailed');
+  // Who shared the report last, with their details; a report no one has been emailed says so.
+  document.getElementById('bvMeta').textContent = !s.createdBy ? 'Not shared by email: no one was emailed'
+    : 'Shared by ' + (by.name || s.createdBy) + (by.title ? ', ' + by.title : '') + ' on ' + longDate(s.createdAt) +
+      (by.phone ? ' — ' + by.phone : '') + (by.email ? ' — ' + by.email : '');
   // A message is shown when one was typed. The note older shares carried by default is not.
   const typed = /^Here is what we have collected for [\s\S]*I will take it from there\.$/.test(s.message) ? '' : s.message;
   const msg = document.getElementById('bvMessage');
@@ -14083,13 +14204,14 @@ function renderBrokerView(){
   document.getElementById('bvCard').style.display = '';
   renderBrokerTable();
 }
-async function loadBrokerView(pid, sid){
+async function loadBrokerView(pid){
+  const sid = REPORT_SHARE;      // one view per report, whatever link it was opened from
   brokerAt = { pid, sid };
   brokerView = null; brokerSavedAt = null;
   document.getElementById('bvCard').style.display = 'none';
   document.getElementById('bvSignInBtn').style.display = 'none';
   document.getElementById('bvBanner').className = 'bv-banner';
-  document.getElementById('bvProject').textContent = 'Team View';
+  document.getElementById('bvProject').textContent = 'Property Report';
   ['bvMeta', 'bvBoard', 'bvDraft'].forEach(id => { document.getElementById(id).textContent = ''; });
   document.getElementById('bvMessage').style.display = 'none';
   setStatus('bvStatus', 'Loading…', '');
@@ -14104,7 +14226,7 @@ async function loadBrokerView(pid, sid){
     const res = await apiFetch('/api/projects/' + encodeURIComponent(pid) + '/shares/' + encodeURIComponent(sid));
     const data = await readApiJson(res);
     if (!brokerAt || brokerAt.pid !== pid || brokerAt.sid !== sid) return;     // another one was opened meanwhile
-    if (!data.ok) throw new Error(data.error || 'This share could not be opened.');
+    if (!data.ok) throw new Error(data.error || 'This Property Report could not be opened.');
     brokerView = data;
     setStatus('bvStatus', '', '');
     renderBrokerView();
@@ -14115,9 +14237,19 @@ async function loadBrokerView(pid, sid){
 function openBrokerFromHash(){
   const parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
   if (parts[0] !== 'share') return;
-  if (!parts[1] || !parts[2]){ setStatus('bvStatus', 'This link is incomplete. Open the link from the email again.', 'error'); document.getElementById('bvCard').style.display = 'none'; return; }
-  if (brokerView && brokerAt && brokerAt.pid === parts[1] && brokerAt.sid === parts[2]) return;
-  loadBrokerView(parts[1], parts[2]);
+  if (!/^[\w-]{1,80}$/.test(parts[1] || '')){ setStatus('bvStatus', 'This link is incomplete. Open the link from the email again.', 'error'); document.getElementById('bvCard').style.display = 'none'; return; }
+  // A link sent before there was one link per report names a share as well: it opens the report's
+  // one link, and the address says so.
+  if (parts.length > 2){
+    try { history.replaceState(null, '', location.pathname + location.search + '#/share/' + parts[1]); } catch (err) {}
+  }
+  if (brokerView && brokerAt && brokerAt.pid === parts[1]){
+    // Already open: the page keeps the report's name, which arriving at the address had put back to the page's own.
+    document.getElementById('pageSub').textContent = brokerView.project.name;
+    document.title = brokerView.project.name + ' — Property Report — TSG Outreach';
+    return;
+  }
+  loadBrokerView(parts[1]);
 }
 // Signing in (here or at the top of the page) opens the share: see setAccount.
 document.getElementById('bvSignInBtn').addEventListener('click', async function(){
@@ -14338,10 +14470,12 @@ document.getElementById('bvFinishBtn').addEventListener('click', function(){
   if (!brokerView) return;
   const by = brokerView.sharedBy || {};
   const c = brokerCounts();
+  // Whoever shared the report last is told. A report no one has been emailed has no one to tell.
+  const sharer = firstNameOf(by.name) || brokerView.share.createdBy;
   document.getElementById('bvFinishLabel').textContent =
     (c.todo ? c.todo + ' propert' + (c.todo === 1 ? 'y has' : 'ies have') + ' no Team Choice yet. ' : '') +
-    'A note for ' + (firstNameOf(by.name) || brokerView.share.createdBy) + ' to go with it (optional)';
-  document.getElementById('bvFinishGo').textContent = 'Confirm and notify ' + (firstNameOf(by.name) || brokerView.share.createdBy);
+    (sharer ? 'A note for ' + sharer + ' to go with it (optional)' : 'A note to go with it (optional)');
+  document.getElementById('bvFinishGo').textContent = sharer ? 'Confirm and notify ' + sharer : 'Confirm';
   const panel = document.getElementById('bvFinishPanel');
   panel.className = 'bv-finish visible';
   panel.scrollIntoView({behavior:'smooth', block:'nearest'});
@@ -14365,7 +14499,7 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
   setStatus('bvSaveStatus', 'Marking your selections finished…', '');
   try {
     await brokerSettled();     // a comment still being typed is saved first
-    const mine = brokerView.share.createdBy === currentUser();
+    const mine = !brokerView.share.createdBy || brokerView.share.createdBy === currentUser();
     const mail = mine ? null : await mailToken().then(token => ({ token }), err => ({ why: err.message }));
     const note = document.getElementById('bvFinishNote').value.trim();
     const data = await setShareState('finished', note);
@@ -14395,7 +14529,7 @@ document.getElementById('bvFinishGo').addEventListener('click', async function()
       await sendMail([s.createdBy], capWords((ownFirstName(me) || 'Your team') + ' finished making selections: ' + v.project.name), mailHtml({
         greeting: toFirst ? 'Hi ' + toFirst + ',' : 'Hello,',
         text: 'I have finished making selections for ' + v.project.name + '.' + (note ? '\n\n' + note : ''),
-        listHtml, href: shareUrl(brokerAt.pid, brokerAt.sid), button: 'Open the selections',
+        listHtml, href: shareUrl(brokerAt.pid), button: 'Open the selections',
         after: 'The Excel report can be downloaded from the same page.', from: me
       }), mail);
       said('Your selections are saved and marked finished. ' + toName + ' has been emailed from your mailbox.', 'ok');
@@ -14426,7 +14560,7 @@ document.getElementById('bvReopenBtn').addEventListener('click', async function(
 // ================= Pages (home / generate / review emails / team view) =================
 // Everything lives in this one file, so the pages are separate hash routes over the same
 // document: Home at #/, then #/generate, #/review, #/reports and #/share, with the menu over
-// each of them. The link of a Team View is #/share/<project>/<share>. An address can ask for more
+// each of them. The link of a shared Property Report is #/share/<project>. An address can ask for more
 // than its page (#/review?project=<id>, #/generate?source=pipedrive): see routeAsk, with Home.
 const PAGES = {
   home: {
@@ -14467,9 +14601,9 @@ const PAGES = {
   },
   share: {
     view: 'viewShare',
-    title: 'Team View',
+    title: 'Property Report',
     sub: 'Review the properties a colleague shared with you, make your selections, and mark them finished.',
-    doc: 'Team View — TSG Outreach'
+    doc: 'Property Report — TSG Outreach'
   }
 };
 
@@ -14477,8 +14611,8 @@ let shownPage = '';
 function showPage(){
   const asked = (location.hash || '').replace(/^#\/?/, '').split('?');
   const parts = asked[0].split('/');
-  // #/share is the Share page; #/share/<project>/<share> is the Team View a share email links to
-  // (a link cut short still opens the Team View, which says it is incomplete).
+  // #/share is the Share page; #/share/<project> is the shared Property Report a share email links
+  // to (a link from before there was one per report, #/share/<project>/<share>, opens it as well).
   // #/review is Review Emails; #/followup, its earlier address, still opens it.
   const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0] === 'review' ? 'followup' : parts[0];
   const name = PAGES[key] ? key : 'home';
@@ -14501,7 +14635,7 @@ function showPage(){
   const arrived = shownPage !== name;
   shownPage = name;
   propsHead();                                                   // on Property Reports an open project's name is the title
-  if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>/<share>
+  if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>
   // Saved projects load themselves the first time a page that works a project is opened.
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
     if (!projectsLoaded) projectsWait = loadProjects(); else syncProjectPages();

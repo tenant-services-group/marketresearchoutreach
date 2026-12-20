@@ -1,12 +1,19 @@
 'use strict';
 /**
- * Shares: a project's collected information, handed to the team to review in the Team View.
+ * Shares: a project's Property Report, handed to the team to review.
  *
- * One row per share in the OutreachShares table (PartitionKey = the project's id, RowKey = the
- * share's id, newest first). A share says who it was sent to, the message, which columns the
- * brokers see, the Monday.com board their choices are also written to (optional), and whether
- * they have finished. The choices themselves are kept on the property records (records.js), so
- * the team sees them wherever the property is shown.
+ * A Property Report has ONE shared link and one view, the same for everyone it is shared with.
+ * What that view is (which columns the team sees, the Monday.com board their choices are also
+ * written to, whether they have finished) is kept in one row of the OutreachShares table:
+ * PartitionKey = the project's id, RowKey = 'report'. It is made once, the first time it is
+ * needed, and kept from then on.
+ *
+ * Every other row of the project is a line of its share history (RowKey = an id, newest first):
+ * who the report was emailed to, by whom and when, or that a Monday.com board was updated with
+ * it. Rows saved before there was one link per report had a link, columns, board and finished
+ * state each; they are kept as they are and read as history, and the report's own row is first
+ * made from the latest of them. The team's choices themselves are kept on the property records
+ * (records.js), so they are the same wherever the property is shown.
  *
  * People's signature details (title and phone) are kept in OutreachPeople, one row per person.
  * The name and email of a signature come from the sign-in.
@@ -25,6 +32,7 @@ const LIMITS = { to: 20, message: 4000, subject: 200, note: 1000 };
 const EMAIL_RE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i;
 const parse = (text, fallback) => { try { const v = JSON.parse(text || ''); return v && typeof v === 'object' ? v : fallback; } catch (e) { return fallback; } };
 const odata = s => String(s).replace(/'/g, "''");
+const REPORT_KEY = 'report';      // the row that holds the report's one shared view
 
 /* ── the columns a share can show ─────────────────────────────────────────── */
 // The address is always shown: it is what a row is. Everything else can be chosen.
@@ -106,12 +114,15 @@ function cleanColumns(raw) {
 }
 
 /* ── stored shape ─────────────────────────────────────────────────────────── */
+const columnsOf = e => { const cols = e.columnsJson === 'all' ? 'all' : parse(e.columnsJson, []); return cols === 'all' ? 'all' : (Array.isArray(cols) ? cols : []); };
+
+/** A line of the share history: an email to the team, or a Monday.com board updated. */
 function toShare(e) {
-  const cols = e.columnsJson === 'all' ? 'all' : parse(e.columnsJson, []);
   return {
     id: e.rowKey, projectId: e.partitionKey,
+    method: e.method === 'monday' ? 'monday' : 'email',
     to: parse(e.toJson, []), subject: e.subject || '', message: e.message || '',
-    columns: cols === 'all' ? 'all' : (Array.isArray(cols) ? cols : []),
+    columns: columnsOf(e),
     boardId: e.boardId || '', boardName: e.boardName || '',
     createdBy: e.createdBy || '', createdByName: e.createdByName || '', createdAt: e.createdAt || '',
     email: e.emailState || '',
@@ -121,36 +132,142 @@ function toShare(e) {
   };
 }
 
-async function create(projectId, body, user) {
-  const viewOnly = body.view === true;
-  if (viewOnly && !cleanRecipients(body.to, user, true).length) {
-    // opened without sharing before: the same Team View is opened again, not another one made
-    const mine = (await list(projectId)).find(s => !s.to.length && s.createdBy === user.email && s.columns === 'all' && !s.boardId);
-    if (mine) return mine;
+/**
+ * The report's one shared view. `createdBy`, `createdAt`, `to` and `message` are those of the
+ * latest email that shared it (empty while it has been emailed to no one), so the page that
+ * shows the view reads it as it read a share.
+ */
+function toReport(e) {
+  return {
+    id: REPORT_KEY, projectId: e.partitionKey,
+    to: parse(e.toJson, []), subject: e.subject || '', message: e.message || '',
+    columns: columnsOf(e),
+    boardId: e.boardId || '', boardName: e.boardName || '',
+    createdBy: e.sharedBy || '', createdByName: e.sharedByName || '', createdAt: e.sharedAt || '',
+    state: e.state === 'finished' ? 'finished' : 'open',
+    finishedBy: e.finishedBy || '', finishedByName: e.finishedByName || '', finishedAt: e.finishedAt || '', finishNote: e.finishNote || '',
+    draftBy: e.draftBy || '', draftByName: e.draftByName || '', draftAt: e.draftAt || '',
+  };
+}
+
+/** Every history row of a project, newest first: also the views opened without sharing, which are not listed. */
+async function list(projectId) {
+  const client = await store.table(TABLE);
+  const out = [];
+  for await (const e of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${odata(projectId)}'` } })) {
+    if (e.rowKey !== REPORT_KEY) out.push(toShare(e));
   }
+  return out.sort((a, b) => (a.id < b.id ? -1 : 1));      // ids run newest first
+}
+
+/** A row that says the report went somewhere: emailed to someone, or a board updated with it. */
+const isShared = s => s.method === 'monday' || s.to.length > 0;
+const isEmailed = s => s.method === 'email' && s.to.length > 0;
+
+/** The share history of a project, newest first: what the Shared Details card lists. */
+const history = async projectId => (await list(projectId)).filter(isShared);
+
+/**
+ * The report's one shared view: read, or made the first time it is asked for. A project shared
+ * before there was one link per report starts from its latest share: that share's columns,
+ * message and finished state, and the board of the latest share that named one.
+ */
+async function report(projectId) {
+  const client = await store.table(TABLE);
+  try {
+    return toReport(await client.getEntity(projectId, REPORT_KEY));
+  } catch (err) {
+    if (err.statusCode !== 404) throw err;
+  }
+  const rows = await list(projectId);
+  const emailed = rows.filter(isEmailed);
+  const latest = emailed[0] || null;
+  const from = latest || rows.find(s => s.method === 'email') || null;      // never emailed: the view last opened
+  const board = emailed.find(s => s.boardId) || (from && from.boardId ? from : null);
+  const entity = {
+    partitionKey: projectId, rowKey: REPORT_KEY,
+    toJson: JSON.stringify(latest ? latest.to : []), subject: latest ? latest.subject : '', message: latest ? latest.message : '',
+    columnsJson: latest && latest.columns !== 'all' ? JSON.stringify(latest.columns) : 'all',
+    boardId: board ? board.boardId : '', boardName: board ? board.boardName : '',
+    sharedBy: latest ? latest.createdBy : '', sharedByName: latest ? latest.createdByName : '', sharedAt: latest ? latest.createdAt : '',
+    state: from ? from.state : 'open',
+    finishedBy: from ? from.finishedBy : '', finishedByName: from ? from.finishedByName : '', finishedAt: from ? from.finishedAt : '', finishNote: from ? from.finishNote : '',
+    draftBy: from ? from.draftBy : '', draftByName: from ? from.draftByName : '', draftAt: from ? from.draftAt : '',
+    madeAt: new Date().toISOString(),
+  };
+  try {
+    await client.createEntity(entity);
+  } catch (err) {
+    if (err.statusCode !== 409) throw err;      // made by another request meanwhile: that one is the report's
+  }
+  return toReport(await client.getEntity(projectId, REPORT_KEY));
+}
+
+/**
+ * Share the report, or note where it went.
+ *   { to, subject, message, columns, boardId?, boardName? }  an email to the team: a history line, and
+ *       the report's view takes these columns and message. A board is set when `boardId` is given
+ *       ('' takes the board off); left out, the report keeps the board it has.
+ *   { view: true }                    the view without sharing it: nothing is added to the history
+ *   { method: 'monday', boardId?, boardName }   a Monday.com board was updated: a history line
+ * → { share, report }: the history line (null for a view) and the report's view as it now stands.
+ */
+async function create(projectId, body, user) {
+  const client = await store.table(TABLE);
+  const now = new Date().toISOString();
+  const boardOf = () => {
+    const boardId = /^[0-9]{1,30}$/.test(String(body.boardId || '')) ? String(body.boardId) : '';
+    return { boardId, boardName: sanitizeText(body.boardName, 200) };
+  };
+  if (body.method === 'monday') {
+    const b = boardOf();
+    if (!b.boardId && !b.boardName) throw new HttpError(400, 'Say which Monday.com board was updated.');
+    const id = store.newId();
+    await client.createEntity({
+      partitionKey: projectId, rowKey: id, method: 'monday',
+      toJson: '[]', subject: '', message: '', columnsJson: 'all',
+      boardId: b.boardId, boardName: b.boardName,
+      createdBy: user.email, createdByName: user.name || '', createdAt: now,
+      emailState: '', state: 'open',
+    });
+    return { share: await get(projectId, id), report: null };
+  }
+  const viewOnly = body.view === true;
+  const to = cleanRecipients(body.to, user, viewOnly);
+  if (!to.length) return { share: null, report: await report(projectId) };
+
   const share = {
-    to: cleanRecipients(body.to, user, viewOnly),
+    to,
     subject: sanitizeText(body.subject, LIMITS.subject),
     message: sanitizeText(body.message, LIMITS.message),
     columns: cleanColumns(body.columns),
-    boardId: /^[0-9]{1,30}$/.test(String(body.boardId || '')) ? String(body.boardId) : '',
-    boardName: '',
   };
-  if (share.boardId) share.boardName = sanitizeText(body.boardName, 200);
-  const client = await store.table(TABLE);
+  const cur = await report(projectId);
+  const board = body.boardId === undefined || body.boardId === null ? { boardId: cur.boardId, boardName: cur.boardName } : boardOf();
+  if (!board.boardId) board.boardName = '';
   const id = store.newId();
-  const now = new Date().toISOString();
+  const columnsJson = share.columns === 'all' ? 'all' : JSON.stringify(share.columns);
   await client.createEntity({
-    partitionKey: projectId, rowKey: id,
-    toJson: JSON.stringify(share.to), subject: share.subject, message: share.message,
-    columnsJson: share.columns === 'all' ? 'all' : JSON.stringify(share.columns),
-    boardId: share.boardId, boardName: share.boardName,
+    partitionKey: projectId, rowKey: id, method: 'email',
+    toJson: JSON.stringify(share.to), subject: share.subject, message: share.message, columnsJson,
+    boardId: board.boardId, boardName: board.boardName,
     createdBy: user.email, createdByName: user.name || '', createdAt: now,
     emailState: '', state: 'open',
   });
-  return get(projectId, id);
+  // The report's one view is what was shared last. Whether the team has finished is not touched.
+  await client.updateEntity({
+    partitionKey: projectId, rowKey: REPORT_KEY,
+    toJson: JSON.stringify(share.to), subject: share.subject, message: share.message, columnsJson,
+    boardId: board.boardId, boardName: board.boardName,
+    sharedBy: user.email, sharedByName: user.name || '', sharedAt: now,
+  }, 'Merge');
+  return { share: await get(projectId, id), report: await report(projectId) };
 }
 
+/** Whether this names the report's view, or a share of it from before there was one link per report. */
+const isShareId = id => id === REPORT_KEY || ID_RE.test(String(id || ''));
+
+/** One line of the history. */
 async function get(projectId, id) {
   if (!ID_RE.test(String(id || ''))) throw new HttpError(404, 'That share was not found.');
   const client = await store.table(TABLE);
@@ -162,34 +279,42 @@ async function get(projectId, id) {
   }
 }
 
-async function list(projectId) {
+/**
+ * How an email went, on its line of the history: { email: 'sent' | 'draft' | 'failed' }.
+ * A line that is not there (the report's own id, an id of no row) is left alone.
+ */
+async function setEmail(projectId, id, state) {
+  if (!['sent', 'draft', 'failed'].includes(state) || !ID_RE.test(String(id || ''))) return null;
   const client = await store.table(TABLE);
-  const out = [];
-  for await (const e of client.listEntities({ queryOptions: { filter: `PartitionKey eq '${odata(projectId)}'` } })) out.push(toShare(e));
-  return out.sort((a, b) => (a.id < b.id ? -1 : 1));      // ids run newest first
+  try {
+    await client.updateEntity({ partitionKey: projectId, rowKey: id, emailState: state }, 'Merge');
+  } catch (err) {
+    if (err.statusCode === 404) return null;
+    throw err;
+  }
+  return get(projectId, id);
 }
 
 /**
- * Change a share: { email: 'sent' | 'draft' | 'failed' }, { state: 'finished' | 'open', note },
- * or { draft: true }: a broker who stops part-way says so, and the share records who and when.
- * (The choices themselves are saved as they are made; a draft is a share still open.)
+ * Where the team is with the report: { state: 'finished' | 'open', note }, or { draft: true }:
+ * someone who stops part-way says so, and the report records who and when. (The choices
+ * themselves are saved as they are made; a draft is a report still open.)
  */
-async function update(projectId, id, change, user) {
-  const share = await get(projectId, id);
-  const patch = { partitionKey: projectId, rowKey: id };
-  if (['sent', 'draft', 'failed'].includes(change.email)) patch.emailState = change.email;
-  if (change.draft === true && share.state !== 'finished' && change.state !== 'finished') {
+async function update(projectId, change, user) {
+  const cur = await report(projectId);
+  const patch = { partitionKey: projectId, rowKey: REPORT_KEY };
+  if (change.draft === true && cur.state !== 'finished' && change.state !== 'finished') {
     Object.assign(patch, { draftBy: user.email, draftByName: user.name || '', draftAt: new Date().toISOString() });
   }
-  if (change.state === 'finished' && share.state !== 'finished') {
+  if (change.state === 'finished' && cur.state !== 'finished') {
     Object.assign(patch, { state: 'finished', finishedBy: user.email, finishedByName: user.name || '', finishedAt: new Date().toISOString(), finishNote: sanitizeText(change.note, LIMITS.note) });
-  } else if (change.state === 'open' && share.state === 'finished') {
+  } else if (change.state === 'open' && cur.state === 'finished') {
     Object.assign(patch, { state: 'open', finishedBy: '', finishedByName: '', finishedAt: '', finishNote: '' });
   }
-  if (Object.keys(patch).length === 2) return share;
+  if (Object.keys(patch).length === 2) return cur;
   const client = await store.table(TABLE);
   await client.updateEntity(patch, 'Merge');
-  return get(projectId, id);
+  return report(projectId);
 }
 
 async function removeAll(projectId) {
@@ -227,4 +352,4 @@ async function savePerson(user, body) {
   return person(user);
 }
 
-module.exports = { create, get, list, update, removeAll, person, savePerson, personByEmail, columnsFor, columnsWithData, cellOf, inViewOrder, COLUMNS, LIMITS, TABLE, records };
+module.exports = { create, get, list, history, report, update, setEmail, removeAll, isShareId, REPORT_KEY, person, savePerson, personByEmail, columnsFor, columnsWithData, cellOf, inViewOrder, COLUMNS, LIMITS, TABLE, records };

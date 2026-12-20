@@ -1,26 +1,40 @@
 'use strict';
 /**
- * Share with Team: a project's collected information, reviewed by the team in the Team View.
+ * Share with Team: a project's Property Report, reviewed by the team at the report's shared link.
  * Every route needs a signed-in TSG user (shared/auth.js).
+ *
+ * A Property Report has ONE shared link (#/share/<project>) and one view, the same for everyone.
+ * `{sid}` below is 'report'. The id of a share made before there was one link per report is
+ * taken as well and answers with the report's view, so a link already sent keeps working.
  *
  *   GET   /api/me                                → { ok, me: { email, name, title, phone } }   the signature details
  *   PUT   /api/me                                body: { title?, phone?, name? } → the same
  *
- *   GET   /api/projects/{id}/shares              → { ok, shares: [share], columns: [{ key, label, group }] }
- *                                                  the shares of a project, and the columns that hold something
+ *   GET   /api/projects/{id}/shares              → { ok, shares: [share], report, columns: [{ key, label, group }], properties }
+ *                                                  the share history of a project, newest first (each line:
+ *                                                  to, createdBy, createdByName, createdAt, method 'email' | 'monday',
+ *                                                  email, boardName), the report's view if it has one yet (else null),
+ *                                                  and the columns that hold something
  *   POST  /api/projects/{id}/shares              body: { to: [email], subject, message, columns: [key] | 'all', boardId?, boardName? }
- *                                                → { ok, share }     recipients must be TSG addresses
- *                                                body: { view: true, columns: 'all' } → { ok, share }
- *                                                the Team View without sharing it: it goes to no one and
- *                                                no email is sent; asked for again, the same one is given
- *   GET   /api/projects/{id}/shares/{sid}        → what the Team View shows: { ok, project, share, sharedBy,
- *                                                  columns, choices, board, properties }
+ *                                                → { ok, share, report }   recipients must be TSG addresses. A line is
+ *                                                added to the history; the report's view takes these columns and
+ *                                                message, and this board when one is given ('' takes it off)
+ *                                                body: { view: true } → { ok, share: report, report }
+ *                                                the view without sharing it: it goes to no one, no email is sent
+ *                                                and nothing is added to the history
+ *                                                body: { method: 'monday', boardId?, boardName } → { ok, share }
+ *                                                a Monday.com board was updated with the project's replies: a line
+ *                                                of the history. Needs no properties on file.
+ *   GET   /api/projects/{id}/shares/{sid}        → what the shared link shows: { ok, project, share, sharedBy,
+ *                                                  columns, choices, board, properties }   (`share` is the report's view)
  *                                                  a property with a reply email kept has `email` (who, when);
  *                                                  its text is GET /api/projects/{id}/emails/{pid}
- *   PATCH /api/projects/{id}/shares/{sid}        body: { email: 'sent' | 'draft' | 'failed' }  how the email went, or
+ *   PATCH /api/projects/{id}/shares/{sid}        body: { email: 'sent' | 'draft' | 'failed' }  how the email of the history
+ *                                                      line {sid} went, or
  *                                                      { state: 'finished' | 'open', note? }   Finished Making Selections, or
  *                                                      { draft: true }                          Save Draft: who stopped part-way, and when
- *                                                → { ok, share, summary }
+ *                                                → { ok, share, summary, line? }   (`share` is the report's view;
+ *                                                  `line` the history line whose email was noted)
  *   PATCH /api/projects/{id}/shares/{sid}/properties/{pid}
  *                                                body: any of { affirmatives, brokerChoice, eliminationReason, comment }
  *                                                → { ok, broker, monday: { state, detail? } }
@@ -29,11 +43,11 @@
  * The email itself is sent by the page, from the signed-in person's own mailbox (Microsoft Graph,
  * with their own sign-in), so nothing here holds a mail credential.
  *
- * The Team View lays the columns out for reading: the property's comments beside the broker's
+ * The view lays the columns out for reading: the property's comments beside the broker's
  * own, then what was collected, and at the end the contact and the city, state and zip. Where a
  * broker has not set Affirmatives, the status the property was given from its reply is shown.
  *
- * A broker's choices are kept on the property record. When the share names a Monday.com board,
+ * A broker's choices are kept on the property record. When the report names a Monday.com board,
  * Affirmatives, Broker Choice and Elimination Reason are also written to the item of the same
  * address, in the columns of those names; a column or an item the board does not have is skipped
  * and said so. The labels offered are the board's own; without a board, the template board's.
@@ -150,9 +164,9 @@ async function viewOf(project, share) {
   };
 }
 
-/** Keep on the project what the Saved projects list says about its shares. */
+/** Keep on the project what the Saved projects list says about its report being shared (`share` is the report's view). */
 async function markProject(projectId, share) {
-  if (!share.to.length) return;      // a Team View opened without sharing is not a share with the team
+  if (!share.createdAt) return;      // a report opened without sharing has not been shared with the team
   try {
     await getClient().updateEntity({
       partitionKey: PARTITION, rowKey: projectId, shareState: share.state, shareAt: share.finishedAt || share.createdAt, shareBy: share.finishedByName || share.finishedBy || '',
@@ -181,13 +195,18 @@ app.http('projectShares', {
     const project = await projectOf(request.params.id);
     if (request.method === 'GET') {
       const recs = await records.list(project.id);
-      return json(200, { ok: true, project, shares: await shares.list(project.id), columns: shares.columnsWithData(recs), properties: recs.length });
+      const history = await shares.history(project.id);
+      // A project with a Property Report has its one shared view; a project with nothing on file has none.
+      const report = recs.length ? await shares.report(project.id) : null;
+      return json(200, { ok: true, project, shares: history, report, columns: shares.columnsWithData(recs), properties: recs.length });
     }
     const body = await readJson(request, 64 * 1024);
-    if (!(await records.count(project.id))) throw new HttpError(400, 'This project has no properties on file to share.');
-    const share = await shares.create(project.id, body, user);
-    await markProject(project.id, share);
-    return json(200, { ok: true, share });
+    // A project without a Property Report can only be updated in Monday.com.
+    if (body.method !== 'monday' && !(await records.count(project.id))) throw new HttpError(400, 'This project has no properties on file to share.');
+    const made = await shares.create(project.id, body, user);
+    if (made.share && made.report) await markProject(project.id, made.report);
+    // A view opened without sharing answers with the report's view as `share`, as a share always did.
+    return json(200, { ok: true, share: made.share || made.report, report: made.report });
   }),
 });
 
@@ -198,16 +217,21 @@ app.http('projectShare', {
   handler: handle(async request => {
     const user = await requireUser(request);
     const project = await projectOf(request.params.id);
-    let share = await shares.get(project.id, request.params.sid);
+    if (!shares.isShareId(request.params.sid)) throw new HttpError(404, 'That share was not found.');
+    // Whatever share the link was made for, it opens the report's one view.
+    let share = await shares.report(project.id);
     if (request.method === 'GET') {
       const view = await viewOf(project, share);
-      return json(200, Object.assign({ ok: true, project, share, sharedBy: await shares.personByEmail(share.createdBy, share.createdByName), summary: summaryOf(view.properties) }, view));
+      const sharedBy = share.createdBy ? await shares.personByEmail(share.createdBy, share.createdByName) : null;
+      return json(200, Object.assign({ ok: true, project, share, sharedBy, summary: summaryOf(view.properties) }, view));
     }
     const body = await readJson(request, 16 * 1024);
     const before = share.state, draftBefore = share.draftAt;
-    share = await shares.update(project.id, share.id, body, user);
+    const line = body.email ? await shares.setEmail(project.id, request.params.sid, body.email) : null;
+    share = await shares.update(project.id, body, user);
     if (share.state !== before || share.draftAt !== draftBefore) await markProject(project.id, share);
     const out = { ok: true, share };
+    if (line) out.line = line;      // the line of the history whose email this was
     if (share.state !== before) out.summary = summaryOf((await viewOf(project, share)).properties);
     return json(200, out);
   }),
@@ -220,7 +244,8 @@ app.http('shareProperty', {
   handler: handle(async request => {
     const user = await requireUser(request);
     const project = await projectOf(request.params.id);
-    const share = await shares.get(project.id, request.params.sid);
+    if (!shares.isShareId(request.params.sid)) throw new HttpError(404, 'That share was not found.');
+    const share = await shares.report(project.id);
     if (share.state === 'finished') throw new HttpError(409, 'These selections are marked finished. Reopen them to make a change.');
     const body = await readJson(request, 16 * 1024);
     const board = await boardOf(share);
@@ -239,7 +264,7 @@ app.http('shareProperty', {
     if (!rec) throw new HttpError(404, 'That property was not found.');
     const saved = await records.setBroker(project.id, rec.pid, change, user);
 
-    // The board, when the share names one: the three choices go to the item of the same address.
+    // The board, when the report names one: the three choices go to the item of the same address.
     const labels = CHOICE_KEYS.filter(k => k in change);
     let monday = { state: board.state === 'ok' ? 'unchanged' : board.state, detail: board.detail };
     if (board.state === 'ok' && labels.length) {
@@ -295,7 +320,7 @@ function reportOf(project, share, view) {
   const counts = Object.keys(s.brokerChoice).map(k => `${s.brokerChoice[k]} ${k}`).join(', ');
   const lines = [
     `Team selections  ·  ${s.properties} propert${s.properties === 1 ? 'y' : 'ies'}${counts ? `  ·  Team Choice: ${counts}` : ''}`,
-    `Shared by ${share.createdByName || share.createdBy} on ${day(share.createdAt)}`,
+    share.createdAt ? `Shared by ${share.createdByName || share.createdBy} on ${day(share.createdAt)}` : 'Not shared by email',
     share.state === 'finished' ? `Finished making selections: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}`
       : share.draftAt ? `Selections in progress: draft saved by ${share.draftByName || share.draftBy}, ${day(share.draftAt)}` : 'Selections in progress',
   ];
@@ -309,7 +334,8 @@ app.http('shareReport', {
   handler: handle(async request => {
     await requireUser(request);
     const project = await projectOf(request.params.id);
-    const share = await shares.get(project.id, request.params.sid);
+    if (!shares.isShareId(request.params.sid)) throw new HttpError(404, 'That share was not found.');
+    const share = await shares.report(project.id);
     const bytes = reportOf(project, share, await viewOf(project, share));
     const name = project.name.replace(/[^\w.\- ()]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Outreach';
     return {

@@ -1456,7 +1456,7 @@ function renderShare(stage){
     // The reply email kept with a property when the project was shared: the latest email of its thread.
     const mailOf = r => REPLIES.find(rp => rp.addresses.includes(r.address));
     const fromReply = r => { const e = Object.keys(S.read.by).reduce((all, k) => all.concat(S.read.by[k].entries), []).find(x => !x.isNew && x.address === r.address); return e ? FROM_STATUS[e.pick] || '' : ''; };
-    box.innerHTML = '<h2 style="margin-bottom:4px;">Team View <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
+    box.innerHTML = '<h2 style="margin-bottom:4px;">Property Report <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
       '<p class="hint">Shared by Alex Morgan, Market Research Analyst. Every change saves automatically. Press <b>Finished Making Selections</b> when you are done.</p>' +
       '<div class="board shr-view"><div class="board-h"><b>Properties</b><span class="sim-tag">Outreach · Team View · simulated</span></div><div class="board-wrap"><table><thead><tr><th>Property</th>' +
       SHR_CHOICES.map(c => '<th>' + c[1] + '</th>').join('') + '<th>Team Comments</th>' + cols.map(c => '<th>' + c[1] + '</th>').join('') + '</tr></thead><tbody>' +
@@ -1782,12 +1782,14 @@ const CH = [
     ],
     learn: [
       'The email goes from <b>your own mailbox</b>, closes with your name, title and phone beside the TSG logo, and is kept in your Sent Items. A share goes to TSG addresses only, and whoever receives it signs in with their TSG Microsoft account to open it.',
-      'The team sees the address and the columns you ticked. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Team Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
+      'The team sees the address and the columns you ticked, the same for everyone: the ones chosen the last time the report was shared. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Team Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
       '<b>View Email</b> opens the reply a property came with. The team cannot open your mailbox, so sharing keeps a copy of the latest email of each thread with the properties it is about; <b>Update the reply emails</b> on the Share page replaces the copies when more replies have come in. Attachments are not copied.',
       '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the team’s own, and goes to the board, once they change it.',
       'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Team Choice and Elimination Reason are also written to the item of that address (Team Choice to the board’s Broker Choice column), and the choices offered are that board’s own labels. Comments stay in Outreach.',
       '<b>Download Excel report</b> gives the same table as a formatted workbook, for the team or for you.',
-      'Sharing is not needed to see the Team View yourself. On the Share page, and on the Property Report, <b>Open Team View</b> opens it for a project without emailing anyone; it is listed as “Not shared”.',
+      'A Property Report has <b>one shared link</b>: the same link, and the same view, for everyone it is shared with. Sharing it again does not make another, and the link always shows what is on file now. <b>Copy link</b> on the Share page, or <b>Share</b> then <b>Copy Link</b> on the Property Report, copies it. A project with nothing on file has no report to share, and can only be updated in Monday.com.',
+      '<b>Shared Details</b>, on the Share page and under the Property Report, is the share history: who the report went to, who shared it, the date and time, and whether it was an email or a Monday.com update.',
+      'Sharing is not needed to see the Team View yourself. On the Share page, and on the Property Report, <b>Open Team View</b> opens it for a project without emailing anyone, and adds nothing to the share history.',
       'No message is suggested. One goes with the share, and shows at the top of the Team View, only when you type it.',
       'Every change in the Team View saves automatically, and the page says so beside the buttons. <b>Save Draft</b> only records that the review was left part-way, so Saved projects shows it; the same link opens it again to carry on.',
       'The orange <b>Finished Making Selections</b> button asks once, then says at the top of the page that the selections are saved and finished. They are locked, and whoever shared the project is told by email. <b>Reopen to make changes</b> unlocks them.',
