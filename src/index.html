@@ -822,6 +822,40 @@
   .rr-elim select{ width:auto; padding:5px 9px; font-size:13px; }
   .rr-elim .link-btn{ padding:3px 10px; font-size:12px; }
   .rr-suggest .link-btn{ padding:3px 10px; font-size:12px; }
+  /* The contact of a property, confirmed once it is Affirmative: on a reply card, and in the Property Report's panel. */
+  .rr-contact{ margin-top:8px; padding:10px 12px; border-radius:var(--r); background:var(--inset-bg); border:1px solid var(--line-strong); }
+  .rr-contact.need{ border-color:var(--orange); background:var(--accent-50); }
+  .rc-head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .rc-head .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
+  .rc-todo, .rc-ok{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); background:var(--glass-3); }
+  .rc-todo{ color:var(--accent-text); border:1px solid var(--orange); }
+  .rc-ok{ color:var(--ok-t); border:1px solid var(--line-strong); }
+  .rc-head .link-btn, .rc-file .link-btn, .rc-more .link-btn{ padding:3px 10px; font-size:12px; }
+  .rc-why{ margin:6px 0 8px; font-size:12.5px; line-height:1.45; color:var(--text); }
+  .rc-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .rc-f{ display:block; min-width:0; }
+  .rc-f span{ display:block; font-size:11.5px; font-weight:600; color:var(--text-soft); margin-bottom:2px; }
+  .rc-f input{ width:100%; padding:6px 9px; font-size:13px; }
+  .rc-f.rc-company{ grid-column:1 / -1; }
+  .rc-line{ margin-top:6px; font-size:13px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+  .rc-by, .rc-note, .rc-quote, .rc-file, .rc-more{ margin-top:6px; font-size:12px; line-height:1.45; color:var(--text-soft); overflow-wrap:anywhere; }
+  .rc-note{ color:var(--accent-text); font-weight:600; }
+  .rc-quote{ font-style:italic; }
+  .rc-more, .rc-file{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+  .rc-acts{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+  .rc-confirm{ background:var(--orange); color:#fff; border-color:var(--orange); }
+  .rc-confirm:hover:not(:disabled){ background:var(--orange-dark); border-color:var(--orange-dark); }
+  .rc-confirm:disabled{ opacity:.45; cursor:not-allowed; box-shadow:none; }
+  .rc-acts .copy-btn, .rc-acts .link-btn{ padding:5px 13px; font-size:12.5px; flex:none; }
+  .rc-ind{ font-size:11.5px; color:var(--text-soft); }
+  .rc-ind.error{ color:var(--err-t); }
+  @media (max-width:520px){ .rc-grid{ grid-template-columns:1fr; } }
+  .pd-contact .rr-contact{ margin-top:0; }
+  .pd-contact .rc-head .st-l{ display:none; }      /* the panel has its own heading over the box */
+  .pr-conf{ display:inline-block; margin-top:4px; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:var(--r-pill); font-family:inherit; }
+  button.pr-conf{ color:var(--accent-text); background:var(--accent-50); border:1px solid var(--orange); cursor:pointer; }
+  button.pr-conf:hover{ box-shadow:var(--glow); }
+  .pr-conf.ok{ color:var(--ok-t); padding-left:0; }
   .rr-sub.calc{ color:var(--primary); font-weight:600; }
   .rr-prop.fresh{ animation:rrFresh 1.6s ease-out 1; }
   @keyframes rrFresh{ 0%{ box-shadow:0 0 0 3px var(--orange); } 100%{ box-shadow:0 0 0 3px rgba(244,125,72,0); } }
@@ -8764,6 +8798,205 @@ async function saveStatusNow(e, ind, r, project){
     return false;
   }
 }
+// ---- The contact of a property ----
+// Who to reach about a property and to schedule a tour. It is the property's leasing contact (the
+// row's first name, last name, company and email) with its phone number (data.brokerphone): where
+// the Market Survey tool reads the listing broker, so a tour schedule can put the name and the
+// number at the stop. The person a reply came from is not always that person (the property belongs
+// to another broker, or the inquiry was passed on), so once a property is Affirmative the contact
+// is checked and confirmed: on its reply card, or in the Property Report. The record then notes
+// who confirmed it and when (`contact`), and what was confirmed is not replaced by a later reply.
+const CONTACT_FIELDS = [['first', 'First name', 100], ['last', 'Last name', 100], ['company', 'Company', 255], ['email', 'Email', 254], ['phone', 'Phone', 40]];
+const PHONE_KINDS = { mobile: 'Mobile', direct: 'Direct', office: 'Office' };
+/** The contact on file for a property, under the box's own names. */
+function contactOnFile(rec){
+  const r = (rec && rec.row) || {};
+  return { first: r.firstName || '', last: r.lastName || '', company: r.leasingCompany || '', email: r.email || '', phone: ((rec && rec.data) || {}).brokerphone || '' };
+}
+const contactConfirmed = rec => !!(rec && rec.contact && rec.contact.at);
+const contactLine = c => [[c.first, c.last].filter(Boolean).join(' '), c.company, c.email, c.phone].filter(Boolean).join(' \u00B7 ');
+const contactNamed = c => !!(c && (c.first || c.last || c.email));
+function samePerson(a, b){
+  const name = c => [c.first, c.last].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return (!!a.email && !!b.email && a.email.toLowerCase() === b.email.toLowerCase()) || (!!name(a) && name(a) === name(b));
+}
+/**
+ * What the box starts with. The same person as on file: the name, company and email on file, and
+ * the phone number the reply gives. Someone else: what the reply says of them and nothing of the
+ * contact on file, so that one person's number is never put with another person's name.
+ */
+function contactStart(file, found){
+  if (!contactNamed(found)) return Object.assign({}, file);
+  const out = {};
+  if (samePerson(found, file) || !contactNamed(file)){
+    ['first', 'last', 'company', 'email'].forEach(k => { out[k] = file[k] || found[k] || ''; });
+    if (!file.first && !file.last){ out.first = found.first || ''; out.last = found.last || ''; }
+    out.phone = found.phone || file.phone || '';
+    return out;
+  }
+  CONTACT_FIELDS.forEach(x => { out[x[0]] = found[x[0]] || ''; });
+  // A colleague at the same firm: the company on file is theirs too.
+  if (!out.company && file.company && found.email && file.email && found.email.split('@')[1].toLowerCase() === file.email.split('@')[1].toLowerCase()) out.company = file.company;
+  return out;
+}
+/** The contact a reply offers for a card: the reader's for that property, the reply's own, or else whoever sent it. */
+function contactFound(r, e){
+  const ai = r && respAi[r.key];
+  const c = (e && e.contact) || (ai && ai.did && ai.did.contact) || null;
+  if (c || !r || !r.fromEmail) return c;
+  // Not read with AI: the sender, unless it is a colleague passing the reply on.
+  if (String(r.fromEmail).split('@')[1] === String(currentUser() || '').split('@')[1]) return null;
+  const n = String(r.fromName || '').indexOf('@') !== -1 ? '' : String(r.fromName || '').replace(/\s+/g, ' ').trim();
+  const comma = /^([^,]+),\s*(.+)$/.exec(n);
+  const parts = n.split(' ').filter(Boolean);
+  return { first: comma ? comma[2].split(' ')[0] : parts[0] || '', last: comma ? comma[1].trim() : parts.slice(1).join(' '), email: r.fromEmail, phone: '', company: '', quote: '', phones: [], referred: false, unread: true };
+}
+/** Saves a change to a property on file. → the property as stored. */
+async function patchProperty(projectId, pid, change){
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(projectId) + '/properties/' + encodeURIComponent(pid), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change)
+  }));
+  if (!data.ok) throw new Error(data.error || 'The change was not saved.');
+  return data.property;
+}
+/** The cards of a reply whose property is Affirmative and whose contact nobody has confirmed yet. */
+function contactsToConfirm(r){
+  const ai = r && respAi[r.key];
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  return ((ai && ai.entries) || []).filter(e => {
+    const rec = e.pid && !e.isNew && e.pick === 'affirmative' ? list.find(x => x.pid === e.pid) : null;
+    return !!rec && !contactConfirmed(rec);
+  });
+}
+/**
+ * The box a property's contact is checked and confirmed in.
+ *   o.rec      the property on file            o.found    the contact the reply offers, or null
+ *   o.state    kept by the caller between draws: { form, edit, touched }
+ *   o.about    the property, for the labels    o.redraw() draws the box again in its place
+ *   o.save(change) → the property as stored    o.onSaved(property)
+ * Confirmed: one line, who confirmed it, and Edit. Otherwise the five boxes, what the reply and
+ * the record each say, and Confirm contact.
+ */
+function contactBox(o){
+  const rec = o.rec, st = o.state, file = contactOnFile(rec), found = contactNamed(o.found) ? o.found : null;
+  const done = contactConfirmed(rec) && !st.edit;
+  const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; if (tag === 'button') x.type = 'button'; return x; };
+  const box = el('div', 'rr-contact ' + (done ? 'done' : 'need'));
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Property contact for ' + o.about);
+  const head = el('div', 'rc-head');
+  head.appendChild(el('span', 'st-l', 'Property contact'));
+  box.appendChild(head);
+  if (done){
+    head.appendChild(el('span', 'rc-ok', '\u2713 Confirmed'));
+    const edit = el('button', 'link-btn rc-edit', 'Edit');
+    edit.setAttribute('aria-label', 'Edit the contact of ' + o.about);
+    edit.addEventListener('click', function(){ st.edit = true; st.touched = true; st.form = Object.assign({}, file); o.redraw(); });
+    head.appendChild(edit);
+    box.appendChild(el('div', 'rc-line', contactLine(file) || 'No contact on file'));
+    if (!file.phone) box.appendChild(el('div', 'rc-note', 'No phone number on file. Edit to add one.'));
+    box.appendChild(el('div', 'rc-by', 'Confirmed' + (rec.contact.by ? ' by ' + rec.contact.by : '') + (shortDate(rec.contact.at) ? ' on ' + shortDate(rec.contact.at) : '') + '. It goes with this property to the tour schedule.'));
+    return box;
+  }
+  head.appendChild(el('span', 'rc-todo', contactConfirmed(rec) ? 'Editing' : 'To confirm'));
+  if (!st.form) st.form = contactStart(file, found);
+  const f = st.form;
+  const other = !!found && contactNamed(file) && !samePerson(found, file);
+  box.appendChild(el('p', 'rc-why', (other
+    ? (found.referred ? 'This reply names someone else for the property' : 'This reply came from someone other than the contact on file') + '. Check who to reach to schedule a tour'
+    : 'Who to reach to schedule a tour. Check the name, email and phone against the reply') + ', correct what is wrong, then confirm.'));
+  const grid = el('div', 'rc-grid');
+  const inputs = {};
+  const noPhone = el('div', 'rc-note', found && !found.unread ? 'No phone number was found in the reply. Add one if you have it.' : 'No phone number is on file. Add one if you have it.');
+  const confirm = el('button', 'copy-btn rc-confirm', 'Confirm contact');
+  CONTACT_FIELDS.forEach(x => {
+    const lab = el('label', 'rc-f rc-' + x[0]);
+    lab.appendChild(el('span', '', x[1]));
+    const i = document.createElement('input');
+    i.type = 'text';
+    if (x[0] === 'email' || x[0] === 'phone') i.inputMode = x[0] === 'email' ? 'email' : 'tel';
+    i.maxLength = x[2];
+    i.value = f[x[0]] || '';
+    i.autocomplete = 'off';
+    i.dataset.contact = x[0];
+    i.setAttribute('aria-label', x[1] + ' of the contact for ' + o.about);
+    i.addEventListener('input', function(){ f[x[0]] = this.value; st.touched = true; if (x[0] === 'phone') noPhone.style.display = this.value.trim() ? 'none' : ''; });
+    i.addEventListener('keydown', function(ev){ if (ev.key === 'Enter'){ ev.preventDefault(); confirm.click(); } });
+    lab.appendChild(i);
+    grid.appendChild(lab);
+    inputs[x[0]] = i;
+  });
+  box.appendChild(grid);
+  // The other numbers of that person's signature: one press takes one.
+  const more = found && samePerson(f, found) ? (found.phones || []) : [];
+  if (more.length){
+    const row = el('div', 'rc-more', 'Also in the signature:');
+    more.forEach(p => {
+      const b = el('button', 'link-btn rc-phone', (PHONE_KINDS[p.kind] ? PHONE_KINDS[p.kind] + ' ' : '') + p.number);
+      b.title = 'Use this number';
+      b.addEventListener('click', function(){ f.phone = p.number; inputs.phone.value = p.number; st.touched = true; noPhone.style.display = 'none'; });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
+  noPhone.style.display = (f.phone || '').trim() ? 'none' : '';
+  box.appendChild(noPhone);
+  if (found && found.quote) box.appendChild(el('div', 'rc-quote', '\u201C' + found.quote + '\u201D'));
+  // What is on file, when the boxes hold something else: one press puts it back. And the other way round.
+  const differs = c => CONTACT_FIELDS.some(x => String(f[x[0]] || '').trim() !== String(c[x[0]] || '').trim());
+  const fromReply = found ? contactStart(file, found) : null;
+  // (a phone number the reply adds to the contact on file is not a different contact)
+  const notFile = !!contactLine(file) && differs(Object.assign({}, file, file.phone ? null : { phone: f.phone }));
+  if (notFile || (fromReply && differs(fromReply))){
+    const row = el('div', 'rc-file');
+    if (notFile){
+      row.appendChild(el('span', '', 'On file: ' + contactLine(file)));
+      const use = el('button', 'link-btn rc-use-file', 'Use the contact on file');
+      use.addEventListener('click', function(){ st.form = Object.assign({}, file); st.touched = true; o.redraw(); });
+      row.appendChild(use);
+    }
+    if (fromReply && differs(fromReply)){
+      const use = el('button', 'link-btn rc-use-reply', 'Use the contact from the reply');
+      use.addEventListener('click', function(){ st.form = fromReply; st.touched = true; o.redraw(); });
+      row.appendChild(use);
+    }
+    box.appendChild(row);
+  }
+  const acts = el('div', 'rc-acts');
+  // (its own class: the panel and the reply each look up their first .note-save to say what was saved)
+  const ind = el('span', 'rc-ind');
+  ind.setAttribute('role', 'status');
+  const say = (text, cls) => { ind.textContent = text; ind.className = 'rc-ind' + (cls ? ' ' + cls : ''); };
+  confirm.setAttribute('aria-label', 'Confirm the contact of ' + o.about);
+  confirm.addEventListener('click', async function(){
+    const v = {};
+    CONTACT_FIELDS.forEach(x => { v[x[0]] = String(f[x[0]] || '').replace(/\s+/g, ' ').trim(); });
+    const bad = (k, text) => { say(text, 'error'); inputs[k].focus(); };
+    if (!v.first && !v.last) return bad('first', 'Type the contact\u2019s name.');
+    if (!v.email && !v.phone) return bad('email', 'Add an email address or a phone number.');
+    if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return bad('email', 'That email address does not look right.');
+    confirm.disabled = true;
+    say('Saving\u2026');
+    try {
+      const property = await o.save({ row: { firstName: v.first, lastName: v.last, leasingCompany: v.company, email: v.email }, data: { brokerphone: v.phone }, confirmContact: true });
+      st.form = null; st.edit = false; st.touched = false;
+      o.onSaved(property);
+    } catch (err) {
+      say(err.waits ? SAVE_WAIT_TEXT : 'Not confirmed \u2014 ' + (err.message || 'the site did not answer'), 'error' + (err.waits ? ' wait' : ''));
+      confirm.disabled = !!err.waits;
+    }
+  });
+  acts.appendChild(confirm);
+  if (st.edit){
+    const cancel = el('button', 'link-btn rc-cancel', 'Cancel');
+    cancel.addEventListener('click', function(){ st.edit = false; st.form = null; st.touched = false; o.redraw(); });
+    acts.appendChild(cancel);
+  }
+  acts.appendChild(ind);
+  box.appendChild(acts);
+  return box;
+}
+
 // A hand-added card pointed at a property on file: it shows what is on file, like any other card.
 function handEntryOnFile(e, rec){
   e.pid = rec.pid; e.isNew = false; e.row = rec.row;
@@ -9101,11 +9334,13 @@ function drawReplyAi(idx){
     statusInds.set(e, stInd);
     if (statusWaiting.has(e)){ stInd.textContent = SAVE_WAIT_TEXT; stInd.className = 'note-save error wait'; }
     let showElim = () => {};
+    let showContact = () => {};
     const choose = value => {
       e.pick = value; e.pickedByHand = true;
       sel.value = value;
       sel.classList.toggle('set', !!value);
       showElim();
+      showContact();
       renderRespMeta();
       saveStatusNow(e, stInd, r);
     };
@@ -9316,6 +9551,38 @@ function drawReplyAi(idx){
       showElim = () => { line.style.display = e.pick === 'non-affirmative' && reasons.length ? '' : 'none'; };
       showElim();
       card.appendChild(line);
+    }
+    // Who to reach about the property, asked for once it is Affirmative: what the reply gives (the
+    // sender and the number of their signature, or the person it names instead) is set against
+    // the contact on file, and the person confirms it. It is what a tour schedule shows at the stop.
+    {
+      const slot = document.createElement('div');
+      slot.className = 'rr-contact-slot';
+      showContact = () => {
+        slot.innerHTML = '';
+        const project = respProjectDetail;
+        const rec = project && e.pid && !e.isNew && e.pick === 'affirmative' && respProps.id === project.id && respProps.list ? respProps.list.find(x => x.pid === e.pid) : null;
+        if (!rec) return;
+        e.contactUi = e.contactUi || {};
+        slot.appendChild(contactBox({
+          rec, found: contactFound(r, e), state: e.contactUi, about: rowLine(e.row), redraw: showContact,
+          save: change => patchProperty(project.id, rec.pid, change),
+          onSaved: property => {
+            if (respProps.id === project.id && respProps.list){
+              const at = respProps.list.findIndex(x => x.pid === property.pid);
+              if (at !== -1) respProps.list[at] = property;
+            }
+            e.row = property.row;
+            if (propsProject && propsProject.id === project.id) loadProps();
+            showContact();
+            // The same property on another reply of this visit shows the contact as confirmed too.
+            respReplies.forEach((x, i) => { if (x !== r && ((respAi[x.key] || {}).entries || []).some(y => y.pid === property.pid)) renderReplyAi(i); });
+            syncSaveState(respReplies.indexOf(r));
+          }
+        }));
+      };
+      showContact();
+      card.appendChild(slot);
     }
     if (e.pid && !e.isNew){
       const rec = respProps.list ? respProps.list.find(x => x.pid === e.pid) : null;
@@ -9689,8 +9956,11 @@ function syncSaveState(idx){
   const mark = row.querySelector('.save-state');
   if (mark){
     const saved = !unsaved && !reading && replySaved(r);
-    mark.innerHTML = unsaved ? '<span class="unsaved-badge" title="' + unsaved + ' ticked item' + (unsaved === 1 ? '' : 's') + ' on this reply ' + (unsaved === 1 ? 'is' : 'are') + ' not on the Property Report yet. Open the reply and press Save Changes.">Not saved</span>'
-      : saved ? '<span class="saved-badge" title="What was ticked on this reply is on the Property Report.">&#10003; Saved</span>' : '';
+    // An Affirmative property whose contact nobody has confirmed yet is said beside it.
+    const toConfirm = reading ? 0 : contactsToConfirm(r).length;
+    mark.innerHTML = (unsaved ? '<span class="unsaved-badge" title="' + unsaved + ' ticked item' + (unsaved === 1 ? '' : 's') + ' on this reply ' + (unsaved === 1 ? 'is' : 'are') + ' not on the Property Report yet. Open the reply and press Save Changes.">Not saved</span>'
+      : saved ? '<span class="saved-badge" title="What was ticked on this reply is on the Property Report.">&#10003; Saved</span>' : '') +
+      (toConfirm ? '<span class="unsaved-badge contact-badge" title="' + (toConfirm === 1 ? 'An Affirmative property on this reply has' : toConfirm + ' Affirmative properties on this reply have') + ' no confirmed contact yet. Open the reply and press Confirm contact on the card.">Confirm contact</span>' : '');
   }
   row.querySelectorAll('.rr-slot .rr-prop').forEach(card => {
     const e = entries[Number(card.dataset.entry)], line = card.querySelector('.rr-where .rr-unsaved');
@@ -10252,6 +10522,18 @@ function bindReplyRow(row){
     btn.addEventListener('click', async function(){
       const r = respReplies[Number(this.dataset.idx)];
       const marking = !r.completed;
+      // An Affirmative property with no confirmed contact: said once, and the second press completes the reply all the same.
+      const open = marking && !this.dataset.asked ? contactsToConfirm(r) : [];
+      if (open.length){
+        this.dataset.asked = '1';
+        const ind = this.parentNode.querySelector('.note-save');
+        const names = open.map(e => e.row.address || e.row.propertyName).filter(Boolean);
+        ind.textContent = 'The contact for ' + (names.slice(0, 2).join(' and ') || 'an Affirmative property') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : '') +
+          ' is not confirmed yet. Confirm it on the card, or press Mark completed again to complete the reply without it.';
+        ind.className = 'note-save ra-ind error';
+        ind.setAttribute('role', 'status');
+        return;
+      }
       r.completed = marking;
       r.newSince = false;
       if (marking) r.open = false;          // a completed reply folds away
@@ -11784,7 +12066,7 @@ function propText(rec, c){
   if (c.kind === 'property') return propStreet(rec);
   if (c.kind === 'contact'){
     const r = rec.row || {};
-    return [[r.firstName, r.lastName].filter(Boolean).join(' '), r.leasingCompany, r.email].filter(Boolean).join('\n');
+    return [[r.firstName, r.lastName].filter(Boolean).join(' '), r.leasingCompany, r.email, (rec.data || {}).brokerphone].filter(Boolean).join('\n');
   }
   if (c.kind === 'files') return (rec.files || []).map(f => f.label ? f.label + ': ' + f.name : f.name).join('\n');
   return '';
@@ -11903,9 +12185,11 @@ function propCellHtml(rec, c){
     const cw = propsUnsaved.get(rec.pid + '|' + c.key);
     const r = Object.assign({}, rec.row, cw && cw.row);
     const who = [r.firstName, r.lastName].filter(Boolean).join(' ');
-    const lines = [who ? '<b>' + escapeHtml(who) + '</b>' : '', escapeHtml(r.leasingCompany || ''), r.email ? '<small>' + escapeHtml(r.email) + '</small>' : ''].filter(Boolean);
+    // The phone number is kept with the property's other details (Listing Broker Phone) and shown with the contact.
+    const phone = cw && cw.data ? cw.data.brokerphone : (rec.data || {}).brokerphone || '';
+    const lines = [who ? '<b>' + escapeHtml(who) + '</b>' : '', escapeHtml(r.leasingCompany || ''), r.email ? '<small>' + escapeHtml(r.email) + '</small>' : '', phone ? '<small>' + escapeHtml(phone) + '</small>' : ''].filter(Boolean);
     return '<div class="pr-val' + (cw ? ' unsaved wait' : '') + '" tabindex="0" role="button"' + (cw ? ' title="' + escapeHtml(cw.why) + '"' : '') + ' aria-label="' + escapeHtml('Leasing contact for ' + street + '. Edit') + '">' + (lines.length ? lines.join('\n') : PR_DASH) + '</div>' +
-      dot(PR_CONTACT.map(f => meta[f[0]]).find(m => m && m.src === 'reply'));
+      dot(PR_CONTACT.map(f => meta[f[0]]).concat(meta.brokerphone).find(m => m && m.src === 'reply')) + propContactState(rec);
   }
   const t = propText(rec, c);
   const bad = propsUnsaved.get(rec.pid + '|' + c.key);
@@ -11914,6 +12198,12 @@ function propCellHtml(rec, c){
   return '<div class="pr-val' + (bad ? ' unsaved' + (bad.waits ? ' wait' : '') : '') + (show.length > 240 || show.split('\n').length > 6 ? ' clip' : '') + '" tabindex="0" role="button"' +
     (bad ? ' title="' + escapeHtml(bad.waits ? bad.why : 'Not saved \u2014 ' + bad.why + ' Click to try again.') + '"' : '') +
     ' aria-label="' + escapeHtml(c.label + ' for ' + street + ': ' + (show || 'nothing yet') + '. Edit') + '">' + (show ? escapeHtml(show) : PR_DASH) + '</div>' + link + dot(meta[c.k]);
+}
+// An Affirmative property says whether its contact was confirmed; one that was not has the button that opens it to be confirmed.
+function propContactState(rec){
+  if (rec.status !== 'affirmative') return '';
+  if (contactConfirmed(rec)) return '<span class="pr-conf ok" title="' + escapeHtml('Confirmed' + (rec.contact.by ? ' by ' + rec.contact.by : '') + (shortDate(rec.contact.at) ? ' on ' + shortDate(rec.contact.at) : '')) + '">\u2713 Confirmed</span>';
+  return '<button type="button" class="pr-conf" title="Check who to reach to schedule a tour, and confirm it" aria-label="' + escapeHtml('Confirm the contact for ' + propStreet(rec)) + '">Confirm contact</button>';
 }
 // Read Email, under the address: the reply the property's values came from, where a copy of it is kept.
 function propReadHtml(rec){
@@ -12063,18 +12353,20 @@ function propEditEnd(rec, c, value, dropped, keyed){
     propCellPaint(rec.pid, c.key);
   });
 }
-// The leasing contact is four values in one cell: name, company and email, each typed in its own box.
+// The leasing contact is five values in one cell: name, company, email and phone, each typed in its own box.
+// (The phone number is kept with the property's other details, as Listing Broker Phone.)
 function propContactEdit(td, rec, c){
   const id = rec.pid + '|' + c.key, was = propsUnsaved.get(id);
   // Names that wait for the server are typed over as they were typed, and sent again with the rest.
   const r = Object.assign({}, rec.row, was && was.row), on = rec.row || {};
+  const phoneOn = (rec.data || {}).brokerphone || '';
   const form = document.createElement('div');
   form.className = 'pr-form';
-  PR_CONTACT.forEach(f => {
+  PR_CONTACT.concat([['~phone', 'Phone', 40]]).forEach(f => {
     const i = document.createElement('input');
     i.type = 'text';
     i.className = 'pr-in';
-    i.value = r[f[0]] || '';
+    i.value = f[0] === '~phone' ? (was && was.data ? was.data.brokerphone : phoneOn) : r[f[0]] || '';
     i.maxLength = f[2];
     i.placeholder = f[1];
     i.dataset.k = f[0];
@@ -12085,20 +12377,24 @@ function propContactEdit(td, rec, c){
   const end = (dropped, keyed) => {
     if (done) return;
     done = true;
-    const row = {};
+    const row = {}, change = {};
     const again = () => { const now = propTd(rec.pid, c.key), v = now && now.querySelector('.pr-val'); if (keyed && v) v.focus({ preventScroll: true }); };
     if (dropped){ propCellPaint(rec.pid, c.key); again(); return; }       // what waits for the server still does
-    form.querySelectorAll('input').forEach(i => { if (i.value.trim() !== (on[i.dataset.k] || '')) row[i.dataset.k] = i.value; });
-    if (was){ propsUnsaved.delete(id); saveSettled(propWaitKey(propsProject.id, rec.pid, { row: was.row })); }
-    if (!Object.keys(row).length){ propCellPaint(rec.pid, c.key); again(); return; }
+    form.querySelectorAll('input').forEach(i => {
+      if (i.dataset.k === '~phone'){ if (i.value.trim() !== phoneOn) change.data = { brokerphone: i.value }; }
+      else if (i.value.trim() !== (on[i.dataset.k] || '')) row[i.dataset.k] = i.value;
+    });
+    if (Object.keys(row).length) change.row = row;
+    if (was){ propsUnsaved.delete(id); saveSettled(propWaitKey(propsProject.id, rec.pid, was.change || { row: was.row })); }
+    if (!Object.keys(change).length){ propCellPaint(rec.pid, c.key); again(); return; }
     propCellPaint(rec.pid, c.key, 'saving');
     again();
-    propPatch(rec, { row }, propLateCell(rec.pid, c.key)).then(() => {
+    propPatch(rec, change, propLateCell(rec.pid, c.key)).then(() => {
       const here = document.activeElement && document.activeElement.closest && document.activeElement.closest('td') === propTd(rec.pid, c.key);
       propCellPaint(rec.pid, c.key);
       if (here){ const v = propTd(rec.pid, c.key).querySelector('.pr-val'); if (v) v.focus({ preventScroll: true }); }
     }, err => {
-      propHeld(id, { row }, err);
+      propHeld(id, { row, data: change.data, change }, err);
       propCellPaint(rec.pid, c.key);
     });
   };
@@ -12132,6 +12428,9 @@ async function propStatusPick(sel){
   const held = document.activeElement === sel;
   propCellPaint(pid, 'status');
   if (held){ const now = propTd(pid, 'status'); if (now) now.querySelector('select').focus({ preventScroll: true }); }
+  // An Affirmative property asks for its contact to be confirmed, where the contact shows.
+  const ct = propTd(pid, '~contact');
+  if (ct && !ct.querySelector('.pr-form')) propCellPaint(pid, '~contact');
   renderPropChips();
 }
 function propElimAsk(rec, anchor){
@@ -12195,6 +12494,13 @@ document.getElementById('propsTable').addEventListener('click', async function(e
   if (hit('.pr-read')){ openPropMail(rec); return; }
   if (hit('.pr-addr') || hit('.pr-open-btn')){ openPropPanel(rec.pid); return; }
   if (hit('.pr-reason')){ propElimAsk(rec, hit('.pr-reason')); return; }
+  if (hit('button.pr-conf')){
+    // The contact is confirmed in the property's panel, where what a reply gave is set against what is on file.
+    openPropPanel(rec.pid);
+    const first = document.querySelector('#propsPanel .pd-contact input');
+    if (first) first.focus();
+    return;
+  }
   if ((b = hit('.pr-file'))){
     const f = (rec.files || []).find(x => x.id === b.dataset.fid);
     if (!f) return;
@@ -12287,7 +12593,7 @@ document.getElementById('propsExcelBtn').addEventListener('click', function(){
     if (c.kind === 'status'){
       out.push(['Our status', 18, rec => STATUS_LABELS[rec.status] || 'No status'], ['Elimination Reason', 22, rec => rec.elimination || '']);
     } else if (c.kind === 'contact'){
-      out.push(['Leasing Contact', 24, rec => [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ')], ['Leasing Company', 28, rec => rec.row.leasingCompany || ''], ['Contact Email', 32, rec => rec.row.email || '']);
+      out.push(['Leasing Contact', 24, rec => [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ')], ['Leasing Company', 28, rec => rec.row.leasingCompany || ''], ['Contact Email', 32, rec => rec.row.email || ''], ['Contact Phone', 20, rec => (rec.data || {}).brokerphone || '']);
     } else {
       out.push([c.label, c.k === 'notes' || c.kind === 'files' ? 44 : c.kind === 'team' ? 18 : 22, rec => propShown(propText(rec, c), c)]);
     }
@@ -12609,6 +12915,8 @@ async function savePropValue(rec, part, key, input, mark, item){
     setPropMark(rec, key, mark);
     ind.textContent = 'Saved ✓';
     ind.className = 'note-save ok';
+    // The contact follows: asked for once the property is Affirmative, and holding what was just typed under it.
+    if (item._contact && (part === 'status' || (part === 'row' && PR_CONTACT.some(f => f[0] === key)) || key === 'brokerphone')) item._contact();
   };
   const failed = err => {
     ind.textContent = err.waits ? SAVE_WAIT_TEXT : 'Not saved — ' + err.message;
@@ -12698,6 +13006,41 @@ function buildPropBody(rec, item){
   ew.appendChild(es);
   ew.style.display = rec.status === 'non-affirmative' && reasons.length ? '' : 'none';
   gs.appendChild(ew);
+
+  // Who to reach about the property and to schedule a tour: asked for once it is Affirmative,
+  // and shown from then on. What the latest reply read for the property gives is offered beside
+  // what is on file (propContactsLoad).
+  const ch = title('Property contact');
+  const cs = document.createElement('div');
+  cs.className = 'pd-contact';
+  body.appendChild(cs);
+  // (what is being typed in it stays while the panel is drawn again for the same property)
+  item._contactUi = item._contactPid === rec.pid && item._contactUi && item._contactUi.touched ? item._contactUi : {};
+  item._contactPid = rec.pid;
+  item._contact = () => {
+    const now = propOf(rec.pid) || rec, st = item._contactUi;
+    const show = now.status === 'affirmative' || contactConfirmed(now);
+    ch.style.display = cs.style.display = show ? '' : 'none';
+    cs.innerHTML = '';
+    if (!show) return;
+    if (!st.touched) st.form = null;        // as on file now, with what the reply gives
+    cs.appendChild(contactBox({
+      rec: now, found: propContactFound(now.pid), state: st, about: propStreet(now), redraw: item._contact,
+      save: change => propPatch(now, change, err => { if (!err && propsOpenPid === now.pid){ propRowPaint(propOf(now.pid) || now); buildPropBody(propOf(now.pid) || now, item); } }).then(() => now),
+      onSaved: () => {
+        // The panel is drawn again from the record: the contact shows as confirmed, and the fields under it hold what was saved.
+        const top = body.scrollTop;
+        propRowPaint(now);
+        renderPropChips();
+        buildPropBody(now, item);
+        body.scrollTop = top;
+        const ind = item.querySelector('.pd-foot .note-save');
+        if (ind){ ind.textContent = 'Contact confirmed \u2713'; ind.className = 'note-save ok'; }
+      }
+    }));
+    if (!contactConfirmed(now)) propContactsLoad();
+  };
+  item._contact();
 
   // What the team chose in the Team View. Changed there, shown here.
   const bk = rec.broker || {};
@@ -12820,6 +13163,27 @@ function buildPropBody(rec, item){
     del.addEventListener('click', function(){ removeProp(rec, item, this); });
     end.appendChild(del);
   }
+}
+
+// ---- the contact the replies gave for each property ----
+// A reply read with AI is kept with the project, with the contact it gave for each property. The
+// panel offers the newest one to be confirmed. They are asked for once per visit to a report, the
+// first time a contact is to be confirmed.
+let propsContacts = { id: '', map: null };
+function propContactFound(pid){
+  return propsProject && propsContacts.id === propsProject.id && propsContacts.map ? propsContacts.map[pid] || null : null;
+}
+async function propContactsLoad(){
+  const project = propsProject;
+  if (!project || propsContacts.id === project.id) return;
+  propsContacts = { id: project.id, map: null };
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(project.id) + '/replies?contacts=1'));
+    if (!data.ok || propsContacts.id !== project.id) return;
+    propsContacts.map = data.contacts || {};
+    const d = document.getElementById('propsPanel');
+    if (d.open && d._contact && propsProject === project && !(d._contactUi || {}).touched) d._contact();
+  } catch (err) { /* the contact on file is offered on its own */ }
 }
 
 // ---- a property taken off the report ----
@@ -13143,6 +13507,7 @@ async function loadProps(){
   if (!propsProject) return;
   const pr = propsProject, turn = ++propsTurn;
   propsBusy = true;
+  propsContacts = { id: '', map: null };       // what the replies gave is asked for again when a contact is next to be confirmed
   loadPropsShared();
   loadPropsMail();
   if (!propsRecords.length) setStatus('propsStatus', 'Loading…', '');
