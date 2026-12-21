@@ -27,6 +27,11 @@
  *   broker  what a TSG broker chose in the Team View of a share (shares.js): { affirmatives,
  *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
  *           of the Monday.com columns of the same names.
+ *   contact that a person confirmed who to reach about the property and to schedule a tour:
+ *           { by, at }, or {} while nobody has. The contact itself is the row's firstName,
+ *           lastName, leasingCompany and email with data.brokerphone, where the Market Survey
+ *           tool reads the listing broker (a tour schedule fills a stop's Contact and Phone from
+ *           them). It is asked for once a property is Affirmative; see patch().
  *   files   what is kept with the property (a broker's flyer, a file attached by hand):
  *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date?, label? }].
  *           `label` is what the file is listed as ("Flyer", "Floor Plan"); without one it goes by
@@ -157,6 +162,9 @@ const ELIMINATIONS = ['Landlord Constraints', 'Physical Constraints', 'Market Mi
 const eliminationOf = v => { const t = String(v == null ? '' : v).trim().toLowerCase(); return ELIMINATIONS.find(l => l.toLowerCase() === t) || ''; };
 
 const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
+/** Who confirmed the property's contact, and when: { by, at }, or {} when nobody has. */
+const cleanContact = raw => (raw && typeof raw === 'object' && raw.at ? { by: sanitizeText(raw.by, 254), at: sanitizeText(raw.at, 40) } : {});
+const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* ── what a person has already dealt with ─────────────────────────────────── */
 const REVIEWED_FILES = '#files';
@@ -217,6 +225,7 @@ function toRecord(e) {
     elimination: e.status === 'non-affirmative' ? eliminationOf(e.elimination) : '',
     reviewed: cleanReviewed(parse(e.reviewedJson, {})),
     broker: cleanBroker(parse(e.brokerJson, {})),
+    contact: cleanContact(parse(e.contactJson, {})),
     files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
@@ -238,6 +247,7 @@ function toEntity(projectId, rec) {
     sourceJson: JSON.stringify(rec.source),
     filesJson: JSON.stringify(rec.files || []),
     brokerJson: JSON.stringify(rec.broker || {}),
+    contactJson: JSON.stringify(rec.contact || {}),
     reviewedJson: JSON.stringify(rec.reviewed || {}),
     status: rec.status || '',
     elimination: rec.status === 'non-affirmative' ? rec.elimination || '' : '',
@@ -326,7 +336,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, elimination: old.elimination, reviewed: old.reviewed, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, elimination: old.elimination, reviewed: old.reviewed, files: old.files, broker: old.broker, contact: old.contact, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -342,7 +352,7 @@ async function saveSet(projectId, incoming, user) {
   for (const r of have) {
     if (seen.has(r.pid)) continue;
     // Worked on since, added from a broker's reply, or holding a file: it stays although it is not on the list sent.
-    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length || hasBroker(r.broker)) { kept++; continue; }
+    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length || hasBroker(r.broker) || (r.contact && r.contact.at)) { kept++; continue; }
     actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
     removed++;
   }
@@ -384,8 +394,11 @@ async function addSet(projectId, incoming, user) {
 
 /* ── correcting one record ────────────────────────────────────────────────── */
 /**
- * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination? }.
+ * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination?, confirmContact? }.
  * An empty text clears the value. Every key changed is marked as edited by hand, with who and when.
+ * `confirmContact: true` says the person has checked who to reach about the property (the row's
+ * name, company and email, and data.brokerphone, as they stand after this change): it is noted
+ * with who and when. The contact needs a name, and an email address or a phone number.
  */
 async function patch(projectId, pid, change, user) {
   if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
@@ -435,6 +448,15 @@ async function patch(projectId, pid, change, user) {
   } else if (change && typeof change.elimination === 'string' && (change.elimination === '' || eliminationOf(change.elimination)) && eliminationOf(change.elimination) !== (rec.elimination || '')) {
     rec.elimination = eliminationOf(change.elimination); rec.meta.elimination = mark; changed++;
   }
+  if (change && change.confirmContact === true) {
+    if (!rec.row.firstName && !rec.row.lastName) throw new HttpError(400, 'Type the contact\u2019s name before confirming.');
+    if (!rec.row.email && !rec.data.brokerphone) throw new HttpError(400, 'A contact needs an email address or a phone number before it is confirmed.');
+    if (rec.row.email && !EMAIL_OK.test(rec.row.email)) throw new HttpError(400, 'That email address does not look right. Check it and confirm again.');
+    rec.contact = { by: user.email, at: now }; changed++;
+    // What was confirmed is the person's own word: a list sent again, or a later reply, does not replace it.
+    for (const k of ['firstName', 'lastName', 'leasingCompany', 'email']) if (rec.row[k] && !(rec.meta[k] && rec.meta[k].src === 'edit')) rec.meta[k] = mark;
+    if (rec.data.brokerphone && !(rec.meta.brokerphone && rec.meta.brokerphone.src === 'edit')) rec.meta.brokerphone = mark;
+  }
   if (!changed) return rec;
   if (!rec.row.address && !rec.row.propertyName) throw new HttpError(400, 'A property needs an address or a name.');
   if (JSON.stringify(rec.data).length > JSON_BUDGET) throw new HttpError(413, 'This property holds too much text to save. Shorten a long value and try again.');
@@ -442,6 +464,7 @@ async function patch(projectId, pid, change, user) {
   rec.updatedAt = now; rec.updatedBy = user.email;
   const update = toEntity(projectId, rec);
   delete update.createdAt; delete update.createdBy; delete update.extraJson; delete update.sourceJson; delete update.filesJson; delete update.brokerJson;
+  if (!(change && change.confirmContact === true)) delete update.contactJson;
   try {
     // The version read above must still be the one stored: two people saving at once do not undo each other silently.
     await client.updateEntity(update, 'Merge', { etag: entity.etag });
@@ -565,7 +588,7 @@ async function applyReply(projectId, items, source, user) {
         entity.order = rec.order;
         await client.createEntity(entity);
       } else {
-        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson;
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson; delete entity.contactJson;
         if (!rowChanged) { delete entity.rowJson; delete entity.address; delete entity.fullAddress; }
         await client.updateEntity(entity, 'Merge', { etag });
       }

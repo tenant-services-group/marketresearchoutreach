@@ -386,7 +386,24 @@ function readReply(user) {
     referral_name: refLine ? ((/(?:reach out to|contact|handled by|looping in) ([A-Z][a-z]+ [A-Z][a-z]+)/.exec(refLine) || [])[1] || null) : null,
     referral_email: refLine ? ((/([\w.+-]+@[\w-]+\.[\w.]+\w)/.exec(refLine) || [])[1] || null) : null,
   };
-  return { properties: Array.from(entries.values()), unassigned, reply };
+  // Who to reach about each property, as a model would give it: the person the newest message
+  // hands off to, or else whoever answered, with the number of their signature. And the mistakes a
+  // model can make: a number that is nowhere in the email, and a person of the asking side.
+  const phoneIn = text => ((/(?:^|[^\d])((?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]\d{4})/.exec(String(text).replace(/^.*\bfax\b.*$/gim, '')) || [])[1] || null);
+  const writers = [...user.matchAll(/^\d+\. (.*?): (ASKING side|answering side|side not known)/gm)].map(m => ({ who: m[1], side: m[2] }));
+  const person = w => { const m = /^(.*?)\s*(?:<([^>]*)>)?$/.exec(w.who === 'writer not named' ? '' : w.who) || []; return { name: (m[1] || '').trim() || null, email: m[2] || null }; };
+  const at = writers.findIndex(w => w.side !== 'ASKING side');
+  let contact = { contact_name: null, contact_email: null, contact_phone: null, contact_company: null, contact_quote: null };
+  if (refLine && reply.referral_name) contact = { contact_name: reply.referral_name, contact_email: reply.referral_email, contact_phone: phoneIn(refLine), contact_company: null, contact_quote: refLine };
+  else if (at !== -1) {
+    const mine = writers.length === parts.length ? parts[at] : parts[0] || '';
+    const p = person(writers[at]);
+    contact = { contact_name: p.name, contact_email: p.email, contact_phone: phoneIn(mine), contact_company: null, contact_quote: mine.split('\n').find(l => phoneIn(l)) || null };
+  }
+  if (/WRONGPHONE/.test(whole)) contact.contact_phone = '555-000-9999';
+  const asker = writers.find(w => w.side === 'ASKING side');
+  if (/ASKERCONTACT/.test(whole) && asker) { const p = person(asker); contact = { contact_name: p.name, contact_email: p.email, contact_phone: phoneIn(parts[writers.indexOf(asker)] || ''), contact_company: null, contact_quote: null }; }
+  return { properties: Array.from(entries.values()).map(e => Object.assign(e, contact)), unassigned, reply };
 }
 /* A follow-up, written the way a model would: from the first name, whether they replied, and what to ask for.
    Its wording differs from the standard wording, so a check can tell who wrote a draft. A message
