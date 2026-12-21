@@ -347,8 +347,25 @@ function readReply(user) {
       }
     }
   };
+  const newest = (who.length === parts.length && who[0] === 'ASKING side' ? '' : parts[0] || '').split('\n').map(l => l.trim()).filter(l => l && !/^(?:From|Sent|Date|To|Cc|Subject):/.test(l));
+  // The signature of that message, read the way a model would: the name under the sign-off, then
+  // the number and the address written after it. The mistakes a model can make: a number that is
+  // not in the email (WRONGPHONE), and an address made up from the name (GUESSEMAIL).
+  // (the block under the sign-off, up to the next empty line or the message quoted beneath it)
+  const newestLines = (who.length === parts.length && who[0] === 'ASKING side' ? '' : parts[0] || '').split('\n').map(l => l.trim());
+  const signAt = newestLines.findIndex(l => /^(thanks|thank you|regards|best|best regards|sincerely|cheers)[,!.]?$/i.test(l));
+  const sig = [];
+  for (let i = signAt + 1; signAt !== -1 && i < newestLines.length && sig.length < 6; i++) {
+    const l = newestLines[i];
+    if (!l) { if (sig.length) break; continue; }
+    if (/^(?:From|Sent|Date|To|Cc|Subject):|^_{8,}$|^-{2,}/.test(l)) break;
+    sig.push(l);
+  }
+  const signer = sig.find(l => /^[A-Z][a-z]+ [A-Z][A-Za-z'-]+$/.test(l)) || null;
+  const signed = sig.join(' ');
   for (const raw of body.split('\n')) {
     const line = raw.trim();
+    if (signer && sig.includes(line)) continue;      // a signature says who wrote, not what a property has
     if (!line || /^Subject:/.test(line) || /^(hi|hello|thanks|regards|best)\b/i.test(line)) continue;
     const k = known.find(x => line.toLowerCase().startsWith(x.street.toLowerCase() + ':') || line.toLowerCase().startsWith(x.street.toLowerCase().replace(/\bpkwy\b/, 'parkway') + ':'));
     if (k) { facts(entry('k' + k.n, { known: k.n }), line); continue; }
@@ -372,12 +389,14 @@ function readReply(user) {
   }
   // What the newest answering-side message does: an automatic reply, a question, a request to
   // talk, a hand-off. Read from that message only, as the model is asked to.
-  const newest = (who.length === parts.length && who[0] === 'ASKING side' ? '' : parts[0] || '').split('\n').map(l => l.trim()).filter(l => l && !/^(?:From|Sent|Date|To|Cc|Subject):/.test(l));
   const lineOf = re => newest.find(l => re.test(l)) || null;
   const callLine = lineOf(/\b(give me a call|call me|call to discuss|hop on a call|set up a call|talk by phone|let'?s talk)\b/i);
   const refLine = lineOf(/\b(please (?:reach out to|contact)|is handled by|handles this|looping in)\b/i);
   const question = newest.find(l => /\?\s*$/.test(l) && !/let me know if you have (?:any )?questions/i.test(l) && l !== callLine) || null;
   const reply = {
+    contact_name: signer,
+    contact_phone: /WRONGPHONE/.test(signed) ? '(972) 555-0000' : ((/(\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4})/.exec(signed) || [])[1] || null),
+    contact_email: /GUESSEMAIL/.test(signed) && signer ? signer.toLowerCase().replace(' ', '.') + '@made-up.example' : ((/([\w.+-]+@[\w-]+\.[\w.]+\w)/.exec(signed) || [])[1] || null),
     out_of_office: newest.some(l => /out of (?:the )?office|automatic reply|on vacation|away from the office/i.test(l)),
     question,
     call: callLine,

@@ -1616,7 +1616,7 @@ async function readDocument(file, name, token) {
     // What the landlord's newest message does, besides giving information.
     const did = async (bodyText, extra) => (await api('POST', `/api/projects/${pr}/replies/read`, { reply: Object.assign({ fromEmail: 'andrew@edge.example', fromName: 'Andrew Shaw', receivedAt: '2026-12-14T15:00:00Z', subject: 'RE: 5400 E Mockingbird Ln', bodyText, addresses: ['5400 E Mockingbird Ln'] }, extra) })).data;
     let r = await did('We have 2,000 SF available.\nWho is the client?');
-    eq(r.reply, { ooo: false, question: { quote: 'Who is the client?' }, call: null, referral: null }, 'a question the landlord asks is found, with its words');
+    eq(r.reply, { ooo: false, question: { quote: 'Who is the client?' }, call: null, referral: null, contact: null }, 'a question the landlord asks is found, with its words');
     eq((await did('We have 2,000 SF available. Let me know if you have any questions?')).reply.question, null, '"let me know if you have any questions" is not a question for the analyst');
     eq((await did('Give me a call to discuss, 214-555-0199.')).reply.call, { quote: 'Give me a call to discuss, 214-555-0199.', phone: '214-555-0199' }, 'a request to talk is found, with the number to call');
     eq((await did('I am out of the office until Monday, December 21.')).reply.ooo, true, 'an automatic out-of-office reply is found');
@@ -2554,6 +2554,89 @@ async function readDocument(file, name, token) {
     eq((await find('zinnia')).data.properties.length, 12, 'no more than a short list is sent');
     await api('DELETE', `/api/projects/${many}`);
     await api('DELETE', `/api/projects/${one}`);
+  }
+
+  console.log('The contact for the tour: read from the signature, checked, and confirmed on the property');
+  {
+    await fetch(BASE + '/mock/reset');
+    const { contactOf, replySchema } = require('../api/src/shared/replymap');
+    // What the reader is asked for.
+    const asked = replySchema().properties.reply;
+    ok(['contact_name', 'contact_phone', 'contact_email'].every(k => asked.required.includes(k) && asked.properties[k]), 'the reader is asked for the contact\'s name, phone number and email');
+    // What it answers is checked against what the answering side wrote.
+    const SIG = 'Yes, 4,200 SF is available.\n\nThanks,\nPenny Wickey\nSenior Vice President\nEdge Realty Partners\nD 214.555.0142 | M 469.555.0177\npenny@edge.example';
+    const from = { fromName: 'Penny Wickey', fromEmail: 'penny@edge.example' };
+    eq(contactOf({ contact_name: 'Penny Wickey', contact_phone: '(214) 555-0142', contact_email: 'Penny@Edge.example' }, SIG, from),
+      { name: 'Penny Wickey', phone: '(214) 555-0142', email: 'penny@edge.example', check: [] }, 'a name, a number and an address that the signature gives are handed over as found (the number by its digits, however it is punctuated)');
+    eq(contactOf({ contact_name: 'Penny Wickey', contact_phone: '+1 (214) 555-0142 x12', contact_email: null }, SIG, from).check, [], 'a country code and an extension do not make a number a different one');
+    eq(contactOf({ contact_name: 'Peggy Wicker', contact_phone: '214-555-0199', contact_email: 'penny.wickey@edge.example' }, SIG, from).check, ['name', 'phone', 'email'],
+      'a name misread, a number that is not in the email and an address built from the name are each marked to check');
+    eq(contactOf({ contact_name: 'Wickey, Penny', contact_phone: null, contact_email: null }, 'Sent from my phone', from), { name: 'Wickey, Penny', phone: '', email: '', check: [] },
+      'the sender\'s own name, from the email\'s header, is not marked: it is not the reader\'s reading');
+    eq(contactOf({ contact_name: 'Sam Analyst', contact_phone: null, contact_email: 'penny@edge.example' }, 'Thanks,\nPenny', from).check, ['name'], 'the sender\'s own address is not marked either; a name that is nowhere is');
+    const ours = { domains: ['tsgnational.com'], names: ['Berg, Sophie'] };
+    eq([contactOf({ contact_name: 'Sophie Berg', contact_phone: '203-555-0100', contact_email: null }, 'Thank you,\nSophie Berg\n203-555-0100', from, ours), contactOf({ contact_name: 'Someone New', contact_phone: null, contact_email: 'new@tsgnational.com' }, SIG, from, ours),
+      contactOf({ contact_name: 'Penny Wickey', contact_phone: null, contact_email: null }, SIG, from, ours).name], [null, null, 'Penny Wickey'],
+      'someone on the asking side (by name, or by the domain of their address) is never the contact; the landlord\u2019s side still is');
+    eq([contactOf({ contact_name: null, contact_phone: null, contact_email: null }, SIG, from), contactOf({}, SIG, from), contactOf({ contact_name: '', contact_phone: 'call me', contact_email: 'not an address' }, SIG, from)], [null, null, null],
+      'nothing given, or nothing that is a number or an address: no contact');
+
+    const pr = (await api('POST', '/api/projects', { name: 'Tour contacts', subjects: ['5400 E Mockingbird Ln'], drafts: [{ email: 'andrew@edge.example', name: 'Andrew', subject: '5400 E Mockingbird Ln' }] })).data.id;
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5400 E Mockingbird Ln', leasingCompany: 'Edge Realty Partners', firstName: 'Andrew', lastName: 'Shaw', email: 'andrew@edge.example' }, data: { brokerphone: '214-555-0101' }, source: { kind: 'layout' } },
+      { row: { address: '1 Empty Ave' }, source: { kind: 'layout' } },
+    ] });
+    let recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    const mock = recs.find(r => r.row.address === '5400 E Mockingbird Ln').pid, empty = recs.find(r => r.row.address === '1 Empty Ave').pid;
+    eq(recs.map(r => r.contact), [{}, {}], 'a property starts with no contact confirmed');
+
+    // Read with AI: the contact comes back with the reading, and changes nothing.
+    const read = async (bodyText, extra) => (await api('POST', `/api/projects/${pr}/replies/read`, { reply: Object.assign({ key: 'andrew@edge.example|5400 e mockingbird ln', fromEmail: 'andrew@edge.example', fromName: 'Andrew Shaw', receivedAt: '2026-12-14T15:00:00Z', subject: 'RE: 5400 E Mockingbird Ln', bodyText, addresses: ['5400 E Mockingbird Ln'] }, extra) })).data;
+    let r = await read('We have 2,000 SF available.\n\nThanks,\nPenny Wickey\nEdge Realty Partners\nD 214.555.0142\npenny@edge.example');
+    eq(r.reply.contact, { name: 'Penny Wickey', phone: '214.555.0142', email: 'penny@edge.example', check: [] }, 'the person who signed the reply is offered as the contact: name, number and address, as written');
+    eq((await api('GET', `/api/projects/${pr}/properties`)).data.properties.map(x => [x.row.firstName, x.row.email, x.data.brokerphone || '', x.contact]), [['Andrew', 'andrew@edge.example', '214-555-0101', {}], ['', '', '', {}]], 'reading changes no contact on file');
+    eq((await api('GET', `/api/projects/${pr}/replies`)).data.replies[0].reply.contact, { name: 'Penny Wickey', phone: '214.555.0142', email: 'penny@edge.example', check: [] }, 'and is kept with the reading, for the team');
+    r = await read('We have 2,000 SF available.\n\nThanks,\nPenny Wickey\nWRONGPHONE GUESSEMAIL');
+    eq(r.reply.contact, { name: 'Penny Wickey', phone: '(972) 555-0000', email: 'penny.wickey@made-up.example', check: ['phone', 'email'] }, 'a number and an address the reader made up are still shown, marked to check');
+    r = await read('Thanks,\nSam Analyst\n214-555-0111\n\nFrom: Andrew Shaw <andrew@edge.example>\nSent: Monday, December 14, 2026 9:00 AM\nTo: Dev User <dev.user@tsgnational.com>\nSubject: RE: 5400 E Mockingbird Ln\n\nWe have 2,000 SF available.', { fromEmail: 'sam.analyst@tsgnational.com', fromName: 'Sam Analyst' });
+    eq(r.reply.contact, null, 'a colleague who passes a reply on is not the contact: nothing is read from the asking side\'s signature');
+    r = await read('FYI below.\n\nThanks,\nSam Analyst\n214-555-0111\n\nFrom: Andrew Shaw <andrew@edge.example>\nSent: Monday, December 14, 2026 9:00 AM\nTo: Sam Analyst <sam.analyst@elsewhere.example>\nSubject: RE: 5400 E Mockingbird Ln\n\nWe have 2,000 SF available.\n\nFrom: Sam Analyst <sam.analyst@tsgnational.com>\nSent: Monday, December 14, 2026 8:00 AM\nTo: Andrew Shaw <andrew@edge.example>\nSubject: 5400 E Mockingbird Ln\n\nIs space available?', { fromEmail: 'sam@personal.example', fromName: 'Sam Analyst' });
+    eq(r.reply.contact, null, 'nor when they forward it from another address: the thread places them on the asking side by name');
+    eq((await read('We have 2,000 SF available.')).reply.contact, null, 'a reply with no signature offers none');
+
+    // Confirming: the three values go where the Market Survey tool reads them, and the record says who confirmed.
+    const patch = (pid, body, opts) => api('PATCH', `/api/projects/${pr}/properties/${pid}`, body, opts);
+    let p = await patch(empty, { contact: true });
+    ok(p.status === 400 && /name, phone number or email/.test(p.data.error), 'a contact with no name, number or address cannot be confirmed', p.data);
+    p = await patch(mock, { status: 'affirmative' });
+    eq([p.data.property.status, p.data.property.contact], ['affirmative', {}], 'marking a property Affirmative confirms nothing by itself');
+    p = await patch(mock, { row: { firstName: 'Penny', lastName: 'Wickey', email: 'penny@edge.example' }, data: { brokerphone: '214.555.0142' }, contact: true });
+    const prop = p.data.property;
+    eq([p.status, prop.row.firstName, prop.row.lastName, prop.row.email, prop.data.brokerphone, prop.contact.by, /^\d{4}-\d\d-\d\dT/.test(prop.contact.at)], [200, 'Penny', 'Wickey', 'penny@edge.example', '214.555.0142', 'dev.user@tsgnational.com', true],
+      'Confirm contact saves the name, the number and the address, and notes who confirmed them and when');
+    eq([prop.values.brokername, prop.values.brokerphone, prop.values.brokeremail, prop.values.brokerco], ['Penny Wickey', '214.555.0142', 'penny@edge.example', 'Edge Realty Partners'], 'they are handed out under the Market Survey tool\'s keys: Listing Broker, its phone and its email');
+    eq(['firstName', 'lastName', 'email', 'brokerphone'].map(k => prop.meta[k] && prop.meta[k].src), ['edit', 'edit', 'edit', 'edit'], 'each is marked as a person\'s own correction');
+    const stored = (await (await fetch(BASE + '/mock/tables')).json()).OutreachProperties.find(e => e.rowKey === mock);
+    eq([JSON.parse(stored.rowJson).firstName, JSON.parse(stored.rowJson).lastName, JSON.parse(stored.rowJson).email, JSON.parse(stored.dataJson).brokerphone, JSON.parse(stored.contactJson).by], ['Penny', 'Wickey', 'penny@edge.example', '214.555.0142', 'dev.user@tsgnational.com'],
+      'in storage: rowJson and dataJson as the survey reads them, and contactJson beside them');
+    const first = prop.contact.at;
+    p = await patch(mock, { contact: true });
+    ok(p.status === 200 && p.data.property.contact.at >= first && p.data.property.row.email === 'penny@edge.example', 'confirming again, with nothing changed, keeps the contact and notes the later confirmation');
+    // What is confirmed is kept through everything else that is saved on the property.
+    await patch(mock, { data: { rate: '$30.00 NNN' } });
+    await api('POST', `/api/projects/${pr}/replies/apply`, { source: { from: 'andrew@edge.example', date: '2026-12-14T15:00:00Z' }, items: [{ pid: mock, data: { sf: '2,000 SF', brokerphone: '999-999-9999' } }] });
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [
+      { row: { address: '5400 E Mockingbird Ln', leasingCompany: 'Edge Realty Partners', firstName: 'Andrew', lastName: 'Shaw', email: 'andrew@edge.example' }, data: { brokerphone: '214-555-0101' }, source: { kind: 'layout' } }] });
+    recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
+    const now = recs.find(x => x.pid === mock);
+    eq([recs.length, now.row.firstName, now.row.email, now.data.brokerphone, now.data.sf, !!now.contact.at], [1, 'Penny', 'penny@edge.example', '214.555.0142', '2,000 SF', true],
+      'another value saved, a reply\'s values applied, and the list sent again: the confirmed contact stays, and is still confirmed');
+    await patch(mock, { status: '' });
+    await api('PUT', `/api/projects/${pr}/properties`, { properties: [{ row: { address: '9 Other St' }, source: { kind: 'layout' } }] });
+    ok((await api('GET', `/api/projects/${pr}/properties`)).data.properties.some(x => x.pid === mock), 'a property whose contact was confirmed is not removed when the list is sent again without it');
+    p = await patch(mock, { contact: false });
+    eq(p.data.property.contact, {}, 'a confirmation can be taken back');
+    await api('DELETE', `/api/projects/${pr}`);
   }
 
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -13,12 +13,16 @@
  *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }],
  *                         notesLeftOut }],       the minute notes are the value with key "notes" (and `added`: this reply's lines)
  *         unassigned: [{ what, quote }], listed, kept,
- *         reply: { ooo, question: { quote } | null, call: { quote, phone } | null, referral: { quote, name, email } | null } }
+ *         reply: { ooo, question: { quote } | null, call: { quote, phone } | null, referral: { quote, name, email } | null,
+ *                  contact: { name, phone, email, check: ['name' | 'phone' | 'email'] } | null } }
  *     One entry per property, each with its own values (shared/replymap.js). Nothing is written to
  *     a property record. `elimination` is why a property the reply rules out is out, as one of the
  *     boards' Elimination Reason labels: a suggestion, like `status`.
  *     `reply` is what the landlord's newest message does besides giving information: an
  *     out-of-office reply, a question, a request to talk, or a hand-off. The follow-ups use it.
+ *     `reply.contact` is the person to contact about the properties, from the signature of that
+ *     message: a suggestion the person confirms when a property is marked Affirmative. `check`
+ *     names what was not found in the email as written.
  *     With `reply.key` the email and its reading are kept with the project (`kept`), for the
  *     person who read it and for the team (shared/replyreads.js). → also { readId, files }: the
  *     reading's id, and the attachments already kept with it (the page sends the others).
@@ -96,7 +100,8 @@ app.http('replyRead', {
     const text = replymap.sourceText(reply, attachments);
     // The whole thread is read. Who wrote each message is worked out here, so that what the
     // asking side wrote (the inquiry) is not taken for an answer.
-    const thread = replymap.threadOf(reply, replymap.askingSide(user));
+    const ours = replymap.askingSide(user);
+    const thread = replymap.threadOf(reply, ours);
     const sides = replymap.sidesOf(thread);
     if (sides.asked) sides.answered = replymap.sourceText(Object.assign({}, reply, { bodyText: sides.answered }), attachments);
     const prompt = replymap.replyPrompt({ reply, known, text, thread });
@@ -106,7 +111,9 @@ app.http('replyRead', {
       schemaName: 'reply_properties',
       schema: replymap.replySchema(),
     });
-    const { entries, unassigned, reply: did } = replymap.cleanReply(raw, { records: all, known, text, sides });
+    const { entries, unassigned, reply: did } = replymap.cleanReply(raw, { records: all, known, text, sides, reply,
+      // The asking side, for the contact: its domains, and everyone the thread placed on it.
+      asking: { domains: ours.domains, names: ours.names.concat(thread.filter(seg => seg.side === 'asking').map(seg => seg.from.name).filter(Boolean)) } });
     // `listed`: the project has a list of its own (anything that did not come from a reply).
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
     // Kept with the project, so the reading is there after the page is left, and for the team.

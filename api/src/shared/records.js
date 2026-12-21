@@ -27,6 +27,11 @@
  *   broker  what a TSG broker chose in the Team View of a share (shares.js): { affirmatives,
  *           brokerChoice, eliminationReason, comment, by, at }. The three choices carry the labels
  *           of the Monday.com columns of the same names.
+ *   contact  that a person confirmed who to contact about the property, to arrange a tour: { by, at },
+ *           or empty. The contact itself is in the places it always was, which the Market Survey
+ *           tool reads: the name and email in `row` (firstName, lastName, email → brokername,
+ *           brokeremail) and the phone number in `data.brokerphone`. It is asked for when a
+ *           property is marked Affirmative; a reply's signature is only a suggestion (replymap.js).
  *   files   what is kept with the property (a broker's flyer, a file attached by hand):
  *           [{ id, name, type, size, hash, src: 'reply' | 'upload', by, at, from?, date?, label? }].
  *           `label` is what the file is listed as ("Flyer", "Floor Plan"); without one it goes by
@@ -158,6 +163,14 @@ const eliminationOf = v => { const t = String(v == null ? '' : v).trim().toLower
 
 const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
 
+/** Who confirmed the contact of a property, and when: { by, at }, or {} when nobody has. */
+function cleanContact(raw) {
+  const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const at = sanitizeText(c.at, 40);
+  return at ? { by: sanitizeText(c.by, 254), at } : {};
+}
+const contactConfirmed = rec => !!(rec && rec.contact && rec.contact.at);
+
 /* ── what a person has already dealt with ─────────────────────────────────── */
 const REVIEWED_FILES = '#files';
 const REVIEWED_PLACE = '#place';       // a city, state and zip the reply gave for a property that has none, left out
@@ -217,6 +230,7 @@ function toRecord(e) {
     elimination: e.status === 'non-affirmative' ? eliminationOf(e.elimination) : '',
     reviewed: cleanReviewed(parse(e.reviewedJson, {})),
     broker: cleanBroker(parse(e.brokerJson, {})),
+    contact: cleanContact(parse(e.contactJson, {})),
     files: fileList(e.filesJson),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
@@ -238,6 +252,7 @@ function toEntity(projectId, rec) {
     sourceJson: JSON.stringify(rec.source),
     filesJson: JSON.stringify(rec.files || []),
     brokerJson: JSON.stringify(rec.broker || {}),
+    contactJson: JSON.stringify(rec.contact || {}),
     reviewedJson: JSON.stringify(rec.reviewed || {}),
     status: rec.status || '',
     elimination: rec.status === 'non-affirmative' ? rec.elimination || '' : '',
@@ -326,7 +341,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, elimination: old.elimination, reviewed: old.reviewed, files: old.files, broker: old.broker, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, elimination: old.elimination, reviewed: old.reviewed, files: old.files, broker: old.broker, contact: old.contact, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -342,7 +357,7 @@ async function saveSet(projectId, incoming, user) {
   for (const r of have) {
     if (seen.has(r.pid)) continue;
     // Worked on since, added from a broker's reply, or holding a file: it stays although it is not on the list sent.
-    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length || hasBroker(r.broker)) { kept++; continue; }
+    if (Object.keys(r.meta || {}).length || r.status || (r.source && r.source.kind === 'reply') || (r.files || []).length || hasBroker(r.broker) || contactConfirmed(r)) { kept++; continue; }
     actions.push(['delete', { partitionKey: projectId, rowKey: r.pid }]);
     removed++;
   }
@@ -384,8 +399,11 @@ async function addSet(projectId, incoming, user) {
 
 /* ── correcting one record ────────────────────────────────────────────────── */
 /**
- * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination? }.
+ * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination?, contact? }.
  * An empty text clears the value. Every key changed is marked as edited by hand, with who and when.
+ * `contact: true` says the person confirmed who to contact about the property: the name and email
+ * (row) and the phone number (data.brokerphone) as they stand once this change is made. It is
+ * refused when all three are empty. `contact: false` takes the confirmation back.
  */
 async function patch(projectId, pid, change, user) {
   if (!PID_RE.test(String(pid || ''))) throw new HttpError(404, 'That property was not found.');
@@ -434,6 +452,12 @@ async function patch(projectId, pid, change, user) {
     if (rec.elimination) { rec.elimination = ''; delete rec.meta.elimination; changed++; }
   } else if (change && typeof change.elimination === 'string' && (change.elimination === '' || eliminationOf(change.elimination)) && eliminationOf(change.elimination) !== (rec.elimination || '')) {
     rec.elimination = eliminationOf(change.elimination); rec.meta.elimination = mark; changed++;
+  }
+  if (change && change.contact === true) {
+    if (!rec.row.firstName && !rec.row.lastName && !rec.row.email && !rec.data.brokerphone) throw new HttpError(400, 'Give the contact\u2019s name, phone number or email before confirming.');
+    rec.contact = { by: user.email, at: now }; changed++;
+  } else if (change && change.contact === false && contactConfirmed(rec)) {
+    rec.contact = {}; changed++;
   }
   if (!changed) return rec;
   if (!rec.row.address && !rec.row.propertyName) throw new HttpError(400, 'A property needs an address or a name.');
@@ -565,7 +589,7 @@ async function applyReply(projectId, items, source, user) {
         entity.order = rec.order;
         await client.createEntity(entity);
       } else {
-        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson;
+        delete entity.createdAt; delete entity.createdBy; delete entity.extraJson; delete entity.sourceJson; delete entity.filesJson; delete entity.brokerJson; delete entity.contactJson;
         if (!rowChanged) { delete entity.rowJson; delete entity.address; delete entity.fullAddress; }
         await client.updateEntity(entity, 'Merge', { etag });
       }
@@ -710,4 +734,4 @@ async function removeAll(projectId) {
   return actions.length;
 }
 
-module.exports = { cleanReviewed, REVIEWED_FILES, list: listOrdered, listAll, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
+module.exports = { contactConfirmed, cleanReviewed, REVIEWED_FILES, list: listOrdered, listAll, count, saveSet, addSet, patch, filesOf, changeFiles, applyReply, setBroker, BROKER_KEYS, ELIMINATIONS, eliminationOf, remove, removeAll, valuesOf, fullAddress, cleanRow, cleanData, cleanExtra, addressKey, TABLE };
