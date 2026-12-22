@@ -1156,8 +1156,8 @@ async function propertyTable() {
 
   // ---- The toolbar and the table as they open. ----
   const teamLabels = Array.from(new Set([bc[0], bc[1]])).sort((a, b) => a.localeCompare(b));
-  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
-    'the chips count every status, and each Team Choice label in use');
+  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2', 'Contact to confirm 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
+    'the chips count every status, the Affirmative properties whose contact is still to confirm, and each Team Choice label in use');
   eq(await oneLine(page.locator('#propsTable thead tr').first().locator('th')), ['Property', 'Our status▲', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Leasing contact', 'Files', ''],
     'the table opens with the default columns, sorted by Our status');
   eq(await oneLine(page.locator('#propsTable thead tr.pr-subhead th')), ['', 'You set this', 'Team’s final', 'Team’s final', '', '', '', '', '', '', '', '', '', ''], 'a line under the header says which columns are ours and which are the team\'s final');
@@ -1262,10 +1262,10 @@ async function propertyTable() {
   await dl.saveAs(xl);
   const sheet = XLSX.utils.sheet_to_json(XLSX.readFile(xl).Sheets['Property Report'], { header: 1, defval: '' });
   eq([dl.suggestedFilename(), sheet[0], sheet.length],
-    [NAME + ' - Property Report.xlsx', ['Property', 'Property Name', 'Our status', 'Elimination Reason', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Building Class', 'Leasing Contact', 'Leasing Company', 'Contact Email', 'Contact Phone'], 3],
-    'Download Excel makes a workbook named for the project with the columns that are showing; the contact is its name, company, email and phone');
-  eq([sheet[1].slice(0, 9), sheet[2][0], sheet[1][13], sheet[1].slice(14)], [['5700 Granite Pkwy', 'Granite Park V', 'Affirmative', '', af[0], bc[1], '10,250 SF', '$36.00 + NNN', '$12.85'], '4100 Meridian Pkwy', 'A', ['Dana Ruiz', 'Granite Properties', 'dana@granite.example', '']],
-    'and the rows that are showing, in the order they are sorted');
+    [NAME + ' - Property Report.xlsx', ['Property', 'Property Name', 'Our status', 'Elimination Reason', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Building Class', 'Leasing Contact', 'Leasing Company', 'Contact Email', 'Contact Phone', 'Contact Confirmed'], 3],
+    'Download Excel makes a workbook named for the project with the columns that are showing; the contact is its name, company, email and phone, and whether it is confirmed');
+  eq([sheet[1].slice(0, 9), sheet[2][0], sheet[1][13], sheet[1].slice(14)], [['5700 Granite Pkwy', 'Granite Park V', 'Affirmative', '', af[0], bc[1], '10,250 SF', '$36.00 + NNN', '$12.85'], '4100 Meridian Pkwy', 'A', ['Dana Ruiz', 'Granite Properties', 'dana@granite.example', '', 'No']],
+    'and the rows that are showing, in the order they are sorted (an Affirmative property nobody confirmed reads No)');
   await page.click('#propsColsBtn');
   await page.click('#propsColsReset');
   await page.keyboard.press('Escape');
@@ -6958,6 +6958,14 @@ async function propertyContact() {
   eq([await cell('5700 Granite Pkwy').locator('.pr-val').innerText(), await cell('5700 Granite Pkwy').locator('.pr-conf').innerText(), await cell('1 Main St').locator('button.pr-conf').innerText(), await cell('9 Elm St').locator('.pr-conf').count()],
     ['Jane Smith\nC&W\njane@cw.example\n(972) 555-0101', '\u2713 Confirmed', 'Confirm contact', 0],
     'the contact column shows the phone number; an Affirmative property says whether its contact is confirmed, and one with no status says nothing');
+  // The chip over the table counts the Affirmative properties still to confirm, and shows only those.
+  const todoChip = () => page.locator('#propsChips .pr-chip[data-filter="c:todo"]');
+  const shownNow = () => page.locator(`${PR_ROWS} .pr-addr`).allInnerTexts();
+  eq((await todoChip().innerText()).replace(/\s+/g, ' ').trim(), 'Contact to confirm 1', 'a chip counts the Affirmative properties whose contact nobody has confirmed');
+  await todoChip().click();
+  eq([await shownNow(), await todoChip().getAttribute('aria-pressed')], [['1 Main St'], 'true'], 'and shows only those: the confirmed one and the one with no status are left out');
+  await page.locator('#propsChips .pr-chip[data-filter="all"]').click();
+  eq((await shownNow()).length, 3, 'All shows every property again');
   // The button opens the property, with what the reply gave for it.
   await cell('1 Main St').locator('button.pr-conf').click();
   const panel = page.locator('#propsPanel');
@@ -6990,6 +6998,7 @@ async function propertyContact() {
   await box3.locator('.rc-confirm').click();
   await panel.locator('.pd-contact .rr-contact.done').waitFor({ timeout: 20000 });
   eq([(await rec('9 Elm St')).contact.by, await cell('9 Elm St').locator('.pr-conf').innerText()], ['ben@tsgtest.com', '\u2713 Confirmed'], 'the contact on file is confirmed as it stands');
+  eq(await todoChip().count(), 0, 'with every Affirmative contact confirmed, the chip is gone');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'contact-report.png') });
   eq(s.errors, [], 'no script errors');
   await s.close();
