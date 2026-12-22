@@ -10,19 +10,22 @@
  *             notes?: [text] }                     what the page could not read (an attachment left out)
  *     → { ok, entries: [{ pid, isNew, row, status, statusQuote, storedStatus, statusProtected,
  *                         elimination, eliminationQuote, storedElimination,
+ *                         contact: { first, last, email, phone, company, quote, phones: [{ number, kind }], referred } | undefined,
  *                         values: [{ key, label, value, quote, verified, stored, state, protected, storedBy }],
  *                         notesLeftOut }],       the minute notes are the value with key "notes" (and `added`: this reply's lines)
  *         unassigned: [{ what, quote }], listed, kept,
  *         reply: { ooo, question: { quote } | null, call: { quote, phone } | null, referral: { quote, name, email } | null,
- *                  contact: { name, phone, email, check: ['name' | 'phone' | 'email'] } | null } }
+ *                  contact: (as on an entry) | null } }
  *     One entry per property, each with its own values (shared/replymap.js). Nothing is written to
  *     a property record. `elimination` is why a property the reply rules out is out, as one of the
  *     boards' Elimination Reason labels: a suggestion, like `status`.
  *     `reply` is what the landlord's newest message does besides giving information: an
  *     out-of-office reply, a question, a request to talk, or a hand-off. The follow-ups use it.
- *     `reply.contact` is the person to contact about the properties, from the signature of that
- *     message: a suggestion the person confirms when a property is marked Affirmative. `check`
- *     names what was not found in the email as written.
+ *     `contact` is who to reach about a property and to schedule a tour: the person who answered,
+ *     with the phone number of their signature, or the person the reply names instead (`referred`).
+ *     It is a suggestion too: a person confirms it once the property is Affirmative
+ *     (PATCH …/properties/{pid} with `confirmContact`). `reply.contact` is the reply's own, for a
+ *     property the reader gave no entry.
  *     With `reply.key` the email and its reading are kept with the project (`kept`), for the
  *     person who read it and for the team (shared/replyreads.js). → also { readId, files }: the
  *     reading's id, and the attachments already kept with it (the page sends the others).
@@ -33,6 +36,8 @@
  *                         entries, unassigned, listed, reply, notes }] }
  *     The readings kept for the project, the latest reply first, each set against the property
  *     records as they are now (a value added since shows as on file).
+ *   GET /api/projects/{id}/replies?contacts=1
+ *     → { ok, contacts: { pid: contact } }   who the newest reading of each property says to reach
  *
  *   POST /api/projects/{id}/replies/apply
  *     body: { source: { from, date, name? },
@@ -100,8 +105,7 @@ app.http('replyRead', {
     const text = replymap.sourceText(reply, attachments);
     // The whole thread is read. Who wrote each message is worked out here, so that what the
     // asking side wrote (the inquiry) is not taken for an answer.
-    const ours = replymap.askingSide(user);
-    const thread = replymap.threadOf(reply, ours);
+    const thread = replymap.threadOf(reply, replymap.askingSide(user));
     const sides = replymap.sidesOf(thread);
     if (sides.asked) sides.answered = replymap.sourceText(Object.assign({}, reply, { bodyText: sides.answered }), attachments);
     const prompt = replymap.replyPrompt({ reply, known, text, thread });
@@ -111,9 +115,7 @@ app.http('replyRead', {
       schemaName: 'reply_properties',
       schema: replymap.replySchema(),
     });
-    const { entries, unassigned, reply: did } = replymap.cleanReply(raw, { records: all, known, text, sides, reply,
-      // The asking side, for the contact: its domains, and everyone the thread placed on it.
-      asking: { domains: ours.domains, names: ours.names.concat(thread.filter(seg => seg.side === 'asking').map(seg => seg.from.name).filter(Boolean)) } });
+    const { entries, unassigned, reply: did } = replymap.cleanReply(raw, { records: all, known, text, sides, thread, reply });
     // `listed`: the project has a list of its own (anything that did not come from a reply).
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
     // Kept with the project, so the reading is there after the page is left, and for the team.
@@ -132,13 +134,24 @@ app.http('replyList', {
   methods: ['GET'],
   authLevel: 'anonymous',
   handler: handle(async request => {
-    await requireUser(request);
+    const user = await requireUser(request);
     const project = await projectOf(request.params.id);
     const kept = await replyReads.list(project.id);
     if (!kept.length) return json(200, { ok: true, replies: [] });
     const all = await records.list(project.id);
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
-    return json(200, { ok: true, replies: kept.map(k => Object.assign(k, { entries: replymap.refreshEntries(k.entries, all), listed })) });
+    // A reading kept before contacts were read is given the reply's own contact, from the email as kept.
+    const asking = replymap.askingSide(user);
+    // ?contacts=1: only who each property's newest reading says to reach, for the Property Report.
+    if (request.query.get('contacts')) {
+      const contacts = {};
+      for (const k of kept) {
+        replymap.withContacts(Object.assign(k, { entries: replymap.refreshEntries(k.entries, all) }), asking);
+        for (const e of k.entries) if (e.pid && e.contact && !contacts[e.pid]) contacts[e.pid] = e.contact;
+      }
+      return json(200, { ok: true, contacts });
+    }
+    return json(200, { ok: true, replies: kept.map(k => replymap.withContacts(Object.assign(k, { entries: replymap.refreshEntries(k.entries, all), listed }), asking)) });
   }),
 });
 

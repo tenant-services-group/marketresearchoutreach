@@ -12,9 +12,10 @@
  *                                                body: { properties: [{ row, data?, extra?, source? }] }
  *                                                → { ok, added, already, propertyCount }
  *   PATCH /api/projects/{id}/properties/{pid}    correct one record
- *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination?, contact? }
- *                                                (elimination: why a Non-affirmative property is out; one of the boards' labels, or '';
- *                                                contact: true when the person confirms the name, phone and email of who to contact)
+ *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination?, confirmContact? }
+ *                                                (elimination: why a Non-affirmative property is out; one of the boards' labels, or '')
+ *                                                (confirmContact: true — the contact of the property, as it stands after this change,
+ *                                                 was checked by the person: the record notes who and when in `contact`)
  *                                                → { ok, property: record }
  *   DELETE /api/projects/{id}/properties/{pid}   remove one record: a property added by hand or from a
  *                                                reply (a duplicate, one that does not belong). Its files

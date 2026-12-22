@@ -1156,8 +1156,8 @@ async function propertyTable() {
 
   // ---- The toolbar and the table as they open. ----
   const teamLabels = Array.from(new Set([bc[0], bc[1]])).sort((a, b) => a.localeCompare(b));
-  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2', 'Contact to confirm 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
-    'the chips count every status, the Affirmative properties whose contact is still to confirm, and each Team Choice label in use');
+  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
+    'the chips count every status, and each Team Choice label in use');
   eq(await oneLine(page.locator('#propsTable thead tr').first().locator('th')), ['Property', 'Our status▲', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Leasing contact', 'Files', ''],
     'the table opens with the default columns, sorted by Our status');
   eq(await oneLine(page.locator('#propsTable thead tr.pr-subhead th')), ['', 'You set this', 'Team’s final', 'Team’s final', '', '', '', '', '', '', '', '', '', ''], 'a line under the header says which columns are ours and which are the team\'s final');
@@ -1262,10 +1262,10 @@ async function propertyTable() {
   await dl.saveAs(xl);
   const sheet = XLSX.utils.sheet_to_json(XLSX.readFile(xl).Sheets['Property Report'], { header: 1, defval: '' });
   eq([dl.suggestedFilename(), sheet[0], sheet.length],
-    [NAME + ' - Property Report.xlsx', ['Property', 'Property Name', 'Our status', 'Elimination Reason', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Building Class', 'Leasing Contact', 'Leasing Company', 'Contact Phone', 'Contact Email', 'Contact Confirmed'], 3],
-    'Download Excel makes a workbook named for the project with the columns that are showing');
-  eq([sheet[1].slice(0, 9), sheet[2][0], sheet[1][13], sheet[1].slice(14)], [['5700 Granite Pkwy', 'Granite Park V', 'Affirmative', '', af[0], bc[1], '10,250 SF', '$36.00 + NNN', '$12.85'], '4100 Meridian Pkwy', 'A', ['Dana Ruiz', 'Granite Properties', '', 'dana@granite.example', 'No']],
-    'and the rows that are showing, in the order they are sorted (the contact with its phone number, and whether it is confirmed)');
+    [NAME + ' - Property Report.xlsx', ['Property', 'Property Name', 'Our status', 'Elimination Reason', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Building Class', 'Leasing Contact', 'Leasing Company', 'Contact Email', 'Contact Phone'], 3],
+    'Download Excel makes a workbook named for the project with the columns that are showing; the contact is its name, company, email and phone');
+  eq([sheet[1].slice(0, 9), sheet[2][0], sheet[1][13], sheet[1].slice(14)], [['5700 Granite Pkwy', 'Granite Park V', 'Affirmative', '', af[0], bc[1], '10,250 SF', '$36.00 + NNN', '$12.85'], '4100 Meridian Pkwy', 'A', ['Dana Ruiz', 'Granite Properties', 'dana@granite.example', '']],
+    'and the rows that are showing, in the order they are sorted');
   await page.click('#propsColsBtn');
   await page.click('#propsColsReset');
   await page.keyboard.press('Escape');
@@ -1341,37 +1341,7 @@ async function propertyTable() {
   await st.locator('select').selectOption('affirmative');
   await page.waitForFunction(() => /Affirmative 3/.test(document.getElementById('propsChips').textContent));
   r1 = await rec('1780 Commerce Row');
-  eq([r1.status, await st.locator('.pr-reason').count(), await page.locator('#propsElimPop').isVisible(), await st.locator('select').getAttribute('class')], ['affirmative', 0, false, 'pr-status affirmative'], 'Affirmative asks for no reason and shows none');
-
-  // ---- An Affirmative property is asked who to contact for the tour. ----
-  const pop = page.locator('#propsContactPop');
-  await page.locator('#propsContactPop:not([hidden])').waitFor();
-  eq([/Contact for the tour of 1780 Commerce Row/.test(await text(page, '#propsContactPop')), await pop.locator('input').evaluateAll(l => l.map(i => [i.dataset.k, i.value])), await pop.locator('.acts button').allInnerTexts()],
-    [true, [['first', 'Priya'], ['last', 'Shah'], ['phone', ''], ['email', 'priya.shah@jll.example']], ['Confirm contact', 'Not now']],
-    'choosing Affirmative asks for the contact for the tour: the name, phone number and email on file, to check');
-  ok(await pop.locator('input[data-k="phone"]').evaluate(i => i === document.activeElement), 'the cursor is in the box that is still empty');
-  ok(await pop.locator('button.later').evaluate(b => { const r = b.getBoundingClientRect(); return r.left > 0 && r.width > 20; }), 'Not now is there to press');
-  await pop.locator('button.later').click();
-  const todoChip = async () => (await oneLine(page.locator('#propsChips .pr-chip'))).find(c => /^Contact to confirm/.test(c)) || '';
-  eq([await pop.isVisible(), await st.locator('.pr-confirm').innerText(), (await rec('1780 Commerce Row')).contact, await todoChip()], [false, 'Confirm contact', {}, 'Contact to confirm 3'],
-    'Not now leaves it for later: the line reads Confirm contact, and the chip counts the Affirmative properties still to confirm');
-  await st.locator('.pr-confirm').click();
-  await pop.locator('input[data-k="phone"]').fill('(972) 555-0188');
-  await pop.locator('input[data-k="email"]').fill('priya.shah@jll');
-  await pop.locator('button[data-act="save"]').click();
-  eq([await pop.locator('.say').innerText(), (await rec('1780 Commerce Row')).contact], ['That email address does not look complete.', {}], 'an email address that is not one is not saved');
-  await pop.locator('input[data-k="email"]').fill('pshah@jll.example');
-  await pop.locator('input[data-k="email"]').press('Enter');
-  await st.locator('.pr-confirm.done').waitFor();
-  r1 = await rec('1780 Commerce Row');
-  eq([r1.row.firstName, r1.row.lastName, r1.row.email, r1.data.brokerphone, r1.contact.by, [r1.values.brokername, r1.values.brokerphone, r1.values.brokeremail], await pop.isVisible(), await st.locator('.pr-confirm').innerText(), await todoChip()],
-    ['Priya', 'Shah', 'pshah@jll.example', '(972) 555-0188', ME, ['Priya Shah', '(972) 555-0188', 'pshah@jll.example'], false, 'Contact confirmed', 'Contact to confirm 2'],
-    'Confirm contact saves the name, number and email where the Market Survey tool reads them, notes who confirmed, and the line reads Contact confirmed');
-  ok(/Priya Shah[\s\S]*\(972\) 555-0188[\s\S]*pshah@jll\.example/.test(await prCell(page, '1780 Commerce Row', '~contact').innerText()), 'the Leasing contact cell shows the phone number with the name and the email', await prCell(page, '1780 Commerce Row', '~contact').innerText());
-  const filterWas = await page.evaluate(() => propsUi.filter);
-  await page.locator('#propsChips .pr-chip[data-filter="c:todo"]').click();
-  eq((await addrs()).sort(), ['4100 Meridian Pkwy', '5700 Granite Pkwy'], 'the chip shows the Affirmative properties whose contact nobody has confirmed');
-  await page.locator(`#propsChips .pr-chip[data-filter="${filterWas}"]`).click();
+  eq([r1.status, await st.locator('.pr-reason').count(), await page.locator('#propsElimPop').isVisible(), await st.locator('select').getAttribute('class')], ['affirmative', 0, false, 'pr-status affirmative'], 'another status asks nothing and shows no reason');
   await st.locator('select').selectOption('pending');
   await page.waitForFunction(() => /Pending 1/.test(document.getElementById('propsChips').textContent));
   for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'pending'; i++) await page.waitForTimeout(100);
@@ -1388,9 +1358,9 @@ async function propertyTable() {
   await prRow(page, '4100 Meridian Pkwy').locator('.pr-open-btn').click();
   await panel.locator('.pd-body .pd-group').first().waitFor();
   const groups = await panel.locator('.pd-group').allTextContents();
-  eq([await text(page, '#propsPanelH'), await text(page, '#propsPanelSub'), groups.slice(0, 6), groups.includes('Building'), await panel.locator('.pd-add select').count()],
-    ['4100 Meridian Pkwy', 'Meridian Park Three · Plano, TX 75020', ['Our status', 'Team’s final selections', 'Where the values came from', 'Files', 'Outreach columns', 'Notes'], true, 1],
-    'Open shows the status, the team\'s final selections, where the values came from, the files, and every other field in its group, with Add a detail', groups);
+  eq([await text(page, '#propsPanelH'), await text(page, '#propsPanelSub'), groups.slice(0, 7), groups.includes('Building'), await panel.locator('.pd-add select').count()],
+    ['4100 Meridian Pkwy', 'Meridian Park Three · Plano, TX 75020', ['Our status', 'Property contact', 'Team’s final selections', 'Where the values came from', 'Files', 'Outreach columns', 'Notes'], true, 1],
+    'Open shows the status, the contact to confirm of an Affirmative property, the team\'s final selections, where the values came from, the files, and every other field in its group, with Add a detail', groups);
   eq([await panel.locator('select[data-key="status"]').inputValue(), await panel.locator('.pd-readonly[data-broker="Affirmatives"]').innerText(), await panel.locator('.pd-readonly[data-broker="Team Choice"]').innerText(), await panel.locator('.pd-readonly[data-broker="Team Comments"]').innerText()],
     ['affirmative', af[0], bc[0], 'Best fit. Tour first.'], 'with our status and what the team chose and wrote');
   const origins = (await panel.locator('.pr-origins').innerText()).replace(/\s+/g, ' ');
@@ -5782,157 +5752,6 @@ async function keptAttachments() {
   await s.close();
 }
 
-async function tourContact() {
-  console.log('Contact for the tour: read from the signature, checked and confirmed when a property is marked Affirmative, on a reply and in the Property Report');
-  await reset(4380);
-  const BEN = 'ben@tsgtest.com';
-  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
-  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
-  const pr = (await call('POST', '/api/projects', { name: 'Tour contacts', subjects: ['5700 Granite Pkwy, 1 Main St', '9 Oak St'],
-    drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }, { email: 'bo@oak.example', name: 'Bo', subject: '9 Oak St' }] })).id;
-  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
-    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
-    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
-    { row: { address: '9 Oak St', leasingCompany: 'Oak Partners', firstName: 'Robert', lastName: 'Lee', email: 'bo@oak.example', city: 'Dallas', state: 'TX', zip: '75201' }, data: { brokerphone: '214-555-0101' }, source: { kind: 'layout', file: 'r.pdf' } },
-  ] });
-  // Jane signs with her direct line; Bo's reply is signed by the colleague who handles the building, and the reader gets her number wrong.
-  const JANE = ['Hi,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN.', '1 Main St: nothing available, the building is fully leased.', '', 'Thanks,', 'Jane Smith', 'Cushman & Wakefield', 'D 214.555.0142'].join('\r\n');
-  const BO = ['9 Oak St: we have 3,000 SF available.', '', 'Regards,', 'Dana Cole', 'Oak Partners', 'dana@oak.example', 'WRONGPHONE'].join('\r\n');
-  const messages = [
-    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: JANE } },
-    { id: 'm2', from: { emailAddress: { address: 'bo@oak.example', name: 'Bo Lee' } }, subject: 'RE: 9 Oak St', receivedDateTime: '2026-12-03T15:00:00Z', hasAttachments: false, webLink: '', body: { content: BO } },
-  ];
-  const stored = async addr => { const e = (await tables(4380)).OutreachProperties.find(x => x.address === addr); return { row: parse(e, 'rowJson'), data: parse(e, 'dataJson'), contact: parse(e, 'contactJson'), status: e.status }; };
-  const openReplies = async () => {
-    const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
-    await s.context.route('https://graph.microsoft.com/**', route => {
-      const u = route.request().url();
-      if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
-      return route.fulfill({ json: mailAnswer(u, messages) });
-    });
-    const page = s.page.raw || s.page;
-    await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
-    await s.page.selectOption('#respProject', pr);
-    await s.page.click('#respFetchBtn');
-    await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-    const row = who => page.locator('#respList .result-row', { hasText: who });
-    const show = async who => { if (!(await row(who).locator('.reply-body').isVisible())) await row(who).locator('.reply-head').click(); };
-    return { s, page, row, show };
-  };
-  const boxes = card => card.locator('.rr-contact input').evaluateAll(l => l.map(i => i.value));
-  const notes = async card => (await card.locator('.rr-contact .ct-note').allInnerTexts()).filter(Boolean);
-
-  // ---- On a reply: nothing is asked until the property is Affirmative. ----
-  let { s, page, row, show } = await openReplies();
-  await show('Jane Smith');
-  await row('Jane Smith').locator('.resp-read').click();
-  await row('Jane Smith').locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
-  const granite = row('Jane Smith').locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), main = row('Jane Smith').locator('.rr-prop', { hasText: '1 Main St' });
-  eq([await granite.locator('.rr-contact').count(), await main.locator('.rr-contact').count(), await row('Jane Smith').locator('.rr-unassigned').count(), await granite.locator('.rr-val', { hasText: 'Listing Broker Phone' }).count()], [0, 0, 0, 0],
-    'before a status is chosen no contact is asked for, and the signature is not offered as values of a property');
-  await main.locator('.rr-suggest .rr-use').first().click();
-  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .rr-prop')[1].textContent));
-  eq(await main.locator('.rr-contact').count(), 0, 'a Non-affirmative property is asked for no contact');
-  await granite.locator('.rr-suggest .rr-use').first().click();
-  await granite.locator('.rr-contact').waitFor();
-  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .rr-prop')[0].textContent));
-  eq([await granite.locator('.rr-contact .st-l').innerText(), await granite.locator('.rr-contact .ct-grid label').evaluateAll(l => l.map(x => x.firstChild.textContent)), await boxes(granite), await granite.locator('.rr-contact-save').innerText()],
-    ['CONTACT FOR THE TOUR', ['First name', 'Last name', 'Phone number', 'Email'], ['Jane', 'Smith', '214.555.0142', 'jane@cw.example'], 'Confirm contact'],
-    'marking a property Affirmative asks for the contact for the tour: the name and the number from the signature, the email the reply came from');
-  eq(await notes(granite), ['The name and phone number were read from the signature of this reply. The email address is the sender\u2019s, from the email itself.', 'On file: Jane Smith \u00b7 jane@cw.example. What you confirm here replaces it.'],
-    'the card says where each came from, and what is on file');
-  ok(/Check the name, phone number and email against the signature, then confirm/.test(await granite.locator('.rr-contact .ct-why').innerText()), 'and asks for them to be checked against the signature');
-  eq([(await stored('5700 Granite Pkwy')).status, (await stored('5700 Granite Pkwy')).data.brokerphone || '', (await stored('5700 Granite Pkwy')).contact], ['affirmative', '', {}], 'the status is saved; the contact is not, until it is confirmed');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'reply-contact.png') });
-  // The reader took the number as the signature writes it; the person corrects it and confirms.
-  await granite.locator('.rr-contact input[data-contact="phone"]').fill('(214) 555-0142');
-  await granite.locator('.rr-contact input[data-contact="email"]').fill('jane@cw');
-  await granite.locator('.rr-contact-save').click();
-  eq([await granite.locator('.rr-contact .ct-acts .note-save').innerText(), (await stored('5700 Granite Pkwy')).contact], ['That email address does not look complete.', {}], 'an email address that is not one is not saved');
-  await granite.locator('.rr-contact input[data-contact="email"]').fill('jane@cw.example');
-  await granite.locator('.rr-contact-save').click();
-  await granite.locator('.rr-contact.done').waitFor();
-  let g = await stored('5700 Granite Pkwy');
-  eq([g.row.firstName, g.row.lastName, g.row.email, g.data.brokerphone, g.contact.by, /^\d{4}-\d\d-\d\dT/.test(g.contact.at || '')], ['Jane', 'Smith', 'jane@cw.example', '(214) 555-0142', BEN, true],
-    'Confirm contact saves the name and email in the outreach columns and the number as Listing Broker Phone, and notes who confirmed');
-  eq([await granite.locator('.rr-contact-save').isVisible(), await granite.locator('.rr-contact .ct-acts .note-save').innerText(), /^Confirmed by ben@tsgtest\.com on .+\. It goes to the Market Survey with the property\.$/.test(await granite.locator('.rr-contact .ct-why').innerText()), await notes(granite)],
-    [false, 'Contact confirmed \u2713', true, []], 'the card then says who confirmed it, with nothing left to press');
-  eq([(await stored('1 Main St')).row.email, (await stored('1 Main St')).data.brokerphone || '', (await stored('1 Main St')).contact], ['jane@cw.example', '', {}], 'the other property of the reply is not touched');
-  await granite.locator('.rr-contact input[data-contact="phone"]').fill('(214) 555-0143');
-  eq([await granite.locator('.rr-contact-save').innerText(), /Changed since it was confirmed/.test(await granite.locator('.rr-contact .ct-why').innerText())], ['Save contact', true], 'a box changed afterwards brings the button back, as Save contact');
-  await granite.locator('.rr-contact input[data-contact="phone"]').fill('(214) 555-0142');
-  eq(await granite.locator('.rr-contact-save').isVisible(), false, 'and typed back to what is on file, there is nothing to save');
-  // Save Changes still saves the values of the card, and leaves the contact as confirmed.
-  await row('Jane Smith').locator('.rr-save').click();
-  for (let i = 0; i < 80; i++) { g = await stored('5700 Granite Pkwy'); if (g.data.sf) break; await page.waitForTimeout(250); }
-  eq([/6,167 SF/.test(g.data.sf || ''), g.data.brokerphone, g.row.email, !!g.contact.at], [true, '(214) 555-0142', 'jane@cw.example', true], 'Save Changes saves the card\u2019s values and keeps the confirmed contact');
-
-  // ---- A reply signed by someone else, and a number the reader got wrong. ----
-  await show('Bo Lee');
-  await row('Bo Lee').locator('.resp-read').click();
-  const oak = row('Bo Lee').locator('.rr-prop', { hasText: '9 Oak St' });
-  await oak.waitFor({ timeout: 30000 });
-  await oak.locator('.rr-status').selectOption('affirmative');
-  await oak.locator('.rr-contact').waitFor();
-  eq([await boxes(oak), await notes(oak)], [['Dana', 'Cole', '(972) 555-0000', 'dana@oak.example'], [
-    'The name, phone number and email address were read from the signature of this reply.',
-    'On file: Robert Lee \u00b7 214-555-0101 \u00b7 bo@oak.example. What you confirm here replaces it.',
-    'The phone number was not found in the email as written \u2014 check it against the signature.']],
-    'the person who signed is offered in place of the contact the email was sent to, and a number the reader did not find in the email is flagged to check');
-  await page.waitForFunction(() => /Status saved/.test(Array.from(document.querySelectorAll('#respList .rr-prop')).find(c => /9 Oak St/.test(c.textContent)).textContent));
-  eq((await stored('9 Oak St')).row.firstName + ' ' + (await stored('9 Oak St')).data.brokerphone, 'Robert 214-555-0101', 'nothing of it is saved until it is confirmed');
-  eq(s.errors, [], 'no script errors');
-  await s.close();
-
-  // ---- Opened again: the reading kept with the project still offers its contact; what was confirmed shows as on file. ----
-  ({ s, page, row, show } = await openReplies());
-  await show('Bo Lee');
-  const oak2 = row('Bo Lee').locator('.rr-prop', { hasText: '9 Oak St' });
-  await oak2.locator('.rr-contact').waitFor({ timeout: 30000 });
-  eq(await boxes(oak2), ['Dana', 'Cole', '(972) 555-0000', 'dana@oak.example'], 'opened again without being read again, the reply still offers the contact it was read with');
-  await oak2.locator('.rr-contact input[data-contact="phone"]').fill('');
-  ok(/No phone number yet/.test((await notes(oak2)).join(' ')) && await oak2.locator('.rr-contact input[data-contact="phone"]').evaluate(i => i.classList.contains('empty')), 'an empty box is outlined and named', await notes(oak2));
-  await show('Jane Smith');
-  const granite2 = row('Jane Smith').locator('.rr-prop', { hasText: '5700 Granite Pkwy' });
-  await granite2.locator('.rr-contact.done').waitFor({ timeout: 30000 });
-  eq([await boxes(granite2), await granite2.locator('.rr-contact-save').isVisible()], [['Jane', 'Smith', '(214) 555-0142', 'jane@cw.example'], false], 'a contact that was confirmed shows as it is on file, confirmed');
-  eq(s.errors, [], 'no script errors');
-  await s.close();
-
-  // ---- The Property Report: the same question in the side panel, and the line says where each property stands. ----
-  s = await open(4380, { hash: `#/reports?project=${pr}`, signedIn: BEN });
-  page = s.page.raw || s.page;
-  await page.waitForFunction(prCount(3));
-  eq([await prCell(page, '5700 Granite Pkwy', 'status').locator('.pr-confirm').innerText(), await prCell(page, '9 Oak St', 'status').locator('.pr-confirm').innerText(), await prCell(page, '1 Main St', 'status').locator('.pr-confirm').count()],
-    ['Contact confirmed', 'Confirm contact', 0], 'each Affirmative line says whether its contact is confirmed; any other status says nothing');
-  await prCell(page, '9 Oak St', 'status').locator('.pr-confirm').click();
-  await page.locator('#propsContactPop:not([hidden])').waitFor();
-  eq(await page.locator('#propsContactPop input').evaluateAll(l => l.map(i => i.value)), ['Robert', 'Lee', '214-555-0101', 'bo@oak.example'], 'Confirm contact under the status opens the box with what is on file');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'report-contact-pop.png') });
-  await page.keyboard.press('Escape');
-  eq([await page.locator('#propsContactPop').isVisible(), (await stored('9 Oak St')).contact], [false, {}], 'Esc closes it and saves nothing');
-  const panel = await prOpen(page, '9 Oak St');
-  await panel.locator('.pd-contact .pr-contact-form').waitFor();
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'report-contact-panel.png') });
-  eq(await panel.locator('.pd-contact input').evaluateAll(l => l.map(i => i.value)), ['Robert', 'Lee', '214-555-0101', 'bo@oak.example'], 'the panel of an Affirmative property asks for the contact too, with what is on file');
-  await panel.locator('.pd-contact input[data-k="first"]').fill('Dana');
-  await panel.locator('.pd-contact input[data-k="last"]').fill('Cole');
-  await panel.locator('.pd-contact input[data-k="phone"]').fill('214-555-0177');
-  await panel.locator('.pd-contact input[data-k="email"]').fill('dana@oak.example');
-  await panel.locator('.pd-contact [data-act="save"]').click();
-  await panel.locator('.pd-contact.done').waitFor();
-  const o = await stored('9 Oak St');
-  eq([o.row.firstName, o.row.lastName, o.row.email, o.data.brokerphone, o.contact.by, await panel.locator('.pd-contact .say').innerText(), await panel.locator('.pd-contact [data-act="save"]').innerText()],
-    ['Dana', 'Cole', 'dana@oak.example', '214-555-0177', BEN, 'Contact confirmed \u2713', 'Save contact'], 'confirmed there, it is saved the same way');
-  await page.click('#propsPanelClose');
-  eq([await prCell(page, '9 Oak St', 'status').locator('.pr-confirm').innerText(), await page.locator('#propsChips .pr-chip[data-filter="c:todo"]').count(), /Dana Cole[\s\S]*214-555-0177[\s\S]*dana@oak\.example/.test(await prCell(page, '9 Oak St', '~contact').innerText())],
-    ['Contact confirmed', 0, true], 'and the table follows: the line is confirmed, the contact shows, and the chip goes once nothing is left to confirm');
-  const main3 = await prOpen(page, '1 Main St');
-  eq(await main3.locator('.pd-contact').isVisible(), false, 'a property that is not Affirmative is asked for no contact in the panel');
-  eq(s.errors, [], 'no script errors');
-  await s.close();
-}
-
 async function teamHandoff() {
   console.log('The team: a reading kept with the project, the reason a property is out, notes on the report, and a sign-in that says what it is');
   await reset(4380);
@@ -6961,8 +6780,13 @@ async function saveChanges() {
   await g.locator('.rr-status').selectOption('affirmative');
   await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .rr-prop').textContent), null, { timeout: 20000 });
   eq([await stat('5700 Granite Pkwy'), await data('5700 Granite Pkwy'), await mark(), await g.locator('.rr-where').innerText(), (await btn())[0]],
-    ['affirmative', {}, 'Not saved', 'On the Property Report — 3 ticked items not saved yet', 'Save Changes'],
-    'choosing a status saves the status and no value: the property is on the report with nothing else, and the page says the values are not saved');
+    ['affirmative', {}, 'Not savedConfirm contact', 'On the Property Report — 3 ticked items not saved yet', 'Save Changes'],
+    'choosing a status saves the status and no value: the property is on the report with nothing else, and the page says the values are not saved (and, the property being Affirmative, that its contact is to confirm)');
+  // The contact is confirmed on its own, as it stands on file: no value of the card is saved by it, and the mark is about the values alone again.
+  await g.locator('.rc-confirm').click();
+  await g.locator('.rr-contact.done').waitFor({ timeout: 20000 });
+  eq([await data('5700 Granite Pkwy'), await mark(), await g.locator('.rr-where').innerText()], [{}, 'Not saved', 'On the Property Report — 3 ticked items not saved yet'],
+    'Confirm contact saves the contact and nothing else on the card: the ticked values still wait for Save Changes');
   await g.locator('.rr-val input[type=checkbox]').first().uncheck();
   eq(await g.locator('.rr-where').innerText(), 'On the Property Report — 2 ticked items not saved yet', 'the count follows a tick at once');
   await g.locator('.rr-val input[type=checkbox]').first().check();
@@ -7006,13 +6830,178 @@ async function saveChanges() {
   await s.close();
 }
 
+async function propertyContact() {
+  console.log('The contact of a property: read from the reply and its signature, confirmed once the property is Affirmative, on the reply and in the Property Report');
+  await reset(4380);
+  const BEN = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + BEN)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Contacts', subjects: ['5700 Granite Pkwy', '1 Main St', '9 Elm St'],
+    drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }, { email: 'rob@cw.example', name: 'Rob', subject: '1 Main St' }, { email: 'ana@oak.example', name: 'Ana', subject: '9 Elm St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Rob', lastName: 'Lee', email: 'rob@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '9 Elm St', leasingCompany: 'Oak Realty', firstName: 'Ana', lastName: 'Ruiz', email: 'ana@oak.example', city: 'Dallas', state: 'TX', zip: '75202' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const INQUIRY = ['', 'From: Ben Analyst <ben@tsgtest.com>', 'Sent: Tuesday, December 1, 2026 9:00 AM', 'To: Jane Smith <jane@cw.example>', 'Subject: 5700 Granite Pkwy', '', 'Is space available?', 'Ben', 'M: 469-555-7777'];
+  const JANE = ['Hi Ben,', '5700 Granite Pkwy: we have Suite 300 at 6,167 SF available at $38.00/SF NNN.', '', 'Thanks,', 'Jane', '', 'Jane Smith', 'C&W', 'D 214.555.0100 | M (972) 555-0101 | Fax 214-555-0199', 'jane@cw.example'].concat(INQUIRY).join('\r\n');
+  const ROB = ['1 Main St: 2,000 SF available.', 'I am not the listing broker. Please reach out to Pat Jones at pat@leasing.example or 817-555-2222, she handles this one.', 'Rob'].join('\r\n');
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: JANE } },
+    { id: 'm2', from: { emailAddress: { address: 'rob@cw.example', name: 'Rob Lee' } }, subject: 'RE: 1 Main St', receivedDateTime: '2026-12-03T15:00:00Z', hasAttachments: false, webLink: '', body: { content: ROB } }];
+  const rec = async addr => { const e = (await tables(4380)).OutreachProperties.find(x => x.address === addr); return { row: parse(e, 'rowJson'), data: parse(e, 'dataJson'), contact: parse(e, 'contactJson'), status: e.status }; };
+
+  const s = await open(4380, { signedIn: BEN, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw || s.page;
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const rowOf = who => page.locator('#respList .result-row', { hasText: who });
+  const openRow = async who => { const row = rowOf(who); if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click(); return row; };
+  const form = box => box.locator('.rc-grid input').evaluateAll(list => list.map(i => i.value));
+  const badges = row => row.locator('.reply-head .save-state span').allTextContents();
+
+  // ---- The reply came from the contact on file: the phone number of their signature is offered. ----
+  let row = await openRow('Jane Smith');
+  await row.locator('.resp-read').click();
+  const g = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' });
+  await g.waitFor({ timeout: 30000 });
+  eq([await g.locator('.rr-contact').count(), await g.locator('.rr-val [data-detail="brokerphone"]').count(), await badges(row)], [0, 0, ['Not saved']],
+    'before a property is Affirmative nobody is asked for its contact, and the phone number is not a value to tick');
+  await g.locator('.rr-status').selectOption('affirmative');
+  const box = g.locator('.rr-contact');
+  await box.waitFor();
+  eq([await box.getAttribute('class'), await box.locator('.rc-todo').innerText(), await form(box), await box.locator('.rc-more button').allTextContents(), await box.locator('.rc-note').isVisible(), await badges(row)],
+    ['rr-contact need', 'To confirm', ['Jane', 'Smith', 'C&W', 'jane@cw.example', '(972) 555-0101'], ['Direct 214.555.0100'], false, ['Not saved', 'Confirm contact']],
+    'marked Affirmative, the card asks for the contact: the one on file, with the mobile number of the signature; the direct line is offered, the fax and our own number are not; the reply says a contact is to confirm');
+  ok(!/469-555-7777/.test(await box.innerText()), 'the number of the person who asked is nowhere in the box');
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .rr-prop').textContent), null, { timeout: 20000 });
+  eq([(await rec('5700 Granite Pkwy')).status, (await rec('5700 Granite Pkwy')).contact, (await rec('5700 Granite Pkwy')).data], ['affirmative', {}, {}], 'choosing Affirmative saves the status; the contact is not confirmed, and no phone is saved, until the person says so');
+  if (SHOTS) await row.screenshot({ path: path.join(SHOTS, 'contact-to-confirm.png') });
+
+  // Mark completed says the contact is open, once; nothing is completed by that press.
+  await row.locator('.resp-done').click();
+  eq([await row.locator('.resp-done').innerText(), /The contact for 5700 Granite Pkwy is not confirmed yet/.test(await row.locator('.ra', { has: page.locator('.resp-done') }).locator('.note-save').innerText()), await row.locator('.sent-badge').count()],
+    ['Mark completed', true, 0], 'Mark completed on a reply with an Affirmative property and no confirmed contact says so first, and completes nothing');
+
+  // A name is required, and an email address has to be one.
+  await box.locator('[data-contact="first"]').fill('');
+  await box.locator('[data-contact="last"]').fill('');
+  await box.locator('.rc-confirm').click();
+  eq([await box.locator('.rc-ind').innerText(), (await rec('5700 Granite Pkwy')).contact], ['Type the contact\u2019s name.', {}], 'a contact with no name is not confirmed');
+  await box.locator('[data-contact="first"]').fill('Jane');
+  await box.locator('[data-contact="last"]').fill('Smith');
+  await box.locator('[data-contact="email"]').fill('jane at cw');
+  await box.locator('.rc-confirm').click();
+  eq(await box.locator('.rc-ind').innerText(), 'That email address does not look right.', 'an email address that is not one is not confirmed');
+  await box.locator('[data-contact="email"]').fill('jane@cw.example');
+
+  // The other number of the signature is taken with one press, and the contact is confirmed.
+  await box.locator('.rc-more button').click();
+  eq((await form(box))[4], '214.555.0100', 'a press on the other number of the signature takes it');
+  await box.locator('.rc-confirm').click();
+  await g.locator('.rr-contact.done').waitFor({ timeout: 20000 });
+  let on = await rec('5700 Granite Pkwy');
+  eq([await box.locator('.rc-line').innerText(), /^Confirmed by ben@tsgtest\.com on /.test(await box.locator('.rc-by').innerText()), [on.row.firstName, on.row.lastName, on.row.leasingCompany, on.row.email], on.data.brokerphone, on.contact.by, await badges(row)],
+    ['Jane Smith \u00B7 C&W \u00B7 jane@cw.example \u00B7 214.555.0100', true, ['Jane', 'Smith', 'C&W', 'jane@cw.example'], '214.555.0100', 'ben@tsgtest.com', ['Not saved']],
+    'Confirm contact saves the name, company, email and phone with the property and notes who confirmed it; the card shows it as confirmed and the reply no longer asks');
+  if (SHOTS) await row.screenshot({ path: path.join(SHOTS, 'contact-confirmed.png') });
+  // Edit opens it again: Cancel leaves it, Confirm saves the change.
+  await box.locator('.rc-edit').click();
+  await box.locator('[data-contact="phone"]').fill('000');
+  await box.locator('.rc-cancel').click();
+  eq([await box.locator('.rc-line').innerText(), (await rec('5700 Granite Pkwy')).data.brokerphone], ['Jane Smith \u00B7 C&W \u00B7 jane@cw.example \u00B7 214.555.0100', '214.555.0100'], 'Edit and Cancel change nothing');
+  await box.locator('.rc-edit').click();
+  await box.locator('[data-contact="phone"]').fill('(972) 555-0101');
+  await box.locator('.rc-confirm').click();
+  await page.waitForFunction(() => /\(972\) 555-0101/.test((document.querySelector('#respList .rr-contact.done .rc-line') || {}).textContent || ''), null, { timeout: 20000 });
+  eq((await rec('5700 Granite Pkwy')).data.brokerphone, '(972) 555-0101', 'a confirmed contact can be corrected and confirmed again');
+  // With the contact confirmed, Mark completed completes.
+  await row.locator('.resp-done').click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .result-row')).some(r => /Jane Smith/.test(r.textContent) && r.querySelector('.sent-badge')), null, { timeout: 20000 });
+  ok(true, 'with its contact confirmed the reply is completed at the first press');
+
+  // ---- The reply passes the property to someone else: that person, and nothing of the sender's. ----
+  row = await openRow('Rob Lee');
+  await row.locator('.resp-read').click();
+  const m = row.locator('.rr-prop', { hasText: '1 Main St' });
+  await m.waitFor({ timeout: 30000 });
+  await m.locator('.rr-status').selectOption('affirmative');
+  const box2 = m.locator('.rr-contact');
+  await box2.waitFor();
+  eq([await form(box2), /names someone else for the property/.test(await box2.locator('.rc-why').innerText()), await box2.locator('.rc-file span').innerText(), await box2.locator('.rc-file button').allTextContents()],
+    [['Pat', 'Jones', '', 'pat@leasing.example', '817-555-2222'], true, 'On file: Rob Lee \u00B7 C&W \u00B7 rob@cw.example', ['Use the contact on file']],
+    'a reply that names someone else for the property offers that person, with the number given for them; the contact on file is shown beside it');
+  await box2.locator('.rc-use-file').click();
+  eq([await form(box2), await box2.locator('.rc-file button').allTextContents(), await box2.locator('.rc-note').isVisible()], [['Rob', 'Lee', 'C&W', 'rob@cw.example', ''], ['Use the contact from the reply'], true],
+    '“Use the contact on file” puts the contact on file in the boxes, without the other person\'s number, and says no phone number is known');
+  await box2.locator('.rc-use-reply').click();
+  eq(await form(box2), ['Pat', 'Jones', '', 'pat@leasing.example', '817-555-2222'], '“Use the contact from the reply” puts the reply\'s contact back');
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .rr-prop')).some(c => /1 Main St/.test(c.textContent) && /Status saved/.test(c.textContent)), null, { timeout: 20000 });
+  // Completed all the same, at the second press: the contact stays to confirm, in the Property Report.
+  await row.locator('.resp-done').click();
+  await row.locator('.resp-done').click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .result-row')).every(r => r.querySelector('.sent-badge')), null, { timeout: 20000 });
+  eq((await rec('1 Main St')).contact, {}, 'a second press completes the reply without the contact: it is still to confirm');
+  eq(s.errors, [], 'no script errors');
+
+  // ---- The Property Report: the phone with the contact, what is confirmed and what is not, and confirming there. ----
+  await page.goto(base(4380) + '/#/reports?project=' + pr);
+  await page.waitForFunction(prCount(3), null, { timeout: 20000 });
+  const cell = addr => prCell(page, addr, '~contact');
+  eq([await cell('5700 Granite Pkwy').locator('.pr-val').innerText(), await cell('5700 Granite Pkwy').locator('.pr-conf').innerText(), await cell('1 Main St').locator('button.pr-conf').innerText(), await cell('9 Elm St').locator('.pr-conf').count()],
+    ['Jane Smith\nC&W\njane@cw.example\n(972) 555-0101', '\u2713 Confirmed', 'Confirm contact', 0],
+    'the contact column shows the phone number; an Affirmative property says whether its contact is confirmed, and one with no status says nothing');
+  // The button opens the property, with what the reply gave for it.
+  await cell('1 Main St').locator('button.pr-conf').click();
+  const panel = page.locator('#propsPanel');
+  const box3 = panel.locator('.pd-contact .rr-contact');
+  await page.waitForFunction(() => { const i = document.querySelector('#propsPanel .pd-contact [data-contact="first"]'); return !!i && i.value === 'Pat'; }, null, { timeout: 20000 });
+  eq([await form(box3), await box3.locator('.rc-file span').innerText()], [['Pat', 'Jones', '', 'pat@leasing.example', '817-555-2222'], 'On file: Rob Lee \u00B7 C&W \u00B7 rob@cw.example'],
+    'Confirm contact in the table opens the property with the contact its reply gave, beside the one on file');
+  await box3.locator('[data-contact="company"]').fill('Peak Partners');
+  await box3.locator('.rc-confirm').click();
+  await panel.locator('.pd-contact .rr-contact.done').waitFor({ timeout: 20000 });
+  on = await rec('1 Main St');
+  eq([[on.row.firstName, on.row.lastName, on.row.leasingCompany, on.row.email], on.data.brokerphone, on.contact.by, await cell('1 Main St').locator('.pr-val').innerText(), await cell('1 Main St').locator('.pr-conf').innerText(),
+    await panel.locator('.pd-field input[data-key="firstName"]').inputValue()],
+    [['Pat', 'Jones', 'Peak Partners', 'pat@leasing.example'], '817-555-2222', 'ben@tsgtest.com', 'Pat Jones\nPeak Partners\npat@leasing.example\n817-555-2222', '\u2713 Confirmed', 'Pat'],
+    'confirmed in the Property Report, the new contact replaces the one on file for the property, in the table and in the panel');
+  await page.click('#propsPanelClose');
+  // A status set in the table asks for the contact too; with nothing from a reply, it is the contact on file.
+  await prRow(page, '9 Elm St').locator('select.pr-status').selectOption('affirmative');
+  await cell('9 Elm St').locator('button.pr-conf').waitFor({ timeout: 20000 });
+  // The phone number is typed with the rest of the contact, in its cell.
+  await cell('9 Elm St').locator('.pr-val').click();
+  eq(await cell('9 Elm St').locator('input').evaluateAll(l => l.map(i => i.placeholder)), ['First name', 'Last name', 'Company', 'Email', 'Phone'], 'the contact cell has a box for the phone number');
+  await cell('9 Elm St').locator('input').nth(4).fill('469.555.0123');
+  await cell('9 Elm St').locator('input').nth(4).press('Enter');
+  await page.waitForFunction(() => /469\.555\.0123/.test(Array.from(document.querySelectorAll('#propsTable tbody tr[data-pid]')).find(r => /9 Elm St/.test(r.textContent)).querySelector('td[data-col="~contact"] .pr-val').textContent), null, { timeout: 20000 });
+  eq([(await rec('9 Elm St')).data.brokerphone, (await rec('9 Elm St')).contact], ['469.555.0123', {}], 'a phone number typed in the cell is saved as the listing broker\'s phone; typing it does not confirm the contact');
+  await cell('9 Elm St').locator('button.pr-conf').click();
+  await page.waitForFunction(() => { const i = document.querySelector('#propsPanel .pd-contact [data-contact="phone"]'); return !!i && i.value === '469.555.0123'; }, null, { timeout: 20000 });
+  eq(await form(box3), ['Ana', 'Ruiz', 'Oak Realty', 'ana@oak.example', '469.555.0123'], 'with no reply read for it, the box holds the contact on file');
+  await box3.locator('.rc-confirm').click();
+  await panel.locator('.pd-contact .rr-contact.done').waitFor({ timeout: 20000 });
+  eq([(await rec('9 Elm St')).contact.by, await cell('9 Elm St').locator('.pr-conf').innerText()], ['ben@tsgtest.com', '\u2713 Confirmed'], 'the contact on file is confirmed as it stands');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'contact-report.png') });
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, tourContact);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
