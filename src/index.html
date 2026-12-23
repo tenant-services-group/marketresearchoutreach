@@ -12119,6 +12119,7 @@ function propSortCol(){
 function propInFilter(rec, f){
   if (f.slice(0, 2) === 's:') return (rec.status || '') === f.slice(2);
   if (f.slice(0, 2) === 't:') return ((rec.broker || {}).brokerChoice || '') === f.slice(2);
+  if (f === 'c:todo') return rec.status === 'affirmative' && !contactConfirmed(rec);
   return true;
 }
 // The lines the table shows: what the chip and the search box leave, sorted, and under their
@@ -12145,7 +12146,11 @@ function propRows(){
 function renderPropChips(){
   const choices = Array.from(new Set(propsRecords.map(r => (r.broker || {}).brokerChoice || '').filter(Boolean))).sort(PR_COLLATE.compare);
   if (propsUi.filter.slice(0, 2) === 't:' && choices.indexOf(propsUi.filter.slice(2)) === -1) propsUi.filter = 'all';
+  // Contact to confirm: the Affirmative properties whose contact nobody has confirmed yet, to work
+  // through before tours are scheduled. Shown while there are any (and while it is the chip chosen).
+  const todo = propsUi.filter === 'c:todo' || propsRecords.some(rec => propInFilter(rec, 'c:todo'));
   const chips = [['all', 'All', ''], ['s:affirmative', 'Affirmative', 'affirmative'], ['s:possible', 'Possible', 'possible'], ['s:pending', 'Pending', 'pending'], ['s:non-affirmative', 'Non-affirmative', 'non-affirmative'], ['s:', 'No status', 'none']]
+    .concat(todo ? [['c:todo', 'Contact to confirm', 'affirmative']] : [])
     .concat(choices.map(l => ['t:' + l, 'Team Choice: ' + l, 'team']));
   document.getElementById('propsChips').innerHTML = chips.map(c =>
     '<button type="button" class="pr-chip" data-filter="' + escapeHtml(c[0]) + '" aria-pressed="' + (propsUi.filter === c[0]) + '"><i class="' + c[2] + '" aria-hidden="true"></i>' +
@@ -12593,7 +12598,9 @@ document.getElementById('propsExcelBtn').addEventListener('click', function(){
     if (c.kind === 'status'){
       out.push(['Our status', 18, rec => STATUS_LABELS[rec.status] || 'No status'], ['Elimination Reason', 22, rec => rec.elimination || '']);
     } else if (c.kind === 'contact'){
-      out.push(['Leasing Contact', 24, rec => [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ')], ['Leasing Company', 28, rec => rec.row.leasingCompany || ''], ['Contact Email', 32, rec => rec.row.email || ''], ['Contact Phone', 20, rec => (rec.data || {}).brokerphone || '']);
+      out.push(['Leasing Contact', 24, rec => [rec.row.firstName, rec.row.lastName].filter(Boolean).join(' ')], ['Leasing Company', 28, rec => rec.row.leasingCompany || ''], ['Contact Email', 32, rec => rec.row.email || ''], ['Contact Phone', 20, rec => (rec.data || {}).brokerphone || ''],
+        // Yes once someone has confirmed it; No on an Affirmative property still waiting; empty for any other status.
+        ['Contact Confirmed', 18, rec => contactConfirmed(rec) ? 'Yes' : rec.status === 'affirmative' ? 'No' : '']);
     } else {
       out.push([c.label, c.k === 'notes' || c.kind === 'files' ? 44 : c.kind === 'team' ? 18 : 22, rec => propShown(propText(rec, c), c)]);
     }
