@@ -9,6 +9,9 @@
  *       key        the thread ("email|normalized subject"), handed back as given
  *       replied    the landlord has replied in this thread since the last follow-up
  *       replyText  their latest message (only for a draft; never stored)
+ *       threadText the earlier emails of the thread, as the page read them from the mailbox: who
+ *                  wrote each and what they typed, oldest first (only for a draft; never stored).
+ *                  Context for the wording; what is asked for is still worked out by the rules
  *       n          which follow-up this would be: 1 or 2
  *       draft      true to have the email written (at most DRAFTS_PER_CALL threads a call)
  *       confidential  with draft: write the answer to a landlord who asked who the client is, when it
@@ -64,6 +67,7 @@ function cleanThread(raw) {
     firstName: sanitizeText(t.firstName, 60).replace(/[^\p{L}' .-]/gu, ''),
     replied: t.replied === true,
     replyText: String(t.replyText == null ? '' : t.replyText).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, followup.LIMITS.reply),
+    threadText: String(t.threadText == null ? '' : t.threadText).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(-followup.LIMITS.thread),
     n: Math.max(1, Math.min(2, parseInt(t.n, 10) || 1)),
     draft: t.draft === true,
     confidential: t.confidential === true,
@@ -115,7 +119,7 @@ app.http('projectFollowups', {
         props: asked,
       };
       if (t.draft && t.confidential) Object.assign(result, followup.confidential({ firstName: t.firstName, describe: anonymous && anonymous.describe, props: asked }, avoid));
-      else if (t.draft) Object.assign(result, await followup.draft({ firstName: t.firstName, replied: t.replied, n: t.n, props: asked, replyText: t.replyText }, avoid));
+      else if (t.draft) Object.assign(result, await followup.draft({ firstName: t.firstName, replied: t.replied, n: t.n, props: asked, replyText: t.replyText, threadText: t.threadText }, avoid));
       out.push(result);
     }
     return json(200, { ok: true, ai: openai.isConfigured(), threads: out });
