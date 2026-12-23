@@ -118,6 +118,7 @@
     .menu-bar > .tool-item .tool-l{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
     .page-menu .tool-item{ flex:1 1 0; }
+    .menu-bar .tool-item[data-nav="responses"]{ display:none; }   /* in the phone menu, as on the tool's own pages */
     .start-menu{ position:static; flex:1 1 0; }
     .start-menu .tool-item{ width:100%; }
     .start-menu .caret{ display:none; }
@@ -533,6 +534,7 @@
       </div>
     </div>
     <a class="tool-item" href="/#/review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
+    <a class="tool-item" data-nav="responses" href="/#/responses" title="Who answered, who has not, and what each landlord needs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="12" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg><span class="tool-l">Responses</span></a>
     <a class="tool-item" href="/#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" href="/#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
@@ -597,6 +599,7 @@
   <a class="mm-item" href="/#/generate?source=pipedrive"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg>Pipedrive connect</a>
   <div class="mm-sep"></div>
   <a class="mm-item" href="/#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
+  <a class="mm-item" href="/#/responses"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="12" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>Responses</a>
   <a class="mm-item" href="/#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" href="/#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
   <div class="mm-sep"></div>

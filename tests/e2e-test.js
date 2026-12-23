@@ -2038,7 +2038,7 @@ async function repliesToBoard() {
     ['New reply since completed', 0, 1, true], 'a reply that came in after its thread was completed is pending again, and says why; the other thread stays completed');
   await page.click('#respGoBtn');
   await page.locator('#respReplace').waitFor({ state: 'visible' });
-  ok(/→ “Update: the suite is now 9,000 SF and the rate dropped\.”/.test(await text(page, '#respReplace')), 'the new information is shown against what the board holds');
+  ok(/→ “Update: the suite is now 9,000 SF and the rate dropped\.”/.test(await text(page, '#respReplace')), 'the new information is shown against what the board holds', await text(page, '#respReplace'));
   await page.click('#respReplaceYes');
   await goStatus(/Updated 1 item/);
   const replaced = (await statusOf(page, 'respGoStatus')).text;
@@ -2599,7 +2599,7 @@ async function tutorial() {
   asked.length = 0;   // what the tool's own page asked for while it was open does not count
   eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
   eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'share', 'connections', 'fields'], 'its nine chapters');
-  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
+  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Responses', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
   const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
   const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
 
@@ -3502,7 +3502,7 @@ async function reviewFlow() {
 
   // The pages, in a navigation menu: Start Outreach (a button that opens the ways to start) and a link for each project page, each saying what it is for when pointed at.
   eq(await page.locator('#pageMenu .tool-item').evaluateAll(as => as.map(a => [a.querySelector('.tool-l').textContent, a.getAttribute('href'), !a.querySelector('.tool-d'), (a.getAttribute('title') || '').length > 10])),
-    [['Start Outreach', null, true, true], ['Review Emails', '#/review', true, true], ['Property Reports', '#/reports', true, true], ['Share', '#/share', true, true]], 'the menu has Start Outreach and a link for each project page, and each says what it is for when pointed at');
+    [['Start Outreach', null, true, true], ['Review Emails', '#/review', true, true], ['Responses', '#/responses', true, true], ['Property Reports', '#/reports', true, true], ['Share', '#/share', true, true]], 'the menu has Start Outreach and a link for each project page, and each says what it is for when pointed at');
   await page.waitForSelector('#hmGrid .hm-card');
   eq(await page.locator('#hmGrid .hm-card .hm-name').allInnerTexts(), ['Frisco retail'], 'Home lists the saved project as a card');
   // One menu: there is no side menu, the logo is top left with the tagline opposite, and every page is in one row under the logo.
@@ -3514,7 +3514,7 @@ async function reviewFlow() {
       screen: main.width >= document.documentElement.clientWidth - 66, top: Math.round(bar.top), cut: seen.filter(a => a.scrollWidth > a.clientWidth + 1).length };
   });
   const menu = await menuRow();
-  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial'], 1, true, true, 0],
+  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Responses', 'Property Reports', 'Share', 'Tutorial'], 1, true, true, 0],
     'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach, the three project pages and the Tutorial', menu);
   ok(await page.evaluate(() => !document.getElementById('rail') && !document.querySelector('aside')), 'there is no side menu');
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
@@ -3656,7 +3656,7 @@ async function reviewFlow() {
   await page.click('#respOpenAllBtn');
   await row('Omar Reyes').locator('.resp-add').click();
   await row('Omar Reyes').locator('.rr-hand').waitFor();
-  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#respList .result-row.open').count(), await page.locator('#pageMenu .tool-item').count()], [0, 2, 4],
+  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#respList .result-row.open').count(), await page.locator('#pageMenu .tool-item').count()], [0, 2, 5],
     'on a phone the page does not scroll sideways, with the cards over it and the replies open');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -4185,7 +4185,7 @@ async function followups() {
   eq([log[key(0)] && log[key(0)].sent.map(x => [x.n, x.by]), log[key(1)] && log[key(1)].sent.map(x => x.n), log[key(2)] && log[key(2)].call.note, !!(log[key(3)] && log[key(3)].done), log[key(3)] && log[key(3)].read.question, log[key(4)] && log[key(4)].read.ooo],
     [[[1, ME]], [1], 'Space leased last week.', true, 'Is the client a medical user?', true], 'what was sent, the call, Done and what each reply was found to do are kept with the project', Object.keys(log));
   const how = e => e && [e.n, e.kind, e.src, e.edited, e.v];
-  eq([how(log[key(0)].sent[0]), how(log[key(1)].sent[0]), how(log[key(3)].sent[0])], [[1, 'replied', 'ai', true, 1], [1, 'noreply-1', 'ai', false, 1], [0, 'confidential', 'rules', false, 1]],
+  eq([how(log[key(0)].sent[0]), how(log[key(1)].sent[0]), how(log[key(3)].sent[0])], [[1, 'replied', 'ai', true, 2], [1, 'noreply-1', 'ai', false, 2], [0, 'confidential', 'rules', false, 2]],
     'each email is logged with its kind, who wrote it, whether it was changed before it went, and its wording, for the reply rates');
   const readsBefore = await aiCalls('reply_properties');
   await s.close();
@@ -4214,9 +4214,9 @@ async function followups() {
   await page2.waitForFunction(() => /All projects/.test(document.getElementById('fuRates').textContent));
   const rateRows = await page2.locator('#fuRates table').first().locator('tbody tr').evaluateAll(trs => trs.map(tr => Array.from(tr.cells).map(c => c.innerText.replace(/\s+/g, ' ').trim())));
   eq(rateRows, [
-    ['Follow-up 1, no reply yet AI draft · wording v1', '1', '0', '—', '1'],
-    ['After a reply, asking for what is missing AI draft · wording v1 · 1 edited before sending', '1', '0', '—', '1'],
-    ['Client is confidential (answer to their question) Standard wording · wording v1', '1', '0', '—', '1']],
+    ['Follow-up 1, no reply yet AI draft · wording v2', '1', '0', '—', '1'],
+    ['After a reply, asking for what is missing AI draft · wording v2 · 1 edited before sending', '1', '0', '—', '1'],
+    ['Client is confidential (answer to their question) Standard wording · wording v2', '1', '0', '—', '1']],
     'Reply rates lists each kind of email sent from this project, who wrote it and its wording, with what was sent, replied to and still waiting', rateRows);
   ok(/sent from Outlook are not/.test(await page2.locator('#fuRates').innerText()), 'and says that emails sent from Outlook are not counted');
   if (SHOTS) await page2.locator('#fuRates').screenshot({ path: path.join(SHOTS, 'followups-rates.png') });
@@ -4275,7 +4275,7 @@ async function followups() {
   await page3.click('#fuRatesBtn');
   await page3.waitForFunction(() => /All projects/.test(document.getElementById('fuRates').textContent));
   eq(await page3.locator('#fuRates table').first().locator('tbody tr td').evaluateAll(tds => tds.map(td => td.innerText.replace(/\s+/g, ' ').trim())),
-    ['After a reply, asking for what is missing Standard wording · wording v1', '1', '1', '100%', '0'], 'and Reply rates shows it answered');
+    ['After a reply, asking for what is missing Standard wording · wording v2', '1', '1', '100%', '0'], 'and Reply rates shows it answered');
   eq(s3.errors, [], 'no page errors');
   await s3.close();
   await reset(4381);
@@ -6233,7 +6233,7 @@ async function homeDashboard() {
   const panel = await page.locator('#startPanel').evaluate(p => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 300; });
   ok(panel, 'and Start Outreach opens within the screen');
   await page.click('#burger');
-  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Dark mode', 'Sign out'],
+  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Responses', 'Property Reports', 'Share', 'Tutorial', 'Dark mode', 'Sign out'],
     'the phone menu has Search, and the three ways to start in place of Generate Emails');
   await shot(page, 'home-phone');
   eq(s.errors, [], 'no script errors on a phone');
@@ -7017,13 +7017,275 @@ async function propertyContact() {
   await s.close();
 }
 
+async function threadsAndResponses() {
+  console.log('Threads, replies and Responses: earlier emails are read, a reply is written and sent in the thread, follow-ups for several at once, and every landlord on one line');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const people = [
+    ['ann@cbre.example', 'Ann Lee', '1 Main St'],
+    ['bo@jll.example', 'Bo Grant', '9 Oak St'],
+    ['cy@stream.example', 'Cy Park', '42 Lake Rd'],
+    ['dee@cush.example', 'Dee Moss', '77 Hand St'],
+  ];
+  const checklist = [
+    { text: 'Rental rate', keys: ['rate'], high: true },
+    { text: 'Square footage of the space', keys: ['sf'], high: true },
+    { text: 'Expenses (NNN or other)', keys: ['expenses'], high: true },
+    { text: 'Flyer', keys: ['flyer'], high: false },
+  ];
+  const pr = (await call('POST', '/api/projects', { name: 'Thread test', subjects: people.map(x => x[2]), checklist,
+    drafts: people.map(x => ({ email: x[0], name: x[1].split(' ')[0], subject: x[2] })) })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: people.map(x => ({ row: { address: x[2], firstName: x[1].split(' ')[0], lastName: x[1].split(' ')[1], email: x[0], city: 'Dallas', state: 'TX', zip: '75201' },
+    data: {}, source: { kind: 'layout', file: 'r.pdf' } })) });
+  await call('PUT', '/api/me', { title: 'Research Analyst', phone: '214-555-0100' });
+
+  // Tuesday, December 15, 2026, 11 a.m. in Dallas.
+  const NOW = Date.parse('2026-12-15T17:00:00Z');
+  const ago = days => new Date(NOW - days * 86400000).toISOString();
+  const who = (a, n) => ({ emailAddress: { address: a, name: n || a } });
+  const FLYER = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const quoted = 'Hi Ann,\nMy client is looking for 5,000 SF of office space. Could you send the rate, size, expenses and a flyer for 1 Main St?';
+  // The mailbox. Ann answered twice: first with the rate and a flyer, then (without quoting it) with the size. Dee asked a question.
+  // Zed, another landlord, answered the same email (everyone was on Bcc): one conversation in the mailbox, but not Ann's thread.
+  const mail = [
+    { id: 's-ann', conversationId: 'c-ann', subject: '1 Main St', sentDateTime: ago(6), from: who(ME, 'Ben Ortiz'), toRecipients: [who('ann@cbre.example', 'Ann Lee')], ccRecipients: [], hasAttachments: false, body: { content: quoted }, uniqueBody: { content: quoted }, sent: true },
+    { id: 'r-ann1', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(4), from: who('ann@cbre.example', 'Ann Lee'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: true,
+      body: { content: 'Hi Ben,\nWe have it at $24.00/SF NNN. Flyer attached.\nAnn\n________________________________\nFrom: Ben Ortiz <' + ME + '>\nSent: Wednesday, December 9, 2026 11:00 AM\nTo: Ann Lee <ann@cbre.example>\nSubject: 1 Main St\n\n' + quoted },
+      uniqueBody: { content: 'Hi Ben,\nWe have it at $24.00/SF NNN. Flyer attached.\nAnn' }, webLink: 'https://outlook.example/r-ann1' },
+    { id: 'r-zed', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(3), from: who('zed@other.example', 'Zed Vale'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: true,
+      body: { content: 'Wrong building. Ours is at $99.00/SF NNN.' }, uniqueBody: { content: 'Wrong building. Ours is at $99.00/SF NNN.' } },
+    { id: 'r-ann2', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(1), from: who('ann@cbre.example', 'Ann Lee'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [who('kim@cbre.example', 'Kim Roe')], hasAttachments: false,
+      body: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn' }, uniqueBody: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn' }, webLink: 'https://outlook.example/r-ann2' },
+    { id: 's-bo', conversationId: 'c-bo', subject: '9 Oak St', sentDateTime: ago(0.02), from: who(ME, 'Ben Ortiz'), toRecipients: [who('bo@jll.example', 'Bo Grant')], ccRecipients: [who('lee@jll.example', 'Lee Fox')], hasAttachments: false,
+      body: { content: 'Hi Bo,\nCould you send the rate, size and expenses for 9 Oak St?' }, uniqueBody: { content: 'Hi Bo,\nCould you send the rate, size and expenses for 9 Oak St?' }, sent: true },
+    { id: 's-cy', conversationId: 'c-cy', subject: '42 Lake Rd', sentDateTime: ago(0.02), from: who(ME, 'Ben Ortiz'), toRecipients: [who('cy@stream.example', 'Cy Park')], ccRecipients: [], hasAttachments: false,
+      body: { content: 'Hi Cy,\nCould you send the rate, size and expenses for 42 Lake Rd?' }, uniqueBody: { content: 'Hi Cy,\nCould you send the rate, size and expenses for 42 Lake Rd?' }, sent: true },
+    { id: 's-dee', conversationId: 'c-dee', subject: '77 Hand St', sentDateTime: ago(4), from: who(ME, 'Ben Ortiz'), toRecipients: [who('dee@cush.example', 'Dee Moss')], ccRecipients: [], hasAttachments: false,
+      body: { content: 'Hi Dee,\nCould you send the rate for 77 Hand St?' }, uniqueBody: { content: 'Hi Dee,\nCould you send the rate for 77 Hand St?' }, sent: true },
+    { id: 'r-dee', conversationId: 'c-dee', subject: 'RE: 77 Hand St', receivedDateTime: ago(1), from: who('dee@cush.example', 'Dee Moss'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: false,
+      body: { content: 'Hi Ben,\nIs the client a medical user?\nDee' }, uniqueBody: { content: 'Hi Ben,\nIs the client a medical user?\nDee' }, webLink: 'https://outlook.example/r-dee' },
+  ];
+  const sent = [], asked = [];
+  const graph = route => {
+    const r = route.request();
+    const u = decodeURIComponent(r.url());
+    asked.push(r.method() + ' ' + u);
+    const post = /\/me\/messages\/([^/]+)\/(replyAll|reply)$/.exec(u);
+    if (post && r.method() === 'POST') { sent.push({ id: post[1], how: post[2], body: JSON.parse(r.postData()) }); return route.fulfill({ status: 202, body: '' }); }
+    const att = /\/messages\/([^/]+)\/attachments(?:\/([^/?]+))?/.exec(u);
+    if (att) {
+      const files = att[1] === 'r-ann1' ? [{ id: 'a1', name: 'Main Flyer.pdf', isInline: false, size: FLYER.length, contentBytes: FLYER.toString('base64') }]
+        : att[1] === 'r-zed' ? [{ id: 'z1', name: 'Other building.pdf', isInline: false, size: FLYER.length, contentBytes: FLYER.toString('base64') }] : [];
+      if (att[2]) return route.fulfill({ json: files.find(f => f.id === att[2]) || { error: { message: 'not found' } } });
+      return route.fulfill({ json: { value: /\$select=id,name,size,isInline/.test(u) ? files.map(f => ({ id: f.id, name: f.name, size: f.size, isInline: false })) : files } });
+    }
+    const strip = m => { const c = Object.assign({}, m); delete c.sent; return c; };
+    const conv = /conversationId eq '([^']+)'/.exec(u);
+    if (conv) return route.fulfill({ json: { value: mail.filter(m => m.conversationId === conv[1]).map(strip) } });
+    if (/\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: mail.filter(m => m.sent).map(m => Object.assign(strip(m), { bodyPreview: m.body.content.slice(0, 200) })) } });
+    // A mailbox lists its emails newest first.
+    return route.fulfill({ json: mailAnswer(r.url(), mail.filter(m => !m.sent).map(strip).sort((a, b) => a.receivedDateTime < b.receivedDateTime ? 1 : -1)) });
+  };
+  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
+  const page = s.page.raw || s.page;
+  await page.clock.setFixedTime(NOW);
+  await s.context.route('https://graph.microsoft.com/**', graph);
+  const fuRow = email => page.locator('#fuList .fu-row', { has: page.locator('.fu-email', { hasText: email }) });
+  const reply = name => page.locator('#respList .result-row', { has: page.locator('.reply-head .name', { hasText: name }) });
+
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 4 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
+
+  // ---- the thread of a reply: the emails before it, and the file an earlier one carried ----
+  const ann = await page.evaluate(() => { const r = respReplies.find(x => x.fromEmail === 'ann@cbre.example'); return { id: r.id, thread: (r.thread || []).map(m => m.id), files: r.attachments.map(a => [a.name, !!a.earlier]), more: r.threadMore || '', n: respReplies.length }; });
+  eq([ann.id, ann.n], ['r-ann2', 2], 'a landlord who wrote twice is listed once, by the newest email');
+  eq(ann.thread, ['s-ann', 'r-ann1', 'r-ann2'], 'its thread is read from the conversation in the mailbox: the email sent, the first answer and the newest; another landlord\'s answer in the same conversation is not part of it');
+  eq(ann.files, [['Main Flyer.pdf', true]], 'the flyer attached to the earlier answer is held with the reply, and the other landlord\'s file is not');
+  ok(/From: Ann Lee <ann@cbre\.example>\nSent: [^\n]+\nTo: [^\n]+\nSubject: RE: 1 Main St\n\nHi Ben,\nWe have it at \$24\.00\/SF NNN/.test(ann.more) && !/5,000 SF of office space[\s\S]*5,000 SF of office space/.test(ann.more) && !/\$99/.test(ann.more),
+    'what the earlier answer said is added to what is read, as a quoted email; the other landlord\'s words are not', ann.more);
+  if (!(await reply('Ann Lee').locator('.reply-body').isVisible())) await reply('Ann Lee').locator('.reply-head').click();
+  ok(/earlier email/.test(await reply('Ann Lee').locator('.att-list').innerText()), 'the file is marked as coming from an earlier email');
+  eq(await reply('Ann Lee').locator('details.reply-thread summary').innerText(), 'Whole thread \u00b7 3 emails (earlier emails are read with this one)', 'the reply shows its whole thread');
+  await reply('Ann Lee').locator('details.reply-thread summary').click();
+  eq(await reply('Ann Lee').locator('details.reply-thread .tm-head b').allInnerTexts(), ['Ann Lee', 'Ann Lee', 'You'], 'newest first, each email under who wrote it');
+
+  // Read with AI: the rate is in the earlier answer, the size in the newest. Both are found.
+  await reply('Ann Lee').locator('.resp-read').click();
+  await page.waitForFunction(() => { const r = respReplies.find(x => x.fromEmail === 'ann@cbre.example'); return respAi[r.key] && respAi[r.key].state === 'done'; }, null, { timeout: 60000 });
+  const read = await page.evaluate(() => { const r = respReplies.find(x => x.fromEmail === 'ann@cbre.example'); const e = respAi[r.key].entries.find(x => x.row.address === '1 Main St'); return (e.values || []).map(v => [v.key, v.value]); });
+  ok(read.some(v => v[0] === 'rate' && /\$24\.00/.test(v[1])) && read.some(v => v[0] === 'sf' && /4,500 SF/.test(v[1])), 'read with AI, the reply gives the rate from the earlier answer and the size from the newest', read);
+  const kept = (await tables(4380)).OutreachReplyReads || [];
+  ok(kept.length === 1 && /\$24\.00\/SF NNN/.test(kept[0].text) && /4,500 SF/.test(kept[0].text), 'and the reading kept for the team holds the thread that was read');
+
+  // ---- a reply, written on the page and sent as Outlook would send it ----
+  const box = reply('Ann Lee').locator('.reply-write');
+  eq(await box.locator('button').allInnerTexts(), ['Reply', 'Draft a reply with AI'], 'each reply has Reply and Draft a reply with AI over its email');
+  await box.locator('.fu-blank').click();
+  await box.locator('.fu-text').waitFor();
+  eq([await box.locator('.fu-to').inputValue(), await box.locator('.fu-cc').inputValue(), await box.locator('.fu-text').inputValue()], ['ann@cbre.example', 'kim@cbre.example', 'Hi Ann,\n\n'],
+    'Reply opens an email to the sender, with the people copied on their email, greeted by first name');
+  const sig = await box.locator('.fu-sigbox').innerText();
+  ok(/Thank you,/.test(sig) && /Ben/.test(sig) && /Research Analyst/.test(sig) && /214-555-0100/.test(sig) && /ben@tsgtest\.com/.test(sig), 'the signature it will be sent with is shown under the text', sig);
+  await box.locator('.fu-send').click();
+  await box.locator('.fu-ind', { hasText: 'nothing has been written under the greeting' }).waitFor({ timeout: 20000 });
+  eq(sent.length, 0, 'an empty reply is not sent');
+  await box.locator('.fu-text').fill('Hi Ann,\n\nThank you. Could you also send the expenses?');
+  eq(await fuRow('ann@').locator('.fu-text').inputValue(), 'Hi Ann,\n\nThank you. Could you also send the expenses?', 'the same draft shows on the landlord\'s line under Follow-ups');
+  if (SHOTS) await reply('Ann Lee').screenshot({ path: path.join(SHOTS, 'reply-box.png') });
+  await box.locator('.fu-send').click();
+  await box.locator('.rw-sent', { hasText: 'Your reply was sent' }).waitFor({ timeout: 20000 });
+  eq(sent.map(x => [x.id, x.how, Object.keys(x.body)]), [['r-ann2', 'replyAll', ['comment']]], 'it is sent as a reply to all on their newest email, in the thread');
+  ok(/>Hi Ann,<\/p><p[^>]*>Thank you\. Could you also send the expenses\?<\/p><p[^>]*>Thank you,<\/p>/.test(sent[0].body.comment) && /Research Analyst/.test(sent[0].body.comment) && /tsg-logo-color\.png/.test(sent[0].body.comment),
+    'with the text as written, then "Thank you," and the signature', sent[0].body.comment);
+
+  // The signature's title and mobile number are changed where the signature shows.
+  if (!(await reply('Dee Moss').locator('.reply-body').isVisible())) await reply('Dee Moss').locator('.reply-head').click();
+  const dee = reply('Dee Moss').locator('.reply-write');
+  await dee.locator('.fu-blank').click();
+  await dee.locator('.fu-text').fill('Hi Dee,\n\nI can\'t share that yet. What is the rate?');
+  await dee.locator('.fu-sig-edit').click();
+  await dee.locator('.fu-sig-title').fill('Senior Analyst');
+  await dee.locator('.fu-sig-save').click();
+  await page.waitForFunction(() => /Senior Analyst/.test(document.querySelector('#respList .reply-write .fu-sigbox') ? Array.from(document.querySelectorAll('#respList .reply-write .fu-sigbox')).map(x => x.textContent).join(' ') : ''));
+  eq([(await tables(4380)).OutreachPeople[0].title, await dee.locator('.fu-text').inputValue()], ['Senior Analyst', 'Hi Dee,\n\nI can\'t share that yet. What is the rate?'], 'the title is saved for every email the tool sends, and the reply being written is kept');
+  // A changed Cc line goes with the email.
+  await dee.locator('.fu-cc').fill('ops@tsgtest.com');
+  await dee.locator('.fu-send').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .rw-sent').length === 2);
+  eq([sent[1].id, sent[1].how, sent[1].body.message], ['r-dee', 'replyAll', { toRecipients: [{ emailAddress: { address: 'dee@cush.example' } }], ccRecipients: [{ emailAddress: { address: 'ops@tsgtest.com' } }] }],
+    'a reply whose Cc line was changed goes to the people on its lines');
+  ok(/Senior Analyst/.test(sent[1].body.comment), 'and carries the signature as saved');
+
+  // ---- Follow-ups: the thread, and a follow-up before one is due ----
+  eq((await fuRow('bo@').locator('.fu-badge').innerText()).trim(), 'Follow-up 1 on Dec 16', 'a landlord emailed today is not due yet');
+  eq(await fuRow('bo@').locator('.fu-actions button').allInnerTexts(), ['Draft follow-up', 'Write it myself', 'Spoke by phone', 'Stop follow-ups'], 'and a follow-up can be drafted for them all the same, or written by hand');
+  await fuRow('bo@').locator('details.fu-thread summary').click();
+  await page.waitForFunction(() => /Could you send the rate, size and expenses for 9 Oak St/.test(document.querySelector('#fuList').textContent));
+  eq([await fuRow('bo@').locator('details.fu-thread summary').innerText(), await fuRow('bo@').locator('.tm-head b').allInnerTexts()], ['Email thread \u00b7 1 email', ['You']], 'the landlord\'s line shows the emails of the thread: here the one sent to them');
+  // Several at once.
+  eq(await page.locator('#fuDraftSelBtn').isDisabled(), true, 'nothing is selected yet');
+  await page.click('#fuPickNoReplyBtn');
+  eq([await page.locator('#fuList .fu-pick:checked').count(), await page.locator('#fuDraftSelBtn').innerText()], [2, 'Draft follow-ups for selected (2)'], 'Select all with no reply ticks the two landlords who have not answered');
+  await page.click('#fuDraftSelBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-text').length === 2 && /2 follow-ups drafted/.test(document.getElementById('fuStatus').textContent), null, { timeout: 60000 });
+  eq([await fuRow('bo@').locator('.fu-to').inputValue(), await fuRow('bo@').locator('.fu-cc').inputValue()], ['bo@jll.example', 'lee@jll.example'], 'a follow-up to someone who has not replied goes to the people the first email went to');
+  ok(/^Hi Bo,\n\n/.test(await fuRow('bo@').locator('.fu-text').inputValue()) && await fuRow('bo@').locator('details.fu-thread').evaluate(d => d.open), 'the draft is shown with the thread it will be added to under it');
+  const prompts = (await (await fetch(base(4380) + '/mock/log')).json()).filter(x => x.svc === 'aoai' && x.schema === 'followup_draft');
+  eq(prompts.length, 2, 'one draft is written for each');
+  eq(sent.length, 2, 'drafting sends nothing');
+  if (SHOTS) await page.locator('#fuCard').screenshot({ path: path.join(SHOTS, 'followups-drafts.png') });
+  eq(await page.locator('#fuSendAllBtn').innerText(), 'Send selected (2)', 'the drafts of the landlords selected are sent together');
+  await page.click('#fuSendAllBtn');
+  await page.waitForFunction(() => /2 follow-ups sent\./.test(document.getElementById('fuStatus').textContent), null, { timeout: 30000 });
+  eq(sent.slice(2).map(x => [x.id, x.how, x.body.message.toRecipients.map(p => p.emailAddress.address).join(), x.body.message.ccRecipients.map(p => p.emailAddress.address).join()]).sort(),
+    [['s-bo', 'reply', 'bo@jll.example', 'lee@jll.example'], ['s-cy', 'reply', 'cy@stream.example', '']], 'each as a reply to the email sent to that landlord, to the same people');
+  if (SHOTS) await page.locator('#fuCard').screenshot({ path: path.join(SHOTS, 'followups-thread.png') });
+
+  // ---- Responses: every landlord on one line, filtered by the kind of response ----
+  await page.click('#menuBar a[data-nav="responses"]');
+  await page.waitForFunction(() => document.getElementById('viewResponses').classList.contains('active') && document.querySelectorAll('#trkList .trk-item').length === 4);
+  eq([await page.locator('#pageH1').innerText(), await page.locator('#trkProject').inputValue() === pr], ['Responses', true], 'Responses opens on the project being worked, with nothing to search again');
+  const chips = () => page.locator('#trkChips .trk-chip').evaluateAll(cs => cs.map(c => c.querySelector('span').textContent + ' ' + c.querySelector('b').textContent));
+  const got = await chips();
+  ok(got.includes('Emailed 4') && got.includes('Replied 2') && got.includes('No reply 2'), 'the boxes count the landlords by the kind of response', got);
+  eq(await page.locator('#trkBarText').innerText(), '2 of 4 landlords have replied (50%).', 'with how many have replied');
+  await page.locator('#trkChips .trk-chip[data-f="noreply"]').click();
+  eq([await page.locator('#trkList .trk-item .trk-who b').allInnerTexts(), await page.locator('#trkCount').innerText()], [['Bo Grant', 'Cy Park'], '2 of 4 landlords shown'], 'a box pressed shows only those landlords');
+  await page.locator('#trkChips .trk-chip[data-f="replied"]').click();
+  eq((await page.locator('#trkList .trk-item .trk-who b').allInnerTexts()).sort(), ['Ann Lee', 'Dee Moss'], 'Replied shows who answered');
+  await page.locator('#trkChips .trk-chip[data-f="all"]').click();
+  await page.fill('#trkSearch', 'lake');
+  eq(await page.locator('#trkList .trk-item .trk-who b').allInnerTexts(), ['Cy Park'], 'the search finds a landlord by a property\'s address');
+  await page.fill('#trkSearch', '');
+  const line = name => page.locator('#trkList .trk-item', { has: page.locator('.trk-who b', { hasText: name }) });
+  ok(/Replied Dec 14/.test(await line('Ann Lee').locator('.trk-ans').innerText()) && /No reply/.test(await line('Bo Grant').locator('.trk-ans').innerText()) && /Sent just now/.test(await line('Bo Grant').locator('.trk-state').innerText()),
+    'a line says whether the landlord replied and when, and what was just sent');
+  // A line opened: the landlord's card, with the thread, and a reply written from here.
+  await line('Dee Moss').locator('.trk-open').click();
+  await line('Dee Moss').locator('.fu-row').waitFor();
+  await page.waitForFunction(() => /Is the client a medical user\?/.test(document.querySelector('#trkList .trk-detail .fu-thread-body').textContent), null, { timeout: 20000 });
+  eq(await line('Dee Moss').locator('.tm-head b').allInnerTexts(), ['Dee Moss', 'You'], 'an open line shows the thread, newest first');
+  await line('Dee Moss').locator('.fu-blank').click();
+  await line('Dee Moss').locator('.fu-text').fill('Hi Dee,\n\nFollowing up on the rate.');
+  await line('Dee Moss').locator('.fu-send').click();
+  for (let i = 0; i < 80 && sent.length < 5; i++) await page.waitForTimeout(250);
+  await page.waitForFunction(() => !document.querySelector('#trkList .fu-text'), null, { timeout: 20000 });
+  eq([sent.length, sent[4].id, sent[4].how], [5, 'r-dee', 'replyAll'], 'a reply written on Responses is sent in the thread too');
+  await line('Ann Lee').locator('.trk-open').click();
+  await line('Ann Lee').locator('.trk-goto').click();
+  await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active') && document.querySelector('#respList .result-row.open .reply-head .name').textContent.indexOf('Ann Lee') === 0);
+  ok(true, 'Open the reply goes to that reply on Review Emails');
+  if (SHOTS) {
+    await page.click('#menuBar a[data-nav="responses"]');
+    await page.waitForFunction(() => document.getElementById('viewResponses').classList.contains('active') && document.querySelector('#trkList .trk-item'));
+    await page.locator('#trkCard').screenshot({ path: path.join(SHOTS, 'responses.png') });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.screenshot({ path: path.join(SHOTS, 'responses-phone.png'), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- a project collected from a mailbox: the emails sent that nobody answered ----
+  await reset(4380);
+  const cp = (await call('POST', '/api/projects', { name: 'Collected', subjects: [], drafts: [{ email: 'omar@stream.example', name: 'Omar Reyes', subject: '42 Lake Rd' }], collect: { since: ago(2) } })).id;
+  await call('POST', `/api/projects/${cp}/properties`, { properties: [{ row: { address: '42 Lake Rd', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'manual' } }, { row: { address: '9 Oak St', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'manual' } }] });
+  const inbox = [{ id: 'm1', conversationId: 'c1', from: who('omar@stream.example', 'Omar Reyes'), toRecipients: [who(ME)], ccRecipients: [], subject: 'RE: 42 Lake Rd', receivedDateTime: ago(1), hasAttachments: false, body: { content: 'Hi Ben,\n42 Lake Rd: 3,000 SF available at $20.00/SF NNN.\nOmar' } }];
+  const outbox = [
+    { id: 'o1', conversationId: 'c1', subject: '42 Lake Rd', sentDateTime: ago(9), toRecipients: [who('omar@stream.example', 'Omar Reyes')], ccRecipients: [], bodyPreview: 'Hi Omar, could you send details for 42 Lake Rd?' },
+    { id: 'o2', conversationId: 'c2', subject: 'Space on Oak', sentDateTime: ago(9), toRecipients: [who('pat@jll.example', 'Pat Jones')], ccRecipients: [], bodyPreview: 'Hi Pat, could you send details for 9 Oak St?' },
+    { id: 'o3', conversationId: 'c3', subject: 'FW: Space on Oak', sentDateTime: ago(8), toRecipients: [who('sam@tsgtest.com', 'Sam Analyst')], ccRecipients: [], bodyPreview: 'FYI 9 Oak St' },
+  ];
+  const s2 = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
+  const p2 = s2.page.raw || s2.page;
+  await p2.clock.setFixedTime(NOW);
+  const searched = [];
+  await s2.context.route('https://graph.microsoft.com/**', route => {
+    const u = decodeURIComponent(route.request().url());
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    const conv = /conversationId eq '([^']+)'/.exec(u);
+    if (conv) return route.fulfill({ json: { value: inbox.filter(m => m.conversationId === conv[1]) } });
+    if (/\/mailFolders\/sentitems\/messages/.test(u)) {
+      const q = /\$search="(.*)"(?:&|$)/.exec(u);
+      if (q) { searched.push(q[1]); return route.fulfill({ json: { value: outbox.filter(m => (/9 Oak/.test(q[1]) && /9 Oak/.test(m.bodyPreview)) || (/42 Lake/.test(q[1]) && /42 Lake/.test(m.bodyPreview))) } }); }
+      const since = /sentDateTime ge ([^&\s]+)/.exec(u);
+      return route.fulfill({ json: { value: outbox.filter(m => !since || m.sentDateTime >= since[1]) } });
+    }
+    return route.fulfill({ json: mailAnswer(route.request().url(), inbox) });
+  });
+  await s2.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s2.page.selectOption('#respProject', cp);
+  await s2.page.click('#respFetchBtn');
+  await p2.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 1 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
+  ok(/Landlords who have not answered\./.test(await p2.locator('#fuCard .fu-find').innerText()), 'a project collected from a mailbox says the landlords who have not answered are not on it yet');
+  await p2.locator('#fuCard .fu-find-go').click();
+  await p2.locator('#fuCard .fu-found-row').first().waitFor({ timeout: 20000 });
+  eq([await p2.locator('#fuCard .fu-found-row').count(), /Pat Jones\s+pat@jll\.example/.test(await p2.locator('#fuCard .fu-found-row').innerText()), /Space on Oak · sent Dec 6/.test(await p2.locator('#fuCard .fu-found-row').innerText()), /9 Oak St/.test(await p2.locator('#fuCard .fu-found-row').innerText())],
+    [1, true, true, true], 'Find emails with no reply lists the email sent about a property of the project that nobody answered: not the one that was answered, and not one to a colleague');
+  ok(searched.some(q => /9 Oak/.test(q)) && searched.some(q => /42 Lake/.test(q)), 'Sent Items are asked for each property of the project', searched);
+  await p2.locator('#fuCard .fu-found-add').click();
+  await p2.waitForFunction(() => document.querySelectorAll('#fuList .fu-row').length === 2 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
+  const saved = (await tables(4380)).OutreachProjects[0];
+  eq([JSON.parse(saved.draftsJson).map(d => d.email), JSON.parse(saved.collectJson).since.slice(0, 10) <= ago(9).slice(0, 10)], [['omar@stream.example', 'pat@jll.example'], true], 'the landlord is added to the project, and the project now starts the day that email was sent');
+  const pat = p2.locator('#fuList .fu-row', { has: p2.locator('.fu-email', { hasText: 'pat@' }) });
+  ok(/No reply yet/.test(await pat.innerText()) && /9 Oak St/.test(await pat.locator('.fu-props').innerText()) && /First email Dec 6/.test(await pat.innerText()), 'and is followed up like the rest: no reply yet, with the property the email was about', await pat.innerText());
+  eq(s2.errors, [], 'no script errors');
+  await s2.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

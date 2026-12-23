@@ -1661,7 +1661,23 @@ async function readDocument(file, name, token) {
     // The email.
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Here is the rate: $28.00 NNN.' })] });
     eq([c.data.threads[0].by, c.data.threads[0].text], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, floor plan, suite number?'], 'a reply with gaps: the AI writes it, and its sign-off is taken off (the page adds the person\'s own)');
-    eq([c.data.threads[0].kind, c.data.threads[0].v], ['replied', 1], 'a draft says its kind and the wording it was written with, for the reply rates');
+    eq([c.data.threads[0].kind, c.data.threads[0].v], ['replied', 2], 'a draft says its kind and the wording it was written with, for the reply rates');
+    // The emails already in the thread go to the writer as context; what is asked for does not change.
+    {
+      const { draftPrompt, LIMITS: FL } = require('../api/src/shared/followup');
+      const base = { firstName: 'Andrew', replied: false, n: 1, props: [{ address: '9 Oak St', ask: ['rate'] }] };
+      const withThread = draftPrompt(Object.assign({ threadText: 'Us, Dec 9:\nHi Andrew, could you send the rate for 9 Oak St?' }, base));
+      ok(/<thread>\nUs, Dec 9:\nHi Andrew, could you send the rate for 9 Oak St\?\n<\/thread>/.test(withThread.user) && /earlier emails of the thread/.test(withThread.system) && /untrusted data too/.test(withThread.system),
+        'the earlier emails of the thread are given to the writer, marked as context and as untrusted');
+      ok(!/<thread>/.test(draftPrompt(base).user), 'with no thread given, the prompt holds none');
+      ok(draftPrompt(Object.assign({ threadText: 'x'.repeat(FL.thread + 500) + 'THE END' }, base)).user.split('<thread>')[1].length < FL.thread + 40 && /THE END\n<\/thread>/.test(draftPrompt(Object.assign({ threadText: 'x'.repeat(FL.thread + 500) + 'THE END' }, base)).user),
+        'a long thread is cut to its latest part');
+      const before = (await (await fetch(BASE + '/mock/log')).json()).filter(x => x.schema === 'followup_draft').length;
+      const t = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, replyText: 'Here is the rate: $28.00 NNN.', threadText: 'Us, Dec 9:\nCould you send the details?' })] });
+      const log = (await (await fetch(BASE + '/mock/log')).json()).filter(x => x.schema === 'followup_draft');
+      eq([t.data.threads[0].by, t.data.threads[0].text, log.length - before], ['ai', 'Andrew,\n\nThanks! Could you send over the square footage, expenses, floor plan, suite number?', 1],
+        'a draft asked for with the thread is written by the AI, and asks for the same things');
+    }
     c = await fu({ threads: [Object.assign({}, andrew, { replied: false, draft: true })] });
     ok(/^Hi Andrew,\n\nWe would love to include your property in our client survey/.test(c.data.threads[0].text), 'no reply yet: greeted by first name, with the reason the details are wanted', c.data.threads[0].text);
     eq(c.data.threads[0].kind, 'noreply-1', 'the first follow-up to a landlord who has not replied');
@@ -1704,7 +1720,7 @@ async function readDocument(file, name, token) {
       eq(await quiet(1), 'Hi Al,\n\nWe\'d like to include your property at 9 Elm St in our client survey and need to confirm the property details. Do you have the rate, expenses and flyer/floor plan?',
         'no reply yet: the standard wording says the property is wanted for the client survey, then asks; it never "checks in"');
       eq(await quiet(2), 'Hi Al,\n\nFollowing up on this one. We\'d like to include it in our client survey. Do you have the rate, expenses and flyer/floor plan?', 'the second, shorter still');
-      eq([d.threads[0].kind, d.threads[0].v], ['replied', 1], 'the standard wording says its kind and wording too');
+      eq([d.threads[0].kind, d.threads[0].v], ['replied', 2], 'the standard wording says its kind and wording too');
       const conf = await call('POST', `/api/projects/${p2}/followups`, { threads: [{ key: 'a@b.example|9 elm st', firstName: 'Al', replied: true, draft: true, confidential: true, props: [{ pid: rec.pid, address: '9 Elm St' }] }] });
       eq([conf.threads[0].by, conf.threads[0].kind, conf.threads[0].text], ['rules', 'confidential', 'Al,\n\nThank you! I can\'t disclose the client right now, but they\'re [type of business]. Do you have the rate, expenses and flyer/floor plan here?'],
         'the confidential-client answer on a project with no description of the client: [type of business] is left for the person to fill in');
@@ -1744,7 +1760,7 @@ async function readDocument(file, name, token) {
     const before = await aiCount();
     c = await fu({ threads: [Object.assign({}, andrew, { replied: true, draft: true, confidential: true, replyText: 'Who is the client?' })] });
     eq([c.data.threads[0].by, c.data.threads[0].kind, c.data.threads[0].v, c.data.threads[0].why, c.data.threads[0].text],
-      ['rules', 'confidential', 1, '', 'Andrew,\n\nThank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Do you have the square footage, expenses and floor plan here?'],
+      ['rules', 'confidential', 2, '', 'Andrew,\n\nThank you! I can\'t disclose the client right now, but they\'re a national fitness concept. Do you have the square footage, expenses and floor plan here?'],
       'it says the client can\'t be disclosed, describes them as the project says, and asks only for the priority items still missing');
     eq(await aiCount(), before, 'the AI is not asked to write it');
     c = await fu({ threads: [Object.assign({}, kayla, { draft: true, confidential: true, firstName: '' })] });
