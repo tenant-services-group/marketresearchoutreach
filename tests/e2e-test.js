@@ -1327,7 +1327,7 @@ async function propertyTable() {
   await st.locator('select').selectOption('non-affirmative');
   await page.locator('#propsElimPop:not([hidden])').waitFor();
   const reasons = await page.evaluate(() => appConfig.eliminations);
-  eq([await page.locator('#propsElimPop button[data-reason]:not(.skip)').allInnerTexts(), /Why is 1780 Commerce Row out\?/.test(await text(page, '#propsElimPop'))], [reasons, true], 'choosing Non-affirmative asks for the reason, from the same list as before');
+  eq([await page.locator('#propsElimPop button[data-reason]:not(.no-reason)').allInnerTexts(), /Why is 1780 Commerce Row out\?/.test(await text(page, '#propsElimPop'))], [reasons, true], 'choosing Non-affirmative asks for the reason, from the same list as before');
   await shot(page, 'report-table-reason');
   await page.locator('#propsElimPop button', { hasText: reasons[1] }).click();
   await st.locator('.pr-reason', { hasText: reasons[1] }).waitFor();
@@ -1338,6 +1338,19 @@ async function propertyTable() {
   await page.locator('#propsElimPop button', { hasText: reasons[0] }).click();
   await st.locator('.pr-reason', { hasText: reasons[0] }).waitFor();
   eq((await rec('1780 Commerce Row')).elimination, reasons[0], 'a click on the reason changes it');
+  // The last button of the box takes the reason away, or leaves it for later. It is in the box, where it can be pressed.
+  const noReason = page.locator('#propsElimPop button.no-reason');
+  const inBox = () => noReason.evaluate(b => { const r = b.getBoundingClientRect(), p = b.closest('#propsElimPop').getBoundingClientRect(); return r.width > 20 && r.height > 10 && r.left >= p.left && r.right <= p.right && r.top >= p.top && r.bottom <= p.bottom; });
+  await st.locator('.pr-reason').click();
+  eq([await noReason.innerText(), await inBox()], ['Clear the reason', true], 'under the reasons, a property that has one is offered Clear the reason, inside the box');
+  await noReason.click();
+  await st.locator('.pr-reason', { hasText: 'Add a reason' }).waitFor();
+  r1 = await rec('1780 Commerce Row');
+  eq([r1.status, r1.elimination || '', await page.locator('#propsElimPop').isVisible()], ['non-affirmative', '', false], 'Clear the reason takes the reason off and leaves the status as it is');
+  await st.locator('.pr-reason').click();
+  eq([await noReason.innerText(), await inBox()], ['No reason for now', true], 'with no reason on file the same button reads No reason for now');
+  await noReason.click();
+  eq([await page.locator('#propsElimPop').isVisible(), (await rec('1780 Commerce Row')).elimination || '', await st.locator('.pr-reason').innerText()], [false, '', 'Add a reason'], 'and closes the box with nothing saved');
   await st.locator('select').selectOption('affirmative');
   await page.waitForFunction(() => /Affirmative 3/.test(document.getElementById('propsChips').textContent));
   r1 = await rec('1780 Commerce Row');
