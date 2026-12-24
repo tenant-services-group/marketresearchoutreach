@@ -106,20 +106,27 @@
   /* a quiet button: words only */
   .text-btn{background:none;border:0;padding:4px 2px;border-radius:4px;font:inherit;font-size:13px;font-weight:600;color:var(--text-soft);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:color .15s,text-decoration-color .15s;}
   .text-btn:hover{color:var(--accent-text);text-decoration-color:currentColor;}
-  /* who is signed in, at the end of the menu row: Sign in, or the person with Sign out beside them */
-  .acct{display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0;}
-  .signed-as{font-size:12.5px;color:var(--text-soft);overflow-wrap:anywhere;}
-  .signed-as b{color:var(--text);font-weight:700;}
-  /* signed in, the initials and first name say who it is: the full line stays for screen readers */
-  .acct.ok .signed-as{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
-  .acct-chip{display:inline-flex;align-items:center;gap:9px;min-width:0;font-family:var(--display);font-weight:600;font-size:14px;color:var(--text);}
+  /* who is signed in, at the end of the menu row: Sign in, or the person, whose name opens Sign out */
+  .acct{position:relative;display:flex;align-items:center;gap:8px;margin-left:auto;min-width:0;}
+  /* the initials and first name say who it is: the full line stays for screen readers */
+  .signed-as{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+  .acct-chip{display:inline-flex;align-items:center;gap:9px;min-width:0;padding:3px 10px 3px 3px;border:0;border-radius:var(--r-pill);background:none;font-family:var(--display);font-weight:600;font-size:14px;color:var(--text);cursor:pointer;}
+  .acct-chip:hover,.acct-chip[aria-expanded="true"]{background:var(--inset-bg);}
+  .acct-chip .caret{flex:none;width:12px;height:12px;margin-left:-3px;color:var(--text-soft);transition:transform .15s ease;}
+  .acct-chip[aria-expanded="true"] .caret{transform:rotate(180deg);}
+  /* under the name: who it is in full, and Sign out */
+  .acct-panel{position:absolute;z-index:30;top:calc(100% + 8px);right:0;width:max-content;min-width:210px;max-width:min(300px, calc(100vw - 2 * var(--edge)));padding:8px;border:1px solid var(--glass-line);border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--sh-3);}
+  .acct-who{margin:0 0 6px;padding:6px 10px 10px;border-bottom:1px solid var(--line);}
+  .acct-who b{display:block;font-family:var(--display);font-size:14px;color:var(--text);}
+  .acct-who span{display:block;margin-top:1px;font-size:12.5px;color:var(--text-soft);overflow-wrap:anywhere;}
+  .acct-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:10px;background:none;font:inherit;font-size:13.5px;font-weight:600;color:var(--text);text-align:left;cursor:pointer;}
+  .acct-item:hover,.acct-item:focus-visible{background:var(--inset-bg);color:var(--accent-text);}
+  .acct-item svg{flex:none;width:17px;height:17px;color:var(--primary);}
   .acct-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.02em;}
   .acct-name{max-width:16ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .acct .link-btn{white-space:nowrap;}
   .acct .link-btn.sign-in{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700;box-shadow:none;}
   .acct .link-btn.sign-in:hover{background:var(--navy-dark);border-color:var(--navy-dark);}
-  .acct .link-btn.acct-out{background:none;border-color:transparent;box-shadow:none;color:var(--text-soft);padding:7px 8px;}
-  .acct .link-btn.acct-out:hover{color:var(--accent-text);text-decoration:underline;}
   .signin-note.warn{background:var(--accent-50);color:var(--text);}
   /* what went wrong with the sign-in, shown under the title on whichever page the person is on */
   .signin-note{display:none;margin:0 0 var(--sp-3);padding:10px 14px;border-radius:10px;border-left:3px solid var(--accent);background:var(--err-bg);color:var(--err-t);font-size:13px;line-height:1.45;}
@@ -646,7 +653,7 @@
   kbd.key{ display:inline-block; padding:1px 6px; border:1px solid var(--line-strong); border-radius:6px; background:var(--inset-bg); font:inherit; font-size:11px; line-height:1.5; color:var(--text-soft); white-space:nowrap; }
   @media (max-width:1340px){ .menu-find kbd{ display:none; } .menu-find{ padding-right:12px; } }
   @media (max-width:1240px){ .menu-find span{ display:none; } .menu-find{ width:36px; padding:0; justify-content:center; } .menu-find + .acct{ margin-left:6px; } }
-  @media (max-width:1190px){ .menu-find{ display:none; } }   /* no room in the row: Ctrl+K still opens it, and the phone menu has Search */
+  @media (max-width:1190px){ .menu-find{ display:none; } .menu-find + .acct{ margin-left:auto; } }   /* no room in the row: Ctrl+K still opens it, and the phone menu has Search. The account stays at the right end. */
   /* a narrow window: the links sit a little closer, so the row of pages stays one row */
   @media (max-width:1100px) and (min-width:761px){ .menu-bar .tool-item{ padding:8px 8px; gap:6px; font-size:13px; } }
   dialog.find{ width:min(640px, calc(100vw - 24px)); max-height:min(560px, calc(100vh - 48px)); margin:12vh auto auto; padding:0; border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--bg); color:var(--text); box-shadow:var(--sh-3); overflow:hidden; }
@@ -687,7 +694,8 @@
     /* so is Responses: four pages are what the row holds with their names under the icons */
     .menu-bar .tool-item[data-nav="responses"]{ display:none; }
     .acct{ gap:6px; }
-    .acct-name, .acct .link-btn.acct-out, .acct:not(.ok) .signed-as{ display:none; }
+    .acct-name, .acct-chip .caret, .acct:not(.ok) .acct-chip{ display:none; }
+    .acct-chip{ padding:3px; }
     .acct .link-btn.sign-in{ align-self:center; padding:7px 10px; font-size:12px; }
   }
   /* ---- a box over the page (Saved projects, New project from my mailbox) ---- */
@@ -1762,9 +1770,12 @@
   <button type="button" class="menu-find" id="findBtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search pages, projects and properties"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd class="key" id="findKey">Ctrl K</kbd></button>
   <div class="acct" id="acct">
     <span class="signed-as" id="signedAs" hidden></span>
-    <span class="acct-chip" id="acctChip" hidden><span class="acct-av" id="acctAv" aria-hidden="true"></span><span class="acct-name" id="acctName" aria-hidden="true"></span></span>
+    <button type="button" class="acct-chip" id="acctChip" aria-haspopup="true" aria-expanded="false" aria-controls="acctPanel" hidden><span class="acct-av" id="acctAv" aria-hidden="true"></span><span class="acct-name" id="acctName" aria-hidden="true"></span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="acct-panel" id="acctPanel" hidden>
+      <p class="acct-who"><b id="acctFull"></b><span id="acctMail"></span></p>
+      <button type="button" class="acct-item" id="signOutBtn" title="Sign out of Outreach on this computer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M10 12h11"/><path d="m17 8 4 4-4 4"/></svg>Sign out</button>
+    </div>
     <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>
-    <button type="button" class="link-btn acct-out" id="signOutBtn" title="Sign out of Outreach on this computer" hidden>Sign out</button>
   </div>
 </nav>
 
@@ -2739,7 +2750,6 @@
   <div class="mm-sep"></div>
   <a class="mm-item" href="/tutorial.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
   <button class="mm-item" type="button" id="mmTheme"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark mode</button>
-  <button class="mm-item" type="button" id="mmSignIn" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M4 12h11"/><path d="m11 8 4 4-4 4"/></svg><span>Sign in</span></button>
   <button class="mm-item" type="button" id="mmSignOut" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M10 12h11"/><path d="m17 8 4 4-4 4"/></svg><span>Sign out</span></button>
 </nav>
 
@@ -6117,17 +6127,20 @@ function renderSignIn(){
   as.innerHTML = !msalAccount ? '' : ok ? 'Signed in as <b>' + escapeHtml(who || 'your Microsoft account') + '</b>' : 'Sign-in expired for <b>' + escapeHtml(who) + '</b>';
   btn.hidden = ok;
   btn.textContent = msalAccount ? 'Sign in again' : 'Sign in';
-  document.getElementById('signOutBtn').hidden = !msalAccount;
-  // In the menu row the person shows as their initials and first name; the phone menu has the same two buttons.
-  const name = ok ? hmPerson() : '';
+  // In the menu row the person shows as their initials and first name, which open who it is in full and
+  // Sign out. Sign in is there in their place until they are signed in. The phone menu has Sign out too.
+  const name = msalAccount ? hmPerson() : '';
+  const line = !msalAccount ? '' : (ok ? 'Signed in as ' : 'Sign-in expired for ') + (who || 'your Microsoft account');
   document.getElementById('acct').classList.toggle('ok', ok);
   const chip = document.getElementById('acctChip');
-  chip.hidden = !ok;
-  chip.title = ok ? 'Signed in as ' + (who || 'your Microsoft account') : '';
+  chip.hidden = !msalAccount;
+  chip.title = line;
+  chip.setAttribute('aria-label', 'Account: ' + name);
+  if (!msalAccount) acctMenu(false);
   document.getElementById('acctAv').textContent = hmInitials(name);
   document.getElementById('acctName').textContent = firstNameOf(name);
-  document.getElementById('mmSignIn').hidden = ok;
-  document.querySelector('#mmSignIn span').textContent = btn.textContent;
+  document.getElementById('acctFull').textContent = name;
+  document.getElementById('acctMail').textContent = ok ? who : 'Sign-in expired' + (who ? ': ' + who : '');
   document.getElementById('mmSignOut').hidden = !msalAccount;
   document.body.classList.toggle('signed-in', ok);   // the locks on what needs the sign-in go
   renderMailboxNotes();
@@ -6138,6 +6151,19 @@ function renderSignIn(){
   if (ok && routeReady && document.getElementById('viewResponses').classList.contains('active')) setTimeout(() => (projectsWait || Promise.resolve()).then(trkArrive, trkArrive), 0);
 }
 const signedIn = () => !!msalAccount && !signInExpired;
+// The person's name in the menu row opens a small panel under it: who it is in full, and Sign out.
+function acctMenu(open){
+  const chip = document.getElementById('acctChip'), panel = document.getElementById('acctPanel');
+  panel.hidden = !open;
+  chip.setAttribute('aria-expanded', String(!!open));
+}
+document.getElementById('acctChip').addEventListener('click', function(){ acctMenu(document.getElementById('acctPanel').hidden); });
+document.addEventListener('click', function(e){ if (!e.target.closest('#acctChip, #acctPanel')) acctMenu(false); });
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape' || document.getElementById('acctPanel').hidden) return;
+  acctMenu(false);
+  document.getElementById('acctChip').focus();
+});
 /** The sign-in no longer works (the server said so, or Microsoft would not renew it). Said once, where the person is. */
 function markSignInExpired(){
   if (!msalAccount || signInExpired) return;
@@ -16405,17 +16431,15 @@ function homeDraw(){
     : '<a class="start-opt" data-start="' + o.key + '" href="' + o.href + '"><span class="start-ico' + (o.key === 'pipedrive' ? ' broker' : '') + '">' + HM_ICONS[o.key] + '</span><span><span class="start-t">' + o.title + '</span><span class="start-d">' + escapeHtml(o.short) + '</span></span></a>';
   const tutorial = '<div class="hm-tut" id="hmTutorial"><small>New to Outreach?</small><p>Practice a full outreach with sample data. Nothing is sent.</p><a href="/tutorial.html">Open the tutorial</a></div>';
   // Nothing to list: the three ways to start as large cards, where the projects will be, and the Tutorial.
-  const opening = (note, empty) => note + '<div class="hm-starts">' + HM_STARTS.map(o => start(o, true)).join('') + '</div>' +
-    '<div class="hm-first"><div class="hm-empty" id="hmEmpty"><b>Your active projects will show up here</b><span>One card per project, with replies, next steps and quick links.</span>' + empty + '</div>' + tutorial + '</div>';
+  const opening = (note, empty, say) => note + '<div class="hm-starts">' + HM_STARTS.map(o => start(o, true)).join('') + '</div>' +
+    '<div class="hm-first"><div class="hm-empty" id="hmEmpty"><b>Your active projects will show up here</b><span>' + (say || 'One card per project, with replies, next steps and quick links.') + '</span>' + empty + '</div>' + tutorial + '</div>';
   if (home.state === 'boot' || home.state === 'loading'){
     box.innerHTML = '<p class="hm-wait" role="status">' + (home.state === 'loading' ? 'Loading your projects…' : 'Loading…') + '</p>';
     return;
   }
   if (home.state === 'out'){
-    const expired = !!msalAccount;
-    box.innerHTML = opening('<div class="hm-note" id="hmSignIn"><p><b>' + (expired ? 'Your sign-in has expired' : 'Sign in to see your projects') + '</b><span>' +
-      (expired ? 'Sign in again to see your projects and carry on where you were.' : 'Use your work Microsoft account. Your projects, replies and reports are kept under it.') +
-      '</span></p><button type="button" class="hm-btn" id="homeSignInBtn">' + (expired ? 'Sign in again' : 'Sign in') + '</button></div>', '');
+    // Signed out: the Sign in button is in the menu row on every page, so Home says what it is for and has no button of its own.
+    box.innerHTML = opening('', '', msalAccount ? 'Sign in again (top of the page) to see your projects and carry on where you were.' : 'Sign in (top of the page) with your work Microsoft account to see your projects.');
     return;
   }
   if (home.state === 'down'){
@@ -16606,7 +16630,6 @@ document.getElementById('home').addEventListener('click', function(e){
   else if (hit('#homeLooseHide')){ home.looseSeen = true; store.set('home_loose_seen', '1'); homeDraw(); }
   else if ((b = hit('[data-done]'))) homeFinish(b.dataset.done, true, b);
   else if ((b = hit('[data-reopen]'))) homeFinish(b.dataset.reopen, false, b);
-  else if (hit('#homeSignInBtn')) document.getElementById('signInBtn').click();
   else if (hit('#homeRetryBtn')) homeLoad();
   else if (hit('#homeTeamBtn')) homeScope('team');
   else if (hit('#homeMineBtn')) homeScope('mine');
@@ -16633,8 +16656,7 @@ document.addEventListener('keydown', function(e){
   startMenu(false);
   document.getElementById('startBtn').focus();
 });
-// The sign-in, from the phone menu: the same buttons as in the menu row.
-document.getElementById('mmSignIn').addEventListener('click', function(){ closeMenu(); document.getElementById('signInBtn').click(); });
+// Sign out, from the phone menu: the same button as under the person's name.
 document.getElementById('mmSignOut').addEventListener('click', function(){ closeMenu(); document.getElementById('signOutBtn').click(); });
 
 // ================= Search (Ctrl+K) =================
@@ -16662,6 +16684,7 @@ function findOpen(){
   if (d.open) return;
   closeMenu();
   startMenu(false);
+  acctMenu(false);
   finder.got.clear();
   const input = document.getElementById('findInput');
   input.value = '';

@@ -474,7 +474,7 @@ async function signInAndSave() {
   await generate(page, 'Dallas Office');
   gen = await statusOf(page, 'genStatus');
   ok(/Project "Dallas Office" saved with 2 drafts and 3 properties\./.test(gen.text) && /ok/.test(gen.cls), 'generate signs in, saves the project and 3 properties', gen);
-  eq([await text(page, '#signedAs'), await page.isHidden('#signInBtn'), await page.isVisible('#signOutBtn')], ['Signed in as ana@tsgtest.com', true, true], 'the page says who is signed in, with Sign out beside it and no Sign in button');
+  eq([await text(page, '#signedAs'), await page.isHidden('#signInBtn'), await page.isVisible('#acctChip'), await page.isHidden('#signOutBtn')], ['Signed in as ana@tsgtest.com', true, true, true], 'the page says who is signed in, with Sign out under their name and no Sign in button');
   eq(await page.evaluate(() => window.__msal.cfg.cache.cacheLocation), 'localStorage', 'sign-in is kept on this computer');
   t = await tables(4380);
   eq(t.OutreachProjects.length, 1, 'one project stored');
@@ -3945,6 +3945,7 @@ async function openWithoutCheck() {
   eq([(await rows()).sort(), /new since/.test(await text(page, '#respSummary'))], [[['Ann Lee', false], ['Omar Reyes', false]], false], 'the next check, with nothing new, marks nothing New');
 
   // Signing out forgets what was kept in this browser.
+  await page.click('#acctChip');
   await page.click('#signOutBtn');
   await page.waitForFunction(() => { const b = document.getElementById('signInBtn'); return b && !b.hidden; });
   eq(await saved(), 0, 'signing out forgets the replies kept in this browser');
@@ -5913,7 +5914,10 @@ async function teamHandoff() {
   s = await open(4380, { signedIn: ANA, login: ANA, silentError: 'interaction_required: AADSTS50078 the sign-in has expired', hash: '#/followup' });
   page = s.page.raw || s.page;
   await page.waitForFunction(() => /expired/.test(document.getElementById('signedAs').textContent));
-  eq([await text(page, '#signedAs'), await text(page, '#signInBtn'), await page.isVisible('#signInBtn'), await page.isVisible('#signOutBtn')], ['Sign-in expired for ana@tsgtest.com', 'Sign in again', true, true], 'the page does not show the person as signed in: it says the sign-in expired and offers Sign in again');
+  eq([await text(page, '#signedAs'), await text(page, '#signInBtn'), await page.isVisible('#signInBtn'), await page.isHidden('#signOutBtn')], ['Sign-in expired for ana@tsgtest.com', 'Sign in again', true, true], 'the page does not show the person as signed in: it says the sign-in expired and offers Sign in again');
+  await page.click('#acctChip');
+  eq([await text(page, '#acctMail'), await page.isVisible('#signOutBtn')], ['Sign-in expired: ana@tsgtest.com', true], 'their name still opens Sign out, and says the sign-in expired');
+  await page.keyboard.press('Escape');
   ok(/Your sign-in has expired\. Click “Sign in again”/.test(await text(page, '#signInNote')) && /warn/.test(await page.getAttribute('#signInNote', 'class')), 'and says so under the heading, as a notice rather than an error', await text(page, '#signInNote'));
   await page.evaluate(() => { window.__mockSilentError = ''; });
   await page.click('#signInBtn');
@@ -5929,9 +5933,10 @@ async function teamHandoff() {
   s = await open(4380, { signedIn: ANA, login: ANA, hash: '#/followup' });
   page = s.page.raw || s.page;
   await page.waitForFunction(() => document.getElementById('signedAs').textContent === 'Signed in as ana@tsgtest.com');
+  await page.click('#acctChip');
   await page.click('#signOutBtn');
   await page.waitForFunction(() => { const b = document.getElementById('signInBtn'); return b && !b.hidden && window.__msal && !window.__msal.logouts; });
-  eq([await text(page, '#signInBtn'), await page.isHidden('#signedAs'), await page.isHidden('#signOutBtn'), await page.evaluate(() => localStorage.getItem('mock_msal')), /4380\/#\//.test(page.url())], ['Sign in', true, true, null, true], 'Sign out forgets the account and leaves a Sign in button, on the same page');
+  eq([await text(page, '#signInBtn'), await page.isHidden('#signedAs'), await page.isHidden('#acctChip'), await page.evaluate(() => localStorage.getItem('mock_msal')), /4380\/#\//.test(page.url())], ['Sign in', true, true, null, true], 'Sign out forgets the account and leaves a Sign in button, on the same page');
   eq(await page.evaluate(() => window.__msal.logins), 0, 'and nobody is signed in again by themselves');
   // A first sign-in asks which account, so the Microsoft window has something to show.
   await page.click('#signInBtn');
@@ -5995,15 +6000,26 @@ async function homeDashboard() {
   const drawn = page => page.waitForFunction(() => document.getElementById('home').children.length && !document.querySelector('#home .hm-wait'));
   const goHome = async page => { await page.click('#menuBar [data-nav="home"]'); await page.waitForSelector('#hmGrid .hm-card'); };
 
-  // Signed out: Home is where the person signs in, and the ways to start are there all the same.
+  // Signed out: Home says to sign in and has no Sign in button of its own (it is in the menu row); the ways to start are there all the same.
   let s = await open(4380, { hash: '#/', login: ANA, name: 'Ana Diaz' });
   let page = s.page.raw;
   await mailbox(s);
-  await page.waitForSelector('#hmSignIn');
-  eq([await text(page, '#pageH1'), await text(page, '#hmSignIn b'), await page.locator('#hmGrid .hm-card, #hmStats').count(), await page.locator('#home .hm-start').evaluateAll(as => as.map(a => [a.querySelector('small').textContent, a.querySelector('b').textContent, a.getAttribute('href')])),
+  await page.waitForSelector('#hmEmpty');
+  eq([await text(page, '#pageH1'), await text(page, '#hmEmpty span'), await page.locator('#hmGrid .hm-card, #hmStats').count(), await page.locator('#home .hm-start').evaluateAll(as => as.map(a => [a.querySelector('small').textContent, a.querySelector('b').textContent, a.getAttribute('href')])),
     await text(page, '#hmEmpty b'), await page.locator('#hmTutorial a').getAttribute('href')],
-    ['Outreach', 'Sign in to see your projects', 0, [['Market research', 'Upload files', '#/generate'], ['Market research', 'Read mailbox', '#/review?new=mailbox'], ['Broker outreach', 'Pipedrive connect', '#/generate?source=pipedrive']],
+    ['Outreach', 'Sign in (top of the page) with your work Microsoft account to see your projects.', 0, [['Market research', 'Upload files', '#/generate'], ['Market research', 'Read mailbox', '#/review?new=mailbox'], ['Broker outreach', 'Pipedrive connect', '#/generate?source=pipedrive']],
       'Your active projects will show up here', '/tutorial.html'], 'signed out, Home asks for the sign-in and still offers the three ways to start and the Tutorial');
+  // One Sign in button, in the menu row, at every width: none on Home, and none in the phone menu.
+  for (const [w, what] of [[1280, 'a computer'], [900, 'a tablet'], [390, 'a phone']]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    const seen = await page.evaluate(() => {
+      const shown = x => x.getClientRects().length > 0, b = document.getElementById('signInBtn'), bar = document.getElementById('menuBar').getBoundingClientRect(), r = b.getBoundingClientRect();
+      return { one: Array.from(document.querySelectorAll('button, a')).filter(x => shown(x) && /^Sign in/.test(x.textContent.trim())).length, home: document.querySelectorAll('#home button, #hmSignIn').length,
+        row: shown(b) && r.top >= bar.top && r.bottom <= bar.bottom && r.right <= innerWidth, fits: document.documentElement.scrollWidth <= innerWidth + 1, phoneMenu: Array.from(document.querySelectorAll('#mobileMenu .mm-item')).filter(x => /Sign in/.test(x.textContent)).length };
+    });
+    eq(seen, { one: 1, home: 0, row: true, fits: true, phoneMenu: 0 }, 'signed out on ' + what + ', Sign in is listed once, in the menu row where the name will be');
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   const head = await page.evaluate(() => { const b = document.getElementById('signInBtn'), bar = document.getElementById('menuBar').getBoundingClientRect(), h = document.querySelector('.page-head').getBoundingClientRect(), r = b.getBoundingClientRect();
     return { inMenu: !!b.closest('#menuBar'), right: r.right > innerWidth - 80, row: r.top >= bar.top && r.bottom <= bar.bottom, hero: document.querySelectorAll('.hero, .hero-eyebrow').length, above: bar.bottom <= h.top + 1 }; });
   eq(head, { inMenu: true, right: true, row: true, hero: 0, above: true }, 'Sign in is in the menu row at the top right, over the title: there is no banner');
@@ -6012,9 +6028,9 @@ async function homeDashboard() {
   const slim = await page.evaluate(() => { const h = document.querySelector('.page-head').getBoundingClientRect(); return { title: document.getElementById('pageH1').textContent, sub: document.getElementById('pageSub').textContent.length > 20, slim: h.height < 90, signIn: !document.getElementById('signInBtn').hidden }; });
   eq(slim, { title: 'Review Emails', sub: true, slim: true, signIn: true }, 'every page has the same slim title row, with Sign in in the menu row');
   await page.click('#menuBar [data-nav="home"]');
-  await page.click('#homeSignInBtn');
+  await page.click('#signInBtn');
   await page.waitForSelector('#hmGrid .hm-card');
-  ok(/^Good (morning|afternoon|evening), Ana$/.test(await text(page, '#pageH1')), 'Home\'s own Sign in button signs the person in, and Home greets them by first name', await text(page, '#pageH1'));
+  ok(/^Good (morning|afternoon|evening), Ana$/.test(await text(page, '#pageH1')), 'the Sign in button of the menu row signs the person in, and Home greets them by first name', await text(page, '#pageH1'));
   await s.close();
 
   // Signed in: the greeting, the four numbers, and a card per project, from what is saved with each.
@@ -6022,8 +6038,25 @@ async function homeDashboard() {
   page = s.page.raw;
   await mailbox(s);
   await page.waitForSelector('#hmGrid .hm-card');
-  eq([await text(page, '#pageSub'), await page.locator('#acctAv').innerText(), await page.locator('#acctName').innerText(), await page.locator('#signedAs').textContent(), await page.isVisible('#signOutBtn'), await page.isHidden('#signInBtn')],
-    ['You have 1 reply to review. No follow-ups are due.', 'AD', 'Ana', 'Signed in as ' + ANA, true, true], 'one line says what is waiting, and the menu row shows who is signed in, with Sign out');
+  eq([await text(page, '#pageSub'), await page.locator('#acctAv').innerText(), await page.locator('#acctName').innerText(), await page.locator('#signedAs').textContent(), await page.isHidden('#signOutBtn'), await page.isHidden('#signInBtn')],
+    ['You have 1 reply to review. No follow-ups are due.', 'AD', 'Ana', 'Signed in as ' + ANA, true, true], 'one line says what is waiting, and the menu row shows who is signed in, with no Sign out beside the name');
+  // Sign out is under the name, at a tablet's width as on a computer.
+  for (const w of [900, 1280]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.click('#acctChip');
+    const menu = await page.evaluate(() => {
+      const p = document.getElementById('acctPanel').getBoundingClientRect(), c = document.getElementById('acctChip'), cr = c.getBoundingClientRect(), bar = document.getElementById('menuBar').getBoundingClientRect();
+      return { open: c.getAttribute('aria-expanded'), who: [document.getElementById('acctFull').textContent, document.getElementById('acctMail').textContent], items: Array.from(document.querySelectorAll('#acctPanel button')).map(b => b.textContent.trim()),
+        under: p.top >= cr.bottom && p.right <= innerWidth && p.left >= 0, name: document.getElementById('acctName').getClientRects().length > 0, row: cr.top >= bar.top && cr.bottom <= bar.bottom, fits: document.documentElement.scrollWidth <= innerWidth + 1 };
+    });
+    eq(menu, { open: 'true', who: ['Ana Diaz', ANA], items: ['Sign out'], under: true, name: true, row: true, fits: true }, 'at ' + w + 'px the name opens a panel under it with who is signed in and Sign out');
+    await page.keyboard.press('Escape');
+    eq([await page.isHidden('#acctPanel'), await page.getAttribute('#acctChip', 'aria-expanded'), await page.evaluate(() => document.activeElement.id)], [true, 'false', 'acctChip'], 'Escape closes it and goes back to the name');
+    await page.click('#acctChip');
+    await page.click('#pageH1');
+    ok(await page.isHidden('#acctPanel'), 'and so does a click anywhere else');
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   eq(await page.locator('#hmStats .hm-stat').evaluateAll(ts => ts.map(t => Array.from(t.children).map(c => c.textContent))),
     [['Active projects', '2', '0 completed'], ['Replies to review', '1', 'across 1 project'], ['Affirmative properties', '1', 'in active projects'], ['Reply rate', '25%', '1 of 4 landlords']], 'the four numbers at the top');
   eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)).length >= 1],
@@ -6212,7 +6245,7 @@ async function homeDashboard() {
   s = await open(4380, { hash: '#/', noApi: true });
   page = s.page.raw;
   await drawn(page);
-  eq([await page.locator('#home .hm-start').count(), await page.locator('#hmSignIn').isVisible()], [3, true], 'with no API at all, Home still draws and offers the ways to start');
+  eq([await page.locator('#home .hm-start').count(), await page.locator('#hmEmpty').isVisible(), await page.isVisible('#signInBtn')], [3, true, true], 'with no API at all, Home still draws and offers the ways to start');
   await page.click('#home .hm-start[data-start="pipedrive"]');
   await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.querySelector('#contactCard .option[data-smode="pipedrive"]').classList.contains('active'));
   eq(s.errors, [], 'and nothing breaks');
@@ -6226,7 +6259,7 @@ async function homeDashboard() {
   const phone = await page.evaluate(() => {
     const seen = Array.from(document.querySelectorAll('#menuBar .tool-item')).filter(x => x.getClientRects().length);
     return { fits: document.documentElement.scrollWidth <= innerWidth + 1, rows: new Set(seen.map(x => Math.round(x.getBoundingClientRect().top))).size, cut: seen.filter(x => x.scrollWidth > x.clientWidth + 1).length,
-      who: [document.getElementById('acctAv').getClientRects().length > 0, document.getElementById('acctName').getClientRects().length, document.getElementById('signOutBtn').getClientRects().length], out: !document.getElementById('mmSignOut').hidden, in: document.getElementById('mmSignIn').hidden };
+      who: [document.getElementById('acctAv').getClientRects().length > 0, document.getElementById('acctName').getClientRects().length, document.getElementById('signOutBtn').getClientRects().length], out: !document.getElementById('mmSignOut').hidden, in: !document.getElementById('mmSignIn') };
   });
   eq(phone, { fits: true, rows: 1, cut: 0, who: [true, 0, 0], out: true, in: true }, 'on a phone Home fits the screen, the menu is one row with the person\'s initials at its end, and Sign out is in the phone menu');
   await page.click('#startBtn');
@@ -6570,7 +6603,7 @@ async function generateClarity() {
     const got = await page.evaluate(() => {
       const row = document.querySelector('.page-head');
       return { title: document.getElementById('pageH1').textContent, slim: row.getBoundingClientRect().height < 60, plain: getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)',
-        account: document.getElementById('menuBar').contains(document.getElementById('signOutBtn')) && document.getElementById('signOutBtn').getClientRects().length > 0,
+        account: document.getElementById('menuBar').contains(document.getElementById('signOutBtn')) && document.getElementById('acctChip').getClientRects().length > 0,
         startOver: document.getElementById('resetPageBtn').getClientRects().length };
     });
     eq(got, { title, slim: true, plain: true, account: true, startOver: 0 }, title + ': the same slim title row, with who is signed in at the end of the menu; Start over is on Generate Emails only', got);
