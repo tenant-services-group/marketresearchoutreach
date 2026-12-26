@@ -1378,6 +1378,9 @@
   .hm-act svg{ flex:none; width:17px; height:17px; }
   .hm-act:hover{ border-color:rgba(244,125,72,.55); box-shadow:var(--glow); }
   .hm-act:disabled{ opacity:.55; cursor:progress; box-shadow:none; }
+  /* A project with no Property Report yet has fewer buttons: each takes the width of the card. */
+  .hm-acts.few{ grid-template-columns:minmax(0, 1fr); }
+  .hm-acts.few .hm-act:not(.go){ flex-direction:row; gap:9px; min-height:44px; }
   .hm-act.go{ grid-column:1 / -1; flex-direction:row; gap:9px; min-height:44px; border-color:var(--navy); background:var(--navy); color:#fff; font-size:14px; }
   .hm-act.go:hover{ background:var(--navy-dark); border-color:var(--navy-dark); box-shadow:0 0 0 1px rgba(7,74,117,.28), 0 10px 26px rgba(7,74,117,.28); }
 
@@ -5763,7 +5766,7 @@ function renderProjects(){
       '</div>' +
       '<div class="result-actions">' +
         '<button type="button" class="copy-btn proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails with the replies found when it was last checked">Open replies</button>' +
-        '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' +
+        (reportOnFile(pr) ? '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens what is on file for this project\u2019s properties, on the Property Reports page">Property Report</button>' : '') +
         (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with the team">Share</button>' : '') +
         (pr.unclaimed ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" data-on="1" title="Saved before sign-in was required, so it is on nobody\u2019s list. Puts it on yours.">Add to my projects</button>'
           : pr.claimed && String(pr.owner || '').toLowerCase() === currentUser() ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" title="You added this project to your list. Takes it off again, back among the projects with no owner.">Not mine</button>' : '') +
@@ -13603,6 +13606,8 @@ function renderPropTable(){
 function renderProps(){
   renderPropChips();
   renderPropTable();
+  // A report with no property on it has no Team View to open.
+  document.getElementById('propsTeamBtn').hidden = !propsRecords.length;
 }
 function propTd(pid, colKey){
   const tr = Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === pid);
@@ -16547,6 +16552,8 @@ function hmTotals(list){
   return t;
 }
 
+/** Whether a project has a Property Report to open: at least one property on file. One whose count is not known is taken to have one. */
+const reportOnFile = p => !p || p.propertyCount === undefined || p.propertyCount > 0 || !!(p.summary && p.summary.properties);
 function hmCard(p){
   const s = p.summary, id = encodeURIComponent(p.id), chip = hmChip(p), finished = !!p.outreachCompletedAt;
   const when = hmDay(p.createdAt);
@@ -16555,12 +16562,13 @@ function hmCard(p){
   let h = '<article class="hm-card" data-id="' + escapeHtml(p.id) + '">';
   if (chip || p.anonymous) h += '<div class="hm-top">' + (chip ? '<span class="hm-chip">' + escapeHtml(chip) + '</span>' : '') + (p.anonymous ? '<span class="hm-anon">Anonymous</span>' : '') + '</div>';
   h += '<div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>';
-  const links = '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a>' +
+  // A project with no property on file has no Property Report yet: its buttons are left out until it has one.
+  const links = !reportOnFile(p) ? '' : '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a>' +
     '<a class="hm-act" data-act="share" href="#/share?project=' + id + '">' + HM_ICONS.share + 'Share</a>';
   if (finished){
     const at = hmDay(p.outreachCompletedAt);
     return h + '<p class="hm-next share">' + HM_ICONS.done + '<span>Outreach completed' + (at ? ' ' + escapeHtml(at) : '') + '</span></p>' +
-      '<div class="hm-acts">' + links + '<button type="button" class="hm-act" data-reopen="' + escapeHtml(p.id) + '">' + HM_ICONS.back + 'Move back to active</button></div></article>';
+      '<div class="hm-acts' + (links ? '' : ' few') + '">' + links + '<button type="button" class="hm-act" data-reopen="' + escapeHtml(p.id) + '">' + HM_ICONS.back + 'Move back to active</button></div></article>';
   }
   if (s && s.landlords){
     // The bar is as long as the share of landlords who replied, split the way the project's properties stand.
@@ -16573,7 +16581,7 @@ function hmCard(p){
   }
   const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'The reply numbers of this project are not available right now' };
   h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
-  return h + '<div class="hm-acts"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open replies</a>' + links +
+  return h + '<div class="hm-acts' + (links ? '' : ' few') + '"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open replies</a>' + links +
     '<button type="button" class="hm-act" data-done="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Outreach completed</button></div></article>';
 }
 
@@ -16583,9 +16591,9 @@ function hmLooseCard(p){
   const meta = [when ? 'Sent ' + when : '', hmCount(p.draftCount || 0, 'email', 'emails')].filter(Boolean).join(' · ');
   return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
     '<p class="hm-next wait">' + HM_ICONS.clock + '<span>No owner yet</span></p>' +
-    '<div class="hm-acts"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Add to my projects</button>' +
+    '<div class="hm-acts' + (reportOnFile(p) ? '' : ' few') + '"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Add to my projects</button>' +
     '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open replies</a>' +
-    '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a></div></article>';
+    (reportOnFile(p) ? '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property report</a>' : '') + '</div></article>';
 }
 /** The note that says there are projects with no owner, until it is dismissed or they are opened. */
 function hmLooseNote(){

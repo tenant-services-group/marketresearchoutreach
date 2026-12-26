@@ -1089,9 +1089,12 @@ async function propertyData() {
   const s4 = await open(4380, { signedIn: 'old@tsgtest.com', hash: '#/followup' });
   await s4.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   ok(!/on file/.test(await text(s4.page, '#projectsList')), 'a project without records shows no count');
-  await s4.page.click('#projectsList .proj-data');
+  eq([await s4.page.locator('#projectsList .proj-data').count(), await s4.page.locator('#projectsList .proj-share').count(), await s4.page.locator('#projectsList .proj-replies').count()], [0, 0, 1],
+    'and no Property Report or Share button: there is no report to open yet. Open replies is still there');
+  // Its Property Report is still reached from the Property Reports page: it says why it is empty, and offers no Team View of nothing.
+  await s4.page.selectOption('#reportsProject', { index: 1 });
   await s4.page.waitForFunction(() => /No properties are on file/.test(document.getElementById('propsStatus').textContent));
-  ok(true, 'and its Property data explains why it is empty');
+  ok(await (s4.page.raw || s4.page).locator('#propsTeamBtn').isHidden(), 'opened from the Property Reports page, it explains why it is empty and has no Open Team View button');
   // The response report still opens the project (sign-in carried on that call too).
   await s4.page.selectOption('#respProject', { index: 1 });
   // Picking it opens what its last check found (nothing here yet); then the button is free.
@@ -6146,6 +6149,11 @@ async function homeDashboard() {
   eq(await page.locator('#hmScope').inputValue(), 'team', 'Home remembers whose projects it was showing');
   await page.selectOption('#hmScope', 'mine');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
+  // A project with no property on file has no Property Report yet: its card leaves the two buttons out.
+  const acts = id => card(id).locator('.hm-acts .hm-act').evaluateAll(xs => xs.map(x => x.textContent.trim()));
+  eq([await acts(A), await acts(B), await card(B).locator('.hm-acts').evaluate(x => x.classList.contains('few')), await card(B).locator('.hm-act').evaluateAll(xs => xs.every(x => x.getBoundingClientRect().width > 200))],
+    [['Open replies', 'Property report', 'Share', 'Outreach completed'], ['Open replies', 'Outreach completed'], true, true],
+    'a project with properties on file has Property report and Share on its card; one with none has neither, and its other buttons take the width of the card');
   await card(A).locator('[data-act="report"]').click();
   await page.waitForFunction(id => document.getElementById('viewReports').classList.contains('active') && document.getElementById('reportsProject').value === id && document.querySelectorAll('#propsList .prop-row, #propsList > *').length > 0, A);
   eq([await page.evaluate(() => location.hash), await page.locator('#propsCard').isVisible(), /Kelly Services: Plano office/.test(await text(page, '#propsProjectName'))], ['#/reports', true, true], 'Property report opens Property Reports on that project');
@@ -6169,7 +6177,7 @@ async function homeDashboard() {
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1);
   await page.click('#home [data-tab="completed"]');
   eq([await cards(page), await card(B).locator('.hm-acts .hm-act').evaluateAll(xs => xs.map(x => [x.textContent, x.getAttribute('href')])), /^Outreach completed [A-Z][a-z]{2} \d{1,2}$/.test(await card(B).locator('.hm-next').innerText()), await page.isDisabled('#hmSort')],
-    [['Frisco retail'], [['Property report', `#/reports?project=${B}`], ['Share', `#/share?project=${B}`], ['Move back to active', null]], true, true], 'the Completed tab lists it with Property report, Share and Move back to active');
+    [['Frisco retail'], [['Move back to active', null]], true, true], 'the Completed tab lists it with Move back to active; it has no property on file, so no Property report or Share button');
   await page.reload();
   await page.waitForSelector('#hmGrid .hm-card');
   eq(await page.locator('#home .hm-tab').allInnerTexts(), ['Active projects (1)', 'Completed (1)'], 'a completed outreach stays completed');
