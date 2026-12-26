@@ -753,12 +753,12 @@
   .reply-head .rh-chips{ display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; flex-shrink:0; max-width:45%; }
   .reply-body{ display:none; padding:0 14px 14px; }
   .result-row.open > .reply-body{ display:block; }
-  .reply-actions{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:0 0 12px; padding:12px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--inset-bg); }
-  @media (max-width:860px){ .reply-actions{ grid-template-columns:1fr 1fr; } }
-  .reply-actions .ra{ display:flex; flex-direction:column; gap:5px; min-width:0; }
-  .reply-actions .ra button{ width:100%; white-space:normal; height:auto; min-height:34px; line-height:1.25; padding-left:8px; padding-right:8px; overflow:visible; }
-  .reply-actions .ra small{ font-size:11.5px; line-height:1.35; color:var(--text-soft); }
+  .reply-actions{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; }
+  .reply-actions > .ra{ display:flex; align-items:center; gap:8px; min-width:0; }
+  .reply-actions > .ra > button{ width:auto; height:auto; min-height:0; padding:6px 12px; font-size:12.5px; line-height:1.25; white-space:nowrap; }
   .reply-actions .ra .note-save{ min-height:0; }
+  .reply-actions > .ra > .note-save:empty{ display:none; }
+  .reply-actions > .es-menu{ margin-left:auto; }
   /* An email ticked by mistake when the project was collected: taken out of the project again. Under the four actions, and quieter. */
   .reply-out{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:-4px 0 12px; font-size:12px; color:var(--text-soft); }
   .reply-out .link-btn, .fu-actions .fu-remove, .pd-foot .pd-remove{ padding:4px 11px; font-size:12px; }
@@ -801,7 +801,6 @@
     .reply-cols.read .reply-mailcol > details.reply-mail{ order:1; }
     .reply-cols.read .reply-mailcol > details.reply-thread{ order:2; }
     .reply-cols.read .reply-mailcol > .att-team, .reply-cols.read .reply-mailcol > .mail-links{ order:3; }
-    .reply-cols.read .reply-mailcol > .reply-write{ order:4; }
     .reply-cols.read details.reply-mail pre{ max-height:none; }
     .reply-cols.read .rr{ margin-top:0; border-top:0; padding-top:0; }
     .reply-cols.read .rr-val{ grid-template-columns:auto minmax(96px, 132px) minmax(0, 1fr); }
@@ -1228,7 +1227,7 @@
   .trk-chip:hover{ border-color:rgba(244,125,72,.55); }
   .trk-chip[aria-pressed="true"]{ border-color:var(--navy); background:var(--navy); }
   .trk-chip[aria-pressed="true"] b, .trk-chip[aria-pressed="true"] span{ color:#fff; }
-  .trk-chip:focus-visible, .trk-open:focus-visible{ outline:none; box-shadow:var(--focus-ring); }
+  .trk-chip:focus-visible{ outline:none; box-shadow:var(--focus-ring); }
   .trk-progress{ display:flex; align-items:center; gap:12px; margin:0 0 4px; font-size:13px; color:var(--text-soft); }
   .trk-bar{ flex:0 1 260px; height:8px; border-radius:999px; background:var(--inset-bg); border:1px solid var(--line); overflow:hidden; }
   .trk-bar-fill{ display:block; height:100%; background:var(--navy); }
@@ -1236,15 +1235,53 @@
   .trk-tools input[type=search], .trk-tools select{ padding:7px 10px; font:inherit; font-size:13px; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); width:auto; }
   .trk-tools input[type=search]{ flex:1 1 220px; min-width:160px; }
   .trk-count{ font-size:12.5px; color:var(--text-soft); margin-left:auto; }
-  .trk-item{ border:1px solid var(--line); border-radius:var(--r); margin:0 0 6px; background:var(--glass-3); }
-  .trk-item.open{ border-color:var(--line-strong); }
-  .trk-line{ display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; }
-  .trk-pick{ display:flex; justify-content:center; align-items:center; align-self:stretch; cursor:pointer; }
-  .trk-cells{ display:grid; grid-template-columns:minmax(150px,1.5fr) minmax(150px,1.7fr) minmax(104px,.9fr) minmax(120px,1fr) minmax(150px,1.2fr) 16px; gap:12px; align-items:center; width:100%; padding:9px 12px 9px 2px;
-    border:0; background:none; color:var(--text); font:inherit; font-size:13px; text-align:left; cursor:pointer; min-width:0; }
-  .trk-cells > span{ min-width:0; overflow-wrap:anywhere; }
-  .trk-headline{ margin:0 0 4px; }
-  .trk-headline .trk-cells{ cursor:default; padding-top:2px; padding-bottom:2px; font-size:11.5px; font-weight:700; color:var(--text-soft); text-transform:none; }
+  /* The list of Review Emails: every landlord on a line. The line is the head of the landlord's row; the row opens under it. */
+  .trk-item{ position:relative; }
+  #respList .nr-row{ display:block; padding:0; margin-bottom:12px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-2); scroll-margin-top:12px; }
+  /* An open row lets its menus show past its edge, and lets the email beside the cards stay in view as the page scrolls. */
+  #respList .trk-item.open{ overflow:visible; border-color:var(--line-strong); }
+  .trk-item > .trk-pick{ position:absolute; left:8px; top:0; z-index:1; width:26px; height:52px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  #fuList .reply-head, .trk-headline{ display:grid; grid-template-columns:10px minmax(140px,1.5fr) minmax(140px,1.7fr) minmax(100px,.9fr) minmax(110px,1fr) minmax(150px,1.3fr); column-gap:12px; row-gap:4px; align-items:center; }
+  #fuList .reply-head{ padding:10px 14px 10px 40px; font-size:13px; }
+  #fuList .reply-head > span, #fuList .reply-head .rh-dyn > span{ min-width:0; overflow-wrap:anywhere; }
+  #fuList .reply-head .rh-dyn{ display:contents; }
+  #fuList .reply-head .rh-chips{ grid-column:6; justify-content:flex-start; max-width:none; }
+  #fuList .reply-head .rh-chips:empty{ display:none; }
+  .trk-item.open > .reply-head .tw{ transform:rotate(90deg); }
+  .trk-item.open > .reply-body{ display:block; }
+  .trk-headline{ margin:0 0 4px; padding:2px 15px 2px 41px; font-size:11.5px; font-weight:700; color:var(--text-soft); }
+  .trk-headline[hidden], .trk-none[hidden]{ display:none; }
+  .resp-layout.no-nav{ grid-template-columns:minmax(0,1fr); }
+  /* Where the landlord stands, at the top of an open row, with the Respond menu. */
+  .fu-slot:empty{ display:none; }
+  /* The menus of a row open over what follows them: the email's column and the cards stay under. */
+  .reply-actions{ position:relative; z-index:6; }
+  .fu-slot{ position:relative; z-index:5; }
+  .fu-slot .fu-row{ margin:0 0 10px; padding:10px 12px; }
+  .nr-row .fu-slot .fu-row{ margin-bottom:0; }
+  .fu-top{ display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; }
+  .fu-top .fu-meta{ flex:1 1 220px; margin:0; }
+  .fu-top .fu-ind{ min-height:0; }
+  .fu-draft-acts{ margin-top:8px; }
+  /* A menu of a row: Respond, and Email status. */
+  details.row-menu{ position:relative; display:inline-block; }
+  details.row-menu > summary{ list-style:none; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; user-select:none; }
+  details.row-menu > summary::-webkit-details-marker{ display:none; }
+  details.row-menu > summary .caret{ font-size:10px; }
+  .fu-menu-btn, .es-btn{ padding:6px 12px; font-size:12.5px; }
+  /* Respond is the way to answer: it stands out from the buttons around it. */
+  summary.fu-menu-btn{ background:var(--navy); border-color:var(--navy); color:#fff; }
+  summary.fu-menu-btn:hover{ background:var(--navy-dark); border-color:var(--navy-dark); color:#fff; }
+  .row-pop{ position:absolute; z-index:8; top:calc(100% + 4px); right:0; min-width:230px; margin:0; padding:6px; display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:2px;
+    border:1px solid var(--line-strong); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-2); }
+  .row-pop button, .row-pop a{ display:block; width:100%; margin:0; padding:8px 10px; border:0; border-radius:6px; background:none; color:var(--text); font:inherit; font-size:13px; font-weight:500; text-align:left; text-decoration:none; cursor:pointer; white-space:normal; }
+  .row-pop button:hover:not(:disabled), .row-pop a:hover{ background:var(--inset-bg); color:var(--primary); }
+  .row-pop button.first{ font-weight:700; color:var(--primary); }
+  .row-pop button:disabled{ opacity:.5; cursor:default; }
+  .row-pop .ra, .row-pop .reply-out{ display:block; margin:0; padding:0; font-size:12px; }
+  .row-pop .note-save{ display:block; min-height:0; max-width:250px; padding:0 10px; white-space:normal; }
+  .row-pop .note-save:empty{ display:none; }
+  .row-pop .note-save:not(:empty){ padding-bottom:6px; }
   .trk-who b{ display:block; color:var(--primary); }
   .trk-who small{ display:block; font-size:12px; color:var(--text-soft); }
   .trk-prop{ display:block; }
@@ -1256,33 +1293,17 @@
   .trk-state{ display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; }
   .trk-tag{ font-size:11px; font-weight:600; color:var(--accent-text); background:var(--accent-50); border-radius:999px; padding:1px 7px; white-space:nowrap; }
   .trk-tag.ok{ color:var(--ok-t); background:var(--ok-bg); }
-  .trk-open .tw{ transition:transform .15s; color:var(--text-soft); }
-  .trk-item.open .trk-open .tw{ transform:rotate(90deg); }
-  .trk-detail{ padding:0 10px 2px 34px; }
-  .trk-detail .fu-row{ margin-bottom:10px; }
   .trk-none{ margin:14px 0; }
-  /* Review Emails: Responses (the landlords, one line each) and Emails (the replies themselves). */
-  .rv-tabs{ display:flex; gap:4px; margin:10px 0 0; border-bottom:1px solid var(--line-strong); }
-  .rv-tabs[hidden]{ display:none; }
-  .rv-tab{ display:flex; align-items:baseline; gap:8px; margin:0 0 -1px; padding:9px 16px 10px; border:0; border-bottom:3px solid transparent; border-radius:var(--r) var(--r) 0 0; background:none; color:var(--text-soft);
-    font-family:var(--display); font-size:15px; font-weight:600; white-space:nowrap; cursor:pointer; }
-  .rv-tab b{ font-family:var(--body, inherit); font-size:12.5px; font-weight:500; color:var(--text-soft); }
-  .rv-tab:hover:not(:disabled){ color:var(--primary); background:var(--inset-bg); }
-  .rv-tab[aria-selected="true"]{ color:var(--primary); border-bottom-color:var(--orange); }
-  .rv-tab:disabled{ opacity:.5; cursor:default; }
-  .rv-tab:focus-visible{ outline:none; box-shadow:var(--focus-ring); }
-  .rv-pane[hidden]{ display:none; }
   .trk-tools .fu-quiet-pick{ display:flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; cursor:pointer; }
-  @media (max-width:600px){ .rv-tab{ flex:1 1 0; justify-content:center; padding:9px 8px 10px; } .rv-tab b{ display:none; } }
   @media (max-width:900px){
-    .trk-cells{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) 16px; gap:4px 12px; }
-    .trk-cells .trk-props{ grid-column:1 / 3; grid-row:2; }
-    .trk-cells .trk-ours{ display:none; }
-    .trk-cells .trk-ans{ grid-column:1; grid-row:3; }
-    .trk-cells .trk-state{ grid-column:2; grid-row:3; }
-    .trk-cells > .tw{ grid-column:3; grid-row:1; }
+    #fuList .reply-head{ grid-template-columns:10px minmax(0,1fr) minmax(0,1fr); }
+    #fuList .reply-head .rh-main{ grid-column:2; grid-row:1; }
+    #fuList .reply-head .trk-state{ grid-column:3; grid-row:1; }
+    #fuList .reply-head .trk-props{ grid-column:2 / 4; grid-row:2; }
+    #fuList .reply-head .trk-ans{ grid-column:2; grid-row:3; }
+    #fuList .reply-head .rh-chips{ grid-column:3; grid-row:3; }
+    #fuList .reply-head .trk-ours{ display:none; }
     .trk-headline{ display:none; }
-    .trk-detail{ padding-left:10px; }
   }
   .fu-rates{ margin:10px 0 14px; padding:12px 14px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--glass-3); font-size:13px; }
   .fu-rates h3{ margin:0 0 6px; font-size:13.5px; color:var(--primary); }
@@ -2315,7 +2336,7 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a project and check for replies. <b>Responses</b> lists every landlord on one line, with who answered and the follow-ups. <b>Emails</b> holds the replies: set a status for each property, add what it says to the Property Report, and mark it completed. What you read and save is kept with the project, where your team can pick it up. Nothing goes to Monday.com, and nothing is emailed, until you share it.</p>
+    <p class="hint">Pick a project and check for replies. Every landlord is on one line. Open a line for their email and its property cards: set a status for each property, add what the reply says to the Property Report, and answer or follow up from the same place. What you read and save is kept with the project, where your team can pick it up. Nothing goes to Monday.com, and nothing is emailed, until you share it.</p>
     <details class="how" id="respHow">
       <summary>What each button does</summary>
       <dl>
@@ -2325,13 +2346,14 @@
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
         <dt>Save Changes</dt><dd>Saves the ticked values and the ticked attachments of this reply to the project&rsquo;s Property Report, and from there to the Team View and the Market Survey tool. <b>Nothing on a card is on the report until it is pressed</b>: a status is saved as you choose it, and it alone. The button is orange, at the top of the reply and again under the last card. Once everything is saved it reads <b>Edit fields</b>, which opens the saved values again to change them, and the reply is marked <b>Saved</b> beside the sender (<b>Not saved</b> while something ticked is waiting). It does not mark the reply completed. What you leave unticked, or reword, is remembered: it is not offered again when the reply is read again.</dd>
-        <dt>Mark completed</dt><dd>Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
-        <dt>Remove from project</dt><dd>On a project sent from Generate Emails: takes an email that is not about the project off the report for everyone. It asks once more first. The email stays in your mailbox, the Property Report is not changed, and <b>Put back</b> under “Removed from this project” lists it again with its note and its reading.</dd>
-        <dt>Remove from project</dt><dd>On a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
+        <dt>Email status</dt><dd>The envelope at the right of a reply&rsquo;s buttons, which reads <b>Pending</b> or <b>Completed</b>. It opens a short menu: <b>Mark completed</b> and <b>Remove email</b>.</dd>
+        <dt>Mark completed</dt><dd>Under <b>Email status</b>. Marks the reply as done and folds it away. It saves nothing else and removes nothing: the reply stays in the list, and <b>Mark pending</b> brings it back.</dd>
+        <dt>Remove email</dt><dd>Under <b>Email status</b>, on a project sent from Generate Emails: takes an email that is not about the project off the report for everyone. It asks once more first. The email stays in your mailbox, the Property Report is not changed, and <b>Put back</b> under “Removed from this project” lists it again with its note and its reading.</dd>
+        <dt>Remove email</dt><dd>Under <b>Email status</b>, on a project collected with New project from my mailbox: takes an email that was ticked by mistake out of the project, with its note and its reading. It asks once more first. The email stays in your mailbox, and the Property Report is not changed: a property that does not belong is removed there.</dd>
         <dt>Edit address</dt><dd>Beside the title of a property the reader found or you added by hand. Use it when the title is not the street address (a building&rsquo;s name read from a flyer, for instance): correct the street, property name, city, state and zip. The property keeps its values, status and files, and no second property is made. For a property already on the Property Report the change is saved at once; otherwise it is saved when the property is added. A property from the project&rsquo;s own list has no Edit address here, because its replies are found by that address.</dd>
         <dt>Remove (on a property)</dt><dd>On each property card of a reply, and as the small &times; next to each address under the sender. <b>Take off this reply</b>: the reply stops listing that property &mdash; another broker handles it, or it was placed there by mistake. The property stays on the Property Report, and <b>Put back</b> under the reply&rsquo;s addresses undoes it. <b>Delete the property</b>: takes a duplicate, or a property added by mistake, off the Property Report as well. It asks once more first and cannot be undone; a property that came with the project&rsquo;s list cannot be deleted.</dd>
         <dt>On the Property Report / Not on the Property Report yet</dt><dd>Each property card says which. A property the reply brought up is not on the report until you choose its status, or tick it and press <b>Save Changes</b>. A card that is on the report says how many ticked items on it are not saved yet.</dd>
-        <dt>Reply / Draft a reply with AI</dt><dd>Over each email. <b>Reply</b> opens an email to that thread for you to write; <b>Draft a reply with AI</b> writes one that asks for what is still missing. It is sent from your mailbox as a reply to all in the thread, with your signature, and shows in your Sent Items, as it would from Outlook. Nothing is sent until you press <b>Send reply</b>.</dd>
+        <dt>Respond</dt><dd>On each landlord&rsquo;s open line, over their email. <b>Write a reply</b> opens an email to that thread for you to write; <b>Draft a reply with AI</b> writes one that asks for what is still missing. It is sent from your mailbox as a reply to all in the thread, with your signature, and shows in your Sent Items, as it would from Outlook. Nothing is sent until you press <b>Send reply</b>. The same menu holds <b>Spoke by phone</b> and <b>Stop follow-ups</b>.</dd>
         <dt>Whole thread</dt><dd>A reply is the newest email of its thread. The emails before it are read with it: <b>Whole thread</b> lists them, <b>Read with AI</b> reads what an earlier answer said, and a file attached to an earlier answer is listed with the reply, marked <b>earlier email</b>.</dd>
         <dt>Your note</dt><dd>Saved with the project as you type.</dd>
         <dt>Attachments and links</dt><dd>Click an attachment&rsquo;s name to preview it over the page (PDFs and pictures), or <b>Download</b> beside it to save the file. Files kept with a property open the same way from the Property Report and the Team View. Links in the email, and a flyer link on a property card, open in a new tab. <b>Open this email in Outlook</b> shows the original, with every attachment.</dd>
@@ -2353,26 +2375,33 @@
     </div>
     <div class="status" id="respStatus"></div>
     <div class="anon-banner" id="respAnon" hidden></div>
-    <div class="rv-tabs" id="reviewTabs" role="tablist" aria-label="This project: its landlords, and their emails" hidden>
-      <button type="button" class="rv-tab" role="tab" id="tabResponses" data-tab="responses" aria-controls="paneResponses" aria-selected="true" title="Every landlord on one line: who answered, who has not, and the follow-ups"><span>Responses</span><b id="tabResponsesN"></b></button>
-      <button type="button" class="rv-tab" role="tab" id="tabEmails" data-tab="emails" aria-controls="paneEmails" aria-selected="false" title="The replies themselves: the whole email, its attachments and its property cards"><span>Emails</span><b id="tabEmailsN"></b></button>
+    <div id="respFound" style="display:none; margin-top:10px;">
+      <div class="resp-progress" id="respProgress"></div>
+      <div class="review-summary" id="respSummary"></div>
+      <div class="resp-toolbar">
+        <button type="button" class="link-btn" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you press Save Changes on a reply.">Read all with AI</button>
+        <button type="button" class="link-btn" id="respOpenAllBtn" title="Opens or folds every reply in the list.">Open all</button>
+        <button type="button" class="link-btn" id="respAllDoneBtn" title="Marks every reply as done and folds it away. Saves nothing else and removes nothing.">Mark all completed</button>
+        <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
+        <span class="note-save" id="respReadStatus"></span>
+      </div>
     </div>
-    <div class="rv-pane" id="paneResponses" role="tabpanel" aria-labelledby="tabResponses">
-      <!-- Responses: each landlord the project emailed, one line each; what they have not given yet, and the email that asks for it. -->
+      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
+      <!-- The landlords: the boxes that count them by the kind of response, the search and the sort, and the buttons that work on several at once. -->
       <div id="fuCard" style="display:none;">
-    <p class="hint" style="margin-top:12px;">Press a box to filter by the kind of response. Open a line for the emails in its thread, what is still missing, and to write or send a reply or a follow-up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due.</p>
+    <p class="hint" style="margin-top:12px;">Press a box to filter by the kind of response. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due.</p>
     <details class="how" id="fuHow">
       <summary>How responses and follow-ups work</summary>
       <dl>
         <dt>The boxes</dt><dd>Each box counts the landlords with one kind of response: who replied, who has not, who needs your answer, who is due a follow-up. Press a box to list only those; <b>Emailed</b> lists everyone again. The search finds a name, an email or an address, and the list sorts by what needs attention, the latest reply, or the name.</dd>
-        <dt>A line</dt><dd>One landlord: their properties (the dot is each property&rsquo;s status), whether they replied and when, the emails you sent, and where they stand. Press a line to open it: the emails of its thread, what is still missing, and the buttons to draft, write and send. <b>Open the reply</b> shows that reply under <b>Emails</b>, with its attachments and property cards.</dd>
+        <dt>A line</dt><dd>One landlord: their properties (the dot is each property&rsquo;s status), whether they replied and when, the emails you sent, and where they stand. Press a line to open it: where they stand and what is still missing, the <b>Respond</b> menu, and, when they replied, their email with its attachments and property cards.</dd>
         <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
         <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
         <dt>Status</dt><dd>A landlord who has not replied has no reply to set a status on, so each of their properties has <b>Our status</b> on their line here, once it is opened. It saves as you choose it and is the status the Property Report shows. Once they reply, the status is set on the reply&rsquo;s card.</dd>
         <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
-        <dt>Any time</dt><dd>A landlord does not have to be due. <b>Draft follow-up</b> (or <b>Draft reply</b>, once they have answered) writes one now, and <b>Write it myself</b> opens an empty email to the thread. For several landlords, tick them (or <b>Select all with no reply</b>) and press <b>Draft follow-ups for selected</b>; <b>Send selected</b> then sends those drafts together. A draft you asked for stays until you send or discard it.</dd>
-        <dt>The thread</dt><dd><b>Email thread</b> on a landlord&rsquo;s line shows the emails of the thread, newest first. A draft is shown with its thread under it, and is sent as a reply in it, to the people on its <b>To</b> and <b>Cc</b> lines, with the signature shown under the text. <b>Edit signature</b> changes your title and mobile number.</dd>
-        <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, today&rsquo;s check drafts nothing. Their words are shown for you to answer: <b>Write a reply</b> opens an email to the thread. Follow-ups start again once you have replied in the thread.</dd>
+        <dt>Any time</dt><dd>A landlord does not have to be due. Under <b>Respond</b>, <b>Draft follow-up with AI</b> (or <b>Draft a reply with AI</b>, once they have answered) writes one now, and <b>Write it myself</b> opens an empty email to the thread. For several landlords, tick them (or <b>Select all with no reply</b>) and press <b>Draft follow-ups for selected</b>; <b>Send selected</b> then sends those drafts together. A draft you asked for stays until you send or discard it.</dd>
+        <dt>The thread</dt><dd><b>Email thread</b>, on the line of a landlord who has not replied, shows the emails you sent them, newest first; one who replied has their email and <b>Whole thread</b> under it. A draft is shown over the thread it will be added to, and is sent as a reply in it, to the people on its <b>To</b> and <b>Cc</b> lines, with the signature shown under the text. <b>Edit signature</b> changes your title and mobile number.</dd>
+        <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, today&rsquo;s check drafts nothing. Their words are shown for you to answer: <b>Write a reply</b>, under <b>Respond</b>, opens an email to the thread. Follow-ups start again once you have replied in the thread.</dd>
         <dt>From a mailbox</dt><dd>A project made with New project from my mailbox lists the emails you ticked. <b>Find emails with no reply</b> looks in your Sent Items for the emails about its properties and adds the landlords who never answered, so they can be followed up too.</dd>
         <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
         <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
@@ -2409,39 +2438,28 @@
       <div class="fu-rates" id="fuRates" hidden></div>
     </div>
     <div class="status" id="fuStatus"></div>
-    <div id="fuList"></div>
       </div>
-    </div>
-    <div class="rv-pane" id="paneEmails" role="tabpanel" aria-labelledby="tabEmails" hidden>
-    <div id="respFound" style="display:none; margin-top:10px;">
-      <div class="resp-progress" id="respProgress"></div>
-      <div class="review-summary" id="respSummary"></div>
-      <div class="resp-toolbar">
-        <button type="button" class="link-btn" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you press Save Changes on a reply.">Read all with AI</button>
-        <button type="button" class="link-btn" id="respOpenAllBtn" title="Opens or folds every reply in the list.">Open all</button>
-        <button type="button" class="link-btn" id="respAllDoneBtn" title="Marks every reply as done and folds it away. Saves nothing else and removes nothing.">Mark all completed</button>
-        <label><input type="checkbox" id="respHideDone"> Hide completed replies</label>
-        <span class="note-save" id="respReadStatus"></span>
+      <!-- One list: every landlord on a line. A line opens to the landlord's email and its property cards, where they stand, and the way to respond. -->
+      <div class="resp-layout" id="respLayout">
+        <nav class="resp-nav" id="respNav" aria-label="Replies, by subject" hidden></nav>
+        <div id="fuList">
+          <div class="trk-headline" id="trkHeadline" aria-hidden="true" hidden><span></span><span>Landlord</span><span>Properties</span><span>Response</span><span>Our emails</span><span>Where it stands</span></div>
+          <div id="respList"></div>
+          <p class="hint trk-none" id="trkNone" hidden></p>
+        </div>
       </div>
-      <div class="resp-layout">
-        <nav class="resp-nav" id="respNav" aria-label="Replies, by subject"></nav>
-        <div id="respList"></div>
-      </div>
-      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
-      <div class="next-steps" id="respNext">
+      <div class="next-steps" id="respNext" style="display:none;">
         <span class="next-label">Finished reviewing?</span>
         <span class="next-text">Send what you kept where it is needed. Both are on the <b>Share</b> page, and neither is required.</span>
         <button type="button" class="primary" id="respNextMondayBtn" style="width:auto; margin:0;">Update Monday.com</button>
         <button type="button" class="primary" id="respNextShareBtn" style="width:auto; margin:0;">Share with Team</button>
         <button type="button" class="link-btn" id="respNextPropsBtn">Open the Property Report</button>
       </div>
-    </div>
     <details class="resp-removed" id="respRemoved" hidden>
       <summary id="respRemovedSum"></summary>
       <p>Emails from this project&rsquo;s contacts that are not about this project. They are left out of the report for everyone, and are still in the mailbox. <b>Put back</b> lists one again.</p>
       <ul id="respRemovedList"></ul>
     </details>
-    </div>
   </div>
 
 </div>
@@ -6628,8 +6646,9 @@ function clearReplies(){
   document.getElementById('respAnon').hidden = true;
   setStatus('respStatus', '', '');
   fuThreads = []; fuFor = '';
+  trk.open.clear();
   trkRender();
-  reviewTabSync();
+  listSync();
 }
 /** The names an anonymous project keeps out of every email, with the survey's client; [] when it is not anonymous. */
 function projectAnonNames(p){
@@ -6699,6 +6718,13 @@ document.getElementById('respNextMondayBtn').addEventListener('click', function(
 });
 // "Open replies" on a saved project: the project on Review Emails, with the replies its last check
 // found. The mailbox is searched only when Check for replies is pressed.
+/** Review Emails opened with a project chosen and nothing of it on screen (it was changed on another page): its replies show as its last check found them. */
+async function reviewArrive(){
+  const id = document.getElementById('respProject').value;
+  if (!id || !signedIn() || !document.getElementById('viewFollowup').classList.contains('active')) return;
+  if (pendingRoute || (respProjectDetail && respProjectDetail.id === id) || document.getElementById('respFetchBtn').getAttribute('aria-busy') === 'true') return;
+  await fetchReplies(id, { saved: true });
+}
 async function openRepliesFor(id){
   const sel = document.getElementById('respProject');
   if (!Array.from(sel.options).some(o => o.value === id)) return;
@@ -10980,6 +11006,7 @@ function syncOpen(){
   });
   const shown = respReplies.filter(r => !(respHideDone && r.completed));
   document.getElementById('respOpenAllBtn').textContent = shown.length && shown.every(r => r.open) ? 'Fold all' : 'Open all';
+  trkRender();
 }
 // From the list of subjects: that reply opens, the others fold, and the page moves to it.
 function openReply(idx, only){
@@ -11014,7 +11041,6 @@ function renderRespList(){
   respDrawing = false;
   document.getElementById('respReadAllBtn').style.display = replyReaderReady() ? '' : 'none';
   rows.forEach(bindReplyRow);
-  replyWritePaint();
   renderRespMeta();
   syncOpen();
 }
@@ -11023,7 +11049,8 @@ function replyRowEl(r, idx){
     const row = document.createElement('div');
     row.className = 'result-row' + (r.completed ? ' sent' : '') + (r.open ? ' open' : '');
     row.dataset.idx = idx;
-    const ra = (btn, text) => '<div class="ra">' + btn + '<small>' + text + '</small><span class="note-save ra-ind"></span></div>';
+    // A button of the reply's row: what it does is in its title, and what it has to say shows beside it.
+    const ra = (btn, text) => '<div class="ra" title="' + escapeHtml(text) + '">' + btn + '<span class="note-save ra-ind"></span></div>';
     const reading = !!(respAi[r.key] && respAi[r.key].state === 'reading');
     // A reply a colleague read: it is in their mailbox, and what is shown is the copy kept when it was read.
     const who = r.readByName || r.readBy || 'a colleague';
@@ -11044,8 +11071,8 @@ function replyRowEl(r, idx){
           '<span class="save-state"></span>' +
           (r.newSince ? '<span class="new-badge" title="This thread was marked completed before this reply came in">New reply since completed</span>'
             : r.newCheck ? '<span class="new-badge new-check" title="Not among the replies the check before this one found">New</span>' : '') + '</span>' +
-        '<span class="rh-subj">' + escapeHtml(stripReplyPrefix(r.subject) || '(no subject)') + ' — ' + escapeHtml((r.receivedAt || '').slice(0, 10)) + '</span></span>' +
-        '<span class="rh-chips"></span></button>' +
+        '<span class="rh-subj">' + escapeHtml(r.fromEmail || '') + '</span></span>' +
+        '<span class="rh-dyn"></span><span class="rh-chips"></span></button>' +
       '<div class="reply-body">' +
       // What can be done with the reply, each with what it does.
       '<div class="reply-actions">' +
@@ -11054,15 +11081,19 @@ function replyRowEl(r, idx){
           'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Property Report until you press Save Changes.') : '') +
         ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '"' + (r.attLoading ? ' disabled title="Ready once this reply\u2019s attachments are in"' : '') + '>Add a property</button>', 'Adds a blank property card to this reply, to fill in by hand.') +
         ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Save Changes</button>', 'Saves the ticked values and the ticked files to this project’s Property Report. Nothing on a card is on the report until this is pressed. Once saved it reads Edit fields.') +
-        ra('<button type="button" class="copy-btn resp-done" data-idx="' + idx + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button>',
-          r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing: press Save Changes first.') +
+        // The email itself: completed or pending, and taken off the project. One menu, under an icon.
+        '<details class="row-menu es-menu"><summary class="link-btn es-btn" title="Email status" aria-label="Email status: ' + (r.completed ? 'completed' : 'pending') + '">' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
+          '<span class="es-state">' + (r.completed ? 'Completed' : 'Pending') + '</span><span class="caret" aria-hidden="true">&#9662;</span></summary>' +
+          '<div class="row-pop" role="menu" aria-label="Email status">' +
+            '<div class="ra"><button type="button" role="menuitem" class="resp-done" data-idx="' + idx + '" title="' + (r.completed ? 'Brings this reply back to the pending ones.' : 'Marks this reply done and folds it away. Saves nothing else, removes nothing: press Save Changes first.') + '">' + (r.completed ? 'Mark pending' : 'Mark completed') + '</button><span class="note-save ra-ind"></span></div>' +
+            // Collected from a mailbox: an email ticked by mistake is taken out of the project. Sent out from here: one about something else is taken off its report.
+            (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" role="menuitem" class="resp-remove" data-idx="' + idx + '" title="Ticked by mistake? Takes this email out of the project. Asks once more first. It stays in your mailbox, and the Property Report is not changed.">Remove email</button><span class="note-save"></span></div>'
+              : respProjectDetail ? '<div class="reply-out"><button type="button" role="menuitem" class="resp-out" data-idx="' + idx + '" title="Not about this project? Takes this email off the report for everyone. Asks once more first. It stays in the mailbox, the Property Report is not changed, and it can be put back under the list.">Remove email</button><span class="note-save"></span></div>' : '') +
+          '</div></details>' +
       '</div>' +
-      // Collected from a mailbox: an email ticked by mistake can be taken out of the project again.
-      (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" class="link-btn resp-remove" data-idx="' + idx + '" title="Takes this email out of the project. Asks once more first.">Remove from project</button>' +
-        '<span>Ticked by mistake? Takes this email out of the project. It stays in your mailbox, and the Property Report is not changed.</span><span class="note-save"></span></div>'
-        // Sent out from here: every email a contact wrote since is listed, and one about something else is taken off.
-        : respProjectDetail ? '<div class="reply-out"><button type="button" class="link-btn resp-out" data-idx="' + idx + '" title="Takes this email off this project\u2019s report, for everyone. Asks once more first. It can be put back.">Remove from project</button>' +
-        '<span>Not about this project? Takes this email off the report for everyone. It stays in the mailbox, the Property Report is not changed, and it can be put back under the replies.</span><span class="note-save"></span></div>' : '') +
+      // Where the landlord stands, what is still missing, and the way to respond (fuRowHtml): drawn when the line is open.
+      '<div class="fu-slot" data-idx="' + idx + '"></div>' +
       keptNote +
       '<div class="reply-cols">' +
       '<div class="reply-mailcol result-meta">' +
@@ -11076,8 +11107,6 @@ function replyRowEl(r, idx){
       (r.skippedAttachments && r.skippedAttachments.length ? '<div class="subj">&#128206; Not read here, kept in Outlook: ' + escapeHtml(skippedText(r)) +
         (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
       (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open this email in Outlook</a></div>' : '') +
-      // A reply to it, written here and sent from the person's own mailbox, in the thread.
-      '<div class="reply-write" data-idx="' + idx + '"></div>' +
       // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
       '<details class="reply-mail" open><summary>Email message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
       // The emails before it in the thread, each as its writer typed it: what is read with it, and what a reply is added to.
@@ -11217,7 +11246,6 @@ function redrawReplyRow(r){
   renderReplyAi(idx);
   respDrawing = false;
   bindReplyRow(row);
-  replyWritePaint();
   renderRespMeta();
   syncOpen();
 }
@@ -11805,7 +11833,8 @@ let fuSentItems = null;           // [{ id, at, subject, to, cc }] since the pro
 let fuBusy = false;
 let fuLoading = '';               // the project whose landlords are being worked out after a check
 let fuFound = { state: '', msg: '', rows: [] };   // a project collected from a mailbox: the emails sent that nobody answered, found in Sent Items
-const trk = { filter: 'all', status: '', q: '', sort: 'attention', open: new Set() };   // the Responses tab: what is filtered and which lines are open
+// The list of landlords: what is filtered, which lines of landlords with no reply are open, their rows, and the order the lines are in.
+const trk = { filter: 'all', status: '', q: '', sort: 'attention', open: new Set(), rows: new Map(), order: null, resort: true, force: false, kept: new Set(), refilter: true };
 
 /** Every landlord of the project on screen: its threads, and a line for a reply none of them holds. */
 function fuAll(){
@@ -12045,7 +12074,7 @@ async function fuAfterFetch(){
   if (fuFor !== p.id){
     fuThreads = []; fuFor = p.id;
     fuFound = { state: '', msg: '', rows: [] };
-    trk.open.clear();
+    trk.open.clear(); trk.rows.clear(); trk.order = null;
     document.getElementById('fuRates').hidden = true;
     document.getElementById('fuRatesBtn').setAttribute('aria-expanded', 'false');
   }
@@ -12069,6 +12098,7 @@ async function fuAfterFetch(){
     fuSay(err.message, 'error');
   }
   if (fuLoading === p.id) fuLoading = '';
+  trk.resort = true; trk.refilter = true;  // a check: the lines are put in their order, and listed by the box pressed, again
   fuRender();
 }
 
@@ -12310,7 +12340,7 @@ async function fuSend(t, token){
   t.sentAt = Date.now();
   t.mails = null;                                   // the thread has one more email now
   t.threadOpen = false;
-  trk.open.delete(t.key);                           // the line folds again, marked as sent
+  trk.open.delete(t.key);                           // the line of a landlord with no reply folds again, marked as sent
   threadCache.clear();
   const sent = { n: d.n };
   if (d.kind) Object.assign(sent, { kind: d.kind, src: d.by === 'ai' ? 'ai' : 'rules', edited: text !== String(d.orig || '').trim(), v: d.v });
@@ -12514,8 +12544,12 @@ function fuThreadLoad(t){
     });
   });
 }
-/** One landlord as a card, under their line when it is opened: where they stand, what is missing, their thread, the draft and what can be done. */
-function fuRowHtml(t){
+/**
+ * Where a landlord stands, under their line when it is open: what is missing, a draft with its
+ * buttons, and the Respond menu, which holds the ways to answer or follow up. `withMail` is a
+ * landlord who replied: their email and its thread are shown under this, so they are not listed here.
+ */
+function fuRowHtml(t, withMail){
     const s = t.state;
     const who = fuWho(t);
     const meta = [
@@ -12532,38 +12566,49 @@ function fuRowHtml(t){
     const note = s.note ? '<div class="fu-meta">Call notes: ' + escapeHtml(s.note) + '</div>' : '';
     const draft = t.draft ? fuDraftHtml(t) : (t.draftError ? '<div class="status error" style="display:block">' + escapeHtml(t.draftError) + '</div>' : '');
     const btn = (cls, label, title) => '<button type="button" class="' + cls + '" data-key="' + escapeHtml(t.key) + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + label + '</button>';
-    const acts = [];
+    const item = (cls, label, title) => '<button type="button" role="menuitem" class="' + cls + '" data-key="' + escapeHtml(t.key) + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + label + '</button>';
     // A landlord whose follow-ups have already stopped (not available, or everything is in) has nothing to stop.
     const stopped = ['unavailable', 'complete'].includes(s.code);
-    if (t.draft) acts.push(btn('copy-btn fu-send', 'Send', 'Sends this as a reply in the same thread, from your mailbox.'),
-      t.draft.by === 'you' ? btn('link-btn fu-redraft', 'Draft with AI instead', 'Replaces what is written with a draft that asks for what is still missing.') : btn('link-btn fu-redraft', 'Draft again'),
-      btn('link-btn fu-skip', t.draft.manual ? 'Discard draft' : 'Skip today', 'Removes the draft. Nothing is sent.'));
-    else if (s.due) acts.push(btn('copy-btn fu-make', 'Draft follow-up'));
-    // Not due, and not stopped: a follow-up can still be drafted when the person wants one now.
-    else if (fuCanDraft(t) && !stopped && s.code !== 'referral') acts.push(btn('link-btn fu-make', s.theirAt ? 'Draft reply' : 'Draft follow-up',
-      s.theirAt ? 'Drafts a reply that asks for what is still missing. You read it, change what you like, and send it.' : 'Drafts a follow-up now, before one is due. You read it, change what you like, and send it.'));
-    // A landlord who asked a question: the team's answer when the client can't be named. The main
-    // button when the outreach is anonymous or the question is about who the client is.
-    if (!t.draft && s.code === 'question'){
-      const about = (respProjectDetail && respProjectDetail.anonymous) || /\b(who|tenant|client|company|concept|user|business|name)\b/i.test(s.quote || '');
-      acts.push(btn((about ? 'copy-btn' : 'link-btn') + ' fu-conf', 'Reply: client is confidential', 'Drafts the team\u2019s answer when the client can\u2019t be named. You read it, change what you like, and send it.'));
+    // An email in a colleague's mailbox or a shared one is answered from there: a reply from this page goes from the person's own mailbox.
+    const r = t.reply;
+    const elsewhere = !r ? '' : r.kept ? 'This email is in ' + escapeHtml(r.readByName || r.readBy || 'a colleague') + '\u2019s mailbox, not yours, so a reply to it is sent from there.'
+      : r.mbx && !r.mbx.own ? 'This email is in the shared mailbox ' + escapeHtml(r.mbx.address) + '. A reply from this page goes from your own mailbox, so answer this one from Outlook.' : '';
+    const can = fuCanDraft(t) && !elsewhere;
+    // The draft's own buttons stay with the draft.
+    const draftActs = !t.draft ? '' : '<div class="fu-actions fu-draft-acts">' + btn('copy-btn fu-send', withMail ? 'Send reply' : 'Send', 'Sends this as a reply in the same thread, from your mailbox.') +
+      (t.draft.by === 'you' ? btn('link-btn fu-redraft', 'Draft with AI instead', 'Replaces what is written with a draft that asks for what is still missing.') : btn('link-btn fu-redraft', 'Draft again')) +
+      btn('link-btn fu-skip', t.draft.manual ? 'Discard draft' : 'Skip today', 'Removes the draft. Nothing is sent.') + '</div>';
+    // The ways to respond, in one menu.
+    const acts = [];
+    if (!t.draft && can){
+      if (s.due) acts.push(item('fu-make', s.theirAt ? 'Draft a reply with AI' : 'Draft follow-up with AI', 'Drafts the follow-up that is due: it asks for what is still missing. You read it, change what you like, and send it.'));
+      // Not due, and not stopped: a follow-up can still be drafted when the person wants one now.
+      else if (!stopped && s.code !== 'referral') acts.push(item('fu-make', s.theirAt ? 'Draft a reply with AI' : 'Draft follow-up with AI',
+        s.theirAt ? 'Drafts a reply that asks for what is still missing. You read it, change what you like, and send it.' : 'Drafts a follow-up now, before one is due. You read it, change what you like, and send it.'));
+      // A landlord who asked a question: the team's answer when the client can't be named. It is the
+      // first of the menu when the outreach is anonymous or the question is about who the client is.
+      if (s.code === 'question'){
+        const about = (respProjectDetail && respProjectDetail.anonymous) || /\b(who|tenant|client|company|concept|user|business|name)\b/i.test(s.quote || '');
+        acts[about ? 'unshift' : 'push'](item('fu-conf' + (about ? ' first' : ''), 'Reply: client is confidential', 'Drafts the team\u2019s answer when the client can\u2019t be named. You read it, change what you like, and send it.'));
+      }
+      acts.push(item('fu-blank', t.reply ? 'Write a reply' : 'Write it myself', 'Opens an empty email to this thread for you to write. It goes from your mailbox as a reply to all, with your signature.'));
     }
-    if (!t.draft && fuCanDraft(t)) acts.push(btn('link-btn fu-blank', t.reply ? 'Write a reply' : 'Write it myself', 'Opens an empty email to this thread for you to write. It goes from your mailbox with your signature.'));
-    if (t.reply && t.reply.webLink && ['question', 'callreq', 'referral'].includes(s.code)) acts.push('<a class="link-btn fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
-    if (t.reply) acts.push(btn('link-btn trk-goto', 'Open the reply', 'Opens this reply under Emails: the whole email, its attachments and its property cards.'));
-    if (!['done', 'called'].includes(s.code) && !stopped && !t.pseudo) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails are drafted for them.'));
-    if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
-    if (s.code === 'done') acts.push(btn('link-btn fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this landlord again when one is due. Nothing is sent until you press Send.'));
-    else if (!stopped && !t.pseudo) acts.push(btn('link-btn fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this landlord.'));
-    // Collected from a mailbox: an email ticked by mistake is taken out of the project here too (one no mailbox holds now is listed only here).
-    if (respProjectDetail && respProjectDetail.collect && !t.pseudo) acts.push(btn('link-btn fu-remove', 'Remove from project', 'Ticked by mistake? Takes this email out of the project. Asks once more first. The Property Report is not changed.'));
+    if (t.reply && t.reply.webLink && (elsewhere || ['question', 'callreq', 'referral'].includes(s.code))) acts.push('<a role="menuitem" class="fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
+    if (!['done', 'called'].includes(s.code) && !stopped && !t.pseudo) acts.push(item('fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails are drafted for them.'));
+    if (s.code === 'called') acts.push(item('fu-unphone', 'Undo call'));
+    if (s.code === 'done') acts.push(item('fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this landlord again when one is due. Nothing is sent until you press Send.'));
+    else if (!stopped && !t.pseudo) acts.push(item('fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this landlord.'));
+    // Collected from a mailbox: an email ticked by mistake is taken out of the project. A landlord who replied has it under Email status.
+    if (respProjectDetail && respProjectDetail.collect && !t.pseudo && !withMail) acts.push(item('fu-remove', 'Remove email', 'Ticked by mistake? Takes this email out of the project. Asks once more first. The Property Report is not changed.'));
+    const menu = !acts.length ? '' : '<details class="row-menu fu-menu"><summary class="copy-btn fu-menu-btn" title="Answer this landlord or follow up, log a call, or stop the follow-ups">Respond <span class="caret" aria-hidden="true">&#9662;</span></summary>' +
+      '<div class="row-pop fu-actions" role="menu" aria-label="Respond">' + acts.join('') + '</div></details>';
     const halt = FU_STOPPED[s.code] ? '<div class="fu-meta fu-stopped">' + FU_STOPPED[s.code] + '</div>' : '';
-    return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
-      '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
-      '<div class="fu-props">' + escapeHtml(t.props.map(p => p.address).join(' | ') || stripReplyPrefix(t.subject)) + '</div>' +
-      '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + halt + ooo + quote + phone + note + fuStatusHtml(t) + fuMissingHtml(t) + draft + fuThreadBox(t) +
+    const sent = withMail && t.sentNow ? '<div class="rw-sent" role="status">&#10003; Your ' + (t.sentNow === 'answer' || t.sentNow === 'reply' ? 'reply' : 'follow-up') + ' was sent' +
+      (t.sentAt ? ' at ' + new Date(t.sentAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '') + ', in this thread. It is in your Sent Items.</div>' : '';
+    return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + (withMail ? ' with-mail' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
+      '<div class="fu-top"><div class="fu-meta">' + escapeHtml(meta) + '</div><span class="note-save fu-ind" role="status"></span>' + menu + '</div>' +
+      halt + ooo + quote + phone + note + (elsewhere ? '<p class="rw-note">' + elsewhere + '</p>' : '') + fuStatusHtml(t) + fuMissingHtml(t) + sent + draft + draftActs + (withMail ? '' : fuThreadBox(t)) +
       '<div class="fu-call" hidden><textarea class="fu-call-note" placeholder="What you learned on the call (optional)" maxlength="500"></textarea>' + btn('copy-btn fu-call-save', 'Save call') + '</div>' +
-      '<div class="fu-actions">' + acts.join('') + '<span class="note-save fu-ind"></span></div>' +
       '</div>';
 }
 /** What is being typed keeps the keyboard, and its place in the text, when the lists are drawn again under it. */
@@ -12601,9 +12646,8 @@ function fuRender(){
   const held = fuHeldFocus();
   document.querySelectorAll('.fu-find-slot').forEach(el => { el.innerHTML = fuFindHtml(); });
   trkRender();
-  replyWritePaint();
   fuToolSync();
-  reviewTabSync();
+  listSync();
   fuAll().forEach(t => { if (t.threadOpen) fuThreadLoad(t); });
   fuGiveFocus(held);
 }
@@ -12624,41 +12668,6 @@ function fuToolSync(){
 }
 /** The landlord a button, a box or a tick belongs to: its card under Responses, or the reply box of its reply under Emails. */
 const fuThreadOf = el => { const host = el.closest('.fu-row, .fu-host'); return host ? fuByKey(host.dataset.key) : null; };
-
-// ---- the reply box of a reply, on Review Emails ----
-// "Reply" on a reply opens an email to its thread, where the email is: To and Cc as a reply to all
-// in Outlook would set them, the text, and the signature it goes with. It is the same draft the
-// landlord's line under Responses shows, and it is sent the same way: from the
-// person's own mailbox, in the thread.
-function replyWriteHtml(r){
-  if (!respProjectDetail) return '';
-  if (r.kept) return '<p class="rw-note">This email is in ' + escapeHtml(r.readByName || r.readBy || 'a colleague') + '\u2019s mailbox, not yours, so a reply to it is sent from there.</p>';
-  if (r.mbx && !r.mbx.own) return '<p class="rw-note">This email is in the shared mailbox ' + escapeHtml(r.mbx.address) + '. A reply from this page goes from your own mailbox, so answer this one from Outlook.</p>';
-  const t = fuThreadForReply(r);
-  const btn = (cls, label, title) => '<button type="button" class="' + cls + '"' + (title ? ' title="' + escapeHtml(title) + '"' : '') + '>' + label + '</button>';
-  const sent = t.sentNow ? '<div class="rw-sent" role="status">&#10003; Your ' + (t.sentNow === 'answer' || t.sentNow === 'reply' ? 'reply' : 'follow-up') + ' was sent' +
-    (t.sentAt ? ' at ' + new Date(t.sentAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '') + ', in this thread. It is in your Sent Items.</div>' : '';
-  if (t.draft) return '<div class="fu-host rw-open" data-key="' + escapeHtml(t.key) + '"><span class="share-label">Your reply to ' + escapeHtml(fuWho(t)) + '</span>' + fuDraftHtml(t) +
-    '<div class="fu-actions">' + btn('copy-btn fu-send', 'Send reply', 'Sends this as a reply in the same thread, from your mailbox.') +
-      btn('link-btn fu-redraft', t.draft.by === 'you' ? 'Draft with AI instead' : 'Draft again', 'A draft that asks for what is still missing from this landlord.') +
-      btn('link-btn fu-skip', 'Discard draft', 'Removes the draft. Nothing is sent.') + '<span class="note-save fu-ind"></span></div></div>';
-  return '<div class="fu-host" data-key="' + escapeHtml(t.key) + '">' + sent + '<div class="rw-start">' +
-    btn('copy-btn fu-blank', 'Reply', 'Opens an email to this thread for you to write.') +
-    btn('link-btn fu-make', 'Draft a reply with AI', 'Drafts a reply that asks for what is still missing. You read it, change what you like, and send it.') +
-    '<span class="rw-hint">Sent from your mailbox as a reply to all in this thread, with your signature, as it would be from Outlook.</span><span class="note-save fu-ind"></span></div></div>';
-}
-/** The reply boxes drawn again where a draft was made, sent or dropped; one being typed in is left as it is. */
-function replyWritePaint(){
-  document.querySelectorAll('#respList .reply-write').forEach(box => {
-    const r = respReplies[Number(box.dataset.idx)];
-    if (!r) return;
-    const html = replyWriteHtml(r);
-    if (box._drawn === html) return;
-    if (box.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) && box.querySelector('.fu-draft') && fuThreadForReply(r).draft) return;
-    box.innerHTML = html;
-    box._drawn = html;
-  });
-}
 
 // ---- a project collected from a mailbox: the emails sent that nobody answered ----
 // Such a project lists the emails that were ticked, which are the answers. A landlord who was
@@ -12776,12 +12785,11 @@ async function fuFoundAdd(){
 }
 
 // ================= Responses: every landlord on one line =================
-// The Responses tab of Review Emails lists every landlord the project emailed, one line each: who
-// answered and who has not, where each stands, and what is next. The boxes over the list filter it
-// by the kind of response; a line opens to the landlord's card (their thread, what is missing, the
-// draft and its buttons), so a reply or a follow-up is written and sent from here without scrolling
-// past the emails, which are under the Emails tab. It was a page of its own (#/responses) and, before
-// that, a card of stacked landlords under the emails: both are this list now.
+// Review Emails lists every landlord the project emailed, one line each: who answered and who has
+// not, where each stands, and what is next. The boxes over the list filter it by the kind of
+// response. A line opens to the landlord's row: where they stand, the Respond menu, and, when they
+// replied, their email with its property cards (see trkRender). The list was a page of its own
+// (#/responses), then a tab beside the emails, and before that a card of stacked landlords under them.
 const TRK_FILTERS = [
   { id: 'all', label: 'Emailed', hint: 'Everyone this project emailed', is: () => true },
   { id: 'replied', label: 'Replied', hint: 'Sent a reply (an automatic reply does not count)', is: t => !!t.state.theirAt },
@@ -12805,123 +12813,199 @@ function trkAnswer(t){
   return { text: 'No reply', cls: 'no' };
 }
 const trkStatusOf = p => (p.pick !== undefined ? p.pick : (p.rec && p.rec.status) || '');
+/** A landlord's line: their properties, whether they replied, the emails sent and where they stand. */
+function trkCells(t){
+  const s = t.state, ans = trkAnswer(t);
+  const props = t.props.length ? t.props.map(x => '<span class="trk-prop"><span class="trk-dot ' + escapeHtml(trkStatusOf(x) || 'none') + '" title="' + escapeHtml(STATUS_LABELS[trkStatusOf(x)] || 'No status') + '"></span>' + escapeHtml(x.address) + '</span>').join('')
+    : '<span class="trk-prop">' + escapeHtml(stripReplyPrefix(t.subject) || '(no subject)') + '</span>';
+  const ours = (s.first ? 'First ' + fuDay(s.first) : '\u2014') + (s.n ? ' \u00b7 ' + s.n + ' follow-up' + (s.n === 1 ? '' : 's') : '');
+  return '<span class="trk-props">' + props + '</span>' +
+    '<span class="trk-ans ' + ans.cls + '">' + escapeHtml(ans.text) + '</span>' +
+    '<span class="trk-ours">' + escapeHtml(ours) + '</span>' +
+    '<span class="trk-state"><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span>' + (t.draft ? '<span class="trk-tag">Draft ready</span>' : '') +
+      (t.sentNow ? '<span class="trk-tag ok">Sent just now</span>' : '') + '</span>';
+}
+/** The line of a landlord who has not replied: there is no email to show, so it opens to where they stand and the way to follow up. */
+function trkRow(t){
+  let el = trk.rows.get(t.key);
+  if (el) return el;
+  el = document.createElement('div');
+  el.className = 'nr-row trk-item';
+  el.dataset.key = t.key;
+  el.innerHTML = '<button type="button" class="reply-head nr-head" aria-expanded="false"><span class="tw" aria-hidden="true">&#9656;</span>' +
+    '<span class="rh-main"><span class="name"></span><span class="rh-subj"></span></span><span class="rh-dyn"></span></button>' +
+    '<div class="reply-body"><div class="fu-slot"></div></div>';
+  el.querySelector('.reply-head').addEventListener('click', function(){
+    const key = el.dataset.key, now = fuByKey(key);
+    if (trk.open.has(key)) trk.open.delete(key); else trk.open.add(key);
+    // A line opened shows its thread: the emails sent are what there is to read.
+    if (now && trk.open.has(key)) now.threadOpen = true;
+    trkRender();
+    if (now && trk.open.has(key)) fuThreadLoad(now);
+  });
+  trk.rows.set(t.key, el);
+  return el;
+}
+/** Puts the lines in their order, moving only the ones out of place; what is being worked on keeps its place on the screen and the keyboard. */
+function trkPlace(list, want){
+  const a = document.activeElement, typing = a && list.contains(a) ? a : null;
+  const anchor = (typing && typing.closest('.trk-item')) || list.querySelector(':scope > .trk-item.open');
+  const top = anchor ? anchor.getBoundingClientRect().top : 0;
+  want.forEach((el, i) => { if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null); });
+  if (anchor && anchor.isConnected){ const moved = anchor.getBoundingClientRect().top - top; if (Math.abs(moved) > 1) window.scrollBy(0, moved); }
+  if (typing && document.activeElement !== typing){ try { typing.focus({ preventScroll: true }); } catch (err) { /* the field is gone */ } }
+}
+/**
+ * The list of Review Emails: every landlord on a line. One who replied has their reply's row
+ * (replyRowEl), which opens to the email and its property cards; one who has not has a light row
+ * (trkRow). Either opens to where the landlord stands and the way to respond (fuRowHtml, in the
+ * row's .fu-slot). The rows stay in the page and are painted where they are: nothing a person has
+ * typed on a card is drawn again. The order is worked out after a check and when the sort is
+ * changed, not while a line is being worked, so a line does not move away under the person.
+ */
 function trkRender(){
-  const box = document.getElementById('fuList');
-  if (!box) return;
+  const box = document.getElementById('fuList'), list = document.getElementById('respList');
+  if (!box || !list) return;
   const p = respProjectDetail;
   const checked = !!p && respFetched === p.id;
   const ready = checked && fuFor === p.id;
-  const all = ready ? fuAll() : [];
-  document.getElementById('trkBody').hidden = !all.length;
-  const empty = document.getElementById('trkEmpty');
-  empty.hidden = !!all.length || !checked;
-  if (!all.length){
-    empty.textContent = !ready || fuLoading === p.id ? 'Working out where each landlord stands\u2026' : 'This project has not emailed anyone yet.';
-    box.innerHTML = '';
-    return;
-  }
+  if (!checked || !respReplies.length) list.querySelectorAll(':scope > .result-row').forEach(el => el.remove());
+  if (!checked){ trk.rows.clear(); trk.order = null; trk.resort = true; }
+  const lines = [], seen = new Set(), rowAt = new Map();
+  list.querySelectorAll(':scope > .result-row').forEach(el => rowAt.set(Number(el.dataset.idx), el));
+  if (checked) respReplies.forEach((r, idx) => {
+    const el = rowAt.get(idx);
+    if (!el) return;                               // folded away under Hide completed replies
+    let t = (ready && (fuThreads.find(x => x.reply === r) || fuThreads.find(x => x.key === r.key))) || fuThreadForReply(r);
+    if (seen.has(t.key)) t = fuThreadForReply(r);
+    seen.add(t.key);
+    lines.push({ t, r, el });
+  });
+  if (ready) fuThreads.forEach(t => { if (!seen.has(t.key) && !t.reply){ seen.add(t.key); lines.push({ t, r: null, el: trkRow(t) }); } });
+  // Everyone the project emailed, for the boxes: the landlords whose completed reply is hidden are counted too.
+  const all = ready ? fuAll() : lines.map(x => x.t);
   all.forEach(t => { if (!t.state) t.state = fuStateOf(t); });
+  lines.forEach(x => { if (!x.t.state) x.t.state = fuStateOf(x.t); });
+  document.getElementById('trkBody').hidden = !(ready && all.length);
+  const empty = document.getElementById('trkEmpty');
+  empty.hidden = !checked || (ready && !!all.length) || (!ready && !(p.drafts || []).length);
+  if (!empty.hidden) empty.textContent = !ready || fuLoading === p.id ? 'Working out where each landlord stands\u2026' : 'This project has not emailed anyone yet.';
+  const headline = document.getElementById('trkHeadline');
   if (!TRK_FILTERS.some(f => f.id === trk.filter)) trk.filter = 'all';
-  // The boxes: how many landlords each kind of response holds. One with none is left out, but for the first three and the one chosen.
-  document.getElementById('trkChips').innerHTML = TRK_FILTERS.map((f, i) => {
-    const n = all.filter(f.is).length;
-    if (!n && i > 2 && trk.filter !== f.id) return '';
-    return '<button type="button" class="trk-chip' + (f.id === 'answer' || f.id === 'due' ? ' hot' : '') + '" data-f="' + f.id + '" aria-pressed="' + (trk.filter === f.id ? 'true' : 'false') + '" title="' + escapeHtml(f.hint) + '">' +
-      '<b>' + n + '</b><span>' + escapeHtml(f.label) + '</span></button>';
-  }).join('');
-  const replied = all.filter(t => t.state.theirAt).length;
-  document.getElementById('trkBar').innerHTML = '<span class="trk-bar-fill" style="width:' + Math.round(100 * replied / all.length) + '%"></span>';
-  document.getElementById('trkBarText').textContent = replied + ' of ' + all.length + ' landlords have replied (' + Math.round(100 * replied / all.length) + '%).';
   const f = TRK_FILTERS.find(x => x.id === trk.filter);
   const q = trk.q.trim().toLowerCase();
-  const hay = t => [fuWho(t), t.email, t.subject, t.state.label].concat(t.props.map(x => x.address)).join(' ').toLowerCase();
-  const lastOf = t => Math.max(t.state.theirAt || 0, t.reply ? Date.parse(t.reply.receivedAt) || 0 : 0);
-  // A draft that has just been made is there to read: its line opens, once.
-  all.forEach(t => { if (t.draft && !t.draftShown) trk.open.add(t.key); t.draftShown = !!t.draft; });
   const hide = document.getElementById('fuHideQuiet').checked;
-  const shown = all.filter(f.is)
-    .filter(t => !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow))
-    .filter(t => !trk.status || t.props.some(x => (trkStatusOf(x) || 'none') === trk.status))
-    .filter(t => !q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1))
-    .sort((a, b) => trk.sort === 'name' ? fuWho(a).localeCompare(fuWho(b))
-      : trk.sort === 'latest' ? (lastOf(b) - lastOf(a)) || a.email.localeCompare(b.email)
-      : (FU_ORDER[a.state.code] - FU_ORDER[b.state.code]) || a.email.localeCompare(b.email));
-  document.getElementById('trkCount').textContent = shown.length === all.length ? all.length + ' landlord' + (all.length === 1 ? '' : 's')
-    : shown.length + ' of ' + all.length + ' landlords shown';
-  const head = '<div class="trk-line trk-headline" aria-hidden="true"><span></span><span class="trk-cells"><span>Landlord</span><span>Properties</span><span>Response</span><span>Our emails</span><span>Where it stands</span><span></span></span></div>';
-  box.innerHTML = shown.length ? head + shown.map(t => {
-    const s = t.state, who = fuWho(t), ans = trkAnswer(t), open = trk.open.has(t.key);
-    const props = t.props.length ? t.props.map(x => '<span class="trk-prop"><span class="trk-dot ' + escapeHtml(trkStatusOf(x) || 'none') + '" title="' + escapeHtml(STATUS_LABELS[trkStatusOf(x)] || 'No status') + '"></span>' + escapeHtml(x.address) + '</span>').join('')
-      : '<span class="trk-prop">' + escapeHtml(stripReplyPrefix(t.subject) || '(no subject)') + '</span>';
-    const ours = (s.first ? 'First ' + fuDay(s.first) : '\u2014') + (s.n ? ' \u00b7 ' + s.n + ' follow-up' + (s.n === 1 ? '' : 's') : '');
-    return '<div class="trk-item' + (open ? ' open' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
-      '<div class="trk-line">' +
-        (fuCanDraft(t) || t.draft ? '<label class="trk-pick" title="Select this landlord, to draft or send several at once"><input type="checkbox" class="fu-pick"' + (t.picked ? ' checked' : '') + ' aria-label="Select ' + escapeHtml(who) + '"></label>' : '<span class="trk-pick"></span>') +
-        '<button type="button" class="trk-cells trk-open" aria-expanded="' + (open ? 'true' : 'false') + '">' +
-          '<span class="trk-who"><b>' + escapeHtml(who) + '</b><small>' + escapeHtml(t.email) + '</small></span>' +
-          '<span class="trk-props">' + props + '</span>' +
-          '<span class="trk-ans ' + ans.cls + '">' + escapeHtml(ans.text) + '</span>' +
-          '<span class="trk-ours">' + escapeHtml(ours) + '</span>' +
-          '<span class="trk-state"><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span>' + (t.draft ? '<span class="trk-tag">Draft ready</span>' : '') +
-            (t.sentNow ? '<span class="trk-tag ok">Sent just now</span>' : '') + '</span>' +
-          '<span class="tw" aria-hidden="true">&#9656;</span>' +
-        '</button></div>' +
-      (open ? '<div class="trk-detail">' + fuRowHtml(t) + '</div>' : '') + '</div>';
-  }).join('') : '<p class="hint trk-none">' + (hide && all.some(f.is) && !trk.status && !q ? 'Nothing to do for any landlord right now.' : 'No landlord matches.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button></p>';
+  if (ready && all.length){
+    // The boxes: how many landlords each kind of response holds. One with none is left out, but for the first three and the one chosen.
+    document.getElementById('trkChips').innerHTML = TRK_FILTERS.map((x, i) => {
+      const n = all.filter(x.is).length;
+      if (!n && i > 2 && trk.filter !== x.id) return '';
+      return '<button type="button" class="trk-chip' + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
+        '<b>' + n + '</b><span>' + escapeHtml(x.label) + '</span></button>';
+    }).join('');
+    const replied = all.filter(t => t.state.theirAt).length;
+    document.getElementById('trkBar').innerHTML = '<span class="trk-bar-fill" style="width:' + Math.round(100 * replied / all.length) + '%"></span>';
+    document.getElementById('trkBarText').textContent = replied + ' of ' + all.length + ' landlords have replied (' + Math.round(100 * replied / all.length) + '%).';
+  }
+  // A draft that has just been made is there to read: its line opens, once.
+  lines.forEach(x => {
+    if (x.t.draft && !x.t.draftShown){ if (x.r){ x.r.open = true; x.el.classList.add('open'); } else trk.open.add(x.t.key); }
+    x.t.draftShown = !!x.t.draft;
+  });
+  const isOpen = x => x.r ? !!x.r.open : trk.open.has(x.t.key);
+  const hay = t => [fuWho(t), t.email, t.subject, t.state.label].concat(t.props.map(x => x.address)).join(' ').toLowerCase();
+  const fits = t => f.is(t) && !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow) &&
+    (!trk.status || t.props.some(x => (trkStatusOf(x) || 'none') === trk.status)) && (!q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1));
+  // The order: worked out after a check and when the sort is changed; in between, a line keeps its place and a new one goes last.
+  if (ready){
+    const lastOf = t => Math.max(t.state.theirAt || 0, t.reply ? Date.parse(t.reply.receivedAt) || 0 : 0);
+    const by = (a, b) => trk.sort === 'name' ? fuWho(a.t).localeCompare(fuWho(b.t))
+      : trk.sort === 'latest' ? (lastOf(b.t) - lastOf(a.t)) || a.t.email.localeCompare(b.t.email)
+      : (FU_ORDER[a.t.state.code] - FU_ORDER[b.t.state.code]) || a.t.email.localeCompare(b.t.email);
+    if (trk.resort || !trk.order) lines.sort(by);
+    else {
+      const at = new Map(trk.order.map((k, i) => [k, i]));
+      const held = lines.filter(x => at.has(x.t.key)).sort((a, b) => at.get(a.t.key) - at.get(b.t.key));
+      const fresh = lines.filter(x => !at.has(x.t.key)).sort(by);
+      lines.splice(0, lines.length, ...held, ...fresh);
+    }
+    trk.resort = false;
+    trk.order = lines.map(x => x.t.key);
+  }
+  const want = lines.map(x => x.el);
+  Array.from(list.children).forEach(el => { if (want.indexOf(el) === -1 && el.classList.contains('nr-row')) el.remove(); });
+  if (want.some((el, i) => list.children[i] !== el)) trkPlace(list, want);
+  // A box pressed, or words searched, list the landlords that fit. After that a line that is open stays on the
+  // list while it is worked, even when its landlord no longer fits (a reply read is no longer "not read").
+  if (trk.refilter || !ready){ trk.kept = new Set(lines.filter(x => fits(x.t)).map(x => x.t.key)); trk.refilter = false; }
+  else lines.forEach(x => { if (fits(x.t)) trk.kept.add(x.t.key); });
+  // Each line painted where it is: its tick, its cells, and, when it is open, where the landlord stands.
+  const held = fuHeldFocus();
+  let shown = 0;
+  lines.forEach(x => {
+    const t = x.t, el = x.el, open = isOpen(x);
+    el.classList.add('trk-item');
+    el.dataset.key = t.key;
+    const head = el.querySelector(':scope > .reply-head');
+    if (!x.r){
+      el.classList.toggle('open', open);
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      head.querySelector('.name').textContent = fuWho(t);
+      head.querySelector('.rh-subj').textContent = t.email;
+    }
+    el.hidden = ready && !(fits(t) || (open && trk.kept.has(t.key)));
+    if (!el.hidden) shown++;
+    const can = ready && (fuCanDraft(t) || !!t.draft);
+    let pick = el.querySelector(':scope > .trk-pick');
+    if (can && !pick){
+      pick = document.createElement('label');
+      pick.className = 'trk-pick';
+      pick.title = 'Select this landlord, to draft or send several at once';
+      pick.innerHTML = '<input type="checkbox" class="fu-pick">';
+      el.insertBefore(pick, el.firstChild);
+    } else if (!can && pick){ pick.remove(); pick = null; }
+    if (pick){ const cb = pick.querySelector('input'); cb.checked = !!t.picked; cb.setAttribute('aria-label', 'Select ' + fuWho(t)); }
+    const dyn = head.querySelector('.rh-dyn'), cells = trkCells(t);
+    if (dyn._drawn !== cells){ dyn.innerHTML = cells; dyn._drawn = cells; }
+    const slot = el.querySelector('.fu-slot'), html = open ? fuRowHtml(t, !!x.r) : '';
+    if (slot && (slot._drawn !== html || trk.force)){ slot.innerHTML = html; slot._drawn = html; }
+  });
+  trk.force = false;
+  fuGiveFocus(held);
+  document.getElementById('trkCount').textContent = !ready ? '' : shown === all.length ? all.length + ' landlord' + (all.length === 1 ? '' : 's')
+    : shown + ' of ' + all.length + ' landlords shown';
+  headline.hidden = !shown;
+  const none = document.getElementById('trkNone');
+  none.hidden = !(ready && lines.length && !shown);
+  if (!none.hidden) none.innerHTML = (hide && lines.some(x => f.is(x.t)) && !trk.status && !q ? 'Nothing to do for any landlord right now.' : 'No landlord matches.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button>';
 }
-// ---- Review Emails: one project, two ways to look at it ----
-// Responses is the landlords, one line each; Emails is the replies themselves, with their property
-// cards. A tab with nothing under it cannot be pressed, and the other one shows.
-let reviewTab = 'responses';
-/** The Responses tab is there as soon as a project's check is on screen; its landlords are worked out behind it. */
+// ---- Review Emails: one list ----
+// The landlords and their emails were two tabs (Responses and Emails) and, before that, two pages.
+// They are one list now: what is only about the replies (the completion, the buttons that work on
+// every reply, Finished reviewing?) shows when there is a reply, and the landlords' boxes and
+// buttons once the landlords are worked out.
+/** The landlords' part is there as soon as a project's check is on screen; the landlords are worked out behind it. */
 function fuCardSync(){
   const p = respProjectDetail;
   document.getElementById('fuCard').style.display = p && respFetched === p.id && (p.drafts || []).length ? '' : 'none';
   trkRender();
-  reviewTabSync();
+  listSync();
 }
-function reviewTabSync(){
-  const strip = document.getElementById('reviewTabs');
-  if (!strip) return;
-  const has = {
-    responses: document.getElementById('fuCard').style.display !== 'none',
-    emails: document.getElementById('respFound').style.display !== 'none' || !document.getElementById('respRemoved').hidden,
-  };
-  const any = has.responses || has.emails;
-  strip.hidden = !any;
-  const on = has[reviewTab] || !any ? reviewTab : reviewTab === 'responses' ? 'emails' : 'responses';
-  const p = respProjectDetail;
-  const landlords = p && fuFor === p.id && respFetched === p.id ? fuAll().length : 0;
-  [['responses', 'tabResponses', 'paneResponses', landlords, landlords === 1 ? 'landlord' : 'landlords'],
-   ['emails', 'tabEmails', 'paneEmails', respReplies.length, respReplies.length === 1 ? 'reply' : 'replies']].forEach(x => {
-    const tab = document.getElementById(x[1]);
-    tab.setAttribute('aria-selected', String(x[0] === on));
-    tab.tabIndex = x[0] === on ? 0 : -1;
-    tab.disabled = any && !has[x[0]];
-    document.getElementById(x[1] + 'N').textContent = has[x[0]] && (x[3] || x[0] === 'emails') ? x[3] + ' ' + x[4] : '';
-    document.getElementById(x[2]).hidden = x[0] !== on;
-  });
+function listSync(){
+  const found = document.getElementById('respFound').style.display !== 'none';
+  document.getElementById('respNext').style.display = found ? '' : 'none';
+  document.getElementById('respNav').hidden = !found;
+  document.getElementById('respLayout').classList.toggle('no-nav', !found);
 }
-function setReviewTab(name){
-  reviewTab = name === 'emails' ? 'emails' : 'responses';
-  reviewTabSync();
-}
-document.getElementById('reviewTabs').addEventListener('click', function(e){
-  const tab = e.target.closest('.rv-tab');
-  if (tab && !tab.disabled) setReviewTab(tab.dataset.tab);
+new MutationObserver(listSync).observe(document.getElementById('respFound'), { attributes: true, attributeFilter: ['style'] });
+// A menu of a line (Respond, Email status) closes when something else is pressed, and with Escape.
+document.addEventListener('click', function(e){
+  document.querySelectorAll('details.row-menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
 });
-// Left and right move between the two tabs, as tabs do.
-document.getElementById('reviewTabs').addEventListener('keydown', function(e){
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const other = document.getElementById(reviewTab === 'responses' ? 'tabEmails' : 'tabResponses');
-  if (other.disabled) return;
-  e.preventDefault();
-  setReviewTab(other.dataset.tab);
-  other.focus();
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  document.querySelectorAll('details.row-menu[open]').forEach(d => { d.open = false; const sum = d.querySelector('summary'); if (d.contains(document.activeElement) && sum) sum.focus(); });
 });
-// The list of removed emails shows and hides by itself: the tabs follow.
-new MutationObserver(reviewTabSync).observe(document.getElementById('respRemoved'), { attributes: true, attributeFilter: ['hidden'] });
-new MutationObserver(reviewTabSync).observe(document.getElementById('respFound'), { attributes: true, attributeFilter: ['style'] });
 
 // ---- Reply rates: how often landlords replied to each kind and wording of email sent from here ----
 function fuRatesTable(rows){
@@ -12952,8 +13036,9 @@ document.getElementById('fuRatesBtn').addEventListener('click', function(){
   if (!box.hidden) fuLoadRates();
 });
 document.getElementById('fuRunBtn').addEventListener('click', fuRun);
-document.getElementById('fuHideQuiet').addEventListener('change', fuRender);
-const FU_SIDES = ['fuList', 'respList'].map(id => document.getElementById(id));
+document.getElementById('fuHideQuiet').addEventListener('change', function(){ trk.refilter = true; fuRender(); });
+// One list holds every landlord's row (the replies' rows are inside it): what is pressed, typed or chosen in a row is heard once, here.
+const FU_SIDES = ['fuList'].map(id => document.getElementById(id));
 /** What is typed in a draft is the draft; the same draft shown elsewhere on the page follows. */
 function fuTyped(e){
   const el = e.target;
@@ -13023,13 +13108,9 @@ async function fuClicked(e){
     if (now){ now.textContent = msg; now.className = 'note-save fu-ind' + (cls ? ' ' + cls : ''); }
   };
   if (b.classList.contains('fu-remove')){ confirmRemoveThread(b, t.key, ind); return; }
-  if (b.classList.contains('trk-goto')){
-    // The reply itself is under Emails: that tab shows, with the reply open.
-    const idx = respReplies.indexOf(t.reply);
-    setReviewTab('emails');
-    if (idx !== -1) setTimeout(() => openReply(idx, true), 0);
-    return;
-  }
+  // An item of the Respond menu was chosen: the menu closes (the one that asks once more stays).
+  const menu = b.closest('details.row-menu');
+  if (menu) menu.open = false;
   b.disabled = true;
   try {
     if (b.classList.contains('fu-send')){
@@ -13106,9 +13187,8 @@ async function fuSaveSignature(b){
     document.getElementById('sigPhone').value = myPerson.phone || '';
     renderSignature();
     const held = fuHeldFocus();
+    trk.force = true;            // every draft on the page shows the signature as saved, the one being worked on included
     fuRender();
-    // Every draft on the page shows the signature as saved, the one being worked on included.
-    document.querySelectorAll('#respList .reply-write').forEach(box => { const r = respReplies[Number(box.dataset.idx)]; if (r){ box._drawn = replyWriteHtml(r); box.innerHTML = box._drawn; } });
     fuGiveFocus(held);
   } catch (err) {
     ind.textContent = 'Not saved \u2014 ' + (err.message || 'the site did not answer') + '.'; ind.className = 'note-save error';
@@ -13164,34 +13244,23 @@ async function fuSendMany(){
 }
 document.getElementById('fuSendAllBtn').addEventListener('click', fuSendMany);
 
-// ---- the Responses tab: its filters, and a line opened ----
+// ---- the list's filters ----
 document.getElementById('trkChips').addEventListener('click', function(e){
   const chip = e.target.closest('.trk-chip');
   if (!chip) return;
   trk.filter = chip.dataset.f;
+  trk.refilter = true;
   trkRender();
 });
-document.getElementById('trkSearch').addEventListener('input', function(){ trk.q = this.value; trkRender(); });
-document.getElementById('trkStatusPick').addEventListener('change', function(){ trk.status = this.value; trkRender(); });
-document.getElementById('trkSort').addEventListener('change', function(){ trk.sort = this.value; trkRender(); });
+document.getElementById('trkSearch').addEventListener('input', function(){ trk.q = this.value; trk.refilter = true; trkRender(); });
+document.getElementById('trkStatusPick').addEventListener('change', function(){ trk.status = this.value; trk.refilter = true; trkRender(); });
+document.getElementById('trkSort').addEventListener('change', function(){ trk.sort = this.value; trk.resort = true; trkRender(); });
 document.getElementById('fuList').addEventListener('click', function(e){
   if (e.target.closest('.trk-reset')){
-    Object.assign(trk, { filter: 'all', status: '', q: '' });
+    Object.assign(trk, { filter: 'all', status: '', q: '', refilter: true });
     document.getElementById('trkSearch').value = ''; document.getElementById('trkStatusPick').value = ''; document.getElementById('fuHideQuiet').checked = false;
     trkRender();
-    return;
   }
-  const line = e.target.closest('.trk-open');
-  if (!line) return;
-  const key = line.closest('.trk-item').dataset.key;
-  if (trk.open.has(key)) trk.open.delete(key); else trk.open.add(key);
-  // A line opened shows its thread: the emails are what the line is opened for.
-  const t = fuByKey(key);
-  if (t && trk.open.has(key)) t.threadOpen = true;
-  const held = fuHeldFocus();
-  trkRender();
-  if (t && trk.open.has(key)) fuThreadLoad(t);
-  fuGiveFocus(held);
 });
 // ================= Property data (a project's stored records) =================
 // What is on file for each property of a saved project, as one table: a line a property, a
@@ -16326,10 +16395,9 @@ function showPage(){
   // #/share is the Share page; #/share/<project> is the shared Property Report a share email links
   // to (a link from before there was one per report, #/share/<project>/<share>, opens it as well).
   // #/review is Review Emails; #/followup, its earlier address, still opens it. So does #/responses:
-  // Responses was a page of its own, and is the first tab of Review Emails now.
+  // Responses was a page of its own, then a tab, and is the list of Review Emails now.
   const wasResponses = parts[0] === 'responses';
   if (wasResponses){
-    setReviewTab('responses');
     try { history.replaceState(null, '', location.pathname + location.search + '#/review' + (asked.length > 1 ? '?' + asked.slice(1).join('?') : '')); } catch (err) {}
   }
   const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0] === 'review' || wasResponses ? 'followup' : parts[0];
@@ -16358,6 +16426,7 @@ function showPage(){
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
     if (!projectsLoaded) projectsWait = loadProjects(); else syncProjectPages();
   }
+  if (name === 'followup') (projectsWait || Promise.resolve()).then(reviewArrive, reviewArrive);
   if (name === 'errors') loadErrors();
   if (name === 'home') homeShow();
   if (name === 'reports' && arrived) propsRevisit();

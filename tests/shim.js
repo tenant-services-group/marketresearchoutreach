@@ -15,10 +15,10 @@
    (or in the page's other boxes) leaves that box open, and the picker's menu is opened before the
    picker is used.
 
-   Review Emails then got two tabs over one project: Responses (every landlord on one line, which was
-   the Follow-ups card under the replies and, for a while, a page of its own) and Emails (the replies
-   and their property cards). What a check does to a reply shows the Emails tab first, and what it does
-   to the landlords' list shows the Responses tab.
+   Review Emails is one list now: every landlord on a line, which opens to the landlord's email and its
+   property cards, where they stand, and the way to respond. (It was two tabs for a while, Responses and
+   Emails, and before that a Follow-ups card under the replies.) A reply is still a folded row until it
+   is opened, so a check that works in one opens it first, as before.
 
    This takes a check to the place its control moved to, so each check still says what it is checking.
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses
@@ -39,9 +39,6 @@ const PLACES = [
 ];
 const VIEW = { projects: 'viewFollowup', collect: 'viewFollowup', replies: 'viewFollowup', landlords: 'viewFollowup', followup: 'viewFollowup', monday: 'viewSharing', share: 'viewSharing', props: 'viewReports' };
 const NAV = { viewFollowup: 'followup', viewSharing: 'sharing', viewReports: 'reports' };
-// what is under the Emails tab of Review Emails (the project picker and Check for replies are over both tabs)
-const EMAILS_TAB = /#resp(Found|List|Nav|Progress|Summary|ReadAllBtn|OpenAllBtn|AllDoneBtn|HideDone|ReadStatus|Next\w*|Removed\w*)\b/;
-const tabOf = (place, sel) => place === 'landlords' ? 'tabResponses' : place === 'replies' || (place === 'followup' && EMAILS_TAB.test(sel)) ? 'tabEmails' : '';
 const placeOf = sel => { if (typeof sel !== 'string') return ''; const hit = PLACES.find(p => p[1].test(sel)); return hit ? hit[0] : ''; };
 
 // what only reads the page finds a control wherever it is, so nothing is opened or closed for it;
@@ -66,11 +63,8 @@ async function goTo(raw, place, sel) {
     }, NAV[view]);
     await raw.waitForFunction(v => document.getElementById(v).classList.contains('active'), view);
   }
-  await raw.evaluate(({ place, keep, picker, tab }) => {
+  await raw.evaluate(({ place, keep, picker }) => {
     const box = place === 'projects' ? 'projectsDialog' : place === 'collect' ? 'collectDialog' : '';
-    // the tab of Review Emails that holds it, pressed as a person would press it (a tab with nothing under it cannot be)
-    const tabBtn = tab && document.getElementById(tab);
-    if (tabBtn && !tabBtn.disabled && tabBtn.getAttribute('aria-selected') !== 'true' && !tabBtn.parentNode.hidden) tabBtn.click();
     // a box over the page is closed before anything under it is used
     document.querySelectorAll('dialog[open]').forEach(d => { if (d.id !== box && !keep.includes(d.id)) d.close(); });
     // the project picker is in the Change project menu while a project is open
@@ -82,7 +76,7 @@ async function goTo(raw, place, sel) {
     if (place === 'monday' && document.getElementById('mondayCard').style.display === 'none' && !document.getElementById('shareOptMonday').disabled) document.getElementById('shareOptMonday').click();
     if (place === 'share' && document.getElementById('shareCard').style.display === 'none' && !document.getElementById('shareOptBroker').disabled) document.getElementById('shareOptBroker').click();
     if (place === 'replies') document.querySelectorAll('#respList .result-row:not(.open) > .reply-head').forEach(h => h.click());
-  }, { place, keep: place === 'props' ? keepOf(sel) : [], picker: place === 'props' && typeof sel === 'string' && /#reportsProject\b/.test(sel), tab: tabOf(place, sel) });
+  }, { place, keep: place === 'props' ? keepOf(sel) : [], picker: place === 'props' && typeof sel === 'string' && /#reportsProject\b/.test(sel) });
 }
 const needs = (place, method) => !!place && (ACTS.includes(method) || (place === 'replies' && READS.includes(method)));
 
