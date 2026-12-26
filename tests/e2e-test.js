@@ -122,7 +122,11 @@ async function open(port, opts = {}) {
     // Review Emails opens on its Responses tab. Most checks here are about the replies themselves, so they
     // start as someone who has pressed Emails in this visit; `firstTab: true` leaves the page as it opens.
     if (!o.firstTab) window.addEventListener('DOMContentLoaded', () => { if (typeof setReviewTab === 'function') setReviewTab('emails'); });
-  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab });
+    // A reply about several properties shows one card at a time. The checks written before that work
+    // down every card, so they go on as someone who chose Show all in this browser (the page keeps that
+    // choice under this name); `oneCard: true` leaves the page as it opens.
+    if (!o.oneCard && !localStorage.getItem('tsg_outreach_cards_asked')){ localStorage.setItem('tsg_outreach_cards', 'all'); localStorage.setItem('tsg_outreach_cards_asked', '1'); }
+  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab, oneCard: opts.oneCard });
   const file = (p, type) => route => route.fulfill({ status: 200, contentType: type || 'text/javascript', body: fs.readFileSync(p) });
   await context.route('**/xlsx.full.min.js', file(path.join(NM, 'xlsx/dist/xlsx.full.min.js')));
   await context.route('**/mammoth.browser.min.js', file(path.join(NM, 'mammoth/mammoth.browser.min.js')));
@@ -7389,7 +7393,7 @@ async function threadsAndResponses() {
 }
 
 async function propertyCards() {
-  console.log('Property cards of a reply: an orange title, where a value came from, the contact box, and the email beside the cards');
+  console.log('Property cards of a reply: one at a time with Property 1 of 2 over it, an orange title, where a value came from, the contact box, and the email beside the cards');
   await reset(4380);
   const ME = 'ben@tsgtest.com';
   const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
@@ -7412,7 +7416,7 @@ async function propertyCards() {
     { id: 'r-ann2', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(1), from: who('ann@cbre.example', 'Ann Lee'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: false,
       body: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn Lee\nCBRE\n214-555-0199' }, uniqueBody: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn Lee\nCBRE\n214-555-0199' } },
   ];
-  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
+  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup', oneCard: true });     // the page as it opens: one card at a time
   const page = s.page.raw || s.page;
   await page.clock.setFixedTime(NOW);
   await s.context.route('https://graph.microsoft.com/**', route => {
@@ -7441,7 +7445,27 @@ async function propertyCards() {
   const val = (addr, label) => card(addr).locator('.rr-val', { has: page.locator('.rr-label', { hasText: label }) });
   const stored = async addr => parse((await tables(4380)).OutreachProperties.find(e => e.address === addr), 'dataJson');
 
-  // ---- the title, and nothing ticked ----
+  // ---- one property at a time ----
+  const sw = row.locator('.rr-switch');
+  const shown = () => row.locator('.rr-prop').evaluateAll(cs => cs.filter(c => c.getClientRects().length).map(c => c.querySelector('.rr-addr').textContent.split(',')[0]));
+  const tabs = () => sw.locator('.rs-tab').evaluateAll(bs => bs.map(b => [b.innerText.replace(/\s+/g, ' ').trim(), b.getAttribute('aria-pressed'), !b.querySelector('.rs-wait').hidden]));
+  eq([await sw.locator('.rs-count').innerText(), await shown(), await sw.locator('.rs-prev').isDisabled(), await sw.locator('.rs-next').isDisabled(), await sw.locator('.rs-all').innerText()],
+    ['Property 1 of 2', ['1 Main St'], true, false, 'Show all'], 'a reply about two properties shows one card, and says which over it: Property 1 of 2');
+  eq(await tabs(), [['1 1 Main St No status', 'true', true], ['2 42 Lake Rd No status', 'false', true]], 'each property has a button with its number, address and status, and a dot while something ticked on it is not saved');
+  ok(/Saves every property of this reply, not only the one shown\./.test(await row.locator('.rr-savefoot').innerText()), 'beside Save Changes, the page says that every property is saved, not only the one shown');
+  await sw.locator('.rs-next').click();
+  eq([await sw.locator('.rs-count').innerText(), await shown(), await sw.locator('.rs-prev').isDisabled(), await sw.locator('.rs-next').isDisabled(), (await tabs()).map(t => t[1])],
+    ['Property 2 of 2', ['42 Lake Rd'], false, true, ['false', 'true']], 'the arrow steps to the next property: its card takes the place of the first');
+  await sw.locator('.rs-tab').first().click();
+  eq([await sw.locator('.rs-count').innerText(), await shown()], ['Property 1 of 2', ['1 Main St']], 'a property\'s own button shows its card');
+  // Show all: every card, as before; the choice is kept in this browser.
+  await sw.locator('.rs-all').click();
+  eq([await sw.locator('.rs-count').innerText(), await shown(), await sw.locator('.rs-all').innerText(), await page.evaluate(() => localStorage.getItem('tsg_outreach_cards')), (await tabs()).map(t => t[1])],
+    ['All 2 properties', ['1 Main St', '42 Lake Rd'], 'One at a time', 'all', ['false', 'false']], 'Show all puts every card on the page, and is remembered on this computer');
+  await sw.locator('.rs-all').click();
+  eq([await sw.locator('.rs-count').innerText(), await shown(), await page.evaluate(() => localStorage.getItem('tsg_outreach_cards'))], ['Property 1 of 2', ['1 Main St'], null], 'One at a time goes back to one card');
+
+  // ---- the title, and what is ticked ----
   eq(await row.locator('.rr-prop .rr-addr').evaluateAll(xs => xs.map(x => [x.textContent, getComputedStyle(x).color, getComputedStyle(x.closest('.rr-prop')).borderLeftColor])),
     [['1 Main St, Dallas, TX 75201', 'rgb(218, 102, 49)', 'rgb(244, 125, 72)'], ['42 Lake Rd, Dallas, TX 75201', 'rgb(218, 102, 49)', 'rgb(244, 125, 72)']],
     'each property card starts at its title, in orange, with an orange edge down its side');
@@ -7459,6 +7483,7 @@ async function propertyCards() {
     if (SHOTS) await row.locator('.reply-cols').screenshot({ path: path.join(SHOTS, 'property-source-email.png') });
   } else ok(false, 'the card of 1 Main St offers the size from the newest email');
   // A value the flyer gave: the flyer is named, and marked among the attachments.
+  await sw.locator('.rs-tab').nth(1).click();
   const flyerVal = lake.locator('.rr-val').first();
   await flyerVal.locator('input').last().click();
   eq([/^From the attachment Main Flyer\.pdf\.$/.test(await lake.locator('.rr-sub.src').innerText()), await row.locator('.att-item.src-file .att-open').allInnerTexts(), await row.locator('details.reply-mail mark.src-hit').count(), await row.locator('.rr-val.src-on').count()],
@@ -7472,12 +7497,19 @@ async function propertyCards() {
   // Saved as ticked: the values go to the Property Report.
   await row.locator('.rr-save').first().click();
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .save-state').textContent), null, { timeout: 20000 });
-  eq([(await stored('1 Main St')).rate, (await stored('42 Lake Rd')).yearbuilt], ['$24.00 + NNN', '1999'], 'Save Changes keeps what was ticked');
+  eq([(await stored('1 Main St')).rate, (await stored('42 Lake Rd')).yearbuilt, (await tabs()).map(t => t[2])], ['$24.00 + NNN', '1999', [false, false]],
+    'Save Changes keeps what was ticked on every property, the one shown and the other, and the dots go');
 
   // ---- the contact: confirm it, for the touring stage ----
+  await sw.locator('.rs-tab').first().click();
   await card('1 Main St').locator('.rr-status').selectOption('affirmative');
   await card('1 Main St').locator('.rr-contact .rc-why').waitFor({ timeout: 20000 });
   eq(await card('1 Main St').locator('.rr-contact .rc-why').innerText(), 'Confirm the property contact. It is saved for the touring stage.', 'the contact box asks to confirm the property contact, and says only that it is saved for the touring stage');
+  eq((await tabs())[0][0], '1 1 Main St Affirmative \u00b7 confirm contact', 'the property\'s button follows its status, and says its contact waits to be confirmed');
+  // A property added by hand is the card that shows.
+  await row.locator('.resp-add').click();
+  await row.locator('.rr-hand').waitFor();
+  eq([await sw.locator('.rs-count').innerText(), (await shown()).length, await row.locator('.rr-prop').count(), await row.locator('.rr-prop:not([hidden]) .rr-hand').count()], ['Property 3 of 3', 1, 3, 1], 'Add a property shows the new card: Property 3 of 3');
 
   // ---- the email beside the cards, on a smaller window too ----
   const beside = () => row.evaluate(r => { const m = r.querySelector('.reply-mailcol'), a = r.querySelector('.reply-readcol'); const mb = m.getBoundingClientRect(), ab = a.getBoundingClientRect();
