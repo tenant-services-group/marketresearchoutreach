@@ -122,30 +122,7 @@ async function open(port, opts = {}) {
     // Review Emails opens on its Responses tab. Most checks here are about the replies themselves, so they
     // start as someone who has pressed Emails in this visit; `firstTab: true` leaves the page as it opens.
     if (!o.firstTab) window.addEventListener('DOMContentLoaded', () => { if (typeof setReviewTab === 'function') setReviewTab('emails'); });
-    // Nothing on a property card is ticked until the person ticks it. Most checks here are about what
-    // happens to ticked values, so they go on as someone who presses Tick all on each card of a reply
-    // once it has been read (the page's own button, once per reading); `asRead: true` leaves the cards
-    // as the reading gives them.
-    if (!o.asRead) window.addEventListener('DOMContentLoaded', () => {
-      const list = document.getElementById('respList');
-      if (!list || typeof respAi === 'undefined') return;
-      const ticked = new WeakSet();
-      new MutationObserver(() => {
-        Object.keys(respAi).forEach(key => {
-          const ai = respAi[key];
-          if (!ai || !ai.entries || ai.state === 'reading' || ticked.has(ai.entries)) return;
-          const slot = document.querySelector('.rr-slot[data-idx="' + respReplies.findIndex(r => r.key === key) + '"]');
-          if (!slot || !slot.querySelector('.rr-prop')) return;
-          ticked.add(ai.entries);
-          for (let i = 0; i < 40; i++){
-            const b = Array.from(slot.querySelectorAll('.rr-tick-all')).find(x => x.textContent === 'Tick all');
-            if (!b) break;
-            b.click();
-          }
-        });
-      }).observe(list, { childList: true, subtree: true });
-    });
-  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab, asRead: opts.asRead });
+  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab });
   const file = (p, type) => route => route.fulfill({ status: 200, contentType: type || 'text/javascript', body: fs.readFileSync(p) });
   await context.route('**/xlsx.full.min.js', file(path.join(NM, 'xlsx/dist/xlsx.full.min.js')));
   await context.route('**/mammoth.browser.min.js', file(path.join(NM, 'mammoth/mammoth.browser.min.js')));
@@ -5214,8 +5191,8 @@ async function replyProperties() {
   await tim.locator('.ab-off .ab-back').first().click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
   eq([await cards(), await about(), await offOf(), await card('424 S Sullivan Rd').locator('.rr-where').innerText()],
-    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report'],
-    'Put back returns the property to the reply, with its card, and nothing on it ticked');
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report — 1 ticked item not saved yet'],
+    'Put back returns the property to the reply, with its card');
   ok(/1,800 SF/.test(await card('424 S Sullivan Rd').innerText()), 'and with what the reader found for it');
   // From the reply's address line: the small button next to an address asks the same thing.
   await tim.locator('.ab-names .ab-item', { hasText: '6607 E Broadway Ave' }).locator('.ab-x').click();
@@ -7412,7 +7389,7 @@ async function threadsAndResponses() {
 }
 
 async function propertyCards() {
-  console.log('Property cards of a reply: an orange title, nothing ticked until it is ticked, Tick all, where a value came from, and the email beside the cards');
+  console.log('Property cards of a reply: an orange title, where a value came from, the contact box, and the email beside the cards');
   await reset(4380);
   const ME = 'ben@tsgtest.com';
   const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
@@ -7435,7 +7412,7 @@ async function propertyCards() {
     { id: 'r-ann2', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(1), from: who('ann@cbre.example', 'Ann Lee'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: false,
       body: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn Lee\nCBRE\n214-555-0199' }, uniqueBody: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn Lee\nCBRE\n214-555-0199' } },
   ];
-  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup', asRead: true });     // the cards as the reading gives them
+  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
   const page = s.page.raw || s.page;
   await page.clock.setFixedTime(NOW);
   await s.context.route('https://graph.microsoft.com/**', route => {
@@ -7468,12 +7445,8 @@ async function propertyCards() {
   eq(await row.locator('.rr-prop .rr-addr').evaluateAll(xs => xs.map(x => [x.textContent, getComputedStyle(x).color, getComputedStyle(x.closest('.rr-prop')).borderLeftColor])),
     [['1 Main St, Dallas, TX 75201', 'rgb(218, 102, 49)', 'rgb(244, 125, 72)'], ['42 Lake Rd, Dallas, TX 75201', 'rgb(218, 102, 49)', 'rgb(244, 125, 72)']],
     'each property card starts at its title, in orange, with an orange edge down its side');
-  eq([await row.locator('.rr-prop input[type=checkbox]:checked').count(), await row.locator('.rr-prop input[type=checkbox]').count() > 5, await row.locator('.save-state .unsaved-badge').count()], [0, true, 0],
-    'read with AI, nothing on a card is ticked: no value and no file; the reply is not marked Not saved');
-  ok(/^Tick all\s+Tick what you want to keep\. Nothing unticked is saved\.$/.test((await card('1 Main St').locator('.rr-tickall').innerText()).trim()), 'each card says that nothing unticked is saved, and offers Tick all', await card('1 Main St').locator('.rr-tickall').innerText());
-  await row.locator('.rr-save').first().click();
-  await page.waitForFunction(() => /Nothing is ticked to save\./.test(document.querySelector('#respList .result-row').textContent));
-  eq([Object.keys(await stored('1 Main St')).length, Object.keys(await stored('42 Lake Rd')).length], [0, 0], 'Save Changes with nothing ticked saves nothing, and says so');
+  ok(await val('1 Main St', 'Rate').locator('input[type=checkbox]').isChecked() && await val('42 Lake Rd', 'Year Built').locator('input[type=checkbox]').isChecked() && await row.locator('.rr-tick-all').count() === 0
+    && await row.locator('.save-state .unsaved-badge').innerText() === 'Not saved', 'the values found word for word are ticked from the start, as before, and wait for Save Changes');
 
   // ---- where a value came from ----
   const lake = card('42 Lake Rd');
@@ -7496,24 +7469,10 @@ async function propertyCards() {
   ok(true, 'the flyer\'s name opens its preview');
   await page.keyboard.press('Escape');
 
-  // Tick all, and Untick all.
-  const boxes = () => lake.locator('input[type=checkbox]').evaluateAll(cs => cs.map(c => c.checked));
-  await lake.locator('.rr-tick-all').click();
-  ok((await boxes()).filter(Boolean).length >= 3 && await lake.locator('.rr-tick-all').innerText() === 'Untick all', 'Tick all ticks what the card offers, and the button then unticks it', await boxes());
-  eq(await row.locator('.save-state .unsaved-badge').innerText(), 'Not saved', 'what is ticked is waiting to be saved');
-  await lake.locator('.rr-tick-all').click();
-  eq([(await boxes()).some(Boolean), await lake.locator('.rr-tick-all').innerText(), await row.locator('.save-state .unsaved-badge').count()], [false, 'Tick all', 0], 'Untick all clears the card again');
-
-  // One value ticked, and one typed over.
-  await val('1 Main St', 'Rate').locator('input[type=checkbox]').check();
-  eq(await row.locator('.save-state .unsaved-badge').innerText(), 'Not saved', 'a value ticked is waiting to be saved');
-  await val('42 Lake Rd', 'Year Built').locator('input[type=text]').fill('2001');
-  eq(await val('42 Lake Rd', 'Year Built').locator('input[type=checkbox]').isChecked(), true, 'a value typed over is ticked for the person');
+  // Saved as ticked: the values go to the Property Report.
   await row.locator('.rr-save').first().click();
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .save-state').textContent), null, { timeout: 20000 });
-  eq([await stored('1 Main St'), await stored('42 Lake Rd')], [{ rate: '$24.00 + NNN' }, { yearbuilt: '2001' }], 'only what was ticked is on the Property Report');
-
-  ok(/Reviewed before|reviewed before/.test(await card('1 Main St').innerText()) || !(await val('1 Main St', 'Space').count()), 'what was left unticked on a card the person ticked something on is set aside as reviewed, as before');
+  eq([(await stored('1 Main St')).rate, (await stored('42 Lake Rd')).yearbuilt], ['$24.00 + NNN', '1999'], 'Save Changes keeps what was ticked');
 
   // ---- the contact: confirm it, for the touring stage ----
   await card('1 Main St').locator('.rr-status').selectOption('affirmative');

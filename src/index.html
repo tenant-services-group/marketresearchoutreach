@@ -955,8 +955,6 @@
   /* A property card starts at its title: in orange, so each card is seen to be a property of its own. */
   .rr-addr{ font-family:var(--display); font-weight:700; font-size:15.5px; color:var(--orange-dark); overflow-wrap:anywhere; }
   :root[data-theme="dark"] .rr-addr{ color:var(--orange); }
-  .rr-tickall{ display:flex; align-items:center; gap:10px; margin-top:8px; font-size:12.5px; color:var(--text-soft); }
-  .rr-tickall .link-btn{ font-size:12.5px; }
   /* Where a value came from: its words marked in the email, or the attachment it was read from. */
   mark.src-hit{ background:rgba(244,125,72,.34); color:inherit; border-radius:3px; box-shadow:0 0 0 2px rgba(244,125,72,.34); }
   .rr-val.src-on{ outline:2px solid rgba(244,125,72,.6); outline-offset:3px; border-radius:6px; }
@@ -2290,7 +2288,7 @@
       <summary>What each button does</summary>
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email, which stays in view while you work down the cards. <b>Nothing on a card is ticked</b>: tick what you want to keep (<b>Tick all</b> ticks what was found word for word), then press <b>Save Changes</b>. A value you type over is ticked for you. Click a value to see where it came from: its words are highlighted in the email, or the card names the attachment it was read from and marks it in the list. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email, which stays in view while you work down the cards. Click a value to see where it came from: its words are highlighted in the email, or the card names the attachment it was read from and marks it in the list. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible, Pending or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it (it never suggests Pending). For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
@@ -8261,12 +8259,11 @@ function base64Blob(b64){
  */
 function readingEntries(r, data, texts){
   const entries = (data.entries || []).map(e => {
-    // Nothing is ticked from the start: the person ticks what they want to keep. `sure` marks
-    // what Tick all ticks: a value that is new or changed, was found word for word in the email,
-    // and would not replace something a person corrected by hand. A value someone has dealt with
-    // before (left unticked, or saved in their own wording) is marked `reviewed` by the server:
-    // the card leaves it out.
-    e.values.forEach(v => { v.tick = false; v.sure = v.state !== 'same' && v.verified && !v.protected && !v.reviewed; v.edited = v.value; });
+    // Ticked from the start: a value that is new or changed, was found word for word in the
+    // email, and would not replace something a person corrected by hand. A value someone has
+    // dealt with before (left unticked, or saved in their own wording) is marked `reviewed` by
+    // the server: it is not ticked, and the card leaves it out.
+    e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected && !v.reviewed; v.edited = v.value; });
     // A property the broker added waits for a tick. Where the project has no list at all
     // (collected from a mailbox), every property found is a candidate and starts ticked.
     e.include = !e.isNew || data.listed === false;
@@ -8293,9 +8290,9 @@ function readingEntries(r, data, texts){
       // A file already kept with the property (in an earlier visit) is not offered a second time.
       const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === (a.added ? 'upload' : 'reply'));
       if (have) return { name: a.name, tick: false, saved: true, label: have.label || '' };
-      // Not ticked from the start, like the values. Tick all ticks a file that is this property's (`sure`); one left unticked before is not.
+      // A file left unticked before is not ticked again.
       const leftOut = (e.reviewedFiles || []).indexOf(a.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
-      return { name: a.name, tick: false, sure: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
+      return { name: a.name, tick: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
     });
   });
   // A property taken off this reply has no card; what was read for it is held, for Put back.
@@ -10063,7 +10060,7 @@ function drawReplyAi(idx){
       const leftOut = !!(fill && rec && rec.reviewed && (rec.reviewed['#place'] || []).indexOf(line.toLowerCase()) !== -1);
       e.place = fill && !leftOut ? fill : null;
       if (e.place){
-        if (e.placeTick === undefined) e.placeTick = false;     // not ticked from the start, like the values
+        if (e.placeTick === undefined) e.placeTick = true;
         const lab = document.createElement('label');
         lab.className = 'rr-place';
         const cb = document.createElement('input');
@@ -10132,25 +10129,6 @@ function drawReplyAi(idx){
       if (space.sf) space.sf.control.stand();
       if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
     }
-    // Nothing is ticked until the person ticks it; Tick all does it for the values found word for word, and the files that are this property's.
-    {
-      // The city, state and zip found for an address that has none is ticked with them.
-      const place = e.pid && !e.isNew && e.place ? [{ get tick(){ return !!e.placeTick; }, set tick(on){ e.placeTick = on; } }] : [];
-      const can = open(e).filter(v => v.sure && String(v.edited || '').trim()).concat((e.keep || []).filter(k => k.sure && !k.saved), place);
-      if (can.length){
-        const bar = document.createElement('div');
-        bar.className = 'rr-tickall';
-        const all = can.every(x => x.tick);
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'link-btn rr-tick-all';
-        b.textContent = all ? 'Untick all' : 'Tick all';
-        b.title = all ? 'Unticks everything on this card.' : 'Ticks every value on this card that was found word for word in the reply, and the files that are this property\u2019s. A value to check first is left for you to tick.';
-        b.addEventListener('click', function(){ can.forEach(x => { x.tick = !all; }); if (all) open(e).concat(e.keep || []).forEach(x => { if (!x.saved) x.tick = false; }); redraw(); });
-        bar.appendChild(b);
-        bar.appendChild(document.createTextNode('Tick what you want to keep. Nothing unticked is saved.'));
-        card.appendChild(bar);
-      }
-    }
     open(e).forEach(v => {
       const rows = SUITE_KEYS.indexOf(v.key) !== -1;
       const line = document.createElement(rows ? 'div' : 'label');
@@ -10184,11 +10162,7 @@ function drawReplyAi(idx){
         input.maxLength = 2000;
         input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
         input.dataset.detail = v.key;
-        // What the person types over a value is what they want kept: it is ticked for them.
-        input.addEventListener('input', function(){
-          v.edited = this.value;
-          if (!v.tick && this.value.trim()){ v.tick = true; cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }
-        });
+        input.addEventListener('input', function(){ v.edited = this.value; });
         line.appendChild(input);
       }
       card.appendChild(line);
@@ -10521,13 +10495,10 @@ async function saveReplyAi(idx, btn, ind){
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
     if (e.pick === 'non-affirmative' && e.elimPick && e.elimPick !== (e.storedElimination || '')){ item.elimination = e.elimPick; force.push('elimination'); }
     if (force.length) item.force = force;
-    // What was left unticked, or reworded: noted with the property, and not offered again. Nothing is
-    // ticked from the start, so that is only said of a card the person ticked something on: a card
-    // left as it was read has not been gone through, and is offered whole the next time.
-    const chose = e.values.some(v => v.tick && v.state !== 'same' && !setAside(v)) || (e.keep || []).some(k => k.tick && !k.saved) || !!(e.pid && e.place && e.placeTick);
-    const dealt = chose ? dealtWith(e) : {};
+    // What was left unticked, or reworded: noted with the property, and not offered again.
+    const dealt = dealtWith(e);
     // The city, state and zip the reply gives for a property that has none: added when ticked, noted when left out.
-    if (e.pid && e.place){ if (e.placeTick) item.row = e.place; else if (chose) dealt['#place'] = [placeLine(e.place)]; }
+    if (e.pid && e.place){ if (e.placeTick) item.row = e.place; else dealt['#place'] = [placeLine(e.place)]; }
     if (Object.keys(dealt).length) item.reviewed = dealt;
     if (!item.create && !item.data && !item.row && !item.status && !item.elimination && !(item.reviewed && e.pid)) return;
     items.push(item);
