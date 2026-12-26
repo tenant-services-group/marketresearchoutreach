@@ -2322,7 +2322,7 @@
         <dt>A line</dt><dd>One landlord: their properties (the dot is each property&rsquo;s status), whether they replied and when, the emails you sent, and where they stand. Press a line to open it: the emails of its thread, what is still missing, and the buttons to draft, write and send. <b>Open the reply</b> shows that reply under <b>Emails</b>, with its attachments and property cards.</dd>
         <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
         <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
-        <dt>Status</dt><dd>A landlord who has not replied has no reply to set a status on, so each of their properties has <b>Our status</b> on their row here. It saves as you choose it and is the status the Property Report shows. Once they reply, the status is set on the reply&rsquo;s card.</dd>
+        <dt>Status</dt><dd>A landlord who has not replied has no reply to set a status on, so each of their properties has <b>Our status</b> on their line here, once it is opened. It saves as you choose it and is the status the Property Report shows. Once they reply, the status is set on the reply&rsquo;s card.</dd>
         <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
         <dt>Any time</dt><dd>A landlord does not have to be due. <b>Draft follow-up</b> (or <b>Draft reply</b>, once they have answered) writes one now, and <b>Write it myself</b> opens an empty email to the thread. For several landlords, tick them (or <b>Select all with no reply</b>) and press <b>Draft follow-ups for selected</b>; <b>Send selected</b> then sends those drafts together. A draft you asked for stays until you send or discard it.</dd>
         <dt>The thread</dt><dd><b>Email thread</b> on a landlord&rsquo;s line shows the emails of the thread, newest first. A draft is shown with its thread under it, and is sent as a reply in it, to the people on its <b>To</b> and <b>Cc</b> lines, with the signature shown under the text. <b>Edit signature</b> changes your title and mobile number.</dd>
@@ -2330,7 +2330,7 @@
         <dt>From a mailbox</dt><dd>A project made with New project from my mailbox lists the emails you ticked. <b>Find emails with no reply</b> looks in your Sent Items for the emails about its properties and adds the landlords who never answered, so they can be followed up too.</dd>
         <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
         <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
-        <dt>Stops</dt><dd>When everything asked for is in, every property in the thread is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you press <b>Stop follow-ups</b> for the landlord. A stopped landlord says so on their row, and <b>Resume follow-ups</b> brings them back. A thread about several properties goes on while one of them is still open.</dd>
+        <dt>Stops</dt><dd>When everything asked for is in, every property in the thread is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you press <b>Stop follow-ups</b> for the landlord. A stopped landlord says so on their line, and <b>Resume follow-ups</b> brings them back. A thread about several properties goes on while one of them is still open.</dd>
         <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
       </dl>
     </details>
@@ -12114,7 +12114,7 @@ function fuStatusChanged(){
     } catch (err) { /* shown as it was until the next check */ }
   }, 400);
 }
-// Why nothing more goes to a landlord, in a line on their row.
+// Why nothing more goes to a landlord, said on their card.
 const FU_STOPPED = {
   unavailable: 'Follow-ups have stopped: every property in this thread is Non-affirmative. Nothing will be drafted or sent.',
   complete: 'Follow-ups have stopped: everything asked for is in. Nothing will be drafted or sent.',
