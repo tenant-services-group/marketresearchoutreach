@@ -6373,7 +6373,7 @@ async function savedBeforeSignIn() {
     acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
     [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *'], 0, true,
-      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Open replies', `#/review?project=${OLD2}`, false], ['Property report', `#/reports?project=${OLD2}`, false]] }],
+      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Open replies', `#/review?project=${OLD2}`, false]] }],     // no property on file, so no Property report button
     'Show them opens the tab: a card per project with no owner, newest first, each with Add to my projects');
 
   // Add to my projects, and its Undo.
@@ -6388,7 +6388,7 @@ async function savedBeforeSignIn() {
   await page.click('#home .hm-tab[data-tab="active"]');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
   const mine = await page.locator(`#hmGrid .hm-card[data-id="${OLD1}"]`).evaluate(c => ({ count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => x.textContent) }));
-  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Open replies', 'Property report', 'Share', 'Outreach completed'] }, '1 project has no owner yet'],
+  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Open replies', 'Outreach completed'] }, '1 project has no owner yet'],
     'among the active projects it is a card like any other, with its numbers; the note is about the one that is left');
   // Whole team: every project as before, with no tab for those with no owner.
   await page.selectOption('#hmScope', 'team');
