@@ -955,6 +955,30 @@
   /* A property card starts at its title: in orange, so each card is seen to be a property of its own. */
   .rr-addr{ font-family:var(--display); font-weight:700; font-size:15.5px; color:var(--orange-dark); overflow-wrap:anywhere; }
   :root[data-theme="dark"] .rr-addr{ color:var(--orange); }
+  /* A reply about several properties: one card at a time, chosen from the row over it. */
+  .rr-switch{ margin:0 0 8px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--paper); }
+  .rs-top{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .rs-step{ width:30px; height:30px; padding:0; border:1px solid var(--line-strong); border-radius:50%; background:var(--glass-3); color:var(--primary); font:inherit; font-size:17px; line-height:1; cursor:pointer; }
+  .rs-step:hover:not(:disabled){ border-color:var(--orange); }
+  .rs-step:disabled{ opacity:.4; cursor:default; }
+  .rs-count{ font-family:var(--display); font-weight:700; font-size:14px; color:var(--primary); min-width:118px; text-align:center; }
+  .rs-all{ margin-left:auto; }
+  .rs-tabs{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .rs-tab{ display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:5px 10px; border:1px solid var(--line-strong); border-radius:999px; background:var(--glass-3); color:var(--text); font:inherit; font-size:12.5px; cursor:pointer; text-align:left; }
+  .rs-tab:hover{ border-color:rgba(244,125,72,.6); }
+  .rs-tab[aria-pressed="true"]{ border-color:var(--orange); background:var(--accent-50); font-weight:600; }
+  .rs-tab .rs-n{ color:var(--text-soft); font-weight:600; }
+  .rs-tab .rs-n, .rs-tab .trk-dot{ flex:none; }
+  .rs-tab .trk-dot{ margin-right:0; }
+  .rs-tab .rs-addr{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:190px; }
+  /* on a narrow button the status gives way before the address does */
+  .rs-tab .rs-st{ flex:0 4 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--text-soft); font-weight:400; white-space:nowrap; }
+  .rs-tab .rs-wait{ width:7px; height:7px; border-radius:50%; background:var(--orange); flex:none; }
+  .rs-tab .rs-wait[hidden]{ display:none; }
+  .rs-step:focus-visible, .rs-tab:focus-visible{ outline:none; box-shadow:var(--focus-ring); }
+  .rr-prop[hidden]{ display:none; }
+  .rr-savefoot .rs-saveall{ font-size:12.5px; color:var(--text-soft); }
+  @media (min-width:900px){ .reply-cols.read .rr-switch{ position:sticky; top:calc(var(--menu-h, 72px) + 12px); z-index:3; box-shadow:var(--sh-1); } }
   /* Where a value came from: its words marked in the email, or the attachment it was read from. */
   mark.src-hit{ background:rgba(244,125,72,.34); color:inherit; border-radius:3px; box-shadow:0 0 0 2px rgba(244,125,72,.34); }
   .rr-val.src-on{ outline:2px solid rgba(244,125,72,.6); outline-offset:3px; border-radius:6px; }
@@ -1362,6 +1386,11 @@
   .hm-box h2{ margin:0 0 12px; font-size:1.05rem; font-weight:700; color:var(--primary); }
   .hm-box .start-opt{ margin-top:8px; border:1px solid var(--glass-line); }
   .hm-box .start-opt:hover{ border-color:rgba(244,125,72,.55); background:var(--paper); }
+  /* On a phone or a narrow window Home is one column: Start New Project is the first thing on it, over the numbers and the projects. */
+  .hm-box.top{ margin:0 0 var(--sp-3); display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+  .hm-box.top h2{ grid-column:1 / -1; margin-bottom:4px; }
+  .hm-box.top .start-opt{ margin-top:0; }
+  @media (max-width:640px){ .hm-box.top{ grid-template-columns:minmax(0, 1fr); padding:16px; } }
   .hm-latest{ margin:0; padding:0; list-style:none; }
   .hm-latest li{ position:relative; padding:10px 0 10px 18px; border-bottom:1px solid var(--line); font-size:13px; line-height:1.4; color:var(--text-soft); }
   .hm-latest li:first-child{ padding-top:0; }
@@ -2288,7 +2317,7 @@
       <summary>What each button does</summary>
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email, which stays in view while you work down the cards. Click a value to see where it came from: its words are highlighted in the email, or the card names the attachment it was read from and marks it in the list. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email, which stays in view while you work down the cards. A reply about several properties shows <b>one card at a time</b>: the row over it says which (<b>Property 2 of 4</b>), the arrows step to the next, and each property has a button with its status and an orange dot while something ticked on it is not saved. <b>Show all</b> puts every card on the page; <b>Save Changes</b> saves every property either way. Click a value to see where it came from: its words are highlighted in the email, or the card names the attachment it was read from and marks it in the list. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible, Pending or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it (it never suggests Pending). For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
@@ -8666,6 +8695,7 @@ async function addHandProperty(idx){
   if (panel.state === 'saved'){ panel.state = 'done'; panel.msg = ''; }
   const e = handEntry(r);
   panel.entries.push(e);
+  panel.card = e;                                 // the new card is the one that shows
   const at = respReplies.indexOf(r);
   if (!r.open){ r.open = true; syncOpen(); }
   renderReplyAi(at);
@@ -8774,6 +8804,7 @@ async function putBackOnReply(r, name){
       if (e.pid && !now) cardOffFile(e);                    // the property was deleted meanwhile
       else if (now){ e.storedStatus = now.status || ''; if (!e.pickedByHand) e.pick = e.storedStatus; }
       if (!ai.entries.some(x => x === e || (e.pid && x.pid === e.pid))) ai.entries.push(e);
+      if (ai.entries.indexOf(e) !== -1) ai.card = e;            // the card that came back is the one that shows
     });
     const stoodFor = (r.offBare || {})[want] || ai.entries.every(e => e.bare);
     if (!back.length && rec && stoodFor && !ai.entries.some(x => x.pid === rec.pid)){
@@ -9783,6 +9814,26 @@ function drawReplyAi(idx){
     else if (!anything && ai.state !== 'saved' && !entries.every(e => e.bare)) msg(reviewedBefore ? 'Nothing new — what this reply says is on file, or was reviewed before.' : 'Nothing new — what this reply says is already on file.');
   }
 
+  // Several properties: one card at a time, chosen from the row over it (cardView).
+  if (entries.length > 1){
+    const sw = document.createElement('div');
+    sw.className = 'rr-switch';
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', 'The properties of this reply');
+    const step = (cls, label, sign, by) => '<button type="button" class="rs-step ' + cls + '" data-by="' + by + '" aria-label="' + label + '" title="' + label + '">' + sign + '</button>';
+    sw.innerHTML = '<div class="rs-top">' + step('rs-prev', 'Previous property', '&#8249;', -1) + '<span class="rs-count" role="status"></span>' + step('rs-next', 'Next property', '&#8250;', 1) +
+      '<button type="button" class="link-btn rs-all"></button></div>' +
+      '<div class="rs-tabs">' + entries.map((e, n) => '<button type="button" class="rs-tab" data-entry="' + n + '"><span class="rs-n">' + (n + 1) + '</span><span class="trk-dot"></span><span class="rs-addr"></span><span class="rs-st"></span><span class="rs-wait" hidden></span></button>').join('') + '</div>';
+    sw.addEventListener('click', function(ev){
+      const b = ev.target.closest('button');
+      if (!b) return;
+      const at = respReplies.indexOf(r);
+      if (b.classList.contains('rs-all')) setCardsAll(!cardsAll);
+      else if (b.classList.contains('rs-tab')) showCard(at, entries[Number(b.dataset.entry)]);
+      else if (b.classList.contains('rs-step')) showCard(at, entries[entries.indexOf(cardOf(ai)) + Number(b.dataset.by)]);
+    });
+    box.appendChild(sw);
+  }
   entries.forEach(e => {
     const card = document.createElement('div');
     card.className = 'rr-prop';
@@ -9811,6 +9862,7 @@ function drawReplyAi(idx){
       showElim();
       showContact();
       renderRespMeta();
+      cardView(respReplies.indexOf(r));
       saveStatusNow(e, stInd, r);
     };
     if (e.flash){ stInd.textContent = e.flash; stInd.className = 'note-save ok'; delete e.flash; }
@@ -10369,11 +10421,83 @@ function drawReplyAi(idx){
     });
     foot.appendChild(again);
     foot.appendChild(footInd);
+    // One card is on screen, and Save Changes saves them all: said beside it.
+    if (entries.length > 1){
+      const all = document.createElement('span');
+      all.className = 'rs-saveall';
+      all.textContent = 'Saves every property of this reply, not only the one shown.';
+      foot.appendChild(all);
+    }
     box.appendChild(foot);
   }
 
   slot.appendChild(box);
+  cardView(idx);
   syncSaveState(idx);
+}
+// ---- one property at a time ----
+// A reply about several properties shows one card, with a row over it: "Property 2 of 4", a step
+// back and forward, and a button for each property (its address, its status, and a dot while
+// something ticked on it is not saved). So the email beside it and the card being worked are both
+// in view. Show all puts every card on the page, one under the other, as they used to be: the
+// choice is the person's, kept in this browser. Every card stays in the page either way, so
+// Save Changes saves them all.
+const CARDS_KEY = 'tsg_outreach_cards';
+let cardsAll = false;
+try { cardsAll = localStorage.getItem(CARDS_KEY) === 'all'; } catch (err) {}
+/** The property whose card shows: the one chosen, or the first. */
+function cardOf(ai){
+  const entries = (ai && ai.entries) || [];
+  if (entries.indexOf(ai.card) === -1) ai.card = entries[0] || null;
+  return ai.card;
+}
+/** The row over the cards and the cards themselves, as they stand: which one shows, and what each button says. */
+function cardView(idx){
+  const r = respReplies[idx], ai = r && respAi[r.key];
+  const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
+  const sw = slot && slot.querySelector('.rr-switch');
+  if (!ai || !slot) return;
+  const entries = ai.entries || [];
+  const cards = slot.querySelectorAll('.rr-prop');
+  if (!sw){ cards.forEach(c => { c.hidden = false; }); return; }
+  const on = cardOf(ai), at = entries.indexOf(on);
+  cards.forEach(c => { c.hidden = !cardsAll && Number(c.dataset.entry) !== at; });
+  sw.querySelector('.rs-count').textContent = cardsAll ? 'All ' + entries.length + ' properties' : 'Property ' + (at + 1) + ' of ' + entries.length;
+  sw.querySelector('.rs-prev').disabled = cardsAll || at <= 0;
+  sw.querySelector('.rs-next').disabled = cardsAll || at >= entries.length - 1;
+  const all = sw.querySelector('.rs-all');
+  all.textContent = cardsAll ? 'One at a time' : 'Show all';
+  all.title = cardsAll ? 'Shows one property\u2019s card at a time.' : 'Shows every property\u2019s card, one under the other. Remembered on this computer.';
+  const toConfirm = contactsToConfirm(r);
+  sw.querySelectorAll('.rs-tab').forEach(b => {
+    const e = entries[Number(b.dataset.entry)];
+    if (!e) return;
+    const street = (e.row.address || '').trim() || 'Property added by hand', status = STATUS_LABELS[e.pick] || 'No status';
+    const waits = entryUnsaved(e), contact = toConfirm.indexOf(e) !== -1;
+    b.setAttribute('aria-pressed', String(!cardsAll && e === on));
+    b.querySelector('.trk-dot').className = 'trk-dot ' + (e.pick || 'none');
+    b.querySelector('.rs-addr').textContent = street;
+    b.querySelector('.rs-st').textContent = status + (contact ? ' \u00b7 confirm contact' : '');
+    b.querySelector('.rs-wait').hidden = !waits;
+    b.title = rowLine(e.row) + ' \u2014 ' + status + (waits ? '. ' + waits + ' ticked item' + (waits === 1 ? '' : 's') + ' not saved yet' : '') + (contact ? '. Its contact is not confirmed yet' : '') + '.';
+  });
+}
+/** Shows a property's card (in the place of the one on screen, unless all of them show), and moves the page to it when asked. */
+function showCard(idx, e, move){
+  const r = respReplies[idx], ai = r && respAi[r.key];
+  if (!ai || !e || (ai.entries || []).indexOf(e) === -1) return null;
+  ai.card = e;
+  const row = document.querySelector('#respList .result-row[data-idx="' + idx + '"]');
+  clearValueSource(row);
+  cardView(idx);
+  const card = document.querySelectorAll('.rr-slot[data-idx="' + idx + '"] .rr-prop')[ai.entries.indexOf(e)] || null;
+  if (card && move) card.scrollIntoView({ behavior: 'smooth', block: cardsAll ? 'center' : 'nearest' });
+  return card;
+}
+function setCardsAll(on){
+  cardsAll = !!on;
+  try { if (cardsAll) localStorage.setItem(CARDS_KEY, 'all'); else localStorage.removeItem(CARDS_KEY); } catch (err) {}
+  respReplies.forEach((r, idx) => cardView(idx));
 }
 
 // ---- Save Changes, Edit fields, and the Saved mark ----
@@ -10441,6 +10565,7 @@ function syncSaveState(idx){
     const e = entries[Number(card.dataset.entry)], line = card.querySelector('.rr-where .rr-unsaved');
     if (e && line) line.textContent = unsavedLine(e);
   });
+  cardView(idx);
 }
 /** Edit fields: the values saved from this reply come back onto their cards as boxes, to be changed and saved again. */
 function editReplyFields(idx){
@@ -10472,6 +10597,7 @@ async function saveReplyAi(idx, btn, ind){
   if (blank){
     ind.textContent = 'Type the street address of the property you added, or remove it.';
     ind.className = 'note-save error';
+    showCard(idx, blank, true);
     return;
   }
   // A property the reply names that is not on the project's list is added only when it is ticked.
@@ -10828,7 +10954,8 @@ function renderRespNav(){
         // Its card, when the reply has been read: the page moves to it once the reply is open.
         if (x.card < 0) return;
         setTimeout(() => {
-          const card = document.querySelectorAll('.rr-slot[data-idx="' + idx + '"] .rr-prop')[x.card];
+          const ai = respAi[r.key];
+          const card = (ai && showCard(idx, (ai.entries || [])[x.card])) || document.querySelectorAll('.rr-slot[data-idx="' + idx + '"] .rr-prop')[x.card];
           if (card){ card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.classList.remove('fresh'); void card.offsetWidth; card.classList.add('fresh'); }
         }, 350);
       });
@@ -16528,6 +16655,19 @@ function homeHead(){
     : 'No replies to review, and no follow-ups are due.';
 }
 
+// Home is two columns on a wide screen, with Start New Project at the top of the right one. On a
+// phone or a narrow window it is one column, where that would put it under every project: there it is
+// the first thing on the page.
+const HM_NARROW = window.matchMedia('(max-width:1100px)');
+function hmPlaceStart(){
+  const start = document.getElementById('hmStart'), stats = document.getElementById('hmStats'), side = document.querySelector('#home .hm-side');
+  if (!start || !stats || !side) return;
+  const top = HM_NARROW.matches;
+  if (top && start.nextElementSibling !== stats) stats.before(start);
+  else if (!top && start.parentNode !== side) side.prepend(start);
+  start.classList.toggle('top', top);
+}
+if (HM_NARROW.addEventListener) HM_NARROW.addEventListener('change', hmPlaceStart);
 function homeDraw(){
   const box = document.getElementById('home');
   homeHead();
@@ -16588,12 +16728,13 @@ function homeDraw(){
           '<select id="hmScope" aria-label="Whose projects"><option value="mine">My projects</option><option value="team">Whole team</option></select></div></div>' +
       '<div class="hm-grid" id="hmGrid"></div>' +
     '</div><div class="hm-side">' +
-      '<div class="hm-box" id="hmStart"><h2>Start something new</h2>' + HM_STARTS.map(o => start(o, false)).join('') + '</div>' +
+      '<div class="hm-box" id="hmStart"><h2>Start New Project</h2>' + HM_STARTS.map(o => start(o, false)).join('') + '</div>' +
       '<div class="hm-box" id="hmLatest"><h2>Latest replies</h2>' +
         (latest.length ? '<ul class="hm-latest">' + latest.slice(0, HM_LATEST).map(reply).join('') + '</ul>' : '<p class="hint" style="margin:0;">No replies are saved with your active projects yet.</p>') +
         '<a class="hm-more" href="#/review">Open Review Emails</a></div>' +
       tutorial +
     '</div></div>';
+  hmPlaceStart();
   const search = document.getElementById('hmSearch');
   search.value = home.q;
   document.getElementById('hmSort').value = home.sort;
