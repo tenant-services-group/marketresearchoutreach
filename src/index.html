@@ -968,8 +968,11 @@
   .rs-tab:hover{ border-color:rgba(244,125,72,.6); }
   .rs-tab[aria-pressed="true"]{ border-color:var(--orange); background:var(--accent-50); font-weight:600; }
   .rs-tab .rs-n{ color:var(--text-soft); font-weight:600; }
-  .rs-tab .rs-addr{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:190px; }
-  .rs-tab .rs-st{ color:var(--text-soft); font-weight:400; white-space:nowrap; }
+  .rs-tab .rs-n, .rs-tab .trk-dot{ flex:none; }
+  .rs-tab .trk-dot{ margin-right:0; }
+  .rs-tab .rs-addr{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:190px; }
+  /* on a narrow button the status gives way before the address does */
+  .rs-tab .rs-st{ flex:0 4 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--text-soft); font-weight:400; white-space:nowrap; }
   .rs-tab .rs-wait{ width:7px; height:7px; border-radius:50%; background:var(--orange); flex:none; }
   .rs-tab .rs-wait[hidden]{ display:none; }
   .rs-step:focus-visible, .rs-tab:focus-visible{ outline:none; box-shadow:var(--focus-ring); }
@@ -1383,6 +1386,11 @@
   .hm-box h2{ margin:0 0 12px; font-size:1.05rem; font-weight:700; color:var(--primary); }
   .hm-box .start-opt{ margin-top:8px; border:1px solid var(--glass-line); }
   .hm-box .start-opt:hover{ border-color:rgba(244,125,72,.55); background:var(--paper); }
+  /* On a phone or a narrow window Home is one column: Start something new is the first thing on it, over the numbers and the projects. */
+  .hm-box.top{ margin:0 0 var(--sp-3); display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+  .hm-box.top h2{ grid-column:1 / -1; margin-bottom:4px; }
+  .hm-box.top .start-opt{ margin-top:0; }
+  @media (max-width:640px){ .hm-box.top{ grid-template-columns:minmax(0, 1fr); padding:16px; } }
   .hm-latest{ margin:0; padding:0; list-style:none; }
   .hm-latest li{ position:relative; padding:10px 0 10px 18px; border-bottom:1px solid var(--line); font-size:13px; line-height:1.4; color:var(--text-soft); }
   .hm-latest li:first-child{ padding-top:0; }
@@ -16647,6 +16655,19 @@ function homeHead(){
     : 'No replies to review, and no follow-ups are due.';
 }
 
+// Home is two columns on a wide screen, with Start something new at the top of the right one. On a
+// phone or a narrow window it is one column, where that would put it under every project: there it is
+// the first thing on the page.
+const HM_NARROW = window.matchMedia('(max-width:1100px)');
+function hmPlaceStart(){
+  const start = document.getElementById('hmStart'), stats = document.getElementById('hmStats'), side = document.querySelector('#home .hm-side');
+  if (!start || !stats || !side) return;
+  const top = HM_NARROW.matches;
+  if (top && start.nextElementSibling !== stats) stats.before(start);
+  else if (!top && start.parentNode !== side) side.prepend(start);
+  start.classList.toggle('top', top);
+}
+if (HM_NARROW.addEventListener) HM_NARROW.addEventListener('change', hmPlaceStart);
 function homeDraw(){
   const box = document.getElementById('home');
   homeHead();
@@ -16713,6 +16734,7 @@ function homeDraw(){
         '<a class="hm-more" href="#/review">Open Review Emails</a></div>' +
       tutorial +
     '</div></div>';
+  hmPlaceStart();
   const search = document.getElementById('hmSearch');
   search.value = home.q;
   document.getElementById('hmSort').value = home.sort;

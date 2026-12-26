@@ -2252,6 +2252,8 @@ async function repliesByHand() {
   await blank.locator('.rr-hand').waitFor();
   // pressing it shows that something happened: the new card is said, brought into view and ready to type in
   ok(/A blank property card was added below\./.test(await row('Omar Reyes').locator('.reply-actions').innerText()), '"Add a property" says a card was added', await row('Omar Reyes').locator('.reply-actions').innerText());
+  // the page moves to it smoothly: it is looked at once it has arrived
+  await page.waitForFunction(() => { const c = document.querySelectorAll('#respList .rr-hand')[0]; const b = c && c.closest('.rr-prop').getBoundingClientRect(); return b && b.top >= 0 && b.top < window.innerHeight; }, null, { timeout: 5000 }).catch(() => {});
   ok(await blank.evaluate(c => { const b = c.getBoundingClientRect(); return c.classList.contains('fresh') && c.contains(document.activeElement) && b.top >= 0 && b.top < window.innerHeight; }), 'and the new card is in view, marked, with the cursor in it');
   eq(await blank.locator('.rr-hand select option').allInnerTexts(), ['A new property (type its address)', '1871 Aloma Ave, Winter Park, FL 32789'], '"Add a property" offers the project\'s other properties, or a new one');
   eq(await blank.locator('.rr-hand input').evaluateAll(els => els.map(e => e.placeholder)), ['Street address', 'City', 'State', 'Zip'], 'with fields for the address of a new one');
@@ -6300,6 +6302,20 @@ async function homeDashboard() {
       who: [document.getElementById('acctAv').getClientRects().length > 0, document.getElementById('acctName').getClientRects().length, document.getElementById('signOutBtn').getClientRects().length], out: !document.getElementById('mmSignOut').hidden, in: !document.getElementById('mmSignIn') };
   });
   eq(phone, { fits: true, rows: 1, cut: 0, who: [true, 0, 0], out: true, in: true }, 'on a phone Home fits the screen, the menu is one row with the person\'s initials at its end, and Sign out is in the phone menu');
+  // Start something new: the first thing on a phone's Home, where the right column would be under every project.
+  const startAt = () => page.evaluate(() => { const st = document.getElementById('hmStart'), top = el => el.getBoundingClientRect().top;
+    return [top(st) < top(document.getElementById('hmStats')), top(st) < top(document.querySelector('#hmGrid .hm-card')), !!st.closest('.hm-side'), st.querySelectorAll('.start-opt').length, st.getBoundingClientRect().right <= innerWidth]; });
+  // (the page follows the window's width at its next frame)
+  const placed = top => page.waitForFunction(t => document.getElementById('hmStart').classList.contains('top') === t, top, { timeout: 5000 }).catch(() => {});
+  await placed(true);
+  await shot(page, 'home-phone-top');
+  eq(await startAt(), [true, true, false, 3, true], 'on a phone Start something new is at the top of Home, over the numbers and the projects, with its three ways to start');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await placed(false);
+  eq([(await startAt())[0], (await startAt())[2]], [false, true], 'on a wide screen it is at the top of the right column, as before');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await placed(true);
+  eq((await startAt()).slice(0, 3), [true, true, false], 'and back at the top when the window is narrow again');
   await page.click('#startBtn');
   const panel = await page.locator('#startPanel').evaluate(p => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 300; });
   ok(panel, 'and Start Outreach opens within the screen');
@@ -7313,10 +7329,15 @@ async function threadsAndResponses() {
     await page.click('#tabEmails');
     await page.locator('#responseCard').screenshot({ path: path.join(SHOTS, 'emails-tab.png') });
     await page.click('#tabResponses');
-    await page.setViewportSize({ width: 390, height: 800 });
-    await page.screenshot({ path: path.join(SHOTS, 'responses-phone.png'), fullPage: true });
-    await page.setViewportSize({ width: 1280, height: 900 });
   }
+  // A phone: the two tabs and the list fit the screen.
+  await page.click('#tabResponses');
+  await page.setViewportSize({ width: 390, height: 800 });
+  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#reviewTabs .rv-tab').evaluateAll(ts => ts.map(t => t.querySelector('span').textContent + ':' + (t.getBoundingClientRect().right <= innerWidth))),
+    await page.locator('#fuList .trk-item').first().isVisible(), await page.locator('#trkChips .trk-chip').first().isVisible()],
+    [0, ['Responses:true', 'Emails:true'], true, true], 'on a phone the two tabs share the width of the screen and the list of landlords fits it, with its boxes');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'responses-phone.png'), fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
   eq(s.errors, [], 'no script errors');
   await s.close();
 
@@ -7519,6 +7540,14 @@ async function propertyCards() {
   eq(await beside(), [true, 'sticky', true], 'in a window 1,000 px wide the email is beside the cards and stays in view, with its text over the reply box');
   await page.setViewportSize({ width: 800, height: 800 });
   eq((await beside())[0], false, 'on a narrow window the cards follow the email');
+  // A phone: the row over the card and the card fit the screen, one property at a time.
+  await page.setViewportSize({ width: 390, height: 800 });
+  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await sw.locator('.rs-count').innerText(), (await shown()).length,
+    await sw.locator('.rs-tab').evaluateAll(bs => bs.every(b => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().left >= 0)), await sw.evaluate(x => getComputedStyle(x).position)],
+    [0, 'Property 3 of 3', 1, true, 'static'], 'on a phone the page does not scroll sideways: the row over the card wraps, and one card shows under it');
+  await sw.locator('.rs-prev').click();
+  eq([await sw.locator('.rs-count').innerText(), await shown()], ['Property 2 of 3', ['42 Lake Rd']], 'and the arrows step through the properties there too');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'property-cards-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   if (SHOTS) await row.screenshot({ path: path.join(SHOTS, 'property-cards.png') });
   eq(s.errors, [], 'no script errors');
