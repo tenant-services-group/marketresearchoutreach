@@ -691,8 +691,6 @@
     .page-menu .tool-item{ flex:1 1 0; }
     /* the Tutorial is in the phone menu; its place in the row goes to who is signed in */
     .menu-bar #menuTutorial{ display:none; }
-    /* so is Responses: four pages are what the row holds with their names under the icons */
-    .menu-bar .tool-item[data-nav="responses"]{ display:none; }
     .acct{ gap:6px; }
     .acct-name, .acct-chip .caret, .acct:not(.ok) .acct-chip{ display:none; }
     .acct-chip{ padding:3px; }
@@ -1156,8 +1154,7 @@
   .fu-sig-form[hidden]{ display:none; }
   .fu-sig-form label{ flex:1 1 200px; }
   .fu-warn{ color:var(--accent-text); font-weight:600; }
-  .fu-pickl{ display:inline-flex; align-items:center; align-self:center; cursor:pointer; }
-  .fu-pickl input, .trk-pick input, .fu-found-row input{ width:16px; height:16px; accent-color:var(--orange); cursor:pointer; margin:0; }
+  .trk-pick input, .fu-found-row input{ width:16px; height:16px; accent-color:var(--orange); cursor:pointer; margin:0; }
   /* The emails of a thread, newest first. */
   details.fu-thread, details.reply-thread{ margin-top:10px; }
   details.fu-thread > summary, details.reply-thread > summary{ cursor:pointer; font-size:12.5px; font-weight:700; color:var(--primary); }
@@ -1225,10 +1222,20 @@
   .trk-item.open .trk-open .tw{ transform:rotate(90deg); }
   .trk-detail{ padding:0 10px 2px 34px; }
   .trk-detail .fu-row{ margin-bottom:10px; }
-  .trk-detail .fu-head .fu-pickl{ display:none; }
   .trk-none{ margin:14px 0; }
-  .trk-go{ font-size:13px; margin:0 0 10px; }
-  a.trk-link{ color:var(--primary); text-decoration:underline; }
+  /* Review Emails: Responses (the landlords, one line each) and Emails (the replies themselves). */
+  .rv-tabs{ display:flex; gap:4px; margin:10px 0 0; border-bottom:1px solid var(--line-strong); }
+  .rv-tabs[hidden]{ display:none; }
+  .rv-tab{ display:flex; align-items:baseline; gap:8px; margin:0 0 -1px; padding:9px 16px 10px; border:0; border-bottom:3px solid transparent; border-radius:var(--r) var(--r) 0 0; background:none; color:var(--text-soft);
+    font-family:var(--display); font-size:15px; font-weight:600; white-space:nowrap; cursor:pointer; }
+  .rv-tab b{ font-family:var(--body, inherit); font-size:12.5px; font-weight:500; color:var(--text-soft); }
+  .rv-tab:hover:not(:disabled){ color:var(--primary); background:var(--inset-bg); }
+  .rv-tab[aria-selected="true"]{ color:var(--primary); border-bottom-color:var(--orange); }
+  .rv-tab:disabled{ opacity:.5; cursor:default; }
+  .rv-tab:focus-visible{ outline:none; box-shadow:var(--focus-ring); }
+  .rv-pane[hidden]{ display:none; }
+  .trk-tools .fu-quiet-pick{ display:flex; align-items:center; gap:6px; font-size:13px; white-space:nowrap; cursor:pointer; }
+  @media (max-width:600px){ .rv-tab{ flex:1 1 0; justify-content:center; padding:9px 8px 10px; } .rv-tab b{ display:none; } }
   @media (max-width:900px){
     .trk-cells{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) 16px; gap:4px 12px; }
     .trk-cells .trk-props{ grid-column:1 / 3; grid-row:2; }
@@ -1761,7 +1768,6 @@
       </div>
     </div>
     <a class="tool-item" data-nav="followup" href="#/review" title="Work the replies that came back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
-    <a class="tool-item" data-nav="responses" href="#/responses" title="Who answered, who has not, and what each landlord needs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="12" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg><span class="tool-l">Responses</span></a>
     <a class="tool-item" data-nav="reports" href="#/reports" title="What is on file for each property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" data-nav="sharing" href="#/share" title="Update Monday.com or share it with the team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
@@ -2263,7 +2269,7 @@
 
   <div class="card" id="responseCard">
     <h2 style="margin-bottom:4px;">Response report</h2>
-    <p class="hint">Pick a project and check for replies. Open a reply from the list, set a status for each property it is about, add what it says to the Property Report, and mark it completed. What you read and save is kept with the project, where your team can pick it up. Nothing goes to Monday.com, and nothing is emailed, until you share it.</p>
+    <p class="hint">Pick a project and check for replies. <b>Responses</b> lists every landlord on one line, with who answered and the follow-ups. <b>Emails</b> holds the replies: set a status for each property, add what it says to the Property Report, and mark it completed. What you read and save is kept with the project, where your team can pick it up. Nothing goes to Monday.com, and nothing is emailed, until you share it.</p>
     <details class="how" id="respHow">
       <summary>What each button does</summary>
       <dl>
@@ -2301,8 +2307,67 @@
     </div>
     <div class="status" id="respStatus"></div>
     <div class="anon-banner" id="respAnon" hidden></div>
-    <div id="respFound" style="display:none; margin-top:12px;">
-      <p class="trk-go"><a class="trk-link" href="#/responses" id="respToResponses"><b>Responses</b></a> lists these landlords one line each, with who answered and who has not, and filters by the kind of response.</p>
+    <div class="rv-tabs" id="reviewTabs" role="tablist" aria-label="This project: its landlords, and their emails" hidden>
+      <button type="button" class="rv-tab" role="tab" id="tabResponses" data-tab="responses" aria-controls="paneResponses" aria-selected="true" title="Every landlord on one line: who answered, who has not, and the follow-ups"><span>Responses</span><b id="tabResponsesN"></b></button>
+      <button type="button" class="rv-tab" role="tab" id="tabEmails" data-tab="emails" aria-controls="paneEmails" aria-selected="false" title="The replies themselves: the whole email, its attachments and its property cards"><span>Emails</span><b id="tabEmailsN"></b></button>
+    </div>
+    <div class="rv-pane" id="paneResponses" role="tabpanel" aria-labelledby="tabResponses">
+      <!-- Responses: each landlord the project emailed, one line each; what they have not given yet, and the email that asks for it. -->
+      <div id="fuCard" style="display:none;">
+    <p class="hint" style="margin-top:12px;">Press a box to filter by the kind of response. Open a line for the emails in its thread, what is still missing, and to write or send a reply or a follow-up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due.</p>
+    <details class="how" id="fuHow">
+      <summary>How responses and follow-ups work</summary>
+      <dl>
+        <dt>The boxes</dt><dd>Each box counts the landlords with one kind of response: who replied, who has not, who needs your answer, who is due a follow-up. Press a box to list only those; <b>Emailed</b> lists everyone again. The search finds a name, an email or an address, and the list sorts by what needs attention, the latest reply, or the name.</dd>
+        <dt>A line</dt><dd>One landlord: their properties (the dot is each property&rsquo;s status), whether they replied and when, the emails you sent, and where they stand. Press a line to open it: the emails of its thread, what is still missing, and the buttons to draft, write and send. <b>Open the reply</b> shows that reply under <b>Emails</b>, with its attachments and property cards.</dd>
+        <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
+        <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
+        <dt>Status</dt><dd>A landlord who has not replied has no reply to set a status on, so each of their properties has <b>Our status</b> on their row here. It saves as you choose it and is the status the Property Report shows. Once they reply, the status is set on the reply&rsquo;s card.</dd>
+        <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
+        <dt>Any time</dt><dd>A landlord does not have to be due. <b>Draft follow-up</b> (or <b>Draft reply</b>, once they have answered) writes one now, and <b>Write it myself</b> opens an empty email to the thread. For several landlords, tick them (or <b>Select all with no reply</b>) and press <b>Draft follow-ups for selected</b>; <b>Send selected</b> then sends those drafts together. A draft you asked for stays until you send or discard it.</dd>
+        <dt>The thread</dt><dd><b>Email thread</b> on a landlord&rsquo;s line shows the emails of the thread, newest first. A draft is shown with its thread under it, and is sent as a reply in it, to the people on its <b>To</b> and <b>Cc</b> lines, with the signature shown under the text. <b>Edit signature</b> changes your title and mobile number.</dd>
+        <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, today&rsquo;s check drafts nothing. Their words are shown for you to answer: <b>Write a reply</b> opens an email to the thread. Follow-ups start again once you have replied in the thread.</dd>
+        <dt>From a mailbox</dt><dd>A project made with New project from my mailbox lists the emails you ticked. <b>Find emails with no reply</b> looks in your Sent Items for the emails about its properties and adds the landlords who never answered, so they can be followed up too.</dd>
+        <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
+        <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
+        <dt>Stops</dt><dd>When everything asked for is in, every property in the thread is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you press <b>Stop follow-ups</b> for the landlord. A stopped landlord says so on their row, and <b>Resume follow-ups</b> brings them back. A thread about several properties goes on while one of them is still open.</dd>
+        <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
+      </dl>
+    </details>
+    <p class="hint" id="trkEmpty" style="margin:12px 0 0;" hidden></p>
+    <div id="trkBody" hidden>
+      <div class="trk-chips" id="trkChips" role="group" aria-label="Filter by the kind of response"></div>
+      <div class="trk-progress"><span class="trk-bar" id="trkBar"></span><span id="trkBarText"></span></div>
+      <div class="review-summary" id="fuSummary"></div>
+      <div class="fu-find-slot"></div>
+      <div class="trk-tools">
+        <input type="search" id="trkSearch" placeholder="Search a name, an email or an address&hellip;" autocomplete="off" aria-label="Search the landlords">
+        <select id="trkStatusPick" aria-label="Filter by our status for a property">
+          <option value="">Any status</option><option value="affirmative">Affirmative</option><option value="possible">Possible</option><option value="pending">Pending</option><option value="non-affirmative">Non-affirmative</option><option value="none">No status</option>
+        </select>
+        <select id="trkSort" aria-label="Sort the landlords">
+          <option value="attention">Needs attention first</option><option value="latest">Latest reply first</option><option value="name">By name</option>
+        </select>
+        <label class="fu-quiet-pick"><input type="checkbox" id="fuHideQuiet"> Hide landlords with nothing to do</label>
+        <span class="trk-count" id="trkCount"></span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="primary" id="fuRunBtn" style="width:auto; margin:0;" title="Reads new replies with AI and drafts a follow-up for each landlord who is due. Nothing is sent.">Run today&rsquo;s check</button>
+        <button type="button" class="link-btn" id="fuDraftSelBtn" disabled title="Drafts a follow-up for each landlord you have ticked. Nothing is sent.">Draft follow-ups for selected</button>
+        <button type="button" class="link-btn" id="fuSendAllBtn" disabled title="Sends the drafts of the landlords you have ticked; with none ticked, every draft. Each goes from your mailbox, in its own thread.">Send all drafted</button>
+        <button type="button" class="link-btn" id="fuPickNoReplyBtn" hidden title="Ticks every landlord who has not replied yet.">Select all with no reply</button>
+        <button type="button" class="link-btn" id="fuPickClearBtn" hidden>Clear selection</button>
+        <button type="button" class="link-btn" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
+      </div>
+      <p class="fu-manual" id="fuManual"><b>No email is ever sent automatically.</b> &ldquo;Due&rdquo; means a follow-up is ready to be drafted, not that one is on its way. A follow-up goes out only when you press <b>Send</b> on it (or <b>Send all drafted</b>): from your mailbox, in the same email thread, and it shows in your Sent Items.</p>
+      <div class="fu-rates" id="fuRates" hidden></div>
+    </div>
+    <div class="status" id="fuStatus"></div>
+    <div id="fuList"></div>
+      </div>
+    </div>
+    <div class="rv-pane" id="paneEmails" role="tabpanel" aria-labelledby="tabEmails" hidden>
+    <div id="respFound" style="display:none; margin-top:10px;">
       <div class="resp-progress" id="respProgress"></div>
       <div class="review-summary" id="respSummary"></div>
       <div class="resp-toolbar">
@@ -2330,91 +2395,6 @@
       <p>Emails from this project&rsquo;s contacts that are not about this project. They are left out of the report for everyone, and are still in the mailbox. <b>Put back</b> lists one again.</p>
       <ul id="respRemovedList"></ul>
     </details>
-  </div>
-
-  <!-- Follow-ups: each landlord the project emailed, what they have not given yet, and the email that asks for it. -->
-  <div class="card" id="fuCard" style="display:none;">
-    <h2 style="margin-bottom:4px;">Follow-ups</h2>
-    <p class="hint">Each landlord this project emailed: whether they replied, what is still missing from the list the email asked for, and when to follow up. <b>Run today&rsquo;s check</b> reads new replies with AI and drafts a follow-up for each landlord who is due. A follow-up can also be drafted or written for any landlord, or for several at once: tick them, then <b>Draft follow-ups for selected</b>. The same landlords are on <a class="trk-link" href="#/responses"><b>Responses</b></a>, one line each.</p>
-    <p class="fu-manual" id="fuManual"><b>No email is ever sent automatically.</b> &ldquo;Due&rdquo; means a follow-up is ready to be drafted, not that one is on its way. A follow-up goes out only when you press <b>Send</b> on it (or <b>Send all drafted</b>): from your mailbox, in the same email thread, and it shows in your Sent Items.</p>
-    <details class="how" id="fuHow">
-      <summary>How follow-ups work</summary>
-      <dl>
-        <dt>When</dt><dd>A landlord who replied with something missing is due the same day. One who has not replied is due the next business day after your last email. Weekends and holidays are skipped.</dd>
-        <dt>What it asks</dt><dd>A landlord who hasn&rsquo;t given anything is asked for everything still missing from the list, in both follow-ups, with the rate, square footage, expenses and flyer or floor plan named first. Once they have replied, follow-up 2 asks only for those priority items, if any is still missing.</dd>
-        <dt>Status</dt><dd>A landlord who has not replied has no reply to set a status on, so each of their properties has <b>Our status</b> on their row here. It saves as you choose it and is the status the Property Report shows. Once they reply, the status is set on the reply&rsquo;s card.</dd>
-        <dt>After two</dt><dd>No third email: the landlord shows as <b>Call</b>, with their phone number when there is one. <b>Spoke by phone</b> logs the call and stops the emails.</dd>
-        <dt>Any time</dt><dd>A landlord does not have to be due. <b>Draft follow-up</b> (or <b>Draft reply</b>, once they have answered) writes one now, and <b>Write it myself</b> opens an empty email to the thread. For several landlords, tick them (or <b>Select all with no reply</b>) and press <b>Draft follow-ups for selected</b>; <b>Send selected</b> then sends those drafts together. A draft you asked for stays until you send or discard it.</dd>
-        <dt>The thread</dt><dd><b>Email thread</b> on a landlord&rsquo;s line shows the emails of the thread, newest first. A draft is shown with its thread under it, and is sent as a reply in it, to the people on its <b>To</b> and <b>Cc</b> lines, with the signature shown under the text. <b>Edit signature</b> changes your title and mobile number.</dd>
-        <dt>Paused</dt><dd>When a landlord asks a question or asks you to call, today&rsquo;s check drafts nothing. Their words are shown for you to answer: <b>Write a reply</b> opens an email to the thread. Follow-ups start again once you have replied in the thread.</dd>
-        <dt>From a mailbox</dt><dd>A project made with New project from my mailbox lists the emails you ticked. <b>Find emails with no reply</b> looks in your Sent Items for the emails about its properties and adds the landlords who never answered, so they can be followed up too.</dd>
-        <dt>Who is the client?</dt><dd>When the client can&rsquo;t be named, <b>Reply: client is confidential</b> drafts the team&rsquo;s usual answer: &ldquo;I can&rsquo;t disclose the client right now, but they&rsquo;re&nbsp;&hellip;&rdquo;, with the description saved at Generate, then asks for the rate, square footage, expenses and flyer or floor plan if they are still missing. It doesn&rsquo;t count as a follow-up.</dd>
-        <dt>Reply rates</dt><dd>Every email sent from here is logged with its kind and wording. <b>Reply rates</b> shows how often landlords replied to each one, for this project and all projects. Emails sent from Outlook aren&rsquo;t counted.</dd>
-        <dt>Stops</dt><dd>When everything asked for is in, every property in the thread is Non-affirmative or the landlord said it is not available, the landlord passed it to someone else, or you press <b>Stop follow-ups</b> for the landlord. A stopped landlord says so on their row, and <b>Resume follow-ups</b> brings them back. A thread about several properties goes on while one of them is still open.</dd>
-        <dt>The wording</dt><dd>Short and to the point, greeting the broker by first name. A draft never names the client or mentions a budget; one that does is replaced by the standard wording. Change anything before you send.</dd>
-      </dl>
-    </details>
-    <div class="btn-row">
-      <button type="button" class="primary" id="fuRunBtn" style="width:auto; margin:0;">Run today&rsquo;s check</button>
-      <button type="button" class="link-btn" id="fuDraftSelBtn" disabled title="Drafts a follow-up for each landlord you have ticked. Nothing is sent.">Draft follow-ups for selected</button>
-      <button type="button" class="link-btn" id="fuSendAllBtn" disabled title="Sends the drafts of the landlords you have ticked; with none ticked, every draft. Each goes from your mailbox, in its own thread.">Send all drafted</button>
-      <button type="button" class="link-btn" id="fuPickNoReplyBtn" hidden title="Ticks every landlord who has not replied yet.">Select all with no reply</button>
-      <button type="button" class="link-btn" id="fuPickClearBtn" hidden>Clear selection</button>
-      <button type="button" class="link-btn" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
-      <label class="fu-quiet-pick" style="font-size:13px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="fuHideQuiet"> Hide landlords with nothing to do</label>
-    </div>
-    <div class="fu-rates" id="fuRates" hidden></div>
-    <div class="fu-find-slot"></div>
-    <div class="status" id="fuStatus"></div>
-    <div class="review-summary" id="fuSummary"></div>
-    <div id="fuList"></div>
-  </div>
-
-</div>
-
-<div class="view" id="viewResponses">
-
-  <div class="card" id="trkCard">
-    <h2 style="margin-bottom:4px;">Responses</h2>
-    <p class="hint">Every landlord this project emailed, one line each: who answered, who has not, and where each one stands. Press a box to filter by the kind of response. Open a line for the emails in its thread, what is still missing, and to write or send a reply or a follow-up. <b>No email is ever sent automatically.</b></p>
-    <div class="fields-grid">
-      <div class="field-item">
-        <label for="trkProject">Project</label>
-        <select id="trkProject" class="proj-pick"><option value="">Load projects first&hellip;</option></select>
-      </div>
-      <div class="field-item">
-        <label>&nbsp;</label>
-        <div class="btn-row" style="margin:0;">
-          <button type="button" class="primary" id="trkFetchBtn" style="width:auto; margin:0;" disabled title="Looks in your mailbox for this project&rsquo;s replies. The same check as on Review Emails.">Check for replies</button>
-          <a class="link-btn" href="#/review" id="trkToReview" title="The whole emails, their attachments and the property cards">Open Review Emails</a>
-        </div>
-      </div>
-    </div>
-    <div class="status" id="trkRespStatus"></div>
-    <p class="hint" id="trkEmpty" style="margin:12px 0 0;">Choose a project to see who has answered.</p>
-    <div id="trkBody" hidden>
-      <div class="trk-chips" id="trkChips" role="group" aria-label="Filter by the kind of response"></div>
-      <div class="trk-progress"><span class="trk-bar" id="trkBar"></span><span id="trkBarText"></span></div>
-      <div class="fu-find-slot"></div>
-      <div class="trk-tools">
-        <input type="search" id="trkSearch" placeholder="Search a name, an email or an address&hellip;" autocomplete="off" aria-label="Search the landlords">
-        <select id="trkStatusPick" aria-label="Filter by our status for a property">
-          <option value="">Any status</option><option value="affirmative">Affirmative</option><option value="possible">Possible</option><option value="pending">Pending</option><option value="non-affirmative">Non-affirmative</option><option value="none">No status</option>
-        </select>
-        <select id="trkSort" aria-label="Sort the landlords">
-          <option value="attention">Needs attention first</option><option value="latest">Latest reply first</option><option value="name">By name</option>
-        </select>
-        <span class="trk-count" id="trkCount"></span>
-      </div>
-      <div class="btn-row">
-        <button type="button" class="primary" id="trkRunBtn" style="width:auto; margin:0;" title="Reads new replies with AI and drafts a follow-up for each landlord who is due. Nothing is sent.">Run today&rsquo;s check</button>
-        <button type="button" class="link-btn" id="trkDraftBtn" disabled title="Drafts a follow-up for each landlord you have ticked. Nothing is sent.">Draft follow-ups for selected</button>
-        <button type="button" class="link-btn" id="trkSendBtn" disabled title="Sends the drafts of the landlords you have ticked; with none ticked, every draft. Each goes from your mailbox, in its own thread.">Send all drafted</button>
-        <button type="button" class="link-btn" id="trkPickNoReplyBtn" hidden title="Ticks every landlord who has not replied yet.">Select all with no reply</button>
-        <button type="button" class="link-btn" id="trkPickClearBtn" hidden>Clear selection</button>
-      </div>
-      <div class="status" id="trkStatus"></div>
-      <div id="trkList"></div>
     </div>
   </div>
 
@@ -2743,7 +2723,6 @@
   <a class="mm-item" data-start="pipedrive" href="#/generate?source=pipedrive"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg>Pipedrive connect</a>
   <div class="mm-sep"></div>
   <a class="mm-item" data-nav="followup" href="#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
-  <a class="mm-item" data-nav="responses" href="#/responses"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="19" cy="12" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>Responses</a>
   <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
   <a class="mm-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
   <a class="mm-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>Errors</a>
@@ -2789,7 +2768,7 @@ function reportApiFailure(message, detail){
 function currentPageName(){
   var parts = (location.hash || '').replace(/^#\/?/, '').split('?')[0].split('/');
   if (parts[0] === 'share') return parts.filter(Boolean).length < 2 ? 'sharing' : 'share';   // the Share page, or the link of a Team View
-  if (parts[0] === 'review') return 'followup';     // Review Emails; #/followup is its earlier address
+  if (parts[0] === 'review' || parts[0] === 'responses') return 'followup';     // Review Emails; #/followup and #/responses are earlier addresses
   return /^(generate|followup|reports|errors)$/.test(parts[0]) ? parts[0] : 'home';
 }
 function reportError(kind, message, extra){
@@ -6147,8 +6126,6 @@ function renderSignIn(){
   if (!ok) document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Click Sign in again at the top of the page.' : RESP_HINT;
   // Home lists the signed-in person's projects, and a project an address asked for waits for the sign-in.
   if (routeReady) authChanged();
-  // Responses, opened before the sign-in was known: the project chosen is read now.
-  if (ok && routeReady && document.getElementById('viewResponses').classList.contains('active')) setTimeout(() => (projectsWait || Promise.resolve()).then(trkArrive, trkArrive), 0);
 }
 const signedIn = () => !!msalAccount && !signInExpired;
 // The person's name in the menu row opens a small panel under it: who it is in full, and Sign out.
@@ -6193,7 +6170,7 @@ function setAccount(account, quiet){
   if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
-  if (projectsLoaded || saveMode() === 'existing' || ['viewFollowup', 'viewResponses', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) projectsWait = loadProjects();
+  if (projectsLoaded || saveMode() === 'existing' || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) projectsWait = loadProjects();
   // A share link opened before signing in.
   if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid);
 }
@@ -6472,7 +6449,7 @@ async function checkErrorsAccess(){
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Review Emails', responses: 'Responses', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Property Report (shared link)' };
+const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Property Report (shared link)' };
 async function loadErrors(){
   const list = document.getElementById('errorsList');
   const mailNote = document.getElementById('errorsMail');
@@ -6606,6 +6583,7 @@ function clearReplies(){
   setStatus('respStatus', '', '');
   fuThreads = []; fuFor = '';
   trkRender();
+  reviewTabSync();
 }
 /** The names an anonymous project keeps out of every email, with the survey's client; [] when it is not anonymous. */
 function projectAnonNames(p){
@@ -6653,7 +6631,6 @@ document.getElementById('sharingPicked').addEventListener('click', function(e){
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;
   document.getElementById('respFetchBtn').disabled = !(msalAccount && picked);
-  document.getElementById('trkFetchBtn').disabled = !(msalAccount && picked);
 }
 // The project chosen in the response report: { id, name }.
 function respPicked(){
@@ -7842,7 +7819,6 @@ async function fetchReplies(projectId, opts){
   const checkedAt = new Date().toISOString();
   const btn = document.getElementById('respFetchBtn');
   setBusy(btn, true, opts.saved ? 'Opening\u2026' : 'Checking\u2026');
-  document.getElementById('trkFetchBtn').disabled = true;      // the same check, from Responses
   setStatus('respStatus', opts.saved ? 'Loading this project\u2019s replies\u2026' : 'Loading project and searching your mailbox\u2026', '');
   try {
     const pres = await apiFetch('/api/projects/' + encodeURIComponent(projectId));
@@ -8099,12 +8075,14 @@ async function fetchReplies(projectId, opts){
         : 'No replies found from this project\u2019s contacts since it was sent, in ' + mailboxSummary(searched) + '.') + missedNote + theirsNote, 'warn');
       document.getElementById('respFound').style.display = 'none';
       respFetched = projectId;
+      fuCardSync();
       fuAfterFetch().catch(() => {});
       return true;
     }
     respFetched = projectId;
     renderRespList();
     document.getElementById('respFound').style.display = 'block';
+    fuCardSync();
     const savedNote = saved ? 'These are the replies found when this project was checked on ' + savedWhen(saved.at) + '. Press Check for replies to look for new ones.' : '';
     const said = savedNote + (savedNote && cutShort ? ' ' : '') + (cutShort
       ? 'Only the ' + looked.toLocaleString() + ' most recent emails since ' + shortDate(since) + ' were looked through \u2014 an older ' + (collect ? 'thread' : 'reply') + ' of this project may be missing.'
@@ -11033,7 +11011,7 @@ async function removeThread(key){
   fuThreads = fuThreads.filter(t => t.key !== key);
   if (respReplies.length) renderRespList();
   else document.getElementById('respFound').style.display = 'none';
-  if (!p.drafts.length) document.getElementById('fuCard').style.display = 'none';
+  fuCardSync();
   fuRender();
 }
 // ---- an email that is not about this project, on a project sent out from here ----
@@ -11067,8 +11045,9 @@ async function removeReply(r){
     fuThreads = fuBuildThreads();
     fuThreads.forEach(t => { t.draft = drafts.get(t.key) || null; });
     try { await fuCheck(); } catch (err) { /* the list still shows; the next check works it out */ }
-    fuRender();
   }
+  // An email that had a line of its own under Responses takes it along.
+  fuRender();
 }
 async function restoreReply(key){
   const p = respProjectDetail;
@@ -11580,10 +11559,14 @@ let fuSentItems = null;           // [{ id, at, subject, to, cc }] since the pro
 let fuBusy = false;
 let fuLoading = '';               // the project whose landlords are being worked out after a check
 let fuFound = { state: '', msg: '', rows: [] };   // a project collected from a mailbox: the emails sent that nobody answered, found in Sent Items
-const trk = { filter: 'all', status: '', q: '', sort: 'attention', open: new Set() };   // the Responses page: what is filtered and which lines are open
+const trk = { filter: 'all', status: '', q: '', sort: 'attention', open: new Set() };   // the Responses tab: what is filtered and which lines are open
 
 /** Every landlord of the project on screen: its threads, and a line for a reply none of them holds. */
-function fuAll(){ return fuThreads.concat(respReplies.map(r => r.self).filter(Boolean)); }
+function fuAll(){
+  // While a check is being worked out, a reply just found can stand in for a landlord the list already holds: they are listed once.
+  const held = new Set(fuThreads.map(t => t.key));
+  return fuThreads.concat(respReplies.map(r => r.self).filter(x => x && !held.has(x.key)));
+}
 const fuByKey = key => fuAll().find(t => t.key === key) || null;
 /** The landlord a reply belongs to. A reply no thread of the project holds (its subject was changed) gets a line of its own. */
 function fuThreadForReply(r){
@@ -11596,11 +11579,8 @@ function fuThreadForReply(r){
   }
   return r.self;
 }
-/** The status line of Follow-ups, said on the Responses page as well. */
-function fuSay(msg, cls){
-  setStatus('fuStatus', msg, cls);
-  if (document.getElementById('trkStatus')) setStatus('trkStatus', msg, cls);
-}
+/** The status line of the landlords' list. */
+function fuSay(msg, cls){ setStatus('fuStatus', msg, cls); }
 
 const fuYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 /** The days the office is closed in a year: New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas Day (a weekend holiday is kept on the Friday or Monday). */
@@ -11813,10 +11793,9 @@ async function fuMarkReplies(){
 
 /** After Check for replies: the landlords of the project, read from Sent Items and the log. */
 async function fuAfterFetch(){
-  const card = document.getElementById('fuCard');
   const p = respProjectDetail;
-  if (!p || !(p.drafts || []).length){ card.style.display = 'none'; return; }
-  card.style.display = '';
+  fuCardSync();
+  if (!p || !(p.drafts || []).length) return;
   if (fuFor !== p.id){
     fuThreads = []; fuFor = p.id;
     fuFound = { state: '', msg: '', rows: [] };
@@ -11851,7 +11830,7 @@ async function fuAfterFetch(){
 async function fuRun(){
   if (fuBusy || !respProjectDetail) return;
   fuBusy = true;
-  const btn = { set disabled(v){ document.querySelectorAll('#fuRunBtn, #trkRunBtn').forEach(b => { b.disabled = v; }); } };
+  const btn = { set disabled(v){ document.getElementById('fuRunBtn').disabled = v; } };
   btn.disabled = true;
   try {
     // 1. Replies not read yet (in this visit or before) are read, a few at a time.
@@ -12085,7 +12064,7 @@ async function fuSend(t, token){
   t.sentAt = Date.now();
   t.mails = null;                                   // the thread has one more email now
   t.threadOpen = false;
-  trk.open.delete(t.key);                           // on Responses the line folds again, marked as sent
+  trk.open.delete(t.key);                           // the line folds again, marked as sent
   threadCache.clear();
   const sent = { n: d.n };
   if (d.kind) Object.assign(sent, { kind: d.kind, src: d.by === 'ai' ? 'ai' : 'rules', edited: text !== String(d.orig || '').trim(), v: d.v });
@@ -12175,7 +12154,7 @@ function fuStatusHtml(t){
 }
 // A card's status lines drawn again where they are: the rest of the card (a draft being typed) is left alone.
 function fuStatusPaint(t){
-  Array.from(document.querySelectorAll('#fuList .fu-row, #trkList .fu-row')).filter(x => x.dataset.key === t.key).forEach(row => {
+  Array.from(document.querySelectorAll('#fuList .fu-row')).filter(x => x.dataset.key === t.key).forEach(row => {
     const box = row.querySelector('.fu-sts');
     if (!box) return;
     const a = document.activeElement, on = a && box.contains(a) ? a.closest('.fu-st').dataset.pid : '';
@@ -12289,8 +12268,8 @@ function fuThreadLoad(t){
     });
   });
 }
-/** One landlord as a card: where they stand, what is missing, their thread, the draft and what can be done. `where` is 'trk' on the Responses page. */
-function fuRowHtml(t, where){
+/** One landlord as a card, under their line when it is opened: where they stand, what is missing, their thread, the draft and what can be done. */
+function fuRowHtml(t){
     const s = t.state;
     const who = fuWho(t);
     const meta = [
@@ -12325,7 +12304,7 @@ function fuRowHtml(t, where){
     }
     if (!t.draft && fuCanDraft(t)) acts.push(btn('link-btn fu-blank', t.reply ? 'Write a reply' : 'Write it myself', 'Opens an empty email to this thread for you to write. It goes from your mailbox with your signature.'));
     if (t.reply && t.reply.webLink && ['question', 'callreq', 'referral'].includes(s.code)) acts.push('<a class="link-btn fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
-    if (where === 'trk' && t.reply) acts.push(btn('link-btn trk-goto', 'Open the reply', 'Opens this reply on Review Emails: the whole email, its attachments and its property cards.'));
+    if (t.reply) acts.push(btn('link-btn trk-goto', 'Open the reply', 'Opens this reply under Emails: the whole email, its attachments and its property cards.'));
     if (!['done', 'called'].includes(s.code) && !stopped && !t.pseudo) acts.push(btn('link-btn fu-phone', 'Spoke by phone', 'Logs a call with this landlord. No more follow-up emails are drafted for them.'));
     if (s.code === 'called') acts.push(btn('link-btn fu-unphone', 'Undo call'));
     if (s.code === 'done') acts.push(btn('link-btn fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this landlord again when one is due. Nothing is sent until you press Send.'));
@@ -12333,10 +12312,8 @@ function fuRowHtml(t, where){
     // Collected from a mailbox: an email ticked by mistake is taken out of the project here too (one no mailbox holds now is listed only here).
     if (respProjectDetail && respProjectDetail.collect && !t.pseudo) acts.push(btn('link-btn fu-remove', 'Remove from project', 'Ticked by mistake? Takes this email out of the project. Asks once more first. The Property Report is not changed.'));
     const halt = FU_STOPPED[s.code] ? '<div class="fu-meta fu-stopped">' + FU_STOPPED[s.code] + '</div>' : '';
-    const pick = fuCanDraft(t) || t.draft ? '<label class="fu-pickl" title="Select this landlord, to draft or send several at once"><input type="checkbox" class="fu-pick"' + (t.picked ? ' checked' : '') +
-      ' aria-label="Select ' + escapeHtml(who) + '"></label>' : '';
     return '<div class="fu-row' + (s.quiet ? ' quiet' : '') + '" data-key="' + escapeHtml(t.key) + '">' +
-      '<div class="fu-head">' + pick + '<span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
+      '<div class="fu-head"><span class="fu-name">' + escapeHtml(who) + '</span><span class="fu-email">' + escapeHtml(t.email) + '</span><span class="fu-badge ' + s.tone + '">' + escapeHtml(s.label) + '</span></div>' +
       '<div class="fu-props">' + escapeHtml(t.props.map(p => p.address).join(' | ') || stripReplyPrefix(t.subject)) + '</div>' +
       '<div class="fu-meta">' + escapeHtml(meta) + '</div>' + halt + ooo + quote + phone + note + fuStatusHtml(t) + fuMissingHtml(t) + draft + fuThreadBox(t) +
       '<div class="fu-call" hidden><textarea class="fu-call-note" placeholder="What you learned on the call (optional)" maxlength="500"></textarea>' + btn('copy-btn fu-call-save', 'Save call') + '</div>' +
@@ -12350,7 +12327,7 @@ function fuHeldFocus(){
   if (!host || !/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) return null;
   const which = ['fu-text', 'fu-to', 'fu-cc', 'fu-elim', 'fu-status', 'fu-call-note', 'fu-sig-title', 'fu-sig-phone'].find(c => a.classList.contains(c));
   if (!which) return null;
-  const side = a.closest('#fuList, #trkList, #respList');
+  const side = a.closest('#fuList, #respList');
   const st = a.closest('.fu-st');
   let range = null;
   try { range = [a.selectionStart, a.selectionEnd]; } catch (err) {}
@@ -12367,9 +12344,7 @@ function fuGiveFocus(h){
   if (h.range && h.range[0] != null){ try { el.setSelectionRange(h.range[0], h.range[1]); } catch (err) {} }
 }
 function fuRender(){
-  const list = document.getElementById('fuList');
-  if (!list) return;
-  const hide = document.getElementById('fuHideQuiet').checked;
+  if (!document.getElementById('fuList')) return;
   const counts = { due: 0, you: 0, wait: 0, done: 0 };
   fuAll().forEach(t => { if (!t.state) t.state = fuStateOf(t); });
   fuThreads.forEach(t => { counts[t.state.due ? 'due' : t.state.tone === 'you' ? 'you' : t.state.tone === 'done' ? 'done' : 'wait']++; });
@@ -12378,13 +12353,11 @@ function fuRender(){
     : '';
   // What is being typed, or a status being chosen, keeps the keyboard when the lists are drawn again under it.
   const held = fuHeldFocus();
-  const shown = fuThreads.slice().sort((a, b) => (FU_ORDER[a.state.code] - FU_ORDER[b.state.code]) || a.email.localeCompare(b.email))
-    .filter(t => !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow));
-  list.innerHTML = shown.map(t => fuRowHtml(t, 'fu')).join('') || (fuThreads.length ? '<p class="hint">Nothing to do for any landlord right now.</p>' : '');
   document.querySelectorAll('.fu-find-slot').forEach(el => { el.innerHTML = fuFindHtml(); });
   trkRender();
   replyWritePaint();
   fuToolSync();
+  reviewTabSync();
   fuAll().forEach(t => { if (t.threadOpen) fuThreadLoad(t); });
   fuGiveFocus(held);
 }
@@ -12395,24 +12368,21 @@ function fuToolSync(){
   const ready = t => t.draft && t.draft.text.trim();
   const toSend = picked.filter(ready).length ? picked.filter(ready) : all.filter(ready);
   const toDraft = picked.filter(t => fuCanDraft(t) && !t.draft);
-  document.querySelectorAll('#fuSendAllBtn, #trkSendBtn').forEach(b => {
-    b.textContent = picked.filter(ready).length ? 'Send selected (' + toSend.length + ')' : 'Send all drafted';
-    b.disabled = !toSend.length;
-  });
-  document.querySelectorAll('#fuDraftSelBtn, #trkDraftBtn').forEach(b => {
-    b.textContent = 'Draft follow-ups for selected' + (toDraft.length ? ' (' + toDraft.length + ')' : '');
-    b.disabled = !toDraft.length || fuBusy;
-  });
-  document.querySelectorAll('#fuPickNoReplyBtn, #trkPickNoReplyBtn').forEach(b => { b.hidden = !all.some(t => fuCanDraft(t) && !t.reply); });
-  document.querySelectorAll('#fuPickClearBtn, #trkPickClearBtn').forEach(b => { b.hidden = !picked.length; });
+  const send = document.getElementById('fuSendAllBtn'), draft = document.getElementById('fuDraftSelBtn');
+  send.textContent = picked.filter(ready).length ? 'Send selected (' + toSend.length + ')' : 'Send all drafted';
+  send.disabled = !toSend.length;
+  draft.textContent = 'Draft follow-ups for selected' + (toDraft.length ? ' (' + toDraft.length + ')' : '');
+  draft.disabled = !toDraft.length || fuBusy;
+  document.getElementById('fuPickNoReplyBtn').hidden = !all.some(t => fuCanDraft(t) && !t.reply);
+  document.getElementById('fuPickClearBtn').hidden = !picked.length;
 }
-/** The landlord a button, a box or a tick belongs to: its card in Follow-ups or on Responses, or the reply box of its reply. */
+/** The landlord a button, a box or a tick belongs to: its card under Responses, or the reply box of its reply under Emails. */
 const fuThreadOf = el => { const host = el.closest('.fu-row, .fu-host'); return host ? fuByKey(host.dataset.key) : null; };
 
 // ---- the reply box of a reply, on Review Emails ----
 // "Reply" on a reply opens an email to its thread, where the email is: To and Cc as a reply to all
 // in Outlook would set them, the text, and the signature it goes with. It is the same draft the
-// landlord's line under Follow-ups and on Responses shows, and it is sent the same way: from the
+// landlord's line under Responses shows, and it is sent the same way: from the
 // person's own mailbox, in the thread.
 function replyWriteHtml(r){
   if (!respProjectDetail) return '';
@@ -12560,11 +12530,12 @@ async function fuFoundAdd(){
 }
 
 // ================= Responses: every landlord on one line =================
-// The Responses page (#/responses) is the same landlords Follow-ups lists, one line each: who
+// The Responses tab of Review Emails lists every landlord the project emailed, one line each: who
 // answered and who has not, where each stands, and what is next. The boxes over the list filter it
 // by the kind of response; a line opens to the landlord's card (their thread, what is missing, the
 // draft and its buttons), so a reply or a follow-up is written and sent from here without scrolling
-// past the emails. It works from the same check as Review Emails: nothing is read or stored for it.
+// past the emails, which are under the Emails tab. It was a page of its own (#/responses) and, before
+// that, a card of stacked landlords under the emails: both are this list now.
 const TRK_FILTERS = [
   { id: 'all', label: 'Emailed', hint: 'Everyone this project emailed', is: () => true },
   { id: 'replied', label: 'Replied', hint: 'Sent a reply (an automatic reply does not count)', is: t => !!t.state.theirAt },
@@ -12589,19 +12560,17 @@ function trkAnswer(t){
 }
 const trkStatusOf = p => (p.pick !== undefined ? p.pick : (p.rec && p.rec.status) || '');
 function trkRender(){
-  const box = document.getElementById('trkList');
+  const box = document.getElementById('fuList');
   if (!box) return;
   const p = respProjectDetail;
-  const ready = !!p && fuFor === p.id && respFetched === p.id;
+  const checked = !!p && respFetched === p.id;
+  const ready = checked && fuFor === p.id;
   const all = ready ? fuAll() : [];
   document.getElementById('trkBody').hidden = !all.length;
   const empty = document.getElementById('trkEmpty');
-  empty.hidden = !!all.length;
+  empty.hidden = !!all.length || !checked;
   if (!all.length){
-    empty.textContent = !document.getElementById('trkProject').value ? 'Choose a project to see who has answered.'
-      : !signedIn() ? 'Sign in (top of the page) to see this project\u2019s responses.'
-      : p && fuLoading === p.id ? 'Working out where each landlord stands\u2026'
-      : ready ? 'This project has not emailed anyone yet.' : 'Press Check for replies to look in your mailbox for this project\u2019s responses.';
+    empty.textContent = !ready || fuLoading === p.id ? 'Working out where each landlord stands\u2026' : 'This project has not emailed anyone yet.';
     box.innerHTML = '';
     return;
   }
@@ -12621,7 +12590,11 @@ function trkRender(){
   const q = trk.q.trim().toLowerCase();
   const hay = t => [fuWho(t), t.email, t.subject, t.state.label].concat(t.props.map(x => x.address)).join(' ').toLowerCase();
   const lastOf = t => Math.max(t.state.theirAt || 0, t.reply ? Date.parse(t.reply.receivedAt) || 0 : 0);
+  // A draft that has just been made is there to read: its line opens, once.
+  all.forEach(t => { if (t.draft && !t.draftShown) trk.open.add(t.key); t.draftShown = !!t.draft; });
+  const hide = document.getElementById('fuHideQuiet').checked;
   const shown = all.filter(f.is)
+    .filter(t => !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow))
     .filter(t => !trk.status || t.props.some(x => (trkStatusOf(x) || 'none') === trk.status))
     .filter(t => !q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1))
     .sort((a, b) => trk.sort === 'name' ? fuWho(a).localeCompare(fuWho(b))
@@ -12647,31 +12620,66 @@ function trkRender(){
             (t.sentNow ? '<span class="trk-tag ok">Sent just now</span>' : '') + '</span>' +
           '<span class="tw" aria-hidden="true">&#9656;</span>' +
         '</button></div>' +
-      (open ? '<div class="trk-detail">' + fuRowHtml(t, 'trk') + '</div>' : '') + '</div>';
-  }).join('') : '<p class="hint trk-none">No landlord matches. <button type="button" class="link-btn trk-reset">Show everyone</button></p>';
+      (open ? '<div class="trk-detail">' + fuRowHtml(t) + '</div>' : '') + '</div>';
+  }).join('') : '<p class="hint trk-none">' + (hide && all.some(f.is) && !trk.status && !q ? 'Nothing to do for any landlord right now.' : 'No landlord matches.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button></p>';
 }
-/** Opening the Responses page: the project chosen, with the responses its last check found. */
-async function trkArrive(){
-  const id = document.getElementById('trkProject').value;
-  updateRespReady();
+// ---- Review Emails: one project, two ways to look at it ----
+// Responses is the landlords, one line each; Emails is the replies themselves, with their property
+// cards. A tab with nothing under it cannot be pressed, and the other one shows.
+let reviewTab = 'responses';
+/** The Responses tab is there as soon as a project's check is on screen; its landlords are worked out behind it. */
+function fuCardSync(){
+  const p = respProjectDetail;
+  document.getElementById('fuCard').style.display = p && respFetched === p.id && (p.drafts || []).length ? '' : 'none';
   trkRender();
-  if (!id || !signedIn()) return;
-  if (respProjectDetail && respProjectDetail.id === id && respFetched === id) return;
-  await fetchReplies(id, { saved: true });
-  trkRender();
+  reviewTabSync();
 }
-async function openResponsesFor(id){
-  const sel = document.getElementById('trkProject');
-  if (!Array.from(sel.options).some(o => o.value === id)) return;
-  setWorkProject(id);
-  goTo('#/responses');
-  if (!signedIn() && !(await ensureSignedIn())) return;
-  trkArrive();
+function reviewTabSync(){
+  const strip = document.getElementById('reviewTabs');
+  if (!strip) return;
+  const has = {
+    responses: document.getElementById('fuCard').style.display !== 'none',
+    emails: document.getElementById('respFound').style.display !== 'none' || !document.getElementById('respRemoved').hidden,
+  };
+  const any = has.responses || has.emails;
+  strip.hidden = !any;
+  const on = has[reviewTab] || !any ? reviewTab : reviewTab === 'responses' ? 'emails' : 'responses';
+  const p = respProjectDetail;
+  const landlords = p && fuFor === p.id && respFetched === p.id ? fuAll().length : 0;
+  [['responses', 'tabResponses', 'paneResponses', landlords, landlords === 1 ? 'landlord' : 'landlords'],
+   ['emails', 'tabEmails', 'paneEmails', respReplies.length, respReplies.length === 1 ? 'reply' : 'replies']].forEach(x => {
+    const tab = document.getElementById(x[1]);
+    tab.setAttribute('aria-selected', String(x[0] === on));
+    tab.tabIndex = x[0] === on ? 0 : -1;
+    tab.disabled = any && !has[x[0]];
+    document.getElementById(x[1] + 'N').textContent = has[x[0]] && (x[3] || x[0] === 'emails') ? x[3] + ' ' + x[4] : '';
+    document.getElementById(x[2]).hidden = x[0] !== on;
+  });
 }
+function setReviewTab(name){
+  reviewTab = name === 'emails' ? 'emails' : 'responses';
+  reviewTabSync();
+}
+document.getElementById('reviewTabs').addEventListener('click', function(e){
+  const tab = e.target.closest('.rv-tab');
+  if (tab && !tab.disabled) setReviewTab(tab.dataset.tab);
+});
+// Left and right move between the two tabs, as tabs do.
+document.getElementById('reviewTabs').addEventListener('keydown', function(e){
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const other = document.getElementById(reviewTab === 'responses' ? 'tabEmails' : 'tabResponses');
+  if (other.disabled) return;
+  e.preventDefault();
+  setReviewTab(other.dataset.tab);
+  other.focus();
+});
+// The list of removed emails shows and hides by itself: the tabs follow.
+new MutationObserver(reviewTabSync).observe(document.getElementById('respRemoved'), { attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(reviewTabSync).observe(document.getElementById('respFound'), { attributes: true, attributeFilter: ['style'] });
 
 // ---- Reply rates: how often landlords replied to each kind and wording of email sent from here ----
 function fuRatesTable(rows){
-  if (!rows.length) return '<p class="hint">Nothing has been sent from Follow-ups yet.</p>';
+  if (!rows.length) return '<p class="hint">Nothing has been sent from here yet.</p>';
   return '<table><thead><tr><th>Email</th><th class="num">Sent</th><th class="num">Replied</th><th class="num">Reply rate</th><th class="num">Waiting</th></tr></thead><tbody>' +
     rows.map(r => '<tr><td>' + escapeHtml(FU_KIND_LABEL[r.kind] || r.kind) +
       '<span class="src">' + (r.src === 'ai' ? 'AI draft' : 'Standard wording') + ' \u00b7 wording v' + escapeHtml(String(r.v)) + (r.edited ? ' \u00b7 ' + r.edited + ' edited before sending' : '') + '</span></td>' +
@@ -12686,7 +12694,7 @@ async function fuLoadRates(){
     const data = await readApiJson(await apiFetch('/api/followups/rates' + one));
     if (!data.ok) throw new Error(data.error || 'The reply rates could not be loaded.');
     box.innerHTML = (one ? '<h3>This project</h3>' + fuRatesTable(data.project || []) : '') + '<h3>All projects</h3>' + fuRatesTable(data.all || []) +
-      '<p class="hint" style="margin:0">The reply rate leaves out emails still <b>waiting</b>: no reply yet, nothing sent since, and sent less than ' + escapeHtml(String(data.settleDays)) + ' days ago. A reply counts for the last email sent before it. Only emails sent from Follow-ups are counted; those sent from Outlook are not.</p>';
+      '<p class="hint" style="margin:0">The reply rate leaves out emails still <b>waiting</b>: no reply yet, nothing sent since, and sent less than ' + escapeHtml(String(data.settleDays)) + ' days ago. A reply counts for the last email sent before it. Only emails sent from this page are counted; those sent from Outlook are not.</p>';
   } catch (err) {
     box.innerHTML = '<div class="status error" style="display:block">' + escapeHtml(err.message) + '</div>';
   }
@@ -12698,9 +12706,8 @@ document.getElementById('fuRatesBtn').addEventListener('click', function(){
   if (!box.hidden) fuLoadRates();
 });
 document.getElementById('fuRunBtn').addEventListener('click', fuRun);
-document.getElementById('trkRunBtn').addEventListener('click', fuRun);
 document.getElementById('fuHideQuiet').addEventListener('change', fuRender);
-const FU_SIDES = ['fuList', 'trkList', 'respList'].map(id => document.getElementById(id));
+const FU_SIDES = ['fuList', 'respList'].map(id => document.getElementById(id));
 /** What is typed in a draft is the draft; the same draft shown elsewhere on the page follows. */
 function fuTyped(e){
   const el = e.target;
@@ -12762,7 +12769,7 @@ async function fuClicked(e){
   const t = fuThreadOf(b);
   if (!t) return;
   const ind = row.querySelector('.fu-ind');
-  const side = b.closest('#fuList, #trkList, #respList');
+  const side = b.closest('#fuList, #respList');
   // Said on the landlord's line; when the line has been drawn again meanwhile, on the line as it is now.
   const say = (msg, cls) => {
     const host = ind && ind.isConnected ? null : side && Array.from(side.querySelectorAll('.fu-row, .fu-host')).find(x => x.dataset.key === t.key);
@@ -12771,8 +12778,9 @@ async function fuClicked(e){
   };
   if (b.classList.contains('fu-remove')){ confirmRemoveThread(b, t.key, ind); return; }
   if (b.classList.contains('trk-goto')){
+    // The reply itself is under Emails: that tab shows, with the reply open.
     const idx = respReplies.indexOf(t.reply);
-    goTo('#/review');
+    setReviewTab('emails');
     if (idx !== -1) setTimeout(() => openReply(idx, true), 0);
     return;
   }
@@ -12866,8 +12874,8 @@ function fuPickAll(test){
   fuAll().forEach(t => { if (!t.state) t.state = fuStateOf(t); t.picked = test(t); });
   fuRender();
 }
-document.querySelectorAll('#fuPickNoReplyBtn, #trkPickNoReplyBtn').forEach(b => b.addEventListener('click', () => fuPickAll(t => fuCanDraft(t) && !t.reply && !['unavailable', 'complete'].includes(t.state.code))));
-document.querySelectorAll('#fuPickClearBtn, #trkPickClearBtn').forEach(b => b.addEventListener('click', () => fuPickAll(() => false)));
+document.getElementById('fuPickNoReplyBtn').addEventListener('click', () => fuPickAll(t => fuCanDraft(t) && !t.reply && !['unavailable', 'complete'].includes(t.state.code)));
+document.getElementById('fuPickClearBtn').addEventListener('click', () => fuPickAll(() => false));
 async function fuDraftSelected(){
   if (fuBusy || !respProjectDetail) return;
   const list = fuAll().filter(t => t.picked && fuCanDraft(t) && !t.draft);
@@ -12877,8 +12885,6 @@ async function fuDraftSelected(){
   try {
     fuSay('Drafting ' + list.length + ' follow-up' + (list.length === 1 ? '' : 's') + '…', '');
     const out = await fuDraftAsked(list, msg => fuSay(msg, ''));
-    // On Responses, each landlord drafted for is opened, so the drafts are there to read.
-    list.forEach(t => { if (t.draft) trk.open.add(t.key); });
     fuSay(out.made + ' follow-up' + (out.made === 1 ? '' : 's') + ' drafted' + (out.failed.length ? ', ' + out.failed.length + ' could not be drafted' : '') +
       '. Read each one, change what you like, and send it. Nothing has been sent.', out.failed.length ? 'warn' : 'success');
   } catch (err) {
@@ -12888,14 +12894,13 @@ async function fuDraftSelected(){
     fuRender();
   }
 }
-document.querySelectorAll('#fuDraftSelBtn, #trkDraftBtn').forEach(b => b.addEventListener('click', fuDraftSelected));
+document.getElementById('fuDraftSelBtn').addEventListener('click', fuDraftSelected);
 async function fuSendMany(){
   const ready = t => t.draft && t.draft.text.trim();
   const picked = fuAll().filter(t => t.picked && ready(t));
   const todo = picked.length ? picked : fuAll().filter(ready);
   if (!todo.length) return;
-  const btns = document.querySelectorAll('#fuSendAllBtn, #trkSendBtn');
-  btns.forEach(b => { b.disabled = true; });
+  document.getElementById('fuSendAllBtn').disabled = true;
   let sent = 0;
   const failed = [];
   try {
@@ -12911,15 +12916,9 @@ async function fuSendMany(){
     fuRender();
   }
 }
-document.querySelectorAll('#fuSendAllBtn, #trkSendBtn').forEach(b => b.addEventListener('click', fuSendMany));
+document.getElementById('fuSendAllBtn').addEventListener('click', fuSendMany);
 
-// ---- the Responses page: its project, its filters, and a line opened ----
-document.getElementById('trkProject').addEventListener('change', function(){
-  setWorkProject(this.value);
-  trkRender();
-  if (this.value && signedIn()) fetchReplies(this.value, { saved: true }).then(trkRender);
-});
-document.getElementById('trkFetchBtn').addEventListener('click', function(){ fetchReplies(document.getElementById('trkProject').value).then(trkRender); });
+// ---- the Responses tab: its filters, and a line opened ----
 document.getElementById('trkChips').addEventListener('click', function(e){
   const chip = e.target.closest('.trk-chip');
   if (!chip) return;
@@ -12929,10 +12928,10 @@ document.getElementById('trkChips').addEventListener('click', function(e){
 document.getElementById('trkSearch').addEventListener('input', function(){ trk.q = this.value; trkRender(); });
 document.getElementById('trkStatusPick').addEventListener('change', function(){ trk.status = this.value; trkRender(); });
 document.getElementById('trkSort').addEventListener('change', function(){ trk.sort = this.value; trkRender(); });
-document.getElementById('trkList').addEventListener('click', function(e){
+document.getElementById('fuList').addEventListener('click', function(e){
   if (e.target.closest('.trk-reset')){
     Object.assign(trk, { filter: 'all', status: '', q: '' });
-    document.getElementById('trkSearch').value = ''; document.getElementById('trkStatusPick').value = '';
+    document.getElementById('trkSearch').value = ''; document.getElementById('trkStatusPick').value = ''; document.getElementById('fuHideQuiet').checked = false;
     trkRender();
     return;
   }
@@ -12948,14 +12947,6 @@ document.getElementById('trkList').addEventListener('click', function(e){
   if (t && trk.open.has(key)) fuThreadLoad(t);
   fuGiveFocus(held);
 });
-// What Check for replies says on Review Emails is said here too: the two pages work from the one check.
-new MutationObserver(function(){
-  const from = document.getElementById('respStatus'), to = document.getElementById('trkRespStatus');
-  to.textContent = from.textContent; to.className = from.className; to.style.display = from.style.display;
-  const btn = document.getElementById('respFetchBtn'), mine = document.getElementById('trkFetchBtn');
-  mine.setAttribute('aria-busy', btn.getAttribute('aria-busy') || 'false');
-}).observe(document.getElementById('respStatus'), { childList: true, characterData: true, subtree: true, attributes: true });
-
 // ================= Property data (a project's stored records) =================
 // What is on file for each property of a saved project, as one table: a line a property, a
 // column a value. The records are the team's — anyone signed in can read and correct them. A
@@ -16051,14 +16042,8 @@ const PAGES = {
   followup: {
     view: 'viewFollowup',
     title: 'Review Emails',
-    sub: 'Open a saved project, pull the replies from your mailbox, and keep what they say with each property.',
+    sub: 'Open a saved project, see who answered, keep what the replies say with each property, and follow up.',
     doc: 'Review Emails — TSG Outreach'
-  },
-  responses: {
-    view: 'viewResponses',
-    title: 'Responses',
-    sub: 'Who answered, who has not, and what each landlord still needs: one line each, filtered by the kind of response.',
-    doc: 'Responses — TSG Outreach'
   },
   reports: {
     view: 'viewReports',
@@ -16092,8 +16077,14 @@ function showPage(){
   const parts = asked[0].split('/');
   // #/share is the Share page; #/share/<project> is the shared Property Report a share email links
   // to (a link from before there was one per report, #/share/<project>/<share>, opens it as well).
-  // #/review is Review Emails; #/followup, its earlier address, still opens it.
-  const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0] === 'review' ? 'followup' : parts[0];
+  // #/review is Review Emails; #/followup, its earlier address, still opens it. So does #/responses:
+  // Responses was a page of its own, and is the first tab of Review Emails now.
+  const wasResponses = parts[0] === 'responses';
+  if (wasResponses){
+    setReviewTab('responses');
+    try { history.replaceState(null, '', location.pathname + location.search + '#/review' + (asked.length > 1 ? '?' + asked.slice(1).join('?') : '')); } catch (err) {}
+  }
+  const key = parts[0] === 'share' && parts.filter(Boolean).length < 2 ? 'sharing' : parts[0] === 'sharing' ? '' : parts[0] === 'review' || wasResponses ? 'followup' : parts[0];
   const name = PAGES[key] ? key : 'home';
   const page = PAGES[name];
   routeAsk(name, asked.slice(1).join('?'));
@@ -16116,10 +16107,9 @@ function showPage(){
   propsHead();                                                   // on Property Reports an open project's name is the title
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>
   // Saved projects load themselves the first time a page that works a project is opened.
-  if (['followup', 'responses', 'reports', 'sharing'].indexOf(name) !== -1){
+  if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
     if (!projectsLoaded) projectsWait = loadProjects(); else syncProjectPages();
   }
-  if (name === 'responses') (projectsWait || Promise.resolve()).then(trkArrive, trkArrive);
   if (name === 'errors') loadErrors();
   if (name === 'home') homeShow();
   if (name === 'reports' && arrived) propsRevisit();
@@ -16669,8 +16659,7 @@ const FIND_PAGES = [
   { label: 'Start Outreach: Upload files', sub: 'Generate emails from a property report or Excel list', hash: '#/generate', words: 'generate emails drafts pdf costar new project' },
   { label: 'Start Outreach: Read mailbox', sub: 'New project from outreach you already sent in Outlook', hash: '#/review?new=mailbox', words: 'collect new project' },
   { label: 'Start Outreach: Pipedrive connect', sub: 'Email the people you own in Pipedrive', hash: '#/generate?source=pipedrive', words: 'broker contacts' },
-  { label: 'Review Emails', sub: 'Replies, statuses and follow-ups', hash: '#/review', words: 'check for replies followups' },
-  { label: 'Responses', sub: 'Who answered and who has not, filtered by the kind of response', hash: '#/responses', words: 'responses tracker track replied no reply follow-ups filter' },
+  { label: 'Review Emails', sub: 'Who answered and who has not, the replies, statuses and follow-ups', hash: '#/review', words: 'check for replies followups follow-ups responses tracker track replied no reply filter landlords' },
   { label: 'Property Reports', sub: 'What is on file for each property', hash: '#/reports', words: 'table' },
   { label: 'Share', sub: 'Update Monday.com, or share with the team', hash: '#/share', words: 'team view board' },
   { label: 'Errors', sub: 'What people ran into', hash: '#/errors', words: 'admin', admin: true },
@@ -16817,7 +16806,7 @@ function routeAsk(name, query){
   const project = String(q.get('project') || '').trim();
   let ask = null;
   const property = String(q.get('property') || '').trim();
-  if (/^[\w-]{1,80}$/.test(project) && ['followup', 'responses', 'reports', 'sharing'].indexOf(name) !== -1) ask = { page: name, project, property: name === 'reports' && /^[\w-]{1,80}$/.test(property) ? property : '' };
+  if (/^[\w-]{1,80}$/.test(project) && ['followup', 'reports', 'sharing'].indexOf(name) !== -1) ask = { page: name, project, property: name === 'reports' && /^[\w-]{1,80}$/.test(property) ? property : '' };
   else if (name === 'followup' && q.get('new') === 'mailbox') ask = { page: name, start: 'mailbox' };
   else if (name === 'generate' && q.get('source') === 'pipedrive') ask = { page: name, start: 'pipedrive' };
   if (!ask) return;
@@ -16851,7 +16840,6 @@ async function routeRun(){
   const p = found();
   if (!p){ if (projectsLoaded) showToast('That project is not among the saved projects any more.'); return; }
   if (r.page === 'followup') openRepliesFor(p.id);
-  else if (r.page === 'responses') openResponsesFor(p.id);
   else if (r.page === 'reports') openProps(p.id, p.name, r.property);
   else openSharing(p.id);
 }
