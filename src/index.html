@@ -728,7 +728,7 @@
   .st-chip.non-affirmative{ color:var(--text-soft); }
   .st-chip.none{ color:var(--accent-text); border-color:rgba(244,125,72,.55); border-style:dashed; }
   .resp-layout{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
-  @media (min-width:980px){ .resp-layout{ grid-template-columns:250px minmax(0,1fr); } .resp-nav{ position:sticky; top:calc(var(--menu-h, 72px) + 12px); max-height:calc(100vh - var(--menu-h, 72px) - 24px); } }
+  @media (min-width:1180px){ .resp-layout{ grid-template-columns:250px minmax(0,1fr); } .resp-nav{ position:sticky; top:calc(var(--menu-h, 72px) + 12px); max-height:calc(100vh - var(--menu-h, 72px) - 24px); } }
   .resp-nav{ overflow:auto; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-3); padding:6px; max-height:260px; }
   .resp-nav .rn-h{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); padding:6px 8px 4px; }
   .rn-item{ display:block; width:100%; text-align:left; border:0; border-left:3px solid transparent; background:transparent; color:inherit; font:inherit; padding:7px 8px; border-radius:0 6px 6px 0; cursor:pointer; }
@@ -793,9 +793,15 @@
   .reply-cols{ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
   .reply-readcol{ min-width:0; }
   .reply-cols.read .reply-readcol{ scroll-margin-top:calc(var(--menu-h, 72px) + 12px); }
-  @media (min-width:1140px){
+  @media (min-width:900px){
     .reply-cols.read{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); }
-    .reply-cols.read .reply-mailcol{ position:sticky; top:calc(var(--menu-h, 72px) + 12px); max-height:calc(100vh - var(--menu-h, 72px) - 24px); overflow:auto; }
+    /* The email stays in view while the cards beside it scroll: it comes first in its column, over the reply box and the links. */
+    .reply-cols.read .reply-mailcol{ position:sticky; top:calc(var(--menu-h, 72px) + 12px); max-height:calc(100vh - var(--menu-h, 72px) - 24px); overflow:auto; display:flex; flex-direction:column; }
+    .reply-cols.read .reply-mailcol > *{ flex:none; }
+    .reply-cols.read .reply-mailcol > details.reply-mail{ order:1; }
+    .reply-cols.read .reply-mailcol > details.reply-thread{ order:2; }
+    .reply-cols.read .reply-mailcol > .att-team, .reply-cols.read .reply-mailcol > .mail-links{ order:3; }
+    .reply-cols.read .reply-mailcol > .reply-write{ order:4; }
     .reply-cols.read details.reply-mail pre{ max-height:none; }
     .reply-cols.read .rr{ margin-top:0; border-top:0; padding-top:0; }
     .reply-cols.read .rr-val{ grid-template-columns:auto minmax(96px, 132px) minmax(0, 1fr); }
@@ -944,9 +950,19 @@
   .rr-msg{ font-size:13px; color:var(--text-soft); margin:0 0 8px; }
   .rr-msg.error{ color:var(--err-t); }
   .rr-msg.ok{ color:var(--ok-t); }
-  .rr-prop{ border:1px solid var(--glass-line); border-radius:var(--r); background:var(--glass-3); padding:10px 12px; margin-bottom:8px; }
+  .rr-prop{ border:1px solid var(--glass-line); border-left:3px solid var(--orange); border-radius:var(--r); background:var(--glass-3); padding:10px 12px; margin-bottom:8px; }
   .rr-head{ display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
-  .rr-addr{ font-weight:700; font-size:13.5px; color:var(--primary); overflow-wrap:anywhere; }
+  /* A property card starts at its title: in orange, so each card is seen to be a property of its own. */
+  .rr-addr{ font-family:var(--display); font-weight:700; font-size:15.5px; color:var(--orange-dark); overflow-wrap:anywhere; }
+  :root[data-theme="dark"] .rr-addr{ color:var(--orange); }
+  .rr-tickall{ display:flex; align-items:center; gap:10px; margin-top:8px; font-size:12.5px; color:var(--text-soft); }
+  .rr-tickall .link-btn{ font-size:12.5px; }
+  /* Where a value came from: its words marked in the email, or the attachment it was read from. */
+  mark.src-hit{ background:rgba(244,125,72,.34); color:inherit; border-radius:3px; box-shadow:0 0 0 2px rgba(244,125,72,.34); }
+  .rr-val.src-on{ outline:2px solid rgba(244,125,72,.6); outline-offset:3px; border-radius:6px; }
+  .att-list .att-item.src-file{ background:var(--accent-50); box-shadow:0 0 0 2px var(--orange); border-radius:6px; padding:1px 6px; }
+  .rr-sub.src{ color:var(--accent-text); font-weight:600; }
+  .rr-sub.src .link-btn{ font-size:12px; padding:0; }
   .rr-head select{ width:auto; padding:5px 8px; font-size:13px; }
   .rr-tools{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .rr-tools .rr-remove{ padding:4px 10px; font-size:12px; }
@@ -2274,7 +2290,7 @@
       <summary>What each button does</summary>
       <dl>
         <dt>Check for replies</dt><dd>Looks in your mailbox for the replies to this project, and in the shared mailboxes you can open when <b>Also search shared mailboxes</b> is ticked. Nothing is read with AI and nothing is saved.</dd>
-        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
+        <dt>Read with AI</dt><dd>Reads the email and its attached flyers and fills in a card for each property, for you to check. The <b>whole thread</b> is read: the latest email and the earlier ones quoted under it, so an answer that was forwarded, or given in two parts by two people, is found. What your own side wrote (the inquiry) is not taken as an answer. The button shows a turning circle while it reads, and the reading opens beside the email, which stays in view while you work down the cards. <b>Nothing on a card is ticked</b>: tick what you want to keep (<b>Tick all</b> ticks what was found word for word), then press <b>Save Changes</b>. A value you type over is ticked for you. Click a value to see where it came from: its words are highlighted in the email, or the card names the attachment it was read from and marks it in the list. Nothing goes to the Property Report yet. The reading is kept with the project, with the email&rsquo;s text, so a teammate who opens the project sees it and can finish the work even though the email is not in their mailbox. The email&rsquo;s attachments are kept with it too (documents and images, up to 20 MB each), so the teammate can open the flyers; the reply says <i>Attachments kept for the team</i> when that is done. <b>Read all with AI</b> does this for every reply that is not completed.</dd>
         <dt>Status</dt><dd>Your decision on a property: Affirmative, Possible, Pending or Non-affirmative. It starts at <b>No status</b>; what the reader suggests is shown beside it and is only used when you choose it (it never suggests Pending). For a property already on file it is saved as soon as you choose it. A <b>Non-affirmative</b> property is asked for an <b>elimination reason</b>: the reader suggests one when the reply says why (fully leased, the landlord will not do the use&hellip;), and it is only used when you choose it. The Team View shows it under Elimination Reason.</dd>
         <dt>Add a property</dt><dd>Puts a blank property card on the reply, to fill in by hand. The page moves to the new card.</dd>
         <dt>Status</dt><dd>Saved as you choose it. A property that is not on file yet is added to the Property Report with the status you choose.</dd>
@@ -8245,11 +8261,12 @@ function base64Blob(b64){
  */
 function readingEntries(r, data, texts){
   const entries = (data.entries || []).map(e => {
-    // Ticked from the start: a value that is new or changed, was found word for word in the
-    // email, and would not replace something a person corrected by hand. A value someone has
-    // dealt with before (left unticked, or saved in their own wording) is marked `reviewed` by
-    // the server: it is not ticked, and the card leaves it out.
-    e.values.forEach(v => { v.tick = v.state !== 'same' && v.verified && !v.protected && !v.reviewed; v.edited = v.value; });
+    // Nothing is ticked from the start: the person ticks what they want to keep. `sure` marks
+    // what Tick all ticks: a value that is new or changed, was found word for word in the email,
+    // and would not replace something a person corrected by hand. A value someone has dealt with
+    // before (left unticked, or saved in their own wording) is marked `reviewed` by the server:
+    // the card leaves it out.
+    e.values.forEach(v => { v.tick = false; v.sure = v.state !== 'same' && v.verified && !v.protected && !v.reviewed; v.edited = v.value; });
     // A property the broker added waits for a tick. Where the project has no list at all
     // (collected from a mailbox), every property found is a candidate and starts ticked.
     e.include = !e.isNew || data.listed === false;
@@ -8276,9 +8293,9 @@ function readingEntries(r, data, texts){
       // A file already kept with the property (in an earlier visit) is not offered a second time.
       const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === (a.added ? 'upload' : 'reply'));
       if (have) return { name: a.name, tick: false, saved: true, label: have.label || '' };
-      // A file left unticked before is not ticked again.
+      // Not ticked from the start, like the values. Tick all ticks a file that is this property's (`sure`); one left unticked before is not.
       const leftOut = (e.reviewedFiles || []).indexOf(a.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
-      return { name: a.name, tick: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
+      return { name: a.name, tick: false, sure: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
     });
   });
   // A property taken off this reply has no card; what was read for it is held, for Put back.
@@ -9254,7 +9271,7 @@ function contactBox(o){
     head.appendChild(edit);
     box.appendChild(el('div', 'rc-line', contactLine(file) || 'No contact on file'));
     if (!file.phone) box.appendChild(el('div', 'rc-note', 'No phone number on file. Edit to add one.'));
-    box.appendChild(el('div', 'rc-by', 'Confirmed' + (rec.contact.by ? ' by ' + rec.contact.by : '') + (shortDate(rec.contact.at) ? ' on ' + shortDate(rec.contact.at) : '') + '. It goes with this property to the tour schedule.'));
+    box.appendChild(el('div', 'rc-by', 'Confirmed' + (rec.contact.by ? ' by ' + rec.contact.by : '') + (shortDate(rec.contact.at) ? ' on ' + shortDate(rec.contact.at) : '') + '. Saved for the touring stage.'));
     return box;
   }
   head.appendChild(el('span', 'rc-todo', contactConfirmed(rec) ? 'Editing' : 'To confirm'));
@@ -9262,8 +9279,8 @@ function contactBox(o){
   const f = st.form;
   const other = !!found && contactNamed(file) && !samePerson(found, file);
   box.appendChild(el('p', 'rc-why', (other
-    ? (found.referred ? 'This reply names someone else for the property' : 'This reply came from someone other than the contact on file') + '. Check who to reach to schedule a tour'
-    : 'Who to reach to schedule a tour. Check the name, email and phone against the reply') + ', correct what is wrong, then confirm.'));
+    ? (found.referred ? 'This reply names someone else for the property. ' : 'This reply came from someone other than the contact on file. ') : '') +
+    'Confirm the property contact. It is saved for the touring stage.'));
   const grid = el('div', 'rc-grid');
   const inputs = {};
   const noPhone = el('div', 'rc-note', found && !found.unread ? 'No phone number was found in the reply. Add one if you have it.' : 'No phone number is on file. Add one if you have it.');
@@ -9630,7 +9647,103 @@ function suiteDiff(stored, now, suite){
   return { had, added: cur.filter(l => !had.some(h => loose(h) === loose(l))), gone: had.filter(h => !cur.some(l => loose(h) === loose(l))) };
 }
 
+// ---- where a value came from ----
+// A value on a card was read from words of the email (`quote`). Clicking the value marks those
+// words in the email beside it, or in an earlier email of the thread, and moves them into view in
+// the email's own column (the page itself is not scrolled away from the card). A value read from a
+// flyer says which one, and the flyer is marked in the list of attachments.
+const srcBare = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** Marks the words of `quote` where they are in `root` (capitals, spacing and punctuation aside). Returns the first mark, or null. */
+function markQuote(root, quote){
+  const want = srcBare(quote);
+  if (!root || want.length < 6) return null;
+  const nodes = [], at = [];
+  let hay = '';
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());){
+    const text = n.nodeValue;
+    for (let i = 0; i < text.length; i++){
+      const c = text[i].toLowerCase();
+      if (c.length === 1 && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))){ hay += c; at.push(nodes.length, i); }
+    }
+    nodes.push(n);
+  }
+  const hit = hay.indexOf(want);
+  if (hit === -1) return null;
+  const spans = new Map();
+  for (let k = hit; k < hit + want.length; k++){
+    const span = spans.get(at[2 * k]);
+    if (span) span[1] = at[2 * k + 1]; else spans.set(at[2 * k], [at[2 * k + 1], at[2 * k + 1]]);
+  }
+  let first = null;
+  spans.forEach((span, n) => {
+    const range = document.createRange();
+    range.setStart(nodes[n], span[0]);
+    range.setEnd(nodes[n], span[1] + 1);
+    const mark = document.createElement('mark');
+    mark.className = 'src-hit';
+    range.surroundContents(mark);
+    first = first || mark;
+  });
+  return first;
+}
+function clearValueSource(row){
+  if (!row) return;
+  row.querySelectorAll('mark.src-hit').forEach(m => { const p = m.parentNode; m.replaceWith(...m.childNodes); p.normalize(); });
+  row.querySelectorAll('.rr-val.src-on').forEach(x => x.classList.remove('src-on'));
+  row.querySelectorAll('.att-item.src-file').forEach(x => x.classList.remove('src-file'));
+  row.querySelectorAll('.rr-sub.src').forEach(x => x.remove());
+}
+/** Moves what is marked into view inside the boxes that scroll by themselves (the email's text, and its column beside the cards). */
+function srcReveal(el, row){
+  [el.closest('pre'), row.querySelector('.reply-mailcol')].forEach(box => {
+    if (!box || box.scrollHeight <= box.clientHeight + 1) return;
+    const b = box.getBoundingClientRect(), m = el.getBoundingClientRect();
+    if (m.top < b.top + 8 || m.bottom > b.bottom - 8) box.scrollTop += m.top - b.top - (b.height - m.height) / 2;
+  });
+}
+function showValueSource(r, v, line){
+  const row = line.closest('.result-row');
+  if (!row || line.classList.contains('src-on')) return;
+  clearValueSource(row);
+  if (!v.quote) return;
+  line.classList.add('src-on');
+  const said = document.createElement('div');
+  said.className = 'rr-sub src';
+  said.setAttribute('role', 'status');
+  const mail = row.querySelector('details.reply-mail'), thread = row.querySelector('details.reply-thread');
+  let mark = markQuote(mail && mail.querySelector('pre'), v.quote);
+  if (mark){ mail.open = true; said.textContent = 'Highlighted in the email.'; }
+  else if ((mark = markQuote(thread && thread.querySelector('.fu-thread-body'), v.quote))){ thread.open = true; said.textContent = 'Highlighted in an earlier email of the thread.'; }
+  if (mark) srcReveal(mark, row);
+  else {
+    // Not in the emails: read from an attachment. The one whose text holds the words; when its text
+    // is not at hand in this visit (the reading was kept from before), the attachments that can be read.
+    const want = srcBare(v.quote), texts = r.docText || {};
+    const files = (r.attachments || []).map((a, n) => ({ a, n }));
+    let from = want.length >= 6 ? files.filter(x => typeof texts[x.a.name] === 'string' && srcBare(texts[x.a.name]).indexOf(want) !== -1) : [];
+    const sure = from.length > 0;
+    if (!sure) from = files.filter(x => texts[x.a.name] === undefined && AI_DOC_EXT.indexOf(fileExt(x.a.name)) !== -1);
+    if (from.length){
+      said.appendChild(document.createTextNode(sure ? 'From the attachment ' : from.length === 1 ? 'Not in the email\u2019s text: read from the attachment ' : 'Not in the email\u2019s text: read from one of the attachments '));
+      from.forEach((x, i) => {
+        if (i) said.appendChild(document.createTextNode(', '));
+        const open = document.createElement('button');
+        open.type = 'button'; open.className = 'link-btn src-open'; open.textContent = x.a.name; open.title = 'Preview ' + x.a.name;
+        open.addEventListener('click', function(ev){ ev.stopPropagation(); const b = row.querySelector('.att-open[data-n="' + x.n + '"]'); if (b) b.click(); });
+        said.appendChild(open);
+        const item = row.querySelector('.att-open[data-n="' + x.n + '"]');
+        if (item){ item.closest('.att-item').classList.add('src-file'); if (!i) srcReveal(item, row); }
+      });
+      said.appendChild(document.createTextNode('.'));
+    } else if (v.verified) said.textContent = 'These words are not in the text of the email shown here.';
+  }
+  if (said.childNodes.length) line.after(said);
+}
 function renderReplyAi(idx){
+  // What was marked for a value is taken off: the cards are drawn again.
+  const drawn = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
+  if (drawn) clearValueSource(drawn.closest('.result-row'));
   drawReplyAi(idx);
   // The email moves to the left and the reading to the right once there is a reading to show.
   const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
@@ -9950,7 +10063,7 @@ function drawReplyAi(idx){
       const leftOut = !!(fill && rec && rec.reviewed && (rec.reviewed['#place'] || []).indexOf(line.toLowerCase()) !== -1);
       e.place = fill && !leftOut ? fill : null;
       if (e.place){
-        if (e.placeTick === undefined) e.placeTick = true;
+        if (e.placeTick === undefined) e.placeTick = false;     // not ticked from the start, like the values
         const lab = document.createElement('label');
         lab.className = 'rr-place';
         const cb = document.createElement('input');
@@ -10019,6 +10132,25 @@ function drawReplyAi(idx){
       if (space.sf) space.sf.control.stand();
       if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
     }
+    // Nothing is ticked until the person ticks it; Tick all does it for the values found word for word, and the files that are this property's.
+    {
+      // The city, state and zip found for an address that has none is ticked with them.
+      const place = e.pid && !e.isNew && e.place ? [{ get tick(){ return !!e.placeTick; }, set tick(on){ e.placeTick = on; } }] : [];
+      const can = open(e).filter(v => v.sure && String(v.edited || '').trim()).concat((e.keep || []).filter(k => k.sure && !k.saved), place);
+      if (can.length){
+        const bar = document.createElement('div');
+        bar.className = 'rr-tickall';
+        const all = can.every(x => x.tick);
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'link-btn rr-tick-all';
+        b.textContent = all ? 'Untick all' : 'Tick all';
+        b.title = all ? 'Unticks everything on this card.' : 'Ticks every value on this card that was found word for word in the reply, and the files that are this property\u2019s. A value to check first is left for you to tick.';
+        b.addEventListener('click', function(){ can.forEach(x => { x.tick = !all; }); if (all) open(e).concat(e.keep || []).forEach(x => { if (!x.saved) x.tick = false; }); redraw(); });
+        bar.appendChild(b);
+        bar.appendChild(document.createTextNode('Tick what you want to keep. Nothing unticked is saved.'));
+        card.appendChild(bar);
+      }
+    }
     open(e).forEach(v => {
       const rows = SUITE_KEYS.indexOf(v.key) !== -1;
       const line = document.createElement(rows ? 'div' : 'label');
@@ -10052,10 +10184,20 @@ function drawReplyAi(idx){
         input.maxLength = 2000;
         input.setAttribute('aria-label', v.label + ' for ' + rowLine(e.row));
         input.dataset.detail = v.key;
-        input.addEventListener('input', function(){ v.edited = this.value; });
+        // What the person types over a value is what they want kept: it is ticked for them.
+        input.addEventListener('input', function(){
+          v.edited = this.value;
+          if (!v.tick && this.value.trim()){ v.tick = true; cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+        });
         line.appendChild(input);
       }
       card.appendChild(line);
+      // Its words in the email, or the attachment it was read from, shown when the value is clicked or tabbed to.
+      if (v.quote){
+        const show = () => showValueSource(r, v, line);
+        line.addEventListener('focusin', show);
+        line.addEventListener('click', show);
+      }
       if (v.byHand && rows){
         // Said once, under the space, when the rate and the NNN estimate are open beside it.
         if (v.state === 'changed' && (v.key === 'sf' || !space.sf)) sub('What is on file is shown — add a suite, or correct one, here.');
@@ -10379,10 +10521,13 @@ async function saveReplyAi(idx, btn, ind){
     if (e.pick && e.pick !== e.storedStatus){ item.status = e.pick; if (e.statusProtected) force.push('status'); }
     if (e.pick === 'non-affirmative' && e.elimPick && e.elimPick !== (e.storedElimination || '')){ item.elimination = e.elimPick; force.push('elimination'); }
     if (force.length) item.force = force;
-    // What was left unticked, or reworded: noted with the property, and not offered again.
-    const dealt = dealtWith(e);
+    // What was left unticked, or reworded: noted with the property, and not offered again. Nothing is
+    // ticked from the start, so that is only said of a card the person ticked something on: a card
+    // left as it was read has not been gone through, and is offered whole the next time.
+    const chose = e.values.some(v => v.tick && v.state !== 'same' && !setAside(v)) || (e.keep || []).some(k => k.tick && !k.saved) || !!(e.pid && e.place && e.placeTick);
+    const dealt = chose ? dealtWith(e) : {};
     // The city, state and zip the reply gives for a property that has none: added when ticked, noted when left out.
-    if (e.pid && e.place){ if (e.placeTick) item.row = e.place; else dealt['#place'] = [placeLine(e.place)]; }
+    if (e.pid && e.place){ if (e.placeTick) item.row = e.place; else if (chose) dealt['#place'] = [placeLine(e.place)]; }
     if (Object.keys(dealt).length) item.reviewed = dealt;
     if (!item.create && !item.data && !item.row && !item.status && !item.elimination && !(item.reviewed && e.pid)) return;
     items.push(item);
@@ -13300,7 +13445,7 @@ function propCellHtml(rec, c){
 function propContactState(rec){
   if (rec.status !== 'affirmative') return '';
   if (contactConfirmed(rec)) return '<span class="pr-conf ok" title="' + escapeHtml('Confirmed' + (rec.contact.by ? ' by ' + rec.contact.by : '') + (shortDate(rec.contact.at) ? ' on ' + shortDate(rec.contact.at) : '')) + '">\u2713 Confirmed</span>';
-  return '<button type="button" class="pr-conf" title="Check who to reach to schedule a tour, and confirm it" aria-label="' + escapeHtml('Confirm the contact for ' + propStreet(rec)) + '">Confirm contact</button>';
+  return '<button type="button" class="pr-conf" title="Confirm the property contact. It is saved for the touring stage." aria-label="' + escapeHtml('Confirm the contact for ' + propStreet(rec)) + '">Confirm contact</button>';
 }
 // Read Email, under the address: the reply the property's values came from, where a copy of it is kept.
 function propReadHtml(rec){

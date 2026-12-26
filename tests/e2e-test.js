@@ -122,7 +122,30 @@ async function open(port, opts = {}) {
     // Review Emails opens on its Responses tab. Most checks here are about the replies themselves, so they
     // start as someone who has pressed Emails in this visit; `firstTab: true` leaves the page as it opens.
     if (!o.firstTab) window.addEventListener('DOMContentLoaded', () => { if (typeof setReviewTab === 'function') setReviewTab('emails'); });
-  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab });
+    // Nothing on a property card is ticked until the person ticks it. Most checks here are about what
+    // happens to ticked values, so they go on as someone who presses Tick all on each card of a reply
+    // once it has been read (the page's own button, once per reading); `asRead: true` leaves the cards
+    // as the reading gives them.
+    if (!o.asRead) window.addEventListener('DOMContentLoaded', () => {
+      const list = document.getElementById('respList');
+      if (!list || typeof respAi === 'undefined') return;
+      const ticked = new WeakSet();
+      new MutationObserver(() => {
+        Object.keys(respAi).forEach(key => {
+          const ai = respAi[key];
+          if (!ai || !ai.entries || ai.state === 'reading' || ticked.has(ai.entries)) return;
+          const slot = document.querySelector('.rr-slot[data-idx="' + respReplies.findIndex(r => r.key === key) + '"]');
+          if (!slot || !slot.querySelector('.rr-prop')) return;
+          ticked.add(ai.entries);
+          for (let i = 0; i < 40; i++){
+            const b = Array.from(slot.querySelectorAll('.rr-tick-all')).find(x => x.textContent === 'Tick all');
+            if (!b) break;
+            b.click();
+          }
+        });
+      }).observe(list, { childList: true, subtree: true });
+    });
+  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab, asRead: opts.asRead });
   const file = (p, type) => route => route.fulfill({ status: 200, contentType: type || 'text/javascript', body: fs.readFileSync(p) });
   await context.route('**/xlsx.full.min.js', file(path.join(NM, 'xlsx/dist/xlsx.full.min.js')));
   await context.route('**/mammoth.browser.min.js', file(path.join(NM, 'mammoth/mammoth.browser.min.js')));
@@ -5191,8 +5214,8 @@ async function replyProperties() {
   await tim.locator('.ab-off .ab-back').first().click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
   eq([await cards(), await about(), await offOf(), await card('424 S Sullivan Rd').locator('.rr-where').innerText()],
-    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report — 1 ticked item not saved yet'],
-    'Put back returns the property to the reply, with its card');
+    [['1005 N Pines Rd, Spokane Valley, WA 99206', '6607 E Broadway Ave, Spokane Valley, WA 99212', '424 S Sullivan Rd, Spokane Valley, WA 99037'], '1005 N Pines Rd | 6607 E Broadway Ave | 424 S Sullivan Rd', { [kTim]: ['424 S Sullivan'] }, 'On the Property Report'],
+    'Put back returns the property to the reply, with its card, and nothing on it ticked');
   ok(/1,800 SF/.test(await card('424 S Sullivan Rd').innerText()), 'and with what the reader found for it');
   // From the reply's address line: the small button next to an address asks the same thing.
   await tim.locator('.ab-names .ab-item', { hasText: '6607 E Broadway Ave' }).locator('.ab-x').click();
@@ -5844,12 +5867,12 @@ async function teamHandoff() {
   ok(await row.locator('.rr-prop').first().evaluate(c => { const b = c.getBoundingClientRect(); return b.top < innerHeight * 0.6 && b.bottom > 0; }), 'and its first card is on screen without scrolling, in the upper part of the window');
   eq((await tables(4380)).OutreachProperties.length, 2, 'reading still adds no property and changes none');
   // A smaller window keeps them side by side while there is room for both, then puts the reading under the email.
-  await page.setViewportSize({ width: 1150, height: 900 });
-  const small = await side();
   await page.setViewportSize({ width: 1000, height: 900 });
+  const small = await side();
+  await page.setViewportSize({ width: 850, height: 900 });
   const narrow = await side();
   await page.setViewportSize({ width: 1280, height: 900 });
-  ok(small.beside && small.mail >= 280 && small.read >= 330 && !narrow.beside, 'side by side down to a small laptop window; under the email on a narrow one', { small, narrow });
+  ok(small.beside && small.mail >= 280 && small.read >= 330 && !narrow.beside, 'side by side down to a window 1,000 px wide (a laptop at 125%); under the email on a narrow one', { small, narrow });
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'reply-read-beside.png') });
 
   // ---- The reason a property is out: suggested from the reply, taken by the person. ----
@@ -7388,13 +7411,137 @@ async function threadsAndResponses() {
   await reset(4380);
 }
 
+async function propertyCards() {
+  console.log('Property cards of a reply: an orange title, nothing ticked until it is ticked, Tick all, where a value came from, and the email beside the cards');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Cards', subjects: ['1 Main St'], drafts: [{ email: 'ann@cbre.example', name: 'Ann', subject: '1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '1 Main St', firstName: 'Ann', lastName: 'Lee', email: 'ann@cbre.example', city: 'Dallas', state: 'TX', zip: '75201' }, data: {}, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', firstName: 'Ann', lastName: 'Lee', email: 'ann@cbre.example', city: 'Dallas', state: 'TX', zip: '75201' }, data: {}, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const NOW = Date.parse('2026-12-15T17:00:00Z');
+  const ago = days => new Date(NOW - days * 86400000).toISOString();
+  const who = (a, n) => ({ emailAddress: { address: a, name: n || a } });
+  const FLYER = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const asked = 'Hi Ann,\nMy client is looking for 5,000 SF of office space. Could you send the rate, size, expenses and a flyer for 1 Main St?';
+  // Ann answered twice: the rate and a flyer first, then the size. The flyer is about another of her buildings.
+  const mail = [
+    { id: 's-ann', conversationId: 'c-ann', subject: '1 Main St', sentDateTime: ago(6), from: who(ME, 'Ben Ortiz'), toRecipients: [who('ann@cbre.example', 'Ann Lee')], ccRecipients: [], hasAttachments: false, body: { content: asked }, uniqueBody: { content: asked }, sent: true },
+    { id: 'r-ann1', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(4), from: who('ann@cbre.example', 'Ann Lee'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: true,
+      body: { content: 'Hi Ben,\nWe have it at $24.00/SF NNN. Flyer attached.\nAnn' }, uniqueBody: { content: 'Hi Ben,\nWe have it at $24.00/SF NNN. Flyer attached.\nAnn' } },
+    { id: 'r-ann2', conversationId: 'c-ann', subject: 'RE: 1 Main St', receivedDateTime: ago(1), from: who('ann@cbre.example', 'Ann Lee'), toRecipients: [who(ME, 'Ben Ortiz')], ccRecipients: [], hasAttachments: false,
+      body: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn Lee\nCBRE\n214-555-0199' }, uniqueBody: { content: 'Ben,\nOne more thing: the space is 4,500 SF and available now.\nAnn Lee\nCBRE\n214-555-0199' } },
+  ];
+  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup', asRead: true });     // the cards as the reading gives them
+  const page = s.page.raw || s.page;
+  await page.clock.setFixedTime(NOW);
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const r = route.request(), u = decodeURIComponent(r.url());
+    const att = /\/messages\/([^/]+)\/attachments(?:\/([^/?]+))?/.exec(u);
+    if (att) {
+      const files = att[1] === 'r-ann1' ? [{ id: 'a1', name: 'Main Flyer.pdf', isInline: false, size: FLYER.length, contentBytes: FLYER.toString('base64') }] : [];
+      if (att[2]) return route.fulfill({ json: files.find(f => f.id === att[2]) || { error: { message: 'not found' } } });
+      return route.fulfill({ json: { value: /\$select=id,name,size,isInline/.test(u) ? files.map(f => ({ id: f.id, name: f.name, size: f.size, isInline: false })) : files } });
+    }
+    const strip = m => { const c = Object.assign({}, m); delete c.sent; return c; };
+    const conv = /conversationId eq '([^']+)'/.exec(u);
+    if (conv) return route.fulfill({ json: { value: mail.filter(m => m.conversationId === conv[1]).map(strip) } });
+    if (/\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: mail.filter(m => m.sent).map(m => Object.assign(strip(m), { bodyPreview: m.body.content.slice(0, 200) })) } });
+    return route.fulfill({ json: mailAnswer(r.url(), mail.filter(m => !m.sent).map(strip).sort((a, b) => a.receivedDateTime < b.receivedDateTime ? 1 : -1)) });
+  });
+  await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  await s.page.selectOption('#respProject', pr);
+  await s.page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
+  const row = page.locator('#respList .result-row');
+  if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
+  await row.locator('.resp-read').click();
+  await page.waitForFunction(() => { const r = respReplies[0]; return respAi[r.key] && respAi[r.key].state === 'done'; }, null, { timeout: 60000 });
+  const card = addr => row.locator('.rr-prop', { has: page.locator('.rr-addr', { hasText: addr }) });
+  const val = (addr, label) => card(addr).locator('.rr-val', { has: page.locator('.rr-label', { hasText: label }) });
+  const stored = async addr => parse((await tables(4380)).OutreachProperties.find(e => e.address === addr), 'dataJson');
+
+  // ---- the title, and nothing ticked ----
+  eq(await row.locator('.rr-prop .rr-addr').evaluateAll(xs => xs.map(x => [x.textContent, getComputedStyle(x).color, getComputedStyle(x.closest('.rr-prop')).borderLeftColor])),
+    [['1 Main St, Dallas, TX 75201', 'rgb(218, 102, 49)', 'rgb(244, 125, 72)'], ['42 Lake Rd, Dallas, TX 75201', 'rgb(218, 102, 49)', 'rgb(244, 125, 72)']],
+    'each property card starts at its title, in orange, with an orange edge down its side');
+  eq([await row.locator('.rr-prop input[type=checkbox]:checked').count(), await row.locator('.rr-prop input[type=checkbox]').count() > 5, await row.locator('.save-state .unsaved-badge').count()], [0, true, 0],
+    'read with AI, nothing on a card is ticked: no value and no file; the reply is not marked Not saved');
+  ok(/^Tick all\s+Tick what you want to keep\. Nothing unticked is saved\.$/.test((await card('1 Main St').locator('.rr-tickall').innerText()).trim()), 'each card says that nothing unticked is saved, and offers Tick all', await card('1 Main St').locator('.rr-tickall').innerText());
+  await row.locator('.rr-save').first().click();
+  await page.waitForFunction(() => /Nothing is ticked to save\./.test(document.querySelector('#respList .result-row').textContent));
+  eq([Object.keys(await stored('1 Main St')).length, Object.keys(await stored('42 Lake Rd')).length], [0, 0], 'Save Changes with nothing ticked saves nothing, and says so');
+
+  // ---- where a value came from ----
+  const lake = card('42 Lake Rd');
+  const marked = () => row.locator('mark.src-hit').evaluateAll(ms => ms.map(m => m.textContent).join(''));
+  const size = val('1 Main St', 'Space');
+  if (await size.count()) {
+    await size.locator('input[type=text]').last().click();
+    ok(/4,500 SF/.test(await marked()) && await row.locator('details.reply-mail mark.src-hit').count() > 0, 'a value clicked has its words highlighted in the email', await marked());
+    eq([await card('1 Main St').locator('.rr-sub.src').innerText(), await size.evaluate(x => x.classList.contains('src-on'))], ['Highlighted in the email.', true], 'and the card says so under the value');
+    if (SHOTS) await row.locator('.reply-cols').screenshot({ path: path.join(SHOTS, 'property-source-email.png') });
+  } else ok(false, 'the card of 1 Main St offers the size from the newest email');
+  // A value the flyer gave: the flyer is named, and marked among the attachments.
+  const flyerVal = lake.locator('.rr-val').first();
+  await flyerVal.locator('input').last().click();
+  eq([/^From the attachment Main Flyer\.pdf\.$/.test(await lake.locator('.rr-sub.src').innerText()), await row.locator('.att-item.src-file .att-open').allInnerTexts(), await row.locator('details.reply-mail mark.src-hit').count(), await row.locator('.rr-val.src-on').count()],
+    [true, ['Main Flyer.pdf'], 0, 1], 'a value read from a flyer names the flyer under the value and marks it in the list of attachments; the mark in the email is taken off');
+  if (SHOTS) await row.locator('.reply-cols').screenshot({ path: path.join(SHOTS, 'property-source-flyer.png') });
+  await lake.locator('.rr-sub.src .src-open').click();
+  await page.locator('#previewDialog[open], dialog[open]').first().waitFor({ timeout: 10000 });
+  ok(true, 'the flyer\'s name opens its preview');
+  await page.keyboard.press('Escape');
+
+  // Tick all, and Untick all.
+  const boxes = () => lake.locator('input[type=checkbox]').evaluateAll(cs => cs.map(c => c.checked));
+  await lake.locator('.rr-tick-all').click();
+  ok((await boxes()).filter(Boolean).length >= 3 && await lake.locator('.rr-tick-all').innerText() === 'Untick all', 'Tick all ticks what the card offers, and the button then unticks it', await boxes());
+  eq(await row.locator('.save-state .unsaved-badge').innerText(), 'Not saved', 'what is ticked is waiting to be saved');
+  await lake.locator('.rr-tick-all').click();
+  eq([(await boxes()).some(Boolean), await lake.locator('.rr-tick-all').innerText(), await row.locator('.save-state .unsaved-badge').count()], [false, 'Tick all', 0], 'Untick all clears the card again');
+
+  // One value ticked, and one typed over.
+  await val('1 Main St', 'Rate').locator('input[type=checkbox]').check();
+  eq(await row.locator('.save-state .unsaved-badge').innerText(), 'Not saved', 'a value ticked is waiting to be saved');
+  await val('42 Lake Rd', 'Year Built').locator('input[type=text]').fill('2001');
+  eq(await val('42 Lake Rd', 'Year Built').locator('input[type=checkbox]').isChecked(), true, 'a value typed over is ticked for the person');
+  await row.locator('.rr-save').first().click();
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .save-state').textContent), null, { timeout: 20000 });
+  eq([await stored('1 Main St'), await stored('42 Lake Rd')], [{ rate: '$24.00 + NNN' }, { yearbuilt: '2001' }], 'only what was ticked is on the Property Report');
+
+  ok(/Reviewed before|reviewed before/.test(await card('1 Main St').innerText()) || !(await val('1 Main St', 'Space').count()), 'what was left unticked on a card the person ticked something on is set aside as reviewed, as before');
+
+  // ---- the contact: confirm it, for the touring stage ----
+  await card('1 Main St').locator('.rr-status').selectOption('affirmative');
+  await card('1 Main St').locator('.rr-contact .rc-why').waitFor({ timeout: 20000 });
+  eq(await card('1 Main St').locator('.rr-contact .rc-why').innerText(), 'Confirm the property contact. It is saved for the touring stage.', 'the contact box asks to confirm the property contact, and says only that it is saved for the touring stage');
+
+  // ---- the email beside the cards, on a smaller window too ----
+  const beside = () => row.evaluate(r => { const m = r.querySelector('.reply-mailcol'), a = r.querySelector('.reply-readcol'); const mb = m.getBoundingClientRect(), ab = a.getBoundingClientRect();
+    return [ab.left >= mb.right - 1, getComputedStyle(m).position, Array.from(m.children).filter(c => c.getClientRects().length).sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(c => c.className.split(' ')[0]).indexOf('reply-mail') <
+      Array.from(m.children).filter(c => c.getClientRects().length).sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(c => c.className.split(' ')[0]).indexOf('reply-write')]; });
+  await page.setViewportSize({ width: 1000, height: 800 });
+  eq(await beside(), [true, 'sticky', true], 'in a window 1,000 px wide the email is beside the cards and stays in view, with its text over the reply box');
+  await page.setViewportSize({ width: 800, height: 800 });
+  eq((await beside())[0], false, 'on a narrow window the cards follow the email');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  if (SHOTS) await row.screenshot({ path: path.join(SHOTS, 'property-cards.png') });
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
