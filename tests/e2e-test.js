@@ -108,6 +108,25 @@ let browser;
     noApi (the API cannot be reached), head (serve the page as it is on the main branch),
     loginError (what the sign-in window fails with), realMsal (the sign-in library as the site
     serves it, not the stand-in), noMsal / noPdf (that library does not download). */
+/** The ways to respond to a landlord, and an email's status, are under menus (Respond, Email status). A check that
+    presses an item of one opens the menu first, as a person does: the menu's own opening and closing is checked on
+    its own, with real clicks (`responding`). */
+let menusPatched = false;
+function menusOpen(page) {
+  if (menusPatched) return;
+  menusPatched = true;
+  const openIt = els => els.forEach(el => { const d = el.closest && el.closest('details.row-menu'); if (d && !d.open && !el.closest('summary')) d.open = true; });
+  const loc = Object.getPrototypeOf(page.locator('body'));
+  ['click', 'check', 'uncheck', 'fill', 'selectOption', 'hover', 'focus', 'innerText', 'allInnerTexts', 'isVisible'].forEach(m => {
+    const was = loc[m];
+    loc[m] = async function (...args) { try { await this.evaluateAll(openIt); } catch (err) { /* nothing there yet: the action waits for it */ } return was.apply(this, args); };
+  });
+  const pg = Object.getPrototypeOf(page);
+  ['click', 'check', 'fill', 'selectOption'].forEach(m => {
+    const was = pg[m];
+    pg[m] = async function (sel, ...rest) { try { if (typeof sel === 'string') await this.$$eval(sel, openIt); } catch (err) { /* as above */ } return was.call(this, sel, ...rest); };
+  });
+}
 async function open(port, opts = {}) {
   const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 }, deviceScaleFactor: Number(process.env.SCALE) || 1 });   // SCALE=2 with SHOTS, for screenshots a person will look at
   const errors = [];
@@ -119,14 +138,11 @@ async function open(port, opts = {}) {
     window.__mockSilentError = o.silentError || '';
     // (not again after a sign-out: the page reloads, and the person stays signed out)
     if (o.signedIn && !localStorage.getItem('mock_msal') && !localStorage.getItem('mock_signed_out')) localStorage.setItem('mock_msal', o.signedIn);
-    // Review Emails opens on its Responses tab. Most checks here are about the replies themselves, so they
-    // start as someone who has pressed Emails in this visit; `firstTab: true` leaves the page as it opens.
-    if (!o.firstTab) window.addEventListener('DOMContentLoaded', () => { if (typeof setReviewTab === 'function') setReviewTab('emails'); });
     // A reply about several properties shows one card at a time. The checks written before that work
     // down every card, so they go on as someone who chose Show all in this browser (the page keeps that
     // choice under this name); `oneCard: true` leaves the page as it opens.
     if (!o.oneCard && !localStorage.getItem('tsg_outreach_cards_asked')){ localStorage.setItem('tsg_outreach_cards', 'all'); localStorage.setItem('tsg_outreach_cards_asked', '1'); }
-  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, firstTab: opts.firstTab, oneCard: opts.oneCard });
+  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, oneCard: opts.oneCard });
   const file = (p, type) => route => route.fulfill({ status: 200, contentType: type || 'text/javascript', body: fs.readFileSync(p) });
   await context.route('**/xlsx.full.min.js', file(path.join(NM, 'xlsx/dist/xlsx.full.min.js')));
   await context.route('**/mammoth.browser.min.js', file(path.join(NM, 'mammoth/mammoth.browser.min.js')));
@@ -138,7 +154,9 @@ async function open(port, opts = {}) {
   await context.route(/fonts\.(googleapis|gstatic)\.com|raw\.githubusercontent\.com/, route => route.abort());
   if (opts.noApi) await context.route('**/api/**', route => route.abort());
   if (opts.head) await context.route(u => u.pathname === '/' || u.pathname === '/index.html', route => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: headHtml }));
-  const page = wrap(await context.newPage());     // tests/shim.js: controls that moved are found where they are now
+  const fresh = await context.newPage();
+  menusOpen(fresh);
+  const page = wrap(fresh);     // tests/shim.js: controls that moved are found where they are now
   const requests = [];
   page.on('request', r => requests.push(r.url()));
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -163,14 +181,11 @@ function mailAnswer(u, messages) {
 }
 
 const text = (page, sel) => page.locator(sel).innerText();
-/** Every landlord's line under Responses, opened: what a line holds (the landlord's card) is on the page once it is open.
-    `show` presses the Responses tab first, for a check that goes on to work in the list. */
-async function openLines(page, show) {
+/** The lines of the landlords who have not replied, opened: where each stands, and their Respond menu, are on the page once the line is open.
+    With `all`, the lines of the landlords who replied are opened too (a check that works in a reply opens it itself). */
+async function openLines(page, all) {
   const raw = page.raw || page;
-  await raw.evaluate(tab => {
-    if (tab && document.getElementById('tabResponses').getAttribute('aria-selected') !== 'true') document.getElementById('tabResponses').click();
-    for (let b; (b = document.querySelector('#fuList .trk-item:not(.open) .trk-open'));) b.click();
-  }, !!show);
+  await raw.evaluate(every => { for (let b; (b = document.querySelector('#fuList ' + (every ? '.trk-item' : '.nr-row') + ':not(.open) > .reply-head'));) b.click(); }, !!all);
 }
 const tables = async port => (await fetch(base(port) + '/mock/tables')).json();
 const reset = port => fetch(base(port) + '/mock/reset');
@@ -1559,11 +1574,11 @@ async function replies() {
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3 && !document.getElementById('respFetchBtn').disabled);
   eq(await statusOf(page, 'respStatus').then(x => x.text), '', 'replies are found as before (only the project\'s contacts)');
   eq(await page.locator('#respList .resp-read').count(), 3, 'each reply has a Read with AI button');
-  const row = i => page.locator('#respList .result-row').nth(i);
+  const row = i => page.locator('#respList .result-row[data-idx="' + (i) + '"]');
 
   // One email, several properties.
   await row(0).locator('.resp-read').click();
-  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 3, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop').length === 3, null, { timeout: 20000 });
   const card = (i, j) => row(i).locator('.rr-prop').nth(j);
   ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await card(0, 0).locator('.rr-addr').innerText()), 'the first property has its own card');
   const g = card(0, 0);
@@ -1605,7 +1620,7 @@ async function replies() {
   await fixIn(oak, 'address').fill('  902   Oak Ave ');
   await fixIn(oak, 'propertyName').fill('Oak Tower');
   await fixIn(oak, 'zip').press('Enter');
-  await page.waitForFunction(() => /902 Oak Ave/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
+  await page.waitForFunction(() => /902 Oak Ave/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
   eq([await oak.locator('.rr-addr').innerText(), await fixBox(oak).count(), (await tables(4380)).OutreachProperties.length, /Not on this project/.test(await oak.innerText())], ['902 Oak Ave, Irving, TX 75038', 0, 4, true],
     'the card takes the corrected address; nothing is saved until the property is added');
   await oak.locator('.rr-fix').click();
@@ -1615,7 +1630,7 @@ async function replies() {
   await fixIn(oak, 'address').fill('900 Oak Ave');
   await fixIn(oak, 'propertyName').fill('');
   await fixBox(oak).locator('.rr-fix-save').click();
-  await page.waitForFunction(() => /900 Oak Ave/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
+  await page.waitForFunction(() => /900 Oak Ave/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
   ok(/Not assigned to a property/.test(await row(0).locator('.rr-unassigned').innerText()) && /\$28\.00/.test(await row(0).locator('.rr-unassigned').innerText()), 'a value with no clear owner is listed apart, not guessed');
   let t = await tables(4380);
   eq(t.OutreachProperties.length, 4, 'reading stores nothing');
@@ -1624,17 +1639,17 @@ async function replies() {
   // The status is the person's: one press takes the suggestion, or it is chosen from the list. On a
   // property that is on file it is saved as it is set.
   await g.locator('.rr-use').click();
-  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-prop').textContent));
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-prop').textContent));
   eq([await g.locator('.rr-status').inputValue(), await g.locator('.rr-use').isVisible(), (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status], ['affirmative', false, 'affirmative'], 'Use takes the suggested status, and it is saved on the property at once');
   await mainSt.locator('.rr-status').selectOption('non-affirmative');
-  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[1].textContent));
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop')[1].textContent));
   eq((await tables(4380)).OutreachProperties.length, 4, 'setting a status adds no property');
 
   // Confirm and save.
   await rate.locator('input[type=checkbox]').check();
   await oak.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
   ok(/Saved ✓ 6 values to the Property Report, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
   eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
   await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
@@ -1660,7 +1675,7 @@ async function replies() {
   await fixIn(oak, 'address').fill('904 Oak Ave');
   await fixIn(oak, 'propertyName').fill('Oak Tower');
   await fixBox(oak).locator('.rr-fix-save').click();
-  await page.waitForFunction(() => /Address saved/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].textContent));
+  await page.waitForFunction(() => /Address saved/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop')[2].textContent));
   let fixed = await oakRow();
   eq([await oak.locator('.rr-addr').innerText(), fixed.address, fixed.propertyName, fixed.city, fixed.meta.address.src, fixed.meta.address.by, fixed.status, fixed.data.sf, (await tables(4380)).OutreachProperties.length],
     ['904 Oak Ave, Irving, TX 75038', '904 Oak Ave', 'Oak Tower', 'Irving', 'edit', 'ben@tsgtest.com', rec('900 Oak Ave').status, '20,000 SF', 5],
@@ -1673,15 +1688,15 @@ async function replies() {
     await s2.page.selectOption('#respProject', pr);
     await s2.page.click('#respFetchBtn');
     await s2.page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 3);
-    await s2.page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length >= 3, null, { timeout: 20000 }).catch(() => {});
-    eq((await s2.page.locator('#respList .result-row').first().locator('.rr-prop .rr-addr').allInnerTexts()).map(a => a.split(',')[0]), ['5700 Granite Pkwy', '1 Main St', '904 Oak Ave'], 'on a later visit the reply shows the property under the corrected address, once');
+    await s2.page.waitForFunction(() => document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop').length >= 3, null, { timeout: 20000 }).catch(() => {});
+    eq((await s2.page.locator('#respList .result-row[data-idx="0"]').locator('.rr-prop .rr-addr').allInnerTexts()).map(a => a.split(',')[0]), ['5700 Granite Pkwy', '1 Main St', '904 Oak Ave'], 'on a later visit the reply shows the property under the corrected address, once');
     await s2.close();
   }
   await oak.locator('.rr-fix').click();
   await fixIn(oak, 'address').fill('900 Oak Ave');
   await fixIn(oak, 'propertyName').fill('');
   await fixBox(oak).locator('.rr-fix-save').click();
-  await page.waitForFunction(() => /900 Oak Ave/.test(document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
+  await page.waitForFunction(() => /900 Oak Ave/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop')[2].querySelector('.rr-addr').textContent));
   eq((await oakRow()).address, '900 Oak Ave', 'and it can be changed again');
   eq(await row(0).locator('.rr-val').count(), 0, 'after saving, nothing is left to confirm on that reply');
 
@@ -1707,7 +1722,7 @@ async function replies() {
   const blobsNow = async () => (await (await fetch(base(4380) + '/mock/blobs')).json()).filter(b => !/\/replies\./.test(b.name));
   eq((await blobsNow()).length, 0, 'nothing is kept with a property before Save');
   await row(1).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .result-row[data-idx="1"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
   const savedMsg = await row(1).locator('.rr-msg.ok').innerText();
   ok(/Saved ✓ 4 values to the Property Report, 2 files kept\. 1 property in this reply is not on the project’s list and was not added to the Property Report: 88 Pine St\. Tick “Tick to add it to the Property Report” on its card and press Save Changes again\. Not saved: broken\.png was not kept: "broken\.png" is not a valid \.png file\./.test(savedMsg),
     'saving keeps the ticked files, says which one could not be kept, and which property of the reply was not added', savedMsg);
@@ -1789,7 +1804,7 @@ async function replies() {
 
   // Reading the same reply again: the hand-set status is kept, nothing else is new.
   await row(0).locator('.resp-read').click();
-  await page.waitForFunction(() => /already on file/.test(document.querySelectorAll('#respList .result-row')[0].querySelector('.rr').textContent), null, { timeout: 20000 });
+  await page.waitForFunction(() => /already on file/.test(document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr').textContent), null, { timeout: 20000 });
   eq([await card(0, 0).locator('.rr-val').count(), await card(0, 0).locator('.rr-status').inputValue()], [0, 'possible'], 'reading again offers nothing already on file and keeps a status set by hand');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -2487,7 +2502,7 @@ async function collectFromMailbox() {
   await page.click('#collectSaveBtn');
   await saved(2);
   ok(/Project “Plano search” saved with 2 email threads and 1 property\. Its emails are listed in the response report\./.test((await statusOf(page, 'collectSaveStatus')).text), 'saving says what was kept', (await statusOf(page, 'collectSaveStatus')).text);
-  ok(!(await page.raw.locator('#collectDialog').isVisible()) && await page.raw.locator('#respList .result-row').first().isVisible(), 'the box closes on the saved project\'s replies');
+  ok(!(await page.raw.locator('#collectDialog').isVisible()) && await page.raw.locator('#respList .result-row[data-idx="0"]').isVisible(), 'the box closes on the saved project\'s replies');
   t = await tables(4380);
   const pe = t.OutreachProjects[0];
   eq([pe.name, pe.owner, pe.collected, pe.draftCount, JSON.parse(pe.draftsJson).map(d => [d.email, d.name, d.subject])],
@@ -2501,23 +2516,23 @@ async function collectFromMailbox() {
   eq(await page.inputValue('#respProject'), pe.rowKey, 'the response report opens on the new project');
 
   // The same report as any project.
-  const row = i => rowsOf('#respList').nth(i);
+  const row = i => page.locator('#respList .result-row[data-idx="' + i + '"]');
   ok(/Omar Reyes/.test(await row(0).innerText()) && /\(no address matched\)/.test(await row(0).innerText()), 'an email about no listed property says so');
   ok(/5700 Granite Pkwy/.test(await row(1).locator('.result-meta .subj').first().innerText()), 'an email is matched to the listed property it mentions');
   await row(1).locator('.resp-read').click();
-  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[1].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('#respList .result-row[data-idx="1"]').querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   ok(/5700 Granite Pkwy, Plano, TX 75024/.test(await row(1).locator('.rr-addr').innerText()) && (await row(1).locator('.rr-new').count()) === 0, 'Read with AI sorts the reply under the listed property');
   await row(1).locator('.rr-use').click();
-  await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-prop').textContent));
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .result-row[data-idx="1"]').querySelector('.rr-prop').textContent));
   await row(1).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[1].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .result-row[data-idx="1"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
   await row(0).locator('.resp-read').click();
-  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   const lake = row(0).locator('.rr-prop');
   ok(/Not on this project’s list/.test(await lake.innerText()) && !(await lake.locator('.rr-new input').isChecked()), 'with a list on file, a property outside it waits for a tick');
   await lake.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
-  await page.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await page.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
   const rec = a => t.OutreachProperties.find(e => e.address === a);
   eq([parse(rec('5700 Granite Pkwy'), 'dataJson').rate, rec('5700 Granite Pkwy').status], ['$38.00 + NNN', 'affirmative'], 'the values go to the listed property');
@@ -2578,12 +2593,12 @@ async function collectFromMailbox() {
   ok(asked.some(u => /\/me\/mailFolders\/plano-id\/messages\?/.test(u)), 'a chosen folder is the only one searched');
   await p2.click('#collectSaveBtn');
   await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && document.getElementById('respFound').style.display === 'block', null, { timeout: 15000 });
-  const r2 = i => p2.locator('#respList .result-row').nth(i);
+  const r2 = i => p2.locator('#respList .result-row[data-idx="' + (i) + '"]');
   await r2(0).locator('.resp-read').click();
-  await p2.waitForFunction(() => document.querySelectorAll('#respList .result-row')[0].querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
+  await p2.waitForFunction(() => document.querySelector('#respList .result-row[data-idx="0"]').querySelectorAll('.rr-prop').length === 1, null, { timeout: 20000 });
   ok(/Not on file yet — untick to leave it out/.test(await r2(0).locator('.rr-prop').innerText()) && await r2(0).locator('.rr-new input').isChecked(), 'with no list, a property found in a reply starts ticked');
   await r2(0).locator('.rr-save').click();
-  await p2.waitForFunction(() => /Saved ✓/.test((document.querySelectorAll('#respList .result-row')[0].querySelector('.rr-msg.ok') || {}).textContent || ''));
+  await p2.waitForFunction(() => /Saved ✓/.test((document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
   const fo = t.OutreachProjects.find(e => e.name === 'Folder only');
   eq([parse(fo, 'collectJson').folder, t.OutreachProperties.filter(e => e.partitionKey === fo.rowKey).map(e => e.address)], ['Inbox / Plano search', ['42 Lake Rd']], 'the property is created from the reply alone');
@@ -3582,10 +3597,13 @@ async function reviewFlow() {
   const jane = row('Jane Smith');
   eq([await jane.locator('details.reply-mail').evaluate(d => d.open), await jane.locator('details.reply-mail summary').innerText(), await jane.locator('details.reply-mail pre').innerText()], [true, 'Email message', janeBody], 'an open reply shows the whole email, not only the words a value came from');
 
-  // What each button does is written under it, and in one place over the list.
-  eq(await jane.locator('.reply-actions .ra').evaluateAll(as => as.map(a => [a.querySelector('button').textContent, a.querySelector('small').textContent.length > 20])),
-    [['Read with AI', true], ['Add a property', true], ['Save Changes', true], ['Mark completed', true]], 'the four buttons of a reply sit together, each with what it does');
-  ok(await jane.locator('.rr-save').isDisabled() && /Nothing goes to the Property Report until you press Save Changes/.test(await jane.locator('.reply-actions .ra', { hasText: 'Read with AI' }).locator('small').innerText()) && /Saves nothing else, removes nothing/.test(await jane.locator('.reply-actions .ra', { hasText: 'Mark completed' }).locator('small').innerText()),
+  // The buttons of a reply are small and sit in one row, with nothing written under them: what each does is in its title, and in one place over the list.
+  eq(await jane.locator('.reply-actions > .ra').evaluateAll(as => as.map(a => [a.querySelector('button').textContent, a.querySelectorAll('small').length, a.getAttribute('title').length > 20, Math.round(a.querySelector('button').getBoundingClientRect().height) <= 34])),
+    [['Read with AI', 0, true, true], ['Add a property', 0, true, true], ['Save Changes', 0, true, true]], 'the three buttons of a reply sit together, small, each with what it does in its title and nothing under it');
+  eq([await jane.locator('.reply-actions').evaluate(x => { const tops = Array.from(x.children).map(c => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)); return Math.max(...tops) - Math.min(...tops) < 12; }),
+    await jane.locator('.es-menu summary').evaluate(x => [x.getAttribute('title'), x.textContent.trim().replace(/\s+/g, ' '), !!x.querySelector('svg')]), await jane.locator('.es-menu .row-pop button').evaluateAll(bs => bs.map(b => b.textContent))],
+    [true, ['Email status', 'Pending▾', true], ['Mark completed', 'Remove email']], 'in the same row, Email status is an envelope that says Pending and holds Mark completed and Remove email');
+  ok(await jane.locator('.rr-save').isDisabled() && /Nothing goes to the Property Report until you press Save Changes/.test(await jane.locator('.reply-actions > .ra', { hasText: 'Read with AI' }).getAttribute('title')) && /Saves nothing else, removes nothing/.test(await jane.locator('.resp-done').getAttribute('title')),
     'Save Changes waits for something to add; Read with AI and Mark completed say they put nothing in the report');
   eq(await jane.locator('.reply-actions .ra button').evaluateAll(bs => bs.map(b => b.scrollWidth <= b.clientWidth + 1)), [true, true, true, true], 'no button\'s name is cut off');
   const help = await page.locator('#respHow').evaluate(d => d.textContent.replace(/\s+/g, ' '));
@@ -3948,7 +3966,7 @@ async function openWithoutCheck() {
   await page.evaluate(id => { location.hash = '#/review?project=' + id; }, pr);
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 15000 });
   ok(/^These are the replies found when this project was checked on .+\. Press Check for replies to look for new ones\.$/.test(await text(page, '#respStatus')), 'it says when that list was found, and how to look for new ones', await text(page, '#respStatus'));
-  eq([searches() - searched, /Lake Rd is available\./.test(await page.locator('#respList .result-row').first().textContent())], [0, true], 'opening the project again searches nothing: the reply and its text come from the last check');
+  eq([searches() - searched, /Lake Rd is available\./.test(await page.locator('#respList .result-row[data-idx="0"]').textContent())], [0, true], 'opening the project again searches nothing: the reply and its text come from the last check');
 
   // A later check: the reply that was not there before is New; the other is not.
   messages.push(mail(1, 'Hand St is leased.'));
@@ -4003,7 +4021,7 @@ async function forwardedThread() {
   await page.selectOption('#respProject', pr);
   await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled);
-  const row = page.locator('#respList .result-row').first();
+  const row = page.locator('#respList .result-row[data-idx="0"]');
 
   const shown = await row.locator('.reply-mail pre').evaluate(e => e.textContent);
   ok(!/safelinks/.test(shown) && !/\[cid:/.test(shown), 'the email is shown without link-protection addresses or picture markers', shown.slice(0, 400));
@@ -4087,7 +4105,7 @@ async function followups() {
     return route.fulfill({ json: mailAnswer(r.url(), inbox) });
   });
   const aiCalls = async name => (await (await fetch(base(4380) + '/mock/log')).json()).filter(x => x.svc === 'aoai' && x.schema === name).length;
-  const rowOf = email => page.locator('#fuList .fu-row', { has: page.locator('.fu-email', { hasText: email }) });
+  const rowOf = email => page.locator('#fuList .trk-item', { has: page.locator('.rh-subj', { hasText: email }) });
   const badge = async email => (await rowOf(email).locator('.fu-badge').innerText()).trim();
   const badges = async () => { const out = {}; for (const x of people) out[x[0].split('@')[0]] = (await rowOf(x[0]).count()) ? await badge(x[0]) : null; return out; };
 
@@ -4103,7 +4121,7 @@ async function followups() {
   {
     const onFile = async addr => { const e = (await tables(4380)).OutreachProperties.find(x => x.address === addr) || {}; return [e.status || '', e.elimination || '']; };
     const st = email => rowOf(email).locator('select.fu-status');
-    const badgeIs = (email, re) => page.waitForFunction(([em, src]) => { const r = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => x.textContent.indexOf(em) !== -1); return r && new RegExp(src).test(r.querySelector('.fu-badge').textContent); }, [email, re.source]);
+    const badgeIs = (email, re) => page.waitForFunction(([em, src]) => { const r = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => x.textContent.indexOf(em) !== -1); return r && new RegExp(src).test(r.querySelector('.fu-badge').textContent); }, [email, re.source]);
     eq([await st('bo@').count(), await st('cy@').count(), await st('ann@').count(), await st('bo@').inputValue(), await rowOf('bo@').locator('.fu-st-addr').innerText(), await st('bo@').getAttribute('aria-label'),
       await st('bo@').locator('option').allInnerTexts(), await rowOf('bo@').locator('.fu-elim').count()],
       [1, 1, 0, '', '9 Oak St', 'Our status for 9 Oak St', ['No status', 'Affirmative', 'Possible', 'Pending', 'Non-affirmative'], 0],
@@ -4119,7 +4137,7 @@ async function followups() {
     await badgeIs('bo@', /Not available/);
     await rowOf('bo@').locator('select.fu-elim').selectOption({ index: 1 });
     const why = await rowOf('bo@').locator('select.fu-elim').inputValue();
-    await page.waitForFunction(() => /Reason saved/.test(Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /bo@/.test(x.textContent)).querySelector('.fu-st-ind').textContent));
+    await page.waitForFunction(() => /Reason saved/.test(Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /bo@/.test(x.textContent)).querySelector('.fu-st-ind').textContent));
     eq([await onFile('9 Oak St'), !!why, await rowOf('bo@').locator('.fu-stopped').innerText()], [['non-affirmative', why], true, 'Follow-ups have stopped: every property in this thread is Non-affirmative. Nothing will be drafted or sent.'],
       'Non-affirmative offers its reason, both are saved, and the follow-ups stop for a landlord whose every property is out');
     // Put back, the landlord is followed up again.
@@ -4143,7 +4161,7 @@ async function followups() {
   ok(/“Is the client a medical user\?”/.test(await rowOf('dee@').innerText()) && !(await rowOf('dee@').locator('.fu-text').count()), 'the question is shown in the landlord\'s words, and nothing is drafted for it', await rowOf('dee@').innerText());
   ok(/answer without naming the client/.test(await rowOf('dee@').innerText()), 'beside a question, a reminder not to name the client');
   eq(await rowOf('dee@').locator('.fu-open').getAttribute('href'), 'https://outlook.example/r-dee', 'with a link to open the email in Outlook and answer it there');
-  eq([(await rowOf('bo@').locator('.fu-name').innerText()).trim(), (await rowOf('cy@').locator('.fu-name').innerText()).trim()], ['Bo Grant', 'Cy Park'], 'a landlord who has not replied is named as on file');
+  eq([(await rowOf('bo@').locator('.reply-head .name').innerText()).trim(), (await rowOf('cy@').locator('.reply-head .name').innerText()).trim()], ['Bo Grant', 'Cy Park'], 'a landlord who has not replied is named as on file');
   ok(/automatic reply/.test(await rowOf('eve@').innerText()), 'the automatic reply is said to be one');
   const annMissing = await rowOf('ann@').locator('.fu-missing').innerText();
   ok(/square footage/.test(annMissing) && /expenses/.test(annMissing) && /flyer/i.test(annMissing) && !/rate/.test(annMissing), 'what is still missing is listed: the reply gave the rate only', annMissing);
@@ -4167,8 +4185,8 @@ async function followups() {
   eq(sent.length, 0, 'a follow-up that names the client of an anonymous outreach is not sent, and says why');
   await rowOf('ann@').locator('.fu-text').fill(annDraft + ' Is it still available?');
   await rowOf('ann@').locator('.fu-send').click();
-  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /ann@/.test(x.textContent)); return r && !r.classList.contains('open') && /Sent just now/.test(r.querySelector('.trk-state').textContent); });
-  ok(true, 'once sent, the landlord\'s line folds again and says Sent just now');
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /ann@/.test(x.textContent)); return r && r.classList.contains('open') && /Sent just now/.test(r.querySelector('.trk-state').textContent) && r.querySelector('.rw-sent'); });
+  ok(true, 'once sent, the line of a landlord who replied stays open on their email, says Sent just now, and that the follow-up is in the thread');
   await openLines(page, true);
   ok(/Follow-up 1 sent just now/.test(await rowOf('ann@').innerText()), 'and, opened, says which follow-up it was');
   eq(sent.map(x => [x.id, x.how]), [['r-ann', 'replyAll']], 'the follow-up is a reply to all on the landlord\'s own email');
@@ -4184,9 +4202,10 @@ async function followups() {
 
   // A landlord who asked who the client is: the team's answer when it can't be said.
   const conf = rowOf('dee@').locator('.fu-conf');
-  ok(await conf.isVisible() && /copy-btn/.test(await conf.getAttribute('class')), 'a question on an anonymous outreach offers Reply: client is confidential as the main button');
+  eq([await rowOf('dee@').locator('.fu-menu .row-pop [role=menuitem]').first().evaluate(x => x.textContent), /\bfirst\b/.test(await conf.getAttribute('class')), await conf.isVisible()], ['Reply: client is confidential', true, true],
+    'a question on an anonymous outreach offers Reply: client is confidential as the first way to respond');
   await conf.click();
-  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /dee@/.test(x.textContent)); return r && r.querySelector('.fu-text'); });
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /dee@/.test(x.textContent)); return r && r.querySelector('.fu-text'); });
   const deeDraft = await rowOf('dee@').locator('.fu-text').inputValue();
   eq(deeDraft, 'Dee,\n\nThank you! I can\'t disclose the client right now, but they\'re a regional manufacturer. Do you have the rate, square footage, expenses and flyer here?',
     'it drafts the team\'s answer with the description saved at Generate, then asks for the priority items still missing (rate, size, expenses, flyer)');
@@ -4204,9 +4223,9 @@ async function followups() {
   await rowOf('cy@').locator('.fu-phone').click();
   await rowOf('cy@').locator('.fu-call-note').fill('Space leased last week.');
   await rowOf('cy@').locator('.fu-call-save').click();
-  await page.waitForFunction(() => /Spoke by phone/.test(Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /cy@/.test(x.textContent)).textContent));
+  await page.waitForFunction(() => /Spoke by phone/.test(Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /cy@/.test(x.textContent)).textContent));
   await rowOf('dee@').locator('.fu-done').click();
-  await page.waitForFunction(() => /Done/.test(Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /dee@/.test(x.textContent)).querySelector('.fu-badge').textContent));
+  await page.waitForFunction(() => /Done/.test(Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /dee@/.test(x.textContent)).querySelector('.fu-badge').textContent));
   eq([await rowOf('dee@').locator('.fu-undone').innerText(), await rowOf('dee@').locator('.fu-done').count(), /^Follow-ups have stopped: you stopped them for this landlord\./.test(await rowOf('dee@').locator('.fu-stopped').innerText())], ['Resume follow-ups', 0, true], 'a stopped landlord says so, and the button offers to resume');
   const log = parse((await tables(4380)).OutreachProjects.find(e => e.rowKey === pr), 'followupsJson');
   const key = i => people[i][0] + '|' + people[i][2].toLowerCase();
@@ -4234,7 +4253,7 @@ async function followups() {
   await page2.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 6 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
   await openLines(page2, true);
   const b2 = {};
-  for (const x of people) b2[x[0].split('@')[0]] = (await page2.locator('#fuList .fu-row', { has: page2.locator('.fu-email', { hasText: x[0] }) }).locator('.fu-badge').innerText()).trim();
+  for (const x of people) b2[x[0].split('@')[0]] = (await page2.locator('#fuList .trk-item', { has: page2.locator('.rh-subj', { hasText: x[0] }) }).locator('.fu-badge').innerText()).trim();
   eq([b2.cy, b2.dee, b2.eve, b2.fay, /^Next follow-up/.test(b2.ann), /^Next follow-up/.test(b2.bo)], ['Spoke by phone', 'Done', 'Follow-up 1 on Dec 16', 'Everything is in', true, true],
     'on another visit each landlord stands where they were left, from the log and Sent Items', b2);
   eq(await aiCalls('reply_properties'), readsBefore, 'the replies read before are not read again');
@@ -4250,10 +4269,10 @@ async function followups() {
   ok(/sent from Outlook are not/.test(await page2.locator('#fuRates').innerText()), 'and says that emails sent from Outlook are not counted');
   if (SHOTS) await page2.locator('#fuRates').screenshot({ path: path.join(SHOTS, 'followups-rates.png') });
   await page2.check('#fuHideQuiet');
-  eq([await page2.locator('#fuList .trk-item').count(), /^Nothing to do for any landlord right now\./.test(await page2.locator('#fuList').innerText()), await page2.locator('#trkCount').innerText()], [0, true, '0 of 6 landlords shown'],
+  eq([await page2.locator('#fuList .trk-item:not([hidden])').count(), /^Nothing to do for any landlord right now\./.test((await page2.locator('#fuList').innerText()).trim()), await page2.locator('#trkCount').innerText()], [0, true, '0 of 6 landlords shown'],
     'with nothing to do today, hiding the quiet landlords leaves an empty list, which says so');
   await page2.locator('#fuList .trk-reset').click();
-  eq([await page2.locator('#fuList .trk-item').count(), await page2.isChecked('#fuHideQuiet')], [6, false], 'Show everyone lists them all again');
+  eq([await page2.locator('#fuList .trk-item:not([hidden])').count(), await page2.isChecked('#fuHideQuiet')], [6, false], 'Show everyone lists them all again');
   eq([s.errors, s2.errors], [[], []], 'no page errors');
   await s2.close();
   await reset(4380);
@@ -4284,7 +4303,7 @@ async function followups() {
   await s3.page.click('#respFetchBtn');
   await page3.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 1 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
   await openLines(page3, true);
-  const row3 = page3.locator('#fuList .fu-row');
+  const row3 = page3.locator('#fuList .trk-item');
   ok(/Follow-up 1 due/.test(await row3.locator('.fu-badge').innerText()) && /not read here: read it yourself before you send/.test(await row3.innerText()), 'without the AI reader, a landlord who replied is due, with a note to read the reply first', await row3.innerText());
   await page3.click('#fuRunBtn');
   await page3.waitForFunction(() => !document.getElementById('fuRunBtn').disabled && /drafted/.test(document.getElementById('fuStatus').textContent), null, { timeout: 30000 });
@@ -4350,7 +4369,7 @@ async function previews() {
   await s.page.selectOption('#respProject', pr);
   await s.page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-  const row = page.locator('#respList .result-row').first();
+  const row = page.locator('#respList .result-row[data-idx="0"]');
   if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
   // What the policy refuses is recorded, and the file each preview is made from is kept to be read back.
   await page.evaluate(() => {
@@ -4508,7 +4527,7 @@ async function sharedMailboxes() {
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 15000 });
   ok(asked.some(u => u.includes('/users/' + left + '/messages?')) && asked.some(u => u.includes('/me/messages?')), 'the shared mailbox is searched, and Ben\'s own too');
   ok(asked.some(u => u.includes('/users/' + left + '/messages/f1?$select=body')) && !asked.some(u => u.includes('/me/messages/f1')), 'the reply is read from the mailbox it was found in');
-  ok(/Suite 300 at 5700 Granite Pkwy/.test(await page.locator('#respList .result-row').first().innerText()), 'the reply is listed with its text', await page.locator('#respList .result-row').first().innerText());
+  ok(/Suite 300 at 5700 Granite Pkwy/.test(await page.locator('#respList .result-row[data-idx="0"]').innerText()), 'the reply is listed with its text', await page.locator('#respList .result-row[data-idx="0"]').innerText());
   ok((await page.evaluate(() => window.__msal.asked)).includes('Mail.Read.Shared'), 'shared mailboxes are read with Mail.Read.Shared');
   const hint = await text(page, '#respSignInHint');
   ok(hint.includes(left) && !hint.includes(bob), 'the page names the mailboxes searched: the shared one, not the one Ben cannot open', hint);
@@ -4617,7 +4636,7 @@ async function secondReading() {
     await s.page.selectOption('#respProject', pr);
     await s.page.click('#respFetchBtn');
     await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-    return { s, page, row: page.locator('#respList .result-row').first() };
+    return { s, page, row: page.locator('#respList .result-row[data-idx="0"]') };
   };
   let { s, page, row } = await start();
   const readNow = async cards => {
@@ -4709,7 +4728,7 @@ async function secondReading() {
   eq([await page.locator('#respList .result-row.sent').count(), /it was not saved \(The table is not answering\.\)\. Press the button again\./.test(await page.locator('#respStatus').innerText())], [0, true],
     'a completed mark that could not be saved is undone on the page and said, not lost unnoticed');
   await s.context.unroute('**/api/projects/' + pr);
-  await page.locator('#respList .result-row').first().locator('.resp-done').click();
+  await page.locator('#respList .result-row[data-idx="0"]').locator('.resp-done').click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row.sent').length === 1);
   for (let i = 0; i < 40; i++) { if (((await call('GET', '/api/projects/' + pr)).project.completed || []).length) break; await page.waitForTimeout(250); }
   await s.close();
@@ -4754,7 +4773,7 @@ async function replyWithNoCards() {
   await s.page.selectOption('#respProject', pr);
   await s.page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-  const row = page.locator('#respList .result-row').first();
+  const row = page.locator('#respList .result-row[data-idx="0"]');
   if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
   await row.locator('.resp-read').click();
   await page.waitForFunction(() => { const b = document.querySelector('#respList .resp-read'); return b && b.getAttribute('aria-busy') !== 'true' && !b.disabled; }, null, { timeout: 30000 });
@@ -4885,9 +4904,9 @@ async function removals() {
   for (let i = 0; i < 40 && !/not ours/.test((await project()).notesJson || ''); i++) await page.waitForTimeout(100);
   ok(/not ours/.test((await project()).notesJson || ''), 'a note typed on the email is saved with the project');
   const out = reply('Market News').locator('.resp-remove');
-  eq([await out.innerText(), await page.locator('#respList .resp-remove').count(), /stays in your mailbox, and the Property Report is not changed/.test(await reply('Market News').locator('.reply-out').innerText())],
-    ['Remove from project', 2, true], 'every email of a collected project can be taken out again, and the reply says what that does');
-  ok(/Remove from project/.test(await page.locator('#respHow').innerHTML()), '"What each button does" explains it');
+  eq([await out.innerText(), await page.locator('#respList .resp-remove').count(), /stays in your mailbox, and the Property Report is not changed/.test(await out.getAttribute('title')), (await reply('Market News').locator('.reply-out').innerText()).trim(), await out.evaluate(b => !!b.closest('details.es-menu'))],
+    ['Remove email', 2, true, 'Remove email', true], 'every email of a collected project can be taken out again: Remove email, under Email status, with what it does in its title and nothing written under it');
+  ok(/Remove email/.test(await page.locator('#respHow').innerHTML()), '"What each button does" explains it');
   await shot(page, 'removals-reply');
   await out.click();
   eq([await out.innerText(), (await project()).draftCount], ['Confirm remove?', 3], 'the first click only asks; nothing is removed yet');
@@ -4903,7 +4922,7 @@ async function removals() {
   // A thread no mailbox holds now is listed under Responses only: it is taken out from there.
   await page.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 2);
   await openLines(page, true);
-  const gone = page.locator('#fuList .fu-row', { hasText: 'gone@old.example' });
+  const gone = page.locator('#fuList .trk-item', { hasText: 'gone@old.example' });
   await gone.locator('.fu-remove').click();
   eq(await gone.locator('.fu-remove').innerText(), 'Confirm remove?', 'the landlord\'s row asks once more too');
   await shot(page, 'removals-followup');
@@ -4997,8 +5016,8 @@ async function strayEmails() {
   await reply(page, 'Lunch on Friday').locator('.resp-note').fill('not ours');
   for (let i = 0; i < 40 && !/not ours/.test((await project()).notesJson || ''); i++) await page.waitForTimeout(100);
   const out = reply(page, 'Lunch on Friday').locator('.resp-out');
-  eq([await out.innerText(), await page.locator('#respList .resp-out').count(), await page.locator('#respList .resp-remove').count(), /Not about this project\?.*stays in the mailbox.*can be put back/.test(await reply(page, 'Lunch on Friday').locator('.reply-out').innerText())],
-    ['Remove from project', 2, 0, true], 'on a project sent from here, every reply has Remove from project, and says what it does');
+  eq([await out.innerText(), await page.locator('#respList .resp-out').count(), await page.locator('#respList .resp-remove').count(), /Not about this project\?.*stays in the mailbox.*can be put back/.test(await out.getAttribute('title')), (await reply(page, 'Lunch on Friday').locator('.reply-out').innerText()).trim()],
+    ['Remove email', 2, 0, true, 'Remove email'], 'on a project sent from here, every reply has Remove email under Email status, with what it does in its title');
   await out.click();
   eq(await out.innerText(), 'Confirm remove?', 'it asks once more first');
   eq(Object.keys(JSON.parse((await project()).removedRepliesJson || '{}')), [], 'and nothing is removed by the first click');
@@ -5014,7 +5033,7 @@ async function strayEmails() {
   await page.click('#respRemovedSum');
   const listed = await removed(page);
   ok(listed.length === 1 && /^Lee Park — Lunch on Friday\? — 2026-12-03 Removed by ben@tsgtest\.com/.test(listed[0]), 'the list names the email, its date and who removed it', listed);
-  ok(await page.locator('#fuList .trk-item').count() === 1 && /Lee Park/.test(await page.locator('#fuList .trk-item .trk-who').first().textContent()), 'the landlord is still listed under Responses', await page.locator('#fuList').evaluate(x => x.textContent));
+  ok(await page.locator('#fuList .trk-item').count() === 1 && /Lee Park/.test(await page.locator('#fuList .trk-item .rh-main').first().textContent()), 'the landlord is still on the list', await page.locator('#fuList').evaluate(x => x.textContent));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'stray-email-removed.png'), fullPage: true });
 
   // It stays off: for the next check, and for a colleague.
@@ -5062,7 +5081,7 @@ async function strayEmails() {
     await page.locator('#respRemovedList li', { hasText: '1 main st' }).locator('button').click();
     await page.waitForFunction(() => document.getElementById('respFound').style.display !== 'none' && document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled &&
       document.getElementById('respRemovedSum').textContent === 'Removed from this project (1)', null, { timeout: 30000 });
-    eq([/1 Main St/.test(await page.locator('#respList .result-row').innerText()), await page.locator('#respList .resp-out').innerText(), await removed(page).then(l => l.length)], [true, 'Remove from project', 1],
+    eq([/1 Main St/.test(await page.locator('#respList .result-row').innerText()), await page.locator('#respList .resp-out').innerText(), await removed(page).then(l => l.length)], [true, 'Remove email', 1],
       'the reply about the property is put back on its own, and the other stays removed');
   } else ok(false, 'the colleague could open the project');
 
@@ -5165,9 +5184,9 @@ async function replyProperties() {
     ['Taken off this reply: 424 S Sullivan Rd Put back', '424 S Sullivan Rd was taken off this reply. It is still on the Property Report.', '424 S Sullivan Rd was taken off this reply. It is still on the Property Report.'],
     'the reply says so, and keeps it at hand with Put back');
   eq([await props(), await offOf()], [['1005 N Pines Rd', '424 S Sullivan Rd', '6607 E Broadway Ave', '424 S Sullivan'], { [kTim]: ['424 S Sullivan Rd'] }], 'the property stays on the Property Report; the project keeps what was taken off');
-  const fuRow = name => page.evaluate(n => { const row = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => x.textContent.indexOf(n) !== -1); return row ? row.textContent : ''; }, name);
-  await page.waitForFunction(() => { const row = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /Tim Kestell/.test(x.textContent)); return row && !/424 S Sullivan Rd/.test(row.textContent); }, null, { timeout: 15000 });
-  ok(/1005 N Pines Rd/.test(await fuRow('Tim Kestell')) && /424 S Sullivan Rd/.test(await fuRow('Andy Butler')), 'under Responses, Tim is no longer asked about it; the broker who handles it still is');
+  const fuRow = name => page.evaluate(n => { const row = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => x.querySelector('.rh-main').textContent.indexOf(n) !== -1); return row ? row.querySelector('.trk-props').textContent : ''; }, name);
+  await page.waitForFunction(() => { const row = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /Tim Kestell/.test(x.querySelector('.rh-main').textContent)); return row && !/424 S Sullivan Rd/.test(row.querySelector('.trk-props').textContent); }, null, { timeout: 15000 });
+  ok(/1005 N Pines Rd/.test(await fuRow('Tim Kestell')) && /424 S Sullivan Rd/.test(await fuRow('Andy Butler')), 'on his line, Tim is no longer asked about it; the broker who handles it still is');
   const andy = page.locator('#respList .result-row', { has: page.locator('.reply-head', { hasText: 'Andy Butler' }) });
   ok(/424 S Sullivan Rd/.test(await andy.locator('.ab-names').innerText()), 'the reply of the broker who handles it still lists it');
 
@@ -5195,7 +5214,7 @@ async function replyProperties() {
   ok(/424 S Sullivan Rd/.test(await page.locator('#respList .result-row', { has: page.locator('.reply-head', { hasText: 'Andy Butler' }) }).locator('.ab-names').innerText()), 'and the other broker\'s reply still has its property');
   await page.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 2, null, { timeout: 30000 });
   await openLines(page);
-  ok(!/424 S Sullivan/.test(await page.evaluate(() => { const row = Array.from(document.querySelectorAll('#fuList .fu-row')).find(x => /Tim Kestell/.test(x.textContent)); return row.querySelector('.fu-props').textContent + ((row.querySelector('.fu-missing') || {}).textContent || ''); })), 'nor is it followed up with Tim on a later visit');
+  ok(!/424 S Sullivan/.test(await page.evaluate(() => { const row = Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /Tim Kestell/.test(x.textContent)); return row.querySelector('.trk-props').textContent + ((row.querySelector('.fu-missing') || {}).textContent || ''); })), 'nor is it followed up with Tim on a later visit');
   // Put back: the card returns with what was read for it.
   await tim.locator('.ab-off .ab-back').first().click();
   await page.waitForFunction(() => document.querySelectorAll('#respList .rr-prop').length === 3, null, { timeout: 15000 });
@@ -5252,14 +5271,14 @@ async function suitesAndTeamView() {
   const fetchAndRead = async cards => {
     await s.page.click('#respFetchBtn');
     await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-    const r = page.locator('#respList .result-row').first();
+    const r = page.locator('#respList .result-row[data-idx="0"]');
     if (!(await r.locator('.reply-body').isVisible())) await r.locator('.reply-head').click();
     await r.locator('.resp-read').click();
     await page.waitForFunction(() => { const b = document.querySelector('#respList .resp-read'); return b && b.getAttribute('aria-busy') !== 'true' && !b.disabled; }, null, { timeout: 30000 });
     await r.locator('.rr-prop').nth(cards - 1).waitFor({ timeout: 30000 });
   };
   await fetchAndRead(2);
-  const row = page.locator('#respList .result-row').first();
+  const row = page.locator('#respList .result-row[data-idx="0"]');
   const granite = row.locator('.rr-prop', { hasText: '5700 Granite Pkwy' }), main = row.locator('.rr-prop', { hasText: '1 Main St' });
   const field = (card, key) => card.locator('.rr-val [data-detail="' + key + '"]');
   const val = async (card, key) => ((await field(card, key).count()) ? detailValue(field(card, key)) : null);
@@ -5483,7 +5502,7 @@ async function savesWaitForServer() {
   await s.page.selectOption('#respProject', pr);
   await s.page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-  const row = page.locator('#respList .result-row').first();
+  const row = page.locator('#respList .result-row[data-idx="0"]');
   if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
   await row.locator('.resp-read').click();
   await row.locator('.rr-prop').nth(1).waitFor({ timeout: 30000 });
@@ -5830,7 +5849,7 @@ async function teamHandoff() {
     await s.page.selectOption('#respProject', pr);
     await s.page.click('#respFetchBtn');
     await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-    const row = page.locator('#respList .result-row').first();
+    const row = page.locator('#respList .result-row[data-idx="0"]');
     if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
     return { s, page, row };
   };
@@ -5932,17 +5951,15 @@ async function teamHandoff() {
   eq(await page.evaluate(() => window.__msal.asked.filter(x => /Send/.test(x)).length), 0, 'nothing is sent');
 
   // Every property of the thread out: the follow-ups stop, and the row says so (no Done button left to wonder about).
-  const fu = page.locator('#fuList .fu-row', { hasText: 'jane@cw.example' });
-  await page.locator('#fuList .trk-item').waitFor({ state: 'attached', timeout: 20000 });
-  await openLines(page);
+  const fu = page.locator('#fuList .trk-item', { hasText: 'jane@cw.example' });
+  await fu.locator('.fu-done').waitFor({ state: 'attached', timeout: 20000 });      // in the landlord's Respond menu, once the landlords are worked out
   eq([await fu.locator('.fu-done').innerText(), await fu.locator('.fu-stopped').count()], ['Stop follow-ups', 0], 'while one property is still in, the landlord can be followed up, or stopped by hand');
-  await page.click('#tabEmails');            // the status is set on the reply's card, under Emails; the landlord's line under Responses follows
   await g2.locator('.rr-status').selectOption('non-affirmative');
-  await page.waitForFunction(() => { const r = document.querySelector('#fuList .fu-row'); return r && /Not available/.test(r.querySelector('.fu-badge').textContent); }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const r = document.querySelector('#fuList .trk-item'); return r && /Not available/.test(r.querySelector('.fu-badge').textContent); }, null, { timeout: 20000 });
   eq([await fu.locator('.fu-done, .fu-undone, .fu-phone, .fu-send, .fu-text').count(), await fu.locator('.fu-stopped').innerText()], [0, 'Follow-ups have stopped: every property in this thread is Non-affirmative. Nothing will be drafted or sent.'],
     'once every property in the thread is Non-affirmative the row updates by itself: nothing to send, no button, and it says the follow-ups have stopped');
   await g2.locator('.rr-status').selectOption('affirmative');
-  await page.waitForFunction(() => { const r = document.querySelector('#fuList .fu-row'); return r && !/Not available/.test(r.querySelector('.fu-badge').textContent) && r.querySelector('.fu-done'); }, null, { timeout: 20000 });
+  await page.waitForFunction(() => { const r = document.querySelector('#fuList .trk-item'); return r && !/Not available/.test(r.querySelector('.fu-badge').textContent) && r.querySelector('.fu-done'); }, null, { timeout: 20000 });
   ok(true, 'and they start again if a property comes back in');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -6865,7 +6882,7 @@ async function saveChanges() {
     await s.page.selectOption('#respProject', pr);
     await s.page.click('#respFetchBtn');
     await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
-    const row = page.locator('#respList .result-row').first();
+    const row = page.locator('#respList .result-row[data-idx="0"]');
     if (!(await row.locator('.reply-body').isVisible())) await row.locator('.reply-head').click();
     return { s, page, row };
   };
@@ -7114,7 +7131,7 @@ async function propertyContact() {
 }
 
 async function threadsAndResponses() {
-  console.log('Review Emails, its Responses and Emails tabs: every landlord on one line, earlier emails are read, a reply is written and sent in the thread, follow-ups for several at once');
+  console.log('Review Emails, one list: every landlord on a line that opens to their email, its cards and the Respond menu; earlier emails are read, a reply is written and sent in the thread, follow-ups for several at once');
   await reset(4380);
   const ME = 'ben@tsgtest.com';
   const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
@@ -7184,29 +7201,30 @@ async function threadsAndResponses() {
     // A mailbox lists its emails newest first.
     return route.fulfill({ json: mailAnswer(r.url(), mail.filter(m => !m.sent).map(strip).sort((a, b) => a.receivedDateTime < b.receivedDateTime ? 1 : -1)) });
   };
-  // The page as it opens (firstTab): Review Emails shows its Responses tab until Emails is pressed.
-  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup', firstTab: true });
+  const s = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
   const page = s.page.raw || s.page;
   await page.clock.setFixedTime(NOW);
   await s.context.route('https://graph.microsoft.com/**', graph);
-  const fuRow = email => page.locator('#fuList .fu-row', { has: page.locator('.fu-email', { hasText: email }) });
-  const line = name => page.locator('#fuList .trk-item', { has: page.locator('.trk-who b', { hasText: name }) });
+  const line = name => page.locator('#fuList .trk-item', { has: page.locator('.reply-head .name', { hasText: name }) });
+  const fuRow = email => page.locator('#fuList .trk-item', { has: page.locator('.rh-subj', { hasText: email }) });
   const reply = name => page.locator('#respList .result-row', { has: page.locator('.reply-head .name', { hasText: name }) });
-  const tabs = () => page.locator('#reviewTabs .rv-tab').evaluateAll(ts => ts.map(t => [t.innerText.replace(/\s+/g, ' ').trim(), t.getAttribute('aria-selected')]));
+  const listed = () => page.locator('#fuList .trk-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.querySelector('.rh-subj').textContent));
 
   await s.page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
-  eq([await page.locator('#reviewTabs').isHidden(), await page.locator('#menuBar a[data-nav="responses"]').count(), await page.locator('#viewResponses').count()], [true, 0, 0],
-    'with no project open there are no tabs yet; Responses is no longer a page of its own, in the menu or anywhere else');
+  eq([await page.locator('#reviewTabs, .rv-tab, #paneEmails, #paneResponses').count(), await page.locator('#menuBar a[data-nav="responses"]').count(), await page.locator('#viewResponses').count()], [0, 0, 0],
+    'Review Emails has no tabs, and Responses is not a page of its own: there is one list');
   await s.page.selectOption('#respProject', pr);
   await s.page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled, null, { timeout: 30000 });
   await page.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 4 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
-  eq(await tabs(), [['Responses 4 landlords', 'true'], ['Emails 2 replies', 'false']], 'a project checked has two tabs, each with its count; Responses, every landlord on one line, is the one that shows');
-  eq([await page.locator('#paneResponses').isVisible(), await page.locator('#paneEmails').isVisible(), await page.locator('#fuList .trk-item').first().isVisible(), await page.locator('#fuList .fu-row').count()], [true, false, true, 0],
-    'the landlords are listed, each on a folded line, and the emails wait under their own tab');
-  // The Emails tab: the replies themselves.
-  await page.click('#tabEmails');
-  eq([await tabs(), await page.locator('#paneResponses').isVisible(), await reply('Ann Lee').isVisible()], [[['Responses 4 landlords', 'false'], ['Emails 2 replies', 'true']], false, true], 'Emails shows the replies in the place of the list');
+  // ---- one list: every landlord on a line, the ones who replied and the ones who have not ----
+  eq([await page.locator('#respList .result-row.trk-item').count(), await page.locator('#respList .nr-row.trk-item').count(), await page.locator('#fuList .trk-item.open').count(), (await page.locator('#trkHeadline').innerText()).replace(/\s+/g, ' ').trim()],
+    [2, 2, 0, 'Landlord Properties Response Our emails Where it stands'],
+    'the two landlords who replied and the two who have not are four lines of one list, folded, under the names of the columns');
+  eq((await listed()).slice().sort(), ['ann@cbre.example', 'bo@jll.example', 'cy@stream.example', 'dee@cush.example'], 'each is listed once');
+  ok(/Replied Dec 14/.test(await line('Ann Lee').locator('.trk-ans').innerText()) && /1 Main St/.test(await line('Ann Lee').locator('.trk-props').innerText()) && /No reply/.test(await line('Bo Grant').locator('.trk-ans').innerText()) && /Follow-up 1 on Dec 16/.test(await line('Bo Grant').locator('.fu-badge').innerText()),
+    'a line says who, about which property, whether they replied and when, and where they stand');
+  eq([await page.locator('#respFound').isVisible(), await page.locator('#respNext').isVisible(), await page.locator('#trkChips .trk-chip').first().isVisible()], [true, true, true], 'over the list: the completion of the replies, and the boxes that count the landlords; under it, Finished reviewing?');
 
   // ---- the thread of a reply: the emails before it, and the file an earlier one carried ----
   const ann = await page.evaluate(() => { const r = respReplies.find(x => x.fromEmail === 'ann@cbre.example'); return { id: r.id, thread: (r.thread || []).map(m => m.id), files: r.attachments.map(a => [a.name, !!a.earlier]), more: r.threadMore || '', n: respReplies.length }; });
@@ -7229,36 +7247,50 @@ async function threadsAndResponses() {
   const kept = (await tables(4380)).OutreachReplyReads || [];
   ok(kept.length === 1 && /\$24\.00\/SF NNN/.test(kept[0].text) && /4,500 SF/.test(kept[0].text), 'and the reading kept for the team holds the thread that was read');
 
-  // ---- a reply, written on the page and sent as Outlook would send it ----
-  const box = reply('Ann Lee').locator('.reply-write');
-  eq(await box.locator('button').allInnerTexts(), ['Reply', 'Draft a reply with AI'], 'each reply has Reply and Draft a reply with AI over its email');
-  await box.locator('.fu-blank').click();
+  // ---- the Respond menu: one button, the ways to answer under it ----
+  const box = reply('Ann Lee').locator('.fu-slot');
+  const menu = box.locator('details.fu-menu');
+  eq([(await menu.locator('summary').evaluate(x => x.textContent.replace(/\s+/g, ' ').trim())), await menu.evaluate(d => d.open), await reply('Ann Lee').locator('.reply-write').count(), await reply('Ann Lee').locator('.fu-slot .fu-top > button, .fu-slot .fu-row > .fu-actions:not(.fu-draft-acts)').count()],
+    ['Respond ▾', false, 0, 0], 'an open line has one Respond button over the email, closed, in the place of a row of buttons and of the reply box');
+  await menu.locator('summary').click();
+  eq([await menu.evaluate(d => d.open), await menu.locator('.row-pop [role=menuitem]').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent))],
+    [true, ['Draft a reply with AI', 'Write a reply', 'Spoke by phone', 'Stop follow-ups']], 'pressed, it lists the ways to respond: draft with AI, write it yourself, log a call, stop the follow-ups');
+  ok(await menu.locator('.row-pop').evaluate(p => { p.scrollIntoView({ block: 'center' }); const b = p.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!hit && p.contains(hit); }), 'the menu shows over the email and the cards under it: nothing covers it');
+  await page.keyboard.press('Escape');
+  eq(await menu.evaluate(d => d.open), false, 'Escape closes it');
+  await menu.locator('summary').click();
+  await reply('Ann Lee').locator('details.reply-mail pre').click();
+  eq(await menu.evaluate(d => d.open), false, 'so does a click anywhere else');
+  // Write a reply: the email is written where it was read, and sent as Outlook would send it.
+  await menu.locator('summary').click();
+  await menu.locator('.fu-blank').click();
   await box.locator('.fu-text').waitFor();
-  eq([await box.locator('.fu-to').inputValue(), await box.locator('.fu-cc').inputValue(), await box.locator('.fu-text').inputValue()], ['ann@cbre.example', 'kim@cbre.example', 'Hi Ann,\n\n'],
-    'Reply opens an email to the sender, with the people copied on their email, greeted by first name');
+  eq([await box.locator('.fu-to').inputValue(), await box.locator('.fu-cc').inputValue(), await box.locator('.fu-text').inputValue(), await page.locator('#fuList .fu-text').count(), await reply('Ann Lee').locator('details.reply-mail pre').isVisible()],
+    ['ann@cbre.example', 'kim@cbre.example', 'Hi Ann,\n\n', 1, true],
+    'Write a reply opens an email to the sender, with the people copied on their email, greeted by first name, over the email it answers; it is in one place on the page');
   const sig = await box.locator('.fu-sigbox').innerText();
   ok(/Thank you,/.test(sig) && /Ben/.test(sig) && /Research Analyst/.test(sig) && /214-555-0100/.test(sig) && /ben@tsgtest\.com/.test(sig), 'the signature it will be sent with is shown under the text', sig);
   await box.locator('.fu-send').click();
   await box.locator('.fu-ind', { hasText: 'nothing has been written under the greeting' }).waitFor({ timeout: 20000 });
   eq(sent.length, 0, 'an empty reply is not sent');
   await box.locator('.fu-text').fill('Hi Ann,\n\nThank you. Could you also send the expenses?');
-  eq(await fuRow('ann@').locator('.fu-text').inputValue(), 'Hi Ann,\n\nThank you. Could you also send the expenses?', 'the same draft shows on the landlord\'s line under Responses, which has opened for it');
   if (SHOTS) await reply('Ann Lee').screenshot({ path: path.join(SHOTS, 'reply-box.png') });
   await box.locator('.fu-send').click();
   await box.locator('.rw-sent', { hasText: 'Your reply was sent' }).waitFor({ timeout: 20000 });
+  eq([sent.length, await reply('Ann Lee').evaluate(r => r.classList.contains('open')), await reply('Ann Lee').locator('.rr-prop').first().isVisible()], [1, true, true], 'it is sent once, and the line stays open on the email and its cards');
   eq(sent.map(x => [x.id, x.how, Object.keys(x.body)]), [['r-ann2', 'replyAll', ['comment']]], 'it is sent as a reply to all on their newest email, in the thread');
   ok(/>Hi Ann,<\/p><p[^>]*>Thank you\. Could you also send the expenses\?<\/p><p[^>]*>Thank you,<\/p>/.test(sent[0].body.comment) && /Research Analyst/.test(sent[0].body.comment) && /tsg-logo-color\.png/.test(sent[0].body.comment),
     'with the text as written, then "Thank you," and the signature', sent[0].body.comment);
 
   // The signature's title and mobile number are changed where the signature shows.
   if (!(await reply('Dee Moss').locator('.reply-body').isVisible())) await reply('Dee Moss').locator('.reply-head').click();
-  const dee = reply('Dee Moss').locator('.reply-write');
+  const dee = reply('Dee Moss').locator('.fu-slot');
   await dee.locator('.fu-blank').click();
   await dee.locator('.fu-text').fill('Hi Dee,\n\nI can\'t share that yet. What is the rate?');
   await dee.locator('.fu-sig-edit').click();
   await dee.locator('.fu-sig-title').fill('Senior Analyst');
   await dee.locator('.fu-sig-save').click();
-  await page.waitForFunction(() => /Senior Analyst/.test(document.querySelector('#respList .reply-write .fu-sigbox') ? Array.from(document.querySelectorAll('#respList .reply-write .fu-sigbox')).map(x => x.textContent).join(' ') : ''));
+  await page.waitForFunction(() => /Senior Analyst/.test(document.querySelector('#respList .fu-slot .fu-sigbox') ? Array.from(document.querySelectorAll('#respList .fu-slot .fu-sigbox')).map(x => x.textContent).join(' ') : ''));
   eq([(await tables(4380)).OutreachPeople[0].title, await dee.locator('.fu-text').inputValue()], ['Senior Analyst', 'Hi Dee,\n\nI can\'t share that yet. What is the rate?'], 'the title is saved for every email the tool sends, and the reply being written is kept');
   // A changed Cc line goes with the email.
   await dee.locator('.fu-cc').fill('ops@tsgtest.com');
@@ -7268,20 +7300,20 @@ async function threadsAndResponses() {
     'a reply whose Cc line was changed goes to the people on its lines');
   ok(/Senior Analyst/.test(sent[1].body.comment), 'and carries the signature as saved');
 
-  // ---- Responses: a line opened shows the thread, and a follow-up before one is due ----
-  await page.click('#tabResponses');
+  // ---- a landlord who has not replied: the line opens to the emails sent, and a follow-up before one is due ----
   eq([(await line('Bo Grant').locator('.fu-badge').innerText()).trim(), await line('Bo Grant').locator('.fu-row').count()], ['Follow-up 1 on Dec 16', 0], 'a landlord emailed today is not due yet; their line is folded');
-  await line('Bo Grant').locator('.trk-open').click();
-  eq(await fuRow('bo@').locator('.fu-actions button').allInnerTexts(), ['Draft follow-up', 'Write it myself', 'Spoke by phone', 'Stop follow-ups'], 'opened, a follow-up can be drafted for them all the same, or written by hand');
+  await line('Bo Grant').locator('.reply-head').click();
+  eq(await fuRow('bo@').locator('.fu-menu .row-pop [role=menuitem]').evaluateAll(xs => xs.map(x => x.textContent)), ['Draft follow-up with AI', 'Write it myself', 'Spoke by phone', 'Stop follow-ups'], 'opened, a follow-up can be drafted for them all the same, or written by hand, from their Respond menu');
   await page.waitForFunction(() => /Could you send the rate, size and expenses for 9 Oak St/.test(document.querySelector('#fuList').textContent));
-  eq([await fuRow('bo@').locator('details.fu-thread summary').innerText(), await fuRow('bo@').locator('.tm-head b').allInnerTexts()], ['Email thread \u00b7 1 email', ['You']], 'the open line shows the emails of the thread: here the one sent to them');
+  eq([await fuRow('bo@').locator('details.fu-thread summary').innerText(), await fuRow('bo@').locator('.tm-head b').allInnerTexts(), await fuRow('bo@').locator('.reply-actions, .rr-slot, .es-menu').count()], ['Email thread \u00b7 1 email', ['You'], 0],
+    'the open line shows the emails of the thread: here the one sent to them. There is no email of theirs to read, so no cards and no Email status');
   // Several at once.
   eq(await page.locator('#fuDraftSelBtn').isDisabled(), true, 'nothing is selected yet');
   await page.click('#fuPickNoReplyBtn');
   eq([await page.locator('#fuList .fu-pick:checked').count(), await page.locator('#fuDraftSelBtn').innerText()], [2, 'Draft follow-ups for selected (2)'], 'Select all with no reply ticks the two landlords who have not answered');
   await page.click('#fuDraftSelBtn');
   await page.waitForFunction(() => document.querySelectorAll('#fuList .fu-text').length === 2 && /2 follow-ups drafted/.test(document.getElementById('fuStatus').textContent), null, { timeout: 60000 });
-  eq(await page.locator('#fuList .trk-item.open .trk-who b').allInnerTexts(), ['Bo Grant', 'Cy Park'], 'each landlord drafted for is opened, so the drafts are there to read');
+  eq((await page.locator('#fuList .nr-row.open .rh-subj').allInnerTexts()).sort(), ['bo@jll.example', 'cy@stream.example'], 'each landlord drafted for is opened, so the drafts are there to read');
   eq([await fuRow('bo@').locator('.fu-to').inputValue(), await fuRow('bo@').locator('.fu-cc').inputValue()], ['bo@jll.example', 'lee@jll.example'], 'a follow-up to someone who has not replied goes to the people the first email went to');
   ok(/^Hi Bo,\n\n/.test(await fuRow('bo@').locator('.fu-text').inputValue()) && await fuRow('bo@').locator('details.fu-thread').evaluate(d => d.open), 'the draft is shown with the thread it will be added to under it');
   const prompts = (await (await fetch(base(4380) + '/mock/log')).json()).filter(x => x.svc === 'aoai' && x.schema === 'followup_draft');
@@ -7295,56 +7327,50 @@ async function threadsAndResponses() {
     [['s-bo', 'reply', 'bo@jll.example', 'lee@jll.example'], ['s-cy', 'reply', 'cy@stream.example', '']], 'each as a reply to the email sent to that landlord, to the same people');
   if (SHOTS) await page.locator('#fuCard').screenshot({ path: path.join(SHOTS, 'followups-thread.png') });
 
-  // ---- Responses: every landlord on one line, filtered by the kind of response ----
-  eq([await page.locator('#fuList .trk-item').count(), await page.locator('#fuList .trk-item.open').count()], [4, 0], 'once sent, the lines fold again');
+  // ---- the boxes, the search and the old address ----
+  eq([await page.locator('#fuList .trk-item').count(), await page.locator('#fuList .nr-row.open').count(), await reply('Ann Lee').evaluate(r => r.classList.contains('open'))], [4, 0, true], 'once sent, the line of a landlord who has not replied folds again; the replies being worked stay open');
   // The address the Responses page had still opens the list: it is Review Emails now.
-  await page.click('#tabEmails');
   await page.evaluate(() => { location.hash = '#/responses'; });
-  await page.waitForFunction(() => location.hash === '#/review' && document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('tabResponses').getAttribute('aria-selected') === 'true');
+  await page.waitForFunction(() => location.hash === '#/review' && document.getElementById('viewFollowup').classList.contains('active'));
   eq([await page.locator('#pageH1').innerText(), await page.locator('#respProject').inputValue() === pr, await page.locator('#fuList .trk-item').count()], ['Review Emails', true, 4],
-    'a link to the old Responses page opens Review Emails on its Responses tab, with the project as it was');
+    'a link to the old Responses page opens Review Emails, with the project as it was');
   const chips = () => page.locator('#trkChips .trk-chip').evaluateAll(cs => cs.map(c => c.querySelector('span').textContent + ' ' + c.querySelector('b').textContent));
   const got = await chips();
   ok(got.includes('Emailed 4') && got.includes('Replied 2') && got.includes('No reply 2'), 'the boxes count the landlords by the kind of response', got);
   eq(await page.locator('#trkBarText').innerText(), '2 of 4 landlords have replied (50%).', 'with how many have replied');
   await page.locator('#trkChips .trk-chip[data-f="noreply"]').click();
-  eq([await page.locator('#fuList .trk-item .trk-who b').allInnerTexts(), await page.locator('#trkCount').innerText()], [['Bo Grant', 'Cy Park'], '2 of 4 landlords shown'], 'a box pressed shows only those landlords');
+  eq([(await listed()).sort(), await page.locator('#trkCount').innerText()], [['bo@jll.example', 'cy@stream.example'], '2 of 4 landlords shown'], 'a box pressed shows only those landlords, the open lines of the others included');
   await page.locator('#trkChips .trk-chip[data-f="replied"]').click();
-  eq((await page.locator('#fuList .trk-item .trk-who b').allInnerTexts()).sort(), ['Ann Lee', 'Dee Moss'], 'Replied shows who answered');
+  eq((await listed()).sort(), ['ann@cbre.example', 'dee@cush.example'], 'Replied shows who answered');
   await page.locator('#trkChips .trk-chip[data-f="all"]').click();
   await page.fill('#trkSearch', 'lake');
-  eq(await page.locator('#fuList .trk-item .trk-who b').allInnerTexts(), ['Cy Park'], 'the search finds a landlord by a property\'s address');
+  eq(await listed(), ['cy@stream.example'], 'the search finds a landlord by a property\'s address');
   await page.fill('#trkSearch', '');
   ok(/Replied Dec 14/.test(await line('Ann Lee').locator('.trk-ans').innerText()) && /No reply/.test(await line('Bo Grant').locator('.trk-ans').innerText()) && /Sent just now/.test(await line('Bo Grant').locator('.trk-state').innerText()),
     'a line says whether the landlord replied and when, and what was just sent');
-  // A line opened: the landlord's card, with the thread, and a reply written from here.
-  await line('Dee Moss').locator('.trk-open').click();
+  // The order: what needs attention first, and it holds while the lines are worked.
+  await page.selectOption('#trkSort', 'name');
+  eq(await page.locator('#fuList .trk-item .rh-subj').allInnerTexts(), ['ann@cbre.example', 'bo@jll.example', 'cy@stream.example', 'dee@cush.example'], 'By name puts the lines in the order of the landlords\' names');
+  await page.selectOption('#trkSort', 'attention');
+  const ranks = await page.locator('#fuList .trk-item').evaluateAll(xs => xs.map(x => FU_ORDER[fuByKey(x.dataset.key).state.code]));
+  ok(ranks.length === 4 && ranks.every((r, i) => !i || ranks[i - 1] <= r), 'Needs attention first puts the landlords who need something before the ones who are waiting', ranks);
+  // A second reply to Dee, from her line: read, answer, all in one place.
+  if (!(await line('Dee Moss').evaluate(x => x.classList.contains('open')))) await line('Dee Moss').locator('.reply-head').click();
   await line('Dee Moss').locator('.fu-row').waitFor();
-  await page.waitForFunction(() => /Is the client a medical user\?/.test(document.querySelector('#fuList .trk-detail .fu-thread-body').textContent), null, { timeout: 20000 });
-  eq(await line('Dee Moss').locator('.tm-head b').allInnerTexts(), ['Dee Moss', 'You'], 'an open line shows the thread, newest first');
+  ok(await line('Dee Moss').locator('details.reply-mail pre').isVisible() && /Is the client a medical user\?/.test(await line('Dee Moss').locator('details.reply-mail pre').innerText()), 'an open line shows the landlord\'s email');
   await line('Dee Moss').locator('.fu-blank').click();
   await line('Dee Moss').locator('.fu-text').fill('Hi Dee,\n\nFollowing up on the rate.');
   await line('Dee Moss').locator('.fu-send').click();
   for (let i = 0; i < 80 && sent.length < 5; i++) await page.waitForTimeout(250);
   await page.waitForFunction(() => !document.querySelector('#fuList .fu-text'), null, { timeout: 20000 });
-  eq([sent.length, sent[4].id, sent[4].how], [5, 'r-dee', 'replyAll'], 'a reply written on a landlord\'s line is sent in the thread too');
-  await line('Ann Lee').locator('.trk-open').click();
-  await line('Ann Lee').locator('.trk-goto').click();
-  await page.waitForFunction(() => document.getElementById('tabEmails').getAttribute('aria-selected') === 'true' && document.querySelector('#respList .result-row.open .reply-head .name').textContent.indexOf('Ann Lee') === 0);
-  ok(await reply('Ann Lee').locator('.reply-body').isVisible() && !(await page.locator('#paneResponses').isVisible()), 'Open the reply shows that reply under Emails, on the same page');
-  if (SHOTS) {
-    await page.click('#tabResponses');
-    await page.locator('#responseCard').screenshot({ path: path.join(SHOTS, 'responses.png') });
-    await page.click('#tabEmails');
-    await page.locator('#responseCard').screenshot({ path: path.join(SHOTS, 'emails-tab.png') });
-    await page.click('#tabResponses');
-  }
-  // A phone: the two tabs and the list fit the screen.
-  await page.click('#tabResponses');
+  await page.waitForTimeout(600);
+  eq([sent.length, sent[4].id, sent[4].how], [5, 'r-dee', 'replyAll'], 'a reply written on a landlord\'s line is sent in the thread, once');
+  if (SHOTS) await page.locator('#responseCard').screenshot({ path: path.join(SHOTS, 'responses.png') });
+  // A phone: the list fits the screen.
   await page.setViewportSize({ width: 390, height: 800 });
-  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#reviewTabs .rv-tab').evaluateAll(ts => ts.map(t => t.querySelector('span').textContent + ':' + (t.getBoundingClientRect().right <= innerWidth))),
-    await page.locator('#fuList .trk-item').first().isVisible(), await page.locator('#trkChips .trk-chip').first().isVisible()],
-    [0, ['Responses:true', 'Emails:true'], true, true], 'on a phone the two tabs share the width of the screen and the list of landlords fits it, with its boxes');
+  eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await page.locator('#fuList .trk-item').first().isVisible(), await page.locator('#trkChips .trk-chip').first().isVisible(),
+    await line('Dee Moss').locator('.reply-actions > .ra > button, .es-menu summary, .fu-menu summary').evaluateAll(bs => bs.every(b => b.getBoundingClientRect().right <= innerWidth + 1))],
+    [0, true, true, true], 'on a phone the list of landlords fits the screen, with its boxes, and so do the buttons of an open line');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'responses-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   eq(s.errors, [], 'no script errors');
@@ -7360,7 +7386,7 @@ async function threadsAndResponses() {
     { id: 'o2', conversationId: 'c2', subject: 'Space on Oak', sentDateTime: ago(9), toRecipients: [who('pat@jll.example', 'Pat Jones')], ccRecipients: [], bodyPreview: 'Hi Pat, could you send details for 9 Oak St?' },
     { id: 'o3', conversationId: 'c3', subject: 'FW: Space on Oak', sentDateTime: ago(8), toRecipients: [who('sam@tsgtest.com', 'Sam Analyst')], ccRecipients: [], bodyPreview: 'FYI 9 Oak St' },
   ];
-  const s2 = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup', firstTab: true });
+  const s2 = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
   const p2 = s2.page.raw || s2.page;
   await p2.clock.setFixedTime(NOW);
   const searched = [];
@@ -7390,20 +7416,20 @@ async function threadsAndResponses() {
   ok(searched.some(q => /9 Oak/.test(q)) && searched.some(q => /42 Lake/.test(q)), 'Sent Items are asked for each property of the project', searched);
   await p2.locator('#fuCard .fu-found-add').click();
   await p2.waitForFunction(() => { const lines = Array.from(document.querySelectorAll('#fuList .trk-item')); return lines.length === 2 && lines.some(x => /pat@/.test(x.textContent)) && /They are listed below as No reply yet/.test(document.querySelector('#fuCard .fu-find-slot').textContent); }, null, { timeout: 30000 });
-  eq((await p2.locator('#fuList .trk-item .trk-who small').allInnerTexts()).sort(), ['omar@stream.example', 'pat@jll.example'], 'each landlord is listed once while the mailbox is checked again');
+  eq((await p2.locator('#fuList .trk-item .rh-subj').allInnerTexts()).sort(), ['omar@stream.example', 'pat@jll.example'], 'each landlord is listed once while the mailbox is checked again');
   await openLines(p2);
   const saved = (await tables(4380)).OutreachProjects[0];
   eq([JSON.parse(saved.draftsJson).map(d => d.email), JSON.parse(saved.collectJson).since.slice(0, 10) <= ago(9).slice(0, 10)], [['omar@stream.example', 'pat@jll.example'], true], 'the landlord is added to the project, and the project now starts the day that email was sent');
-  const pat = p2.locator('#fuList .fu-row', { has: p2.locator('.fu-email', { hasText: 'pat@' }) });
-  ok(/No reply yet/.test(await pat.innerText()) && /9 Oak St/.test(await pat.locator('.fu-props').innerText()) && /First email Dec 6/.test(await pat.innerText()), 'and is followed up like the rest: no reply yet, with the property the email was about', await pat.innerText());
+  const pat = p2.locator('#fuList .trk-item', { has: p2.locator('.rh-subj', { hasText: 'pat@' }) });
+  ok(/No reply yet/.test(await pat.innerText()) && /9 Oak St/.test(await pat.locator('.trk-props').innerText()) && /First email Dec 6/.test(await pat.innerText()), 'and is followed up like the rest: no reply yet, with the property the email was about', await pat.innerText());
   eq(s2.errors, [], 'no script errors');
   await s2.close();
 
-  // ---- nobody has answered: there are no emails to show, so Responses shows even for someone who had Emails open ----
+  // ---- nobody has answered: the list is the landlords, with nothing that is only about replies ----
   await reset(4380);
   const np = (await call('POST', '/api/projects', { name: 'No answers', subjects: ['9 Oak St'], drafts: [{ email: 'bo@jll.example', name: 'Bo', subject: '9 Oak St' }] })).id;
   await call('PUT', `/api/projects/${np}/properties`, { properties: [{ row: { address: '9 Oak St', firstName: 'Bo', lastName: 'Grant', email: 'bo@jll.example', city: 'Dallas', state: 'TX', zip: '75201' }, data: {}, source: { kind: 'layout', file: 'r.pdf' } }] });
-  const s3 = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });      // as someone who pressed Emails earlier in the visit
+  const s3 = await open(4380, { signedIn: ME, name: 'Ben Ortiz', hash: '#/followup' });
   const p3 = s3.page.raw || s3.page;
   await p3.clock.setFixedTime(NOW);
   await s3.context.route('https://graph.microsoft.com/**', route => {
@@ -7415,8 +7441,8 @@ async function threadsAndResponses() {
   await s3.page.selectOption('#respProject', np);
   await s3.page.click('#respFetchBtn');
   await p3.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 1, null, { timeout: 30000 });
-  eq([await p3.locator('#reviewTabs .rv-tab').evaluateAll(ts => ts.map(t => [t.innerText.replace(/\s+/g, ' ').trim(), t.getAttribute('aria-selected'), t.disabled])), await p3.locator('#fuList .trk-item').isVisible(), await p3.locator('#fuList .trk-ans').innerText()],
-    [[['Responses 1 landlord', 'true', false], ['Emails', 'false', true]], true, 'No reply'], 'with no reply found, Emails has nothing under it and cannot be pressed: the landlords show, with who has not answered');
+  eq([await p3.locator('#respFound').isVisible(), await p3.locator('#respNext').isVisible(), await p3.locator('#respNav').isVisible(), await p3.locator('#respList .result-row').count(), await p3.locator('#fuList .nr-row').isVisible(), await p3.locator('#fuList .trk-ans').innerText()],
+    [false, false, false, 0, true, 'No reply'], 'with no reply found, the list is the landlord who has not answered; the completion, the list of subjects and Finished reviewing? are not shown');
   eq(s3.errors, [], 'no script errors');
   await s3.close();
   await reset(4380);
@@ -7543,12 +7569,26 @@ async function propertyCards() {
 
   // ---- the email beside the cards, on a smaller window too ----
   const beside = () => row.evaluate(r => { const m = r.querySelector('.reply-mailcol'), a = r.querySelector('.reply-readcol'); const mb = m.getBoundingClientRect(), ab = a.getBoundingClientRect();
-    return [ab.left >= mb.right - 1, getComputedStyle(m).position, Array.from(m.children).filter(c => c.getClientRects().length).sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(c => c.className.split(' ')[0]).indexOf('reply-mail') <
-      Array.from(m.children).filter(c => c.getClientRects().length).sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(c => c.className.split(' ')[0]).indexOf('reply-write')]; });
+    const seen = Array.from(m.children).filter(c => c.getClientRects().length).sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(c => c.className.split(' ')[0]);
+    return [ab.left >= mb.right - 1, getComputedStyle(m).position, seen.indexOf('reply-mail') !== -1 && seen.indexOf('reply-mail') < seen.indexOf('mail-links' ) || seen.indexOf('mail-links') === -1]; });
   await page.setViewportSize({ width: 1000, height: 800 });
-  eq(await beside(), [true, 'sticky', true], 'in a window 1,000 px wide the email is beside the cards and stays in view, with its text over the reply box');
+  eq(await beside(), [true, 'sticky', true], 'in a window 1,000 px wide the email is beside the cards, with its text over the links under it');
   await page.setViewportSize({ width: 800, height: 800 });
   eq((await beside())[0], false, 'on a narrow window the cards follow the email');
+  // The email really stays in view: with every card on the page, the page is scrolled down the cards and the email is still under the menu.
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await sw.locator('.rs-all').click();
+  const stuck = await row.evaluate(async r => {
+    const m = r.querySelector('.reply-mailcol'), cols = r.querySelector('.reply-cols');
+    const room = cols.getBoundingClientRect().height - m.getBoundingClientRect().height;
+    window.scrollTo(0, cols.getBoundingClientRect().top + scrollY + Math.min(300, Math.max(0, room - 40)));
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return { room: Math.round(room), under: Math.round(m.getBoundingClientRect().top - document.getElementById('menuBar').getBoundingClientRect().bottom), colsTop: Math.round(cols.getBoundingClientRect().top), clip: getComputedStyle(r).overflow };
+  });
+  ok(stuck.room > 150 && stuck.colsTop < 0 && stuck.under >= 0 && stuck.under <= 40 && stuck.clip === 'visible', 'scrolled down the cards, the email is still in view, just under the menu: an open row does not clip it', stuck);
+  await sw.locator('.rs-all').click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.setViewportSize({ width: 1280, height: 900 });
   // A phone: the row over the card and the card fit the screen, one property at a time.
   await page.setViewportSize({ width: 390, height: 800 });
   eq([await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), await sw.locator('.rs-count').innerText(), (await shown()).length,
