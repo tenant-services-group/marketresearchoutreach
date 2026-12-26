@@ -1386,7 +1386,7 @@
   .hm-box h2{ margin:0 0 12px; font-size:1.05rem; font-weight:700; color:var(--primary); }
   .hm-box .start-opt{ margin-top:8px; border:1px solid var(--glass-line); }
   .hm-box .start-opt:hover{ border-color:rgba(244,125,72,.55); background:var(--paper); }
-  /* On a phone or a narrow window Home is one column: Start something new is the first thing on it, over the numbers and the projects. */
+  /* On a phone or a narrow window Home is one column: Start New Project is the first thing on it, over the numbers and the projects. */
   .hm-box.top{ margin:0 0 var(--sp-3); display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
   .hm-box.top h2{ grid-column:1 / -1; margin-bottom:4px; }
   .hm-box.top .start-opt{ margin-top:0; }
@@ -16655,7 +16655,7 @@ function homeHead(){
     : 'No replies to review, and no follow-ups are due.';
 }
 
-// Home is two columns on a wide screen, with Start something new at the top of the right one. On a
+// Home is two columns on a wide screen, with Start New Project at the top of the right one. On a
 // phone or a narrow window it is one column, where that would put it under every project: there it is
 // the first thing on the page.
 const HM_NARROW = window.matchMedia('(max-width:1100px)');
@@ -16728,7 +16728,7 @@ function homeDraw(){
           '<select id="hmScope" aria-label="Whose projects"><option value="mine">My projects</option><option value="team">Whole team</option></select></div></div>' +
       '<div class="hm-grid" id="hmGrid"></div>' +
     '</div><div class="hm-side">' +
-      '<div class="hm-box" id="hmStart"><h2>Start something new</h2>' + HM_STARTS.map(o => start(o, false)).join('') + '</div>' +
+      '<div class="hm-box" id="hmStart"><h2>Start New Project</h2>' + HM_STARTS.map(o => start(o, false)).join('') + '</div>' +
       '<div class="hm-box" id="hmLatest"><h2>Latest replies</h2>' +
         (latest.length ? '<ul class="hm-latest">' + latest.slice(0, HM_LATEST).map(reply).join('') + '</ul>' : '<p class="hint" style="margin:0;">No replies are saved with your active projects yet.</p>') +
         '<a class="hm-more" href="#/review">Open Review Emails</a></div>' +

@@ -6120,7 +6120,7 @@ async function homeDashboard() {
   eq(await page.locator('#hmLatest .hm-latest li').evaluateAll(ls => ls.map(l => [l.className, l.children[0].textContent, /^Kelly Services: Plano office · (\d+h ago|Yesterday)$/.test(l.children[1].textContent)])),
     [['affirmative', 'C&W · Affirmative', true]], 'Latest replies lists the newest reply saved with a project, with its status and how long ago');
   eq(await page.locator('#hmStart .start-opt').evaluateAll(as => as.map(x => [x.querySelector('.start-t').textContent, x.getAttribute('href')])),
-    [['Upload files', '#/generate'], ['Read mailbox', '#/review?new=mailbox'], ['Pipedrive connect', '#/generate?source=pipedrive']], 'the side column has Start something new, with the same three ways to start');
+    [['Upload files', '#/generate'], ['Read mailbox', '#/review?new=mailbox'], ['Pipedrive connect', '#/generate?source=pipedrive']], 'the side column has Start New Project, with the same three ways to start');
   await shot(page, 'home-dashboard');
 
   // Sort, search, whose projects.
@@ -6302,14 +6302,15 @@ async function homeDashboard() {
       who: [document.getElementById('acctAv').getClientRects().length > 0, document.getElementById('acctName').getClientRects().length, document.getElementById('signOutBtn').getClientRects().length], out: !document.getElementById('mmSignOut').hidden, in: !document.getElementById('mmSignIn') };
   });
   eq(phone, { fits: true, rows: 1, cut: 0, who: [true, 0, 0], out: true, in: true }, 'on a phone Home fits the screen, the menu is one row with the person\'s initials at its end, and Sign out is in the phone menu');
-  // Start something new: the first thing on a phone's Home, where the right column would be under every project.
+  // Start New Project: the first thing on a phone's Home, where the right column would be under every project.
   const startAt = () => page.evaluate(() => { const st = document.getElementById('hmStart'), top = el => el.getBoundingClientRect().top;
     return [top(st) < top(document.getElementById('hmStats')), top(st) < top(document.querySelector('#hmGrid .hm-card')), !!st.closest('.hm-side'), st.querySelectorAll('.start-opt').length, st.getBoundingClientRect().right <= innerWidth]; });
   // (the page follows the window's width at its next frame)
   const placed = top => page.waitForFunction(t => document.getElementById('hmStart').classList.contains('top') === t, top, { timeout: 5000 }).catch(() => {});
   await placed(true);
   await shot(page, 'home-phone-top');
-  eq(await startAt(), [true, true, false, 3, true], 'on a phone Start something new is at the top of Home, over the numbers and the projects, with its three ways to start');
+  eq(await page.locator('#hmStart h2').innerText(), 'Start New Project', 'the card is named Start New Project');
+  eq(await startAt(), [true, true, false, 3, true], 'on a phone Start New Project is at the top of Home, over the numbers and the projects, with its three ways to start');
   await page.setViewportSize({ width: 1280, height: 900 });
   await placed(false);
   eq([(await startAt())[0], (await startAt())[2]], [false, true], 'on a wide screen it is at the top of the right column, as before');
