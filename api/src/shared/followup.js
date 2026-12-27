@@ -414,7 +414,7 @@ function applyLog(stored, patch, user, now) {
     const empty = !entry.sent.length && !entry.call && !entry.done && !entry.read;
     if (empty) delete log[key]; else log[key] = entry;
   }
-  if (Object.keys(log).length > LOG.keys) return { error: 'This project has too many landlords in its follow-up log to store.' };
+  if (Object.keys(log).length > LOG.keys) return { error: 'This project has too many contacts in its follow-up log to store.' };
   if (JSON.stringify(log).length > LOG.budget) return { error: 'This project\'s follow-up log is too large to store.' };
   return { log };
 }

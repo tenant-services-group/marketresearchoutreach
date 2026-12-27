@@ -141,7 +141,7 @@ const surveyHead = text => {
 };
 const parseList = text => { const v = parseJson(text, []); return Array.isArray(v) ? v : []; };
 
-const TOO_MUCH_SUBJECT = 'The subjects of these emails are too long to keep together — untick some.';
+const TOO_MUCH_SUBJECT = 'The subjects of these emails are too long to keep together — clear some.';
 
 const json = (status, body) => ({
   status,
@@ -318,7 +318,7 @@ async function readProjectBody(request, user) {
     collect = { since, until: isoDate(body.collect.until), folder: clean(body.collect.folder, 120), words: clean(body.collect.words, 300) };
     const seen = new Set();
     const threads = drafts.filter(d => !seen.has(threadKey(d)) && seen.add(threadKey(d)));
-    if (threads.length > LIMITS.maxThreads) return { error: `A project holds up to ${LIMITS.maxThreads} email threads — untick some.` };
+    if (threads.length > LIMITS.maxThreads) return { error: `A project holds up to ${LIMITS.maxThreads} email threads — clear some.` };
     if (JSON.stringify(threads).length > LIMITS.threadsBudget) return { error: TOO_MUCH_SUBJECT };
     return { name, drafts: threads, subjects, owner, collect, plan: planOf };
   }
