@@ -1231,7 +1231,7 @@ async function readDocument(file, name, token) {
     const wb = XLSX.read(bytes, { type: 'buffer' });
     const grid = XLSX.utils.sheet_to_json(wb.Sheets['Team selections'], { header: 1, defval: '' });
     eq(grid[0][0], 'Plano Office', 'the report is headed with the project');
-    ok(/3 properties/.test(grid[1][0]) && /1 Yes, 1 No/.test(grid[1][0]) && /Shared by Dev User/.test(grid[2][0]) && /Finished making selections: Second User/.test(grid[3][0]), 'under it: the counts, who shared it, who finished', grid.slice(1, 4));
+    ok(/3 properties/.test(grid[1][0]) && /1 Yes, 1 No/.test(grid[1][0]) && /Shared by Dev User/.test(grid[2][0]) && /Selections submitted: Second User/.test(grid[3][0]), 'under it: the counts, who shared it, who finished', grid.slice(1, 4));
     eq(grid[5], ['Property Address', 'Affirmatives', 'Team Choice', 'Elimination Reason', 'Team Comments', 'Property Name', 'SF Available', 'Rate ($/SF/Yr)'], 'its columns: the address, the choices and the Team Comments, then the shared columns');
     eq(grid[6], ['4100 Meridian Pkwy', '*Affirmative', 'Yes', '', 'Best fit. Tour first.', 'Meridian Park Three', '8,450 SF', '$34.50/SF NNN'], 'a row of the report');
     eq(grid.length, 9, 'one row per property');

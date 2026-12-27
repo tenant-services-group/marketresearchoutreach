@@ -321,7 +321,7 @@ function reportOf(project, share, view) {
   const lines = [
     `Team selections  ·  ${s.properties} propert${s.properties === 1 ? 'y' : 'ies'}${counts ? `  ·  Team Choice: ${counts}` : ''}`,
     share.createdAt ? `Shared by ${share.createdByName || share.createdBy} on ${day(share.createdAt)}` : 'Not shared by email',
-    share.state === 'finished' ? `Finished making selections: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}`
+    share.state === 'finished' ? `Selections submitted: ${share.finishedByName || share.finishedBy}, ${day(share.finishedAt)}`
       : share.draftAt ? `Selections in progress: draft saved by ${share.draftByName || share.draftBy}, ${day(share.draftAt)}` : 'Selections in progress',
   ];
   return xlsxwrite.build({ sheetName: 'Team selections', title: project.name, lines, columns, rows, logo: logo(), footer: `${project.name}  ·  Built for the Tenant.` });
