@@ -814,7 +814,7 @@ async function errorTracking() {
   ok(!(await kept()).some(e => e.kind === 'signin'), 'Clear takes an error off the list');
   page.once('dialog', d => d.accept());
   await page.click('#errorsClearAllBtn');
-  await page.waitForFunction(() => /No errors on the list/.test(document.getElementById('errorsStatus').textContent));
+  await page.waitForFunction(() => /No errors\./.test(document.getElementById('errorsStatus').textContent));
   eq([(await kept()).length, await page.locator('#errorsClearAllBtn').isVisible()], [0, false], 'Clear all empties the list');
   eq(s.errors, [], 'the Errors page: no script errors');
   eq((await kept()).length, 0, 'looking at the Errors list does not add to it');
@@ -2198,7 +2198,7 @@ async function repliesByHand() {
   await raw.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active'));
   await raw.click('#projectsOpenBtn');
   ok(await raw.locator('#projectsDialog').isVisible() && await raw.locator('#projectsList .result-row').first().isVisible(), 'Saved projects opens the list in a box over the page');
-  eq(await raw.locator('#projectsList .result-row .result-actions > button, #projectsList .result-row .proj-more button').evaluateAll(bs => bs.map(b => b.textContent)), ['Open replies', 'Property Report', 'Share', 'Delete'], 'a saved project offers its three steps in order');
+  eq(await raw.locator('#projectsList .result-row .result-actions > button, #projectsList .result-row .proj-more button').evaluateAll(bs => bs.map(b => b.textContent)), ['Open', 'Property Report', 'Share', 'Delete'], 'a saved project offers its three steps in order');
   eq(await raw.locator('#projectsList .result-row .result-actions > button, #projectsList .result-row .proj-more > summary').evaluateAll(bs => bs.map(b => !!b.title)), [true, true, true, true], 'each of them says what it does when pointed at');
   const tops = await raw.locator('#projectsList .result-row .result-actions > button, #projectsList .result-row .proj-more > summary').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().top)));
   const rowBox = await raw.locator('#projectsList .result-row').first().boundingBox();
@@ -5521,7 +5521,7 @@ async function savesWaitForServer() {
   // The server as it was on the day: every address of the API answers 503 with a page that is not the API's own.
   const down = route => route.fulfill({ status: 503, contentType: 'text/html', body: 'The service is unavailable.' });
   const outage = { on: () => page.route('**/api/**', down), off: () => page.unroute('**/api/**', down) };
-  const WAIT = 'Not saved yet — the server is not answering. It will be saved automatically when it is back.';
+  const WAIT = 'Not saved yet. It will save when the connection returns.';
   const notice = async () => (await page.locator('#saveWait').isVisible()) ? (await page.locator('#saveWaitText').innerText()).trim() : '';
   const noticeIs = re => page.waitForFunction(src => { const b = document.getElementById('saveWait'); return getComputedStyle(b).display !== 'none' && new RegExp(src).test(document.getElementById('saveWaitText').textContent); }, re.source, { timeout: 20000 });
   const leaving = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
@@ -5532,13 +5532,13 @@ async function savesWaitForServer() {
   await outage.on();
   await granite.locator('.rr-status').selectOption('affirmative');
   await page.waitForFunction(t => Array.from(document.querySelectorAll('#respList .rr-prop .note-save')).some(n => n.textContent === t), WAIT);
-  await noticeIs(/1 change on this page is not saved yet/);
-  eq(await notice(), 'The server is not answering. 1 change on this page is not saved yet and will be saved automatically when it is back. Keep this page open.', 'a status chosen while the server is down is kept: the page says it will be saved, at the status and at the foot of the window');
+  await noticeIs(/1 change will save when it returns/);
+  eq(await notice(), 'Connection lost. 1 change will save when it returns. Keep this page open.', 'a status chosen while the server is down is kept: the page says it will be saved, at the status and at the foot of the window');
   await main.locator('.rr-status').selectOption('non-affirmative');
   await main.locator('.rr-elim-sel').selectOption({ index: 1 });
   const reason = await main.locator('.rr-elim-sel').inputValue();
   await row.locator('.resp-note').fill('Call back Friday.');
-  await noticeIs(/3 changes on this page are not saved yet/);
+  await noticeIs(/3 changes will save when it returns/);
   eq([await row.locator('.note-head .note-save').innerText(), await page.locator('#saveWaitNow').innerText(), await leaving(), (await onFile())[0].map(x => x[1])],
     [WAIT, 'Try now', true, ['', '']], 'a second property and the note wait with it; nothing is on file yet, and the page asks before it is closed');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'saves-waiting.png') });
@@ -5551,7 +5551,7 @@ async function savesWaitForServer() {
 
   // The server answers again: nothing is pressed.
   await outage.off();
-  await noticeIs(/^The server is back\. 3 changes saved \u2713$/);
+  await noticeIs(/^Connection restored\. 3 changes saved\.$/);
   const saved = await onFile();
   eq([saved[0], Object.values(saved[1])], [[['1 Main St', 'non-affirmative', reason], ['5700 Granite Pkwy', 'affirmative', '']], ['Call back Friday.']],
     'when the server answers again the status of both properties, the reason and the note are saved, with nothing pressed');
@@ -5563,21 +5563,21 @@ async function savesWaitForServer() {
   await page.evaluate(() => { saveWait.first = 60000; });
   await outage.on();
   await granite.locator('.rr-status').selectOption('possible');
-  await noticeIs(/1 change on this page is not saved yet/);
+  await noticeIs(/1 change will save when it returns/);
   await outage.off();
   await page.click('#saveWaitNow');
-  await noticeIs(/^The server is back\. 1 change saved \u2713$/);
+  await noticeIs(/^Connection restored\. 1 change saved\.$/);
   eq((await onFile())[0][1], ['5700 Granite Pkwy', 'possible', ''], 'Try now asks the server at once, and the change is saved');
 
   // A status put back to what is on file while it waits leaves nothing to save.
   await outage.on();
   await granite.locator('.rr-status').selectOption('affirmative');
-  await noticeIs(/1 change on this page is not saved yet/);
+  await noticeIs(/1 change will save when it returns/);
   await granite.locator('.rr-status').selectOption('possible');
-  await noticeIs(/^The server is not answering\. This notice goes away when it is back\.$/);
+  await noticeIs(/^Connection lost\. This notice clears when it returns\.$/);
   await outage.off();
   await page.click('#saveWaitNow');
-  await noticeIs(/^The server is back\. If something did not go through, press its button again\.$/);
+  await noticeIs(/^Connection restored\. If something did not go through, try it again\.$/);
   eq((await onFile())[0][1], ['5700 Granite Pkwy', 'possible', ''], 'a status put back to what is on file is not sent; the notice says only that the server is back');
 
   // The server is there but refuses one change every time: it is tried a few times, then said plainly.
@@ -5585,7 +5585,7 @@ async function savesWaitForServer() {
   const refuse = route => route.request().method() === 'PATCH' ? route.fulfill({ status: 503, contentType: 'text/html', body: 'The service is unavailable.' }) : route.continue();
   await page.route('**/api/projects/*/properties/*', refuse);
   await granite.locator('.rr-status').selectOption('affirmative');
-  await noticeIs(/^The server is back\. 1 change could not be saved: see the note beside it\.$/);
+  await noticeIs(/^Connection restored\. 1 change could not be saved: see the note beside it\.$/);
   ok(/^Status not saved — The server returned an unexpected response \(HTTP 503\)/.test(await granite.locator('.note-save.error').first().innerText()) && !(await leaving()),
     'a change the server keeps refusing is given up after a few tries and said beside it, not sent for ever');
   await page.unroute('**/api/projects/*/properties/*', refuse);
@@ -5605,14 +5605,14 @@ async function savesWaitForServer() {
   await prCell(page, GR, 'd.sf').locator('.pr-val').click();
   await page.locator('#propsTable .pr-input').fill('12,500');
   await page.keyboard.press('Enter');
-  await noticeIs(/1 change on this page is not saved yet/);
+  await noticeIs(/1 change will save when it returns/);
   await prRow(page, GR).locator('select.pr-status').selectOption('possible');
-  await noticeIs(/2 changes on this page are not saved yet/);
+  await noticeIs(/2 changes will save when it returns/);
   eq([await prCell(page, GR, 'd.sf').locator('.pr-val.unsaved.wait').innerText(), await prCell(page, GR, 'd.sf').locator('.pr-val').getAttribute('title'),
     await prRow(page, GR).locator('select.pr-status').inputValue(), await prRow(page, GR).locator('.pr-wait').innerText()],
     ['12,500', WAIT, 'possible', 'Not saved yet'], 'a value typed in the Property Report\u2019s table, and a status chosen there, while the server is down: each stays as it was entered and waits');
   await outage.off();
-  await noticeIs(/^The server is back\. 2 changes saved \u2713$/);
+  await noticeIs(/^Connection restored\. 2 changes saved\.$/);
   let rec = (await tables(4380)).OutreachProperties.find(e => e.address === GR);
   eq([JSON.parse(rec.dataJson || '{}').sf, rec.status, await prCell(page, GR, 'd.sf').locator('.pr-val.unsaved').count(), await prRow(page, GR).locator('.pr-wait').count(),
     await prRow(page, GR).locator('select.pr-status').inputValue()], ['12,500 SF', 'possible', 0, 0, 'possible'], 'both are saved when the server answers, with nothing pressed (the size written as SF), and the table says so no more');
@@ -5624,10 +5624,10 @@ async function savesWaitForServer() {
   await outage.on();
   await pf('propertyName').fill('Granite Park');
   await pf('propertyName').blur();
-  await noticeIs(/1 change on this page is not saved yet/);
+  await noticeIs(/1 change will save when it returns/);
   eq(await said(), WAIT, 'a value typed in the panel of a property while the server is down waits for it too');
   await outage.off();
-  await noticeIs(/^The server is back\. 1 change saved \u2713$/);
+  await noticeIs(/^Connection restored\. 1 change saved\.$/);
   rec = (await tables(4380)).OutreachProperties.find(e => e.address === GR);
   eq([rec.propertyName || JSON.parse(rec.rowJson || '{}').propertyName, await said(), await prRow(page, GR).locator('.pr-name').innerText()], ['Granite Park', 'Saved', 'Granite Park'],
     'and is saved when the server answers, with nothing pressed: the panel and the table show it');
@@ -5635,10 +5635,10 @@ async function savesWaitForServer() {
   await outage.on();
   await pf('sf').locator('.su-sf').first().fill('13000');
   await pf('sf').locator('.su-sf').first().blur();
-  await noticeIs(/1 change on this page is not saved yet/);
+  await noticeIs(/1 change will save when it returns/);
   eq(await said(), WAIT, 'a size typed in a suite\u2019s row in the panel while the server is down waits for it');
   await outage.off();
-  await noticeIs(/^The server is back\. 1 change saved \u2713$/);
+  await noticeIs(/^Connection restored\. 1 change saved\.$/);
   rec = (await tables(4380)).OutreachProperties.find(e => e.address === GR);
   eq([JSON.parse(rec.dataJson || '{}').sf, await said(), await pf('sf').locator('.su-sf').first().inputValue(), await prCell(page, GR, 'd.sf').locator('.pr-val').innerText()], ['13,000 SF', 'Saved', '13,000 SF', '13,000 SF'],
     'and is saved when the server answers, written as SF: the row and the table show it as stored');
@@ -5654,11 +5654,11 @@ async function savesWaitForServer() {
   await page.waitForFunction(() => /^#\/share\/[^/]+$/.test(location.hash) && document.getElementById('bvCard').style.display !== 'none' && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 2, null, { timeout: 30000 });
   await outage.on();
   await page.locator('#bvTable tr[data-pid] select.bv-pick[data-key="brokerChoice"]').first().selectOption({ index: 1 });
-  await noticeIs(/1 change on this page is not saved yet/);
+  await noticeIs(/1 change will save when it returns/);
   eq([await page.locator('#bvTable .note-save.wait').innerText(), await page.locator('#bvAuto').innerText()], [WAIT, 'Waiting for the server: your changes are saved when it is back'],
     'a choice made in the Team View while the server is down waits, and the page says so beside its buttons');
   await outage.off();
-  await noticeIs(/^The server is back\. 1 change saved \u2713$/);
+  await noticeIs(/^Connection restored\. 1 change saved\.$/);
   await page.waitForFunction(() => /^All changes saved /.test(document.getElementById('bvAuto').textContent));
   ok((await tables(4380)).OutreachProperties.some(e => /"brokerChoice":"[^"]+"/.test(e.brokerJson || JSON.stringify(e))) && !(await page.locator('#bvTable .note-save.wait').count()), 'and is saved when the server answers');
   eq(s.errors.filter(e => !/503|Failed to load resource/.test(e)), [], 'no script errors');
@@ -5988,7 +5988,7 @@ async function teamHandoff() {
   await page.click('#acctChip');
   eq([await text(page, '#acctMail'), await page.isVisible('#signOutBtn')], ['Sign-in expired: ana@tsgtest.com', true], 'their name still opens Sign out, and says the sign-in expired');
   await page.keyboard.press('Escape');
-  ok(/Your sign-in has expired\. Click “Sign in again”/.test(await text(page, '#signInNote')) && /warn/.test(await page.getAttribute('#signInNote', 'class')), 'and says so under the heading, as a notice rather than an error', await text(page, '#signInNote'));
+  ok(/Your sign-in has expired\. Sign in again to continue\./.test(await text(page, '#signInNote')) && /warn/.test(await page.getAttribute('#signInNote', 'class')), 'and says so under the heading, as a notice rather than an error', await text(page, '#signInNote'));
   await page.evaluate(() => { window.__mockSilentError = ''; });
   await page.click('#signInBtn');
   await page.waitForFunction(() => document.getElementById('signedAs').textContent === 'Signed in as ana@tsgtest.com');
@@ -6077,8 +6077,8 @@ async function homeDashboard() {
   await page.waitForSelector('#hmEmpty');
   eq([await text(page, '#pageH1'), await text(page, '#hmEmpty span'), await page.locator('#hmGrid .hm-card, #hmStats').count(), await page.locator('#home .hm-start').evaluateAll(as => as.map(a => [a.querySelector('small').textContent, a.querySelector('b').textContent, a.getAttribute('href')])),
     await text(page, '#hmEmpty b'), await page.locator('#hmTutorial a').getAttribute('href')],
-    ['Outreach', 'Sign in (top of the page) with your work Microsoft account to see your projects.', 0, [['Market research', 'Upload files', '#/generate'], ['Market research', 'Read mailbox', '#/review?new=mailbox'], ['Broker outreach', 'Pipedrive connect', '#/generate?source=pipedrive']],
-      'Your active projects will show up here', '/tutorial.html'], 'signed out, Home asks for the sign-in and still offers the three ways to start and the Tutorial');
+    ['Outreach', 'Sign in with your work Microsoft account to see your projects.', 0, [['Market research', 'Upload files', '#/generate'], ['Market research', 'Read mailbox', '#/review?new=mailbox'], ['Broker outreach', 'Pipedrive connect', '#/generate?source=pipedrive']],
+      'No active projects yet', '/tutorial.html'], 'signed out, Home asks for the sign-in and still offers the three ways to start and the Tutorial');
   // One Sign in button, in the menu row, at every width: none on Home, and none in the phone menu.
   for (const [w, what] of [[1280, 'a computer'], [900, 'a tablet'], [390, 'a phone']]) {
     await page.setViewportSize({ width: w, height: 800 });
@@ -6133,17 +6133,17 @@ async function homeDashboard() {
     [0, 0, true], 'Home is drawn from one read of the saved projects: no mailbox is searched');
   eq(await page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => [b.textContent, b.getAttribute('aria-selected')])), [['Active projects (2)', 'true'], ['Completed (0)', 'false']], 'two tabs: Active projects and Completed');
   eq([await cards(page), await page.locator('#hmSort').inputValue(), await page.locator('#hmSort option').allInnerTexts(), await page.locator('#hmScope option').allInnerTexts(), await page.locator('#hmScope').inputValue()],
-    [['Kelly Services: Plano office', 'Frisco retail'], 'attention', ['Needs attention first', 'Newest first'], ['My projects', 'Whole team'], 'mine'], 'a card per project of the person\'s own, the one that needs attention first');
+    [['Kelly Services: Plano office', 'Frisco retail'], 'attention', ['Sort: Needs attention', 'Sort: Newest'], ['My projects', 'All team projects'], 'mine'], 'a card per project of the person\'s own, the one that needs attention first');
   const card = id => page.locator(`#hmGrid .hm-card[data-id="${id}"]`);
   const a = await card(A).evaluate(c => ({ chip: c.querySelector('.hm-chip').textContent, anon: c.querySelector('.hm-anon').textContent, name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent,
     count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), bar: Array.from(c.querySelectorAll('.hm-track .hm-seg')).map(x => x.className.replace('hm-seg ', '') + ' ' + Math.round(parseFloat(x.style.width))),
     legend: Array.from(c.querySelectorAll('.hm-legend li')).map(l => l.textContent), next: [c.querySelector('.hm-next').className, c.querySelector('.hm-next').textContent],
-    acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   ok(/^Sent [A-Z][a-z]{2} \d{1,2} · Ana D\.$/.test(a.meta), 'a card says when the outreach was sent and whose it is', a.meta);
   delete a.meta;
   eq(a, { chip: 'Office · Plano, TX', anon: 'Anonymous', name: 'Kelly Services: Plano office', count: '1 of 2 replied50%', bar: ['a 25', 'n 25'],
     legend: ['Properties', 'Affirmative 1', 'Possible 0', 'Pending 0', 'Non-affirmative 1'], next: ['hm-next replies', '1 reply to review'],
-    acts: [['Open replies', `#/review?project=${A}`, true], ['Property report', `#/reports?project=${A}`, false], ['Share', `#/share?project=${A}`, false], ['Outreach completed', null, false]] },
+    acts: [['Open', `#/review?project=${A}`, true], ['Property Report', `#/reports?project=${A}`, false], ['Share', `#/share?project=${A}`, false], ['Mark complete', null, false]] },
     'the card: asset type and market, Anonymous, the name, how many replied with the bar split by status, what is next, and its four buttons');
   eq(await card(B).evaluate(c => [!!c.querySelector('.hm-chip'), !!c.querySelector('.hm-anon'), c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), c.querySelectorAll('.hm-track .hm-seg').length, !!c.querySelector('.hm-legend'), c.querySelector('.hm-next').textContent]),
     [false, false, '0 of 2 replied0%', 0, false, 'Waiting on first replies'], 'a project with no survey, no properties and no replies shows no tag, an empty bar, and that it is waiting on first replies');
@@ -6177,9 +6177,9 @@ async function homeDashboard() {
   await page.selectOption('#hmScope', 'mine');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
   // A project with no property on file has no Property Report yet: its card leaves the two buttons out.
-  const acts = id => card(id).locator('.hm-acts .hm-act').evaluateAll(xs => xs.map(x => x.textContent.trim()));
+  const acts = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]').evaluateAll(xs => xs.map(x => x.textContent.trim()));
   eq([await acts(A), await acts(B), await card(B).locator('.hm-acts').evaluate(x => x.classList.contains('few')), await card(B).locator('.hm-act').evaluateAll(xs => xs.every(x => x.getBoundingClientRect().width > 200))],
-    [['Open replies', 'Property report', 'Share', 'Outreach completed'], ['Open replies', 'Outreach completed'], true, true],
+    [['Open', 'Property Report', 'Share', 'Mark complete'], ['Open', 'Mark complete'], true, true],
     'a project with properties on file has Property report and Share on its card; one with none has neither, and its other buttons take the width of the card');
   await card(A).locator('[data-act="report"]').click();
   await page.waitForFunction(id => document.getElementById('viewReports').classList.contains('active') && document.getElementById('reportsProject').value === id && document.querySelectorAll('#propsList .prop-row, #propsList > *').length > 0, A);
@@ -6203,8 +6203,8 @@ async function homeDashboard() {
   await card(B).locator('[data-done]').click();
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1);
   await page.click('#home [data-tab="completed"]');
-  eq([await cards(page), await card(B).locator('.hm-acts .hm-act').evaluateAll(xs => xs.map(x => [x.textContent, x.getAttribute('href')])), /^Outreach completed [A-Z][a-z]{2} \d{1,2}$/.test(await card(B).locator('.hm-next').innerText()), await page.isDisabled('#hmSort')],
-    [['Frisco retail'], [['Move back to active', null]], true, true], 'the Completed tab lists it with Move back to active; it has no property on file, so no Property report or Share button');
+  eq([await cards(page), await card(B).locator('.hm-acts .hm-act').evaluateAll(xs => xs.map(x => [x.textContent, x.getAttribute('href')])), /^Completed [A-Z][a-z]{2} \d{1,2}$/.test(await card(B).locator('.hm-next').innerText()), await page.isDisabled('#hmSort')],
+    [['Frisco retail'], [['Reopen', null]], true, true], 'the Completed tab lists it with Move back to active; it has no property on file, so no Property report or Share button');
   await page.reload();
   await page.waitForSelector('#hmGrid .hm-card');
   eq(await page.locator('#home .hm-tab').allInnerTexts(), ['Active projects (1)', 'Completed (1)'], 'a completed outreach stays completed');
@@ -6212,7 +6212,7 @@ async function homeDashboard() {
   await card(B).locator('[data-reopen]').click();
   await page.waitForFunction(() => /Active projects \(2\)/.test(document.querySelector('#home .hm-tab').textContent));
   await page.click('#home [data-tab="active"]');
-  eq([(await project(B)).outreachCompletedAt, await text(page, '#toastText'), await card(B).locator('.hm-next').innerText()], ['', '“Frisco retail” is back in Active projects.', 'Waiting on first replies'], 'Move back to active clears the field, and the card has its numbers again');
+  eq([(await project(B)).outreachCompletedAt, await text(page, '#toastText'), await card(B).locator('.hm-next').innerText()], ['', '“Frisco retail” reopened.', 'Waiting on first replies'], 'Move back to active clears the field, and the card has its numbers again');
 
   // Start Outreach, in the menu.
   await page.click('#startBtn');
@@ -6246,7 +6246,7 @@ async function homeDashboard() {
   eq(await page.evaluate(() => location.hash), '#/reports', 'a link to a project\'s Property Report opens it on a fresh page');
   await page.goto(base(4380) + '/#/share?project=0000000000000-gone00');
   await page.waitForFunction(() => !document.getElementById('toast').hidden);
-  eq([await text(page, '#toastText'), await page.locator('#sharingPicked .pick-chip[data-id="0000000000000-gone00"]').count(), await page.evaluate(() => location.hash)], ['That project is not among the saved projects any more.', 0, '#/share'], 'a project that is gone is said to be, and it is not chosen');
+  eq([await text(page, '#toastText'), await page.locator('#sharingPicked .pick-chip[data-id="0000000000000-gone00"]').count(), await page.evaluate(() => location.hash)], ['That project no longer exists.', 0, '#/share'], 'a project that is gone is said to be, and it is not chosen');
   eq(s.errors, [], 'no script errors from a link to a project');
   await s.close();
   s = await open(4380, { hash: `#/reports?project=${A}`, login: ANA, name: 'Ana Diaz' });
@@ -6274,7 +6274,7 @@ async function homeDashboard() {
   await page.waitForSelector('#hmGrid .hm-card');
   eq([await cards(page), await page.locator('#hmGrid .hm-card .hm-next').evaluateAll(ns => ns.map(n => n.className.replace('hm-next ', '') + ': ' + n.textContent)), await text(page, '#pageSub'), /^Saved Nov 2/.test(await page.locator('#hmGrid .hm-card[data-id$="aaaaa2"] .hm-meta').innerText())],
     [['To review', 'Due more', 'Due', 'Shared', 'No numbers', 'Waiting'],
-      ['replies: 2 replies to review', 'due: Follow-ups due for 8 landlords', 'due: Follow-ups due for 6 landlords', 'share: 4 of 10 replied — selections submitted', 'wait: The reply numbers of this project are not available right now', 'wait: Waiting on first replies'],
+      ['replies: 2 replies to review', 'due: Follow-ups due for 8 landlords', 'due: Follow-ups due for 6 landlords', 'share: 4 of 10 replied — selections submitted', 'wait: Reply counts unavailable', 'wait: Waiting on first replies'],
       'You have 2 replies to review and follow-ups due on 3 projects.', true],
     'Needs attention first: replies to review, then follow-ups due (the most first), then those with replies, then the rest newest first; each card has one next step, and a project from the mailbox is dated the day it was saved');
   await s.close();
@@ -6283,8 +6283,8 @@ async function homeDashboard() {
   s = await open(4380, { hash: '#/', signedIn: 'cara@tsgtest.com', name: 'Cara Moss' });
   page = s.page.raw;
   await page.waitForSelector('#hmEmpty');
-  eq([await text(page, '#pageH1'), /Pick how you want to start\.$/.test(await text(page, '#pageSub')), await page.locator('#home .hm-start b').allInnerTexts(), await text(page, '#hmEmpty b'), await text(page, '#hmEmpty span'), await page.locator('#hmTutorial').isVisible(), await page.locator('#hmStats, #hmGrid, #hmSignIn').count()],
-    ['Welcome to Outreach, Cara', true, ['Upload files', 'Read mailbox', 'Pipedrive connect'], 'Your active projects will show up here', 'One card per project, with replies, next steps and quick links.', true, 0],
+  eq([await text(page, '#pageH1'), /Choose how to start\.$/.test(await text(page, '#pageSub')), await page.locator('#home .hm-start b').allInnerTexts(), await text(page, '#hmEmpty b'), await text(page, '#hmEmpty span'), await page.locator('#hmTutorial').isVisible(), await page.locator('#hmStats, #hmGrid, #hmSignIn').count()],
+    ['Welcome to Outreach, Cara', true, ['Upload files', 'Read mailbox', 'Pipedrive connect'], 'No active projects yet', 'Projects you start appear here.', true, 0],
     'a first visit shows the three ways to start as large cards, where the projects will be, and the Tutorial');
   await shot(page, 'home-first-visit');
   await page.click('#homeTeamBtn');
@@ -6307,7 +6307,7 @@ async function homeDashboard() {
   await page.click('#menuBar [data-nav="home"]');
   await page.waitForSelector('#hmDown');
   eq([await text(page, '#hmDown b'), await page.getAttribute('#hmDown', 'role'), await page.locator('#home .error, #home .status.error').count(), await page.locator('#home .hm-start').count(), /^Good (morning|afternoon|evening), Ana$/.test(await text(page, '#pageH1'))],
-    ['Your projects can’t be shown right now', 'status', 0, 3, true], 'when the saved projects cannot be read, Home says so softly and keeps the ways to start');
+    ['Projects could not be loaded', 'status', 0, 3, true], 'when the saved projects cannot be read, Home says so softly and keeps the ways to start');
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="upload"]');
   await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active'));
@@ -6389,7 +6389,7 @@ async function savedBeforeSignIn() {
   await mailbox(s);
   await page.waitForSelector('#hmGrid .hm-card');
   eq([await cards(page), await tabs(page), await page.locator('#hmStats .hm-stat .v').first().innerText(), await text(page, '#hmLoose b'), await page.locator('#hmLoose button').allInnerTexts()],
-    [['Plano office'], ['Active projects (1) *', 'Completed (0)', 'No owner yet (2)'], '1', '2 projects have no owner yet', ['Show them', 'Dismiss']],
+    [['Plano office'], ['Active projects (1) *', 'Completed (0)', 'Unassigned (2)'], '1', '2 unassigned projects', ['Show them', 'Dismiss']],
     'Home lists the person\'s own projects and counts only those; a note and a third tab say two projects have no owner yet');
   ok(s.requests.some(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)), 'the projects with no owner are read with the person\'s own, in the one read');
   await shot(page, 'no-owner-note');
@@ -6397,25 +6397,25 @@ async function savedBeforeSignIn() {
   await page.waitForSelector('#hmLooseAbout');
   await shot(page, 'no-owner-tab');
   const first = await page.locator('#hmGrid .hm-card').first().evaluate(c => ({ name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent.replace(/^Sent [A-Z][a-z]{2} \d{1,2}/, 'Sent'), next: c.querySelector('.hm-next').textContent,
-    acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
-  eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
-    [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *'], 0, true,
-      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'No owner yet', acts: [['Add to my projects', null, true], ['Open replies', `#/review?project=${OLD2}`, false]] }],     // no property on file, so no Property report button
+    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+  eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /Saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
+    [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'Unassigned (2) *'], 0, true,
+      { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'Unassigned', acts: [['Assign to me', null, true], ['Open', `#/review?project=${OLD2}`, false]] }],     // no property on file, so no Property report button
     'Show them opens the tab: a card per project with no owner, newest first, each with Add to my projects');
 
   // Add to my projects, and its Undo.
   await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
-  await toast(page, /“Old Dallas retail” is in your projects now\./);
-  eq([await owner(OLD1), await tabs(page), await cards(page)], [ANA, ['Active projects (2)', 'Completed (0)', 'No owner yet (1) *'], ['Old Irving industrial']], 'Add to my projects makes the person its owner: it leaves the tab and is counted among their own');
+  await toast(page, /“Old Dallas retail” assigned to you\./);
+  eq([await owner(OLD1), await tabs(page), await cards(page)], [ANA, ['Active projects (2)', 'Completed (0)', 'Unassigned (1) *'], ['Old Irving industrial']], 'Add to my projects makes the person its owner: it leaves the tab and is counted among their own');
   await page.click('#toastUndo');
-  await toast(page, /back among the projects with no owner/);
-  eq([await owner(OLD1), await tabs(page)], ['', ['Active projects (1)', 'Completed (0)', 'No owner yet (2) *']], 'Undo puts it back');
+  await toast(page, /” unassigned\./);
+  eq([await owner(OLD1), await tabs(page)], ['', ['Active projects (1)', 'Completed (0)', 'Unassigned (2) *']], 'Undo puts it back');
   await page.click(`#hmGrid .hm-card[data-id="${OLD1}"] [data-claim]`);
-  await toast(page, /is in your projects now/);
+  await toast(page, /assigned to you/);
   await page.click('#home .hm-tab[data-tab="active"]');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
   const mine = await page.locator(`#hmGrid .hm-card[data-id="${OLD1}"]`).evaluate(c => ({ count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), acts: Array.from(c.querySelectorAll('.hm-acts .hm-act')).map(x => x.textContent) }));
-  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Open replies', 'Outreach completed'] }, '1 project has no owner yet'],
+  eq([(await cards(page)).sort(), mine, await text(page, '#hmLoose b')], [['Old Dallas retail', 'Plano office'], { count: '0 of 2 replied0%', acts: ['Open', 'Mark complete'] }, '1 unassigned project'],
     'among the active projects it is a card like any other, with its numbers; the note is about the one that is left');
   // Whole team: every project as before, with no tab for those with no owner.
   await page.selectOption('#hmScope', 'team');
@@ -6425,7 +6425,7 @@ async function savedBeforeSignIn() {
   await page.waitForSelector('#hmLoose');
   // Dismiss: the note goes and stays gone; the tab stays.
   await page.click('#homeLooseHide');
-  eq([await page.locator('#hmLoose').count(), await tabs(page)], [0, ['Active projects (2) *', 'Completed (0)', 'No owner yet (1)']], 'Dismiss takes the note away and leaves the tab');
+  eq([await page.locator('#hmLoose').count(), await tabs(page)], [0, ['Active projects (2) *', 'Completed (0)', 'Unassigned (1)']], 'Dismiss takes the note away and leaves the tab');
   await page.reload();
   await page.waitForSelector('#hmGrid .hm-card');
   eq([await page.locator('#hmLoose').count(), (await tabs(page)).length], [0, 3], 'and it stays away after a reload');
@@ -6439,15 +6439,15 @@ async function savedBeforeSignIn() {
   await s.page.click('#projectsOpenBtn');
   await page.waitForFunction(() => document.querySelectorAll('#projectsList .proj-row').length === 3);
   const rows = () => page.locator('#projectsList .proj-row').evaluateAll(rs => rs.map(r => [r.querySelector('.name').textContent, r.querySelector('.email').textContent.replace(/^.*?(?= — |$)/, ''), (r.querySelector('.proj-claim') || {}).textContent || '']));
-  eq(await rows(), [['Plano office', ' — ' + ANA, ''], ['Old Irving industrial', ' — no owner yet', 'Add to my projects'], ['Old Dallas retail', ' — ' + ANA, 'Not mine']],
+  eq(await rows(), [['Plano office', ' — ' + ANA, ''], ['Old Irving industrial', ' — Unassigned', 'Assign to me'], ['Old Dallas retail', ' — ' + ANA, 'Unassign']],
     'Saved projects lists the person\'s own and those with no owner: Add to my projects on one with no owner, Not mine on one they added');
   await shot(page, 'no-owner-saved-projects');
   eq(await page.locator('#respProject option').allInnerTexts(), ['Choose a project…', 'Plano office (2 drafts)', 'Old Irving industrial (2 drafts)', 'Old Dallas retail (2 drafts)'], 'and the project pickers offer them');
   await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
-  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Add to my projects' && !b.disabled; }, OLD1);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Assign to me' && !b.disabled; }, OLD1);
   eq(await owner(OLD1), '', 'Not mine puts a project the person added back among those with no owner');
   await page.click(`#projectsList .proj-claim[data-id="${OLD1}"]`);
-  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Not mine'; }, OLD1);
+  await page.waitForFunction(id => { const b = document.querySelector(`#projectsList .proj-claim[data-id="${id}"]`); return b && b.textContent === 'Unassign'; }, OLD1);
   eq(await owner(OLD1), ANA, 'Add to my projects in Saved projects does the same as on Home');
   // A colleague adds the same project in the same moment: the first one keeps it, and the page says so.
   await ben('PATCH', `/api/projects/${OLD2}`, { claim: true });
@@ -6465,13 +6465,13 @@ async function savedBeforeSignIn() {
   page = s.page.raw;
   await mailbox(s);
   await page.waitForSelector('#hmLoose');
-  eq([await text(page, '#pageH1'), await text(page, '#hmLoose b'), await page.locator('#home .hm-start').count(), await page.locator('#hmStats').count()], ['Welcome to Outreach, Cara', '1 project has no owner yet', 3, 0],
+  eq([await text(page, '#pageH1'), await text(page, '#hmLoose b'), await page.locator('#home .hm-start').count(), await page.locator('#hmStats').count()], ['Welcome to Outreach, Cara', '1 unassigned project', 3, 0],
     'with no project of their own, Home offers the ways to start, and the note about the project with no owner');
   await page.click('#homeLooseBtn');
   await page.waitForSelector('#hmLooseAbout');
-  eq([await cards(page), await tabs(page)], [['Old Frisco office'], ['Active projects (0)', 'Completed (0)', 'No owner yet (1) *']], 'Show it lists it');
+  eq([await cards(page), await tabs(page)], [['Old Frisco office'], ['Active projects (0)', 'Completed (0)', 'Unassigned (1) *']], 'Show it lists it');
   await page.click(`#hmGrid .hm-card[data-id="${OLD3}"] [data-claim]`);
-  await toast(page, /is in your projects now/);
+  await toast(page, /assigned to you/);
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 1 && !document.getElementById('hmLooseAbout'));
   eq([await owner(OLD3), await tabs(page), await cards(page)], ['cara@tsgtest.com', ['Active projects (1) *', 'Completed (0)'], ['Old Frisco office']], 'once the last one is added the tab goes, and the project is among the person\'s own');
   eq(s.errors, [], 'no script errors');
@@ -6618,7 +6618,7 @@ async function globalSearch() {
   await page.route('**/api/search**', down);
   await page.keyboard.press(KEY);
   await typed(page, 'share');
-  eq([await opts(page), /could not be searched|not answering/.test(await say(page))], [['Share'], true], 'when the search cannot reach the server the pages are still found, and the box says why the rest is missing');
+  eq([await opts(page), /could not be searched|Connection lost/.test(await say(page))], [['Share'], true], 'when the search cannot reach the server the pages are still found, and the box says why the rest is missing');
   await page.unroute('**/api/search**', down);
   await page.keyboard.press('Escape');
   eq(s.errors, [], 'no script errors');
