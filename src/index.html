@@ -1435,19 +1435,16 @@
   .hm-next.due{ background:#FFF2C9; color:#6B4E00; }
   .hm-next.share{ background:var(--ok-bg); color:var(--ok-t); }
   .hm-next.wait{ background:var(--inset-bg); color:var(--text-soft); }
-  .hm-acts{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:auto; }
-  .hm-act{ display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:66px; padding:8px 6px; border:1px solid var(--line-strong); border-radius:10px; background:var(--paper); color:var(--text); font-family:var(--display); font-size:13px; font-weight:600; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease; }
-  .hm-act svg{ flex:none; width:17px; height:17px; }
+  /* A card's buttons: one row of small buttons, Open first; the row wraps on a narrow card. */
+  .hm-acts{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:auto; }
+  .hm-act{ display:inline-flex; flex-direction:row; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:7px 13px; border:1px solid var(--line-strong); border-radius:9px; background:var(--paper); color:var(--text); font-family:var(--display); font-size:13px; font-weight:600; line-height:1.2; text-align:center; text-decoration:none; white-space:nowrap; cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease; }
+  .hm-act svg{ flex:none; width:15px; height:15px; }
   .hm-act:hover{ border-color:rgba(244,125,72,.55); box-shadow:var(--glow); }
   .hm-act:disabled{ opacity:.55; cursor:progress; box-shadow:none; }
-  /* A project with no Property Report yet has fewer buttons: each takes the width of the card. */
-  .hm-acts.few{ grid-template-columns:minmax(0, 1fr); }
-  .hm-acts.with-more{ grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) 52px; }
-  .hm-more{ display:flex; }
-  .hm-more > summary.hm-act{ flex:1 1 auto; font-size:20px; line-height:1; }
-  .hm-more .row-pop{ min-width:160px; }
-  .hm-acts.few .hm-act:not(.go){ flex-direction:row; gap:9px; min-height:44px; }
-  .hm-act.go{ grid-column:1 / -1; flex-direction:row; gap:9px; min-height:44px; border-color:var(--navy); background:var(--navy); color:#fff; font-size:14px; }
+  .hm-menu{ margin-left:auto; }
+  .hm-menu > summary.hm-act{ padding:7px 11px; font-size:17px; line-height:1; }
+  .hm-menu .row-pop{ min-width:160px; }
+  .hm-act.go{ padding:7px 16px; border-color:var(--navy); background:var(--navy); color:#fff; }
   .hm-act.go:hover{ background:var(--navy-dark); border-color:var(--navy-dark); box-shadow:0 0 0 1px rgba(7,74,117,.28), 0 10px 26px rgba(7,74,117,.28); }
 
   .hm-side{ display:flex; flex-direction:column; gap:var(--sp-2); min-width:0; }
@@ -16681,7 +16678,7 @@ function hmCard(p){
   if (finished){
     const at = hmDay(p.outreachCompletedAt);
     return h + '<p class="hm-next share">' + HM_ICONS.done + '<span>Completed' + (at ? ' ' + escapeHtml(at) : '') + '</span></p>' +
-      '<div class="hm-acts' + (links ? '' : ' few') + '">' + links + '<button type="button" class="hm-act" data-reopen="' + escapeHtml(p.id) + '">' + HM_ICONS.back + 'Reopen</button></div></article>';
+      '<div class="hm-acts">' + links + '<button type="button" class="hm-act" data-reopen="' + escapeHtml(p.id) + '">' + HM_ICONS.back + 'Reopen</button></div></article>';
   }
   if (s && s.landlords){
     // The bar is as long as the share of landlords who replied, split the way the project's properties stand.
@@ -16695,8 +16692,8 @@ function hmCard(p){
   const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'Reply counts unavailable' };
   h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
   // Mark complete is rarely pressed: beside the two links it is under a small menu; on its own it is a button.
-  return h + '<div class="hm-acts' + (links ? ' with-more' : ' few') + '"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open</a>' + links +
-    (links ? '<details class="row-menu hm-more"><summary class="hm-act" title="More actions" aria-label="More actions for ' + escapeHtml(p.name) + '"><span aria-hidden="true">&#8943;</span></summary><div class="row-pop" role="menu">' +
+  return h + '<div class="hm-acts"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open</a>' + links +
+    (links ? '<details class="row-menu hm-menu"><summary class="hm-act" title="More actions" aria-label="More actions for ' + escapeHtml(p.name) + '"><span aria-hidden="true">&#8943;</span></summary><div class="row-pop" role="menu">' +
         '<button type="button" role="menuitem" data-done="' + escapeHtml(p.id) + '">Mark complete</button></div></details>'
       : '<button type="button" class="hm-act" data-done="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Mark complete</button>') + '</div></article>';
 }
@@ -16707,7 +16704,7 @@ function hmLooseCard(p){
   const meta = [when ? 'Sent ' + when : '', hmCount(p.draftCount || 0, 'email', 'emails')].filter(Boolean).join(' · ');
   return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
     '<p class="hm-next wait">' + HM_ICONS.clock + '<span>Unassigned</span></p>' +
-    '<div class="hm-acts' + (reportOnFile(p) ? '' : ' few') + '"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Assign to me</button>' +
+    '<div class="hm-acts"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Assign to me</button>' +
     '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open</a>' +
     (reportOnFile(p) ? '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property Report</a>' : '') + '</div></article>';
 }

@@ -6140,7 +6140,7 @@ async function homeDashboard() {
   const a = await card(A).evaluate(c => ({ chip: c.querySelector('.hm-chip').textContent, anon: c.querySelector('.hm-anon').textContent, name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent,
     count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), bar: Array.from(c.querySelectorAll('.hm-track .hm-seg')).map(x => x.className.replace('hm-seg ', '') + ' ' + Math.round(parseFloat(x.style.width))),
     legend: Array.from(c.querySelectorAll('.hm-legend li')).map(l => l.textContent), next: [c.querySelector('.hm-next').className, c.querySelector('.hm-next').textContent],
-    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-menu [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   ok(/^Sent [A-Z][a-z]{2} \d{1,2} · Ana D\.$/.test(a.meta), 'a card says when the outreach was sent and whose it is', a.meta);
   delete a.meta;
   eq(a, { chip: 'Office · Plano, TX', anon: 'Anonymous', name: 'Kelly Services: Plano office', count: '1 of 2 replied50%', bar: ['a 25', 'n 25'],
@@ -6179,10 +6179,11 @@ async function homeDashboard() {
   await page.selectOption('#hmScope', 'mine');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
   // A project with no property on file has no Property Report yet: its card leaves the two buttons out.
-  const acts = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]').evaluateAll(xs => xs.map(x => x.textContent.trim()));
-  eq([await acts(A), await acts(B), await card(B).locator('.hm-acts').evaluate(x => x.classList.contains('few')), await card(B).locator('.hm-act').evaluateAll(xs => xs.every(x => x.getBoundingClientRect().width > 200))],
-    [['Open', 'Property Report', 'Share', 'Mark complete'], ['Open', 'Mark complete'], true, true],
-    'a project with properties on file has Property report and Share on its card; one with none has neither, and its other buttons take the width of the card');
+  const acts = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-menu [role=menuitem]').evaluateAll(xs => xs.map(x => x.textContent.trim()));
+  const small = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-menu > summary').evaluateAll(xs => { const r = xs.map(x => x.getBoundingClientRect()); return [r.every(b => b.height <= 40), new Set(r.map(b => Math.round(b.top))).size]; });
+  eq([await acts(A), await acts(B), await small(A), await small(B)],
+    [['Open', 'Property Report', 'Share', 'Mark complete'], ['Open', 'Mark complete'], [true, 1], [true, 1]],
+    'a project with properties on file has Property report and Share on its card, and one with none has neither; either way the buttons are small and sit on one row');
   await card(A).locator('[data-act="report"]').click();
   await page.waitForFunction(id => document.getElementById('viewReports').classList.contains('active') && document.getElementById('reportsProject').value === id && document.querySelectorAll('#propsList .prop-row, #propsList > *').length > 0, A);
   eq([await page.evaluate(() => location.hash), await page.locator('#propsCard').isVisible(), /Kelly Services: Plano office/.test(await text(page, '#propsProjectName'))], ['#/reports', true, true], 'Property report opens Property Reports on that project');
@@ -6399,7 +6400,7 @@ async function savedBeforeSignIn() {
   await page.waitForSelector('#hmLooseAbout');
   await shot(page, 'no-owner-tab');
   const first = await page.locator('#hmGrid .hm-card').first().evaluate(c => ({ name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent.replace(/^Sent [A-Z][a-z]{2} \d{1,2}/, 'Sent'), next: c.querySelector('.hm-next').textContent,
-    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-menu [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /Saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
     [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'Unassigned (2) *'], 0, true,
       { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'Unassigned', acts: [['Assign to me', null, true], ['Open', `#/review?project=${OLD2}`, false]] }],     // no property on file, so no Property report button
