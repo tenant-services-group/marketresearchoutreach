@@ -694,7 +694,6 @@
     .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
     .page-menu .tool-item{ flex:1 1 0; }
     /* the Tutorial is in the phone menu; its place in the row goes to who is signed in */
-    .menu-bar #helpMenu{ display:none; }
     .acct{ gap:6px; }
     .acct-name, .acct-chip .caret, .acct:not(.ok) .acct-chip{ display:none; }
     .acct-chip{ padding:3px; }
@@ -745,9 +744,8 @@
   .resp-layout.nav-off{ grid-template-columns:minmax(0,1fr); }
   /* Review Emails: one row over the project, one of filters, one of actions. */
   .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-  .help-menu > summary.tool-item{ list-style:none; }
-  .help-menu .row-pop{ left:0; right:auto; min-width:170px; }
-  .help-menu > summary .caret{ width:14px; height:14px; }
+  a.acct-item{ text-decoration:none; box-sizing:border-box; }
+  .acct-sep{ height:1px; margin:6px 0; background:var(--line); }
   a.pr-how{ display:inline; }
   .fu-manual{ margin-top:10px; }
   a.link-btn{ display:inline-flex; align-items:center; text-decoration:none; }
@@ -1884,19 +1882,15 @@
     <a class="tool-item" data-nav="sharing" href="#/share" title="Update Monday.com or share it with the team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
-  <details class="row-menu help-menu" id="helpMenu">
-    <summary class="tool-item" id="menuHelp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Help</span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-    <div class="row-pop" role="menu" aria-label="Help">
-      <a role="menuitem" id="menuTutorial" href="/tutorial.html" title="Practice each step on sample data">Tutorial</a>
-      <a role="menuitem" id="menuGuide" href="/guide.html" title="The written guide">Guide</a>
-    </div>
-  </details>
   <button type="button" class="menu-find" id="findBtn" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search pages, projects and properties"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd class="key" id="findKey">Ctrl K</kbd></button>
   <div class="acct" id="acct">
     <span class="signed-as" id="signedAs" hidden></span>
     <button type="button" class="acct-chip" id="acctChip" aria-haspopup="true" aria-expanded="false" aria-controls="acctPanel" hidden><span class="acct-av" id="acctAv" aria-hidden="true"></span><span class="acct-name" id="acctName" aria-hidden="true"></span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="acct-panel" id="acctPanel" hidden>
       <p class="acct-who"><b id="acctFull"></b><span id="acctMail"></span></p>
+      <a class="acct-item" id="menuTutorial" href="/tutorial.html" title="Practice each step on sample data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg>Tutorial</a>
+      <a class="acct-item" id="menuGuide" href="/guide.html" title="The written guide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/></svg>Guide</a>
+      <div class="acct-sep" role="separator"></div>
       <button type="button" class="acct-item" id="signOutBtn" title="Sign out of Outreach on this computer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M10 12h11"/><path d="m17 8 4 4-4 4"/></svg>Sign out</button>
     </div>
     <button type="button" class="link-btn sign-in" id="signInBtn" title="Sign in with your work Microsoft account to save projects, read reports with AI, and read replies" hidden>Sign in</button>

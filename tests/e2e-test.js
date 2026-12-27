@@ -2626,22 +2626,22 @@ async function collectFromMailbox() {
    so it must work signed out, call nothing, and say what the tool really reads. */
 async function tutorial() {
   console.log('The Tutorial');
-  // The menu entry, in the row of pages and in the phone menu. Home has a card that opens it too.
+  // The menu entry, under the person's name and in the phone menu. Home has a card that opens it too: that is the way in for someone not signed in.
   const s = await open(4380, { hash: '#/' });
   const { page } = s;
-  eq(await page.locator('#menuBar a[href="/tutorial.html"]').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry');
+  eq(await page.locator('#menuBar a[href="/tutorial.html"]').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry, under the name of whoever is signed in');
   eq(await page.locator('#mobileMenu a[href="/tutorial.html"]').evaluate(a => a.textContent.trim()), 'Tutorial', 'the phone menu has it too');
   await page.waitForSelector('#hmTutorial a');
   eq(await page.locator('#hmTutorial a').evaluate(a => [a.textContent.trim(), a.getAttribute('href'), /Nothing is sent/.test(a.parentNode.textContent)]), ['Open the tutorial', '/tutorial.html', true], 'Home has a Tutorial card that opens it, and says nothing is sent');
 
   const asked = [];
   page.on('request', r => { if (/\/api\/|graph\.microsoft|login\.microsoftonline|monday\.com/.test(r.url())) asked.push(r.url()); });
-  await page.click('#menuBar a[href="/tutorial.html"]');
+  await page.click('#hmTutorial a');
   await page.waitForFunction(() => window.__tutorial && document.querySelector('#coachTasks li'));
   asked.length = 0;   // what the tool's own page asked for while it was open does not count
   eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
   eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'share', 'connections', 'fields'], 'its nine chapters');
-  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Help']], 'the same row of pages is over it, with Tutorial marked');
+  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
   const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
   const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
 
@@ -3556,8 +3556,13 @@ async function reviewFlow() {
       screen: main.width >= document.documentElement.clientWidth - 66, top: Math.round(bar.top), cut: seen.filter(a => a.scrollWidth > a.clientWidth + 1).length };
   });
   const menu = await menuRow();
-  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Help'], 1, true, true, 0],
-    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach, the three project pages and the Tutorial', menu);
+  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share'], 1, true, true, 0],
+    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach and the three project pages', menu);
+  // The Tutorial and the Guide are under the person's name, over Sign out.
+  await page.click('#acctChip');
+  eq([await page.locator('#acctPanel .acct-item').evaluateAll(xs => xs.map(x => [x.textContent.trim(), x.getAttribute('href')])), await page.locator('#menuBar .tool-item', { hasText: /Help|Tutorial/ }).count()],
+    [[['Tutorial', '/tutorial.html'], ['Guide', '/guide.html'], ['Sign out', null]], 0], 'the person\'s name opens the Tutorial, the Guide and Sign out, and the row of pages has no Help or Tutorial of its own');
+  await page.keyboard.press('Escape');
   ok(await page.evaluate(() => !document.getElementById('rail') && !document.querySelector('aside')), 'there is no side menu');
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
