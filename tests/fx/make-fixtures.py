@@ -64,6 +64,27 @@ for line in ["42 Lake Rd, Frisco, TX 75034", "Available: 3,000 SF", "Asking Rate
 c.showPage()
 c.save()
 
+# 3b. A flyer with a building photo on it: a small logo at the top, the photo under it, and a
+#     strip along the foot of the page (neither of those is the photo).
+from reportlab.lib.utils import ImageReader
+from PIL import Image, ImageDraw
+def picture(w, h, sky, wall):
+    im = Image.new("RGB", (w, h), sky)
+    d = ImageDraw.Draw(im)
+    d.rectangle([w * 0.2, h * 0.3, w * 0.8, h], fill=wall)
+    for i in range(4):
+        d.rectangle([w * (0.26 + i * 0.14), h * 0.42, w * (0.34 + i * 0.14), h * 0.6], fill=(235, 240, 245))
+    return ImageReader(im)
+c = canvas.Canvas("fx/photo-flyer.pdf", pagesize=letter)
+c.drawImage(picture(120, 60, (7, 74, 117), (244, 125, 72)), 50, H - 100, width=90, height=45)          # a logo
+c.setFont("Helvetica-Bold", 14); c.drawString(50, H - 130, "Oak Avenue Offices")
+c.setFont("Helvetica", 10); c.drawString(50, H - 146, "900 Oak Ave, Dallas, TX 75204")
+c.drawImage(picture(800, 500, (120, 170, 220), (150, 110, 90)), 50, H - 420, width=400, height=250)      # the building
+c.drawString(50, H - 440, "Available: 8,450 SF")
+c.drawImage(picture(600, 40, (186, 179, 173), (186, 179, 173)), 0, 0, width=W, height=40)                # a footer strip
+c.showPage()
+c.save()
+
 # 4. A file that is a PDF by name only.
 open("fx/not-a-pdf.pdf", "w").write("this is plain text")
 print("fixtures written")

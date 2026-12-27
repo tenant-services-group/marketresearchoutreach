@@ -1109,6 +1109,25 @@
   .fp-pages{ max-height:75vh; overflow:auto; padding:10px; border:1px solid var(--line-strong); border-radius:var(--r); background:#8a8f94; }
   .fp-pages canvas{ display:block; width:100%; height:auto; margin:0 auto 10px; background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.35); }
   .fp-pages canvas:last-child{ margin-bottom:0; }
+  /* a page with its text over it, so the words can be selected */
+  .fp-page{ position:relative; margin:0 auto 10px; line-height:1; }
+  .fp-page:last-child{ margin-bottom:0; }
+  .fp-pages .fp-page canvas{ margin:0; }
+  .textLayer{ position:absolute; inset:0; overflow:hidden; line-height:1; text-align:initial; forced-color-adjust:none; transform-origin:0 0; }
+  .textLayer span, .textLayer br{ position:absolute; color:transparent; white-space:pre; cursor:text; transform-origin:0 0; }
+  .textLayer ::selection{ background:rgba(7,74,117,.3); color:transparent; }
+  /* what to do with words selected in an email or a flyer */
+  .pick-menu{ position:fixed; z-index:60; width:min(340px, calc(100vw - 16px)); padding:10px 12px; border:1px solid var(--line-strong); border-radius:12px; background:var(--bg); box-shadow:0 10px 30px rgba(7,26,42,.22); font-size:13px; }
+  .pick-menu .pm-text{ margin:0 0 8px; color:var(--text-soft); font-style:italic; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pick-menu label.pm-prop{ display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:12px; color:var(--text-soft); }
+  .pick-menu select{ flex:1 1 auto; min-width:0; max-width:100%; padding:6px 9px; font:inherit; font-size:13px; }
+  .pick-menu .pm-acts{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .pick-menu .pm-acts select{ flex:1 1 100%; }
+  .pick-menu .pm-said{ display:block; margin:8px 0 0; min-height:0; }
+  .pick-menu .pm-said:empty{ display:none; }
+  .result-meta .mail-subject{ font-size:13px; margin-top:6px; overflow-wrap:anywhere; }
+  .result-meta .mail-subject b{ color:var(--text); }
+  .mail-subject .ms-text{ user-select:text; }
   .fp-img{ display:block; max-width:100%; max-height:75vh; margin:0 auto; border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
   .rr-sub.check{ color:var(--accent-text); font-weight:600; }
   .rr-unassigned{ border:1px solid rgba(244,125,72,.4); background:var(--accent-50); border-radius:var(--r); padding:10px 12px; margin-bottom:8px; font-size:12.5px; line-height:1.5; }
@@ -1171,6 +1190,11 @@
   .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
   .pd-file-label, .rr-keep-as input{ width:150px; max-width:100%; padding:3px 7px; font:inherit; font-size:12.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
   .rr-keep-row{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
+  /* a picture, small: on a card (the photo found in a flyer) and in the Property Report's Files. It opens large. */
+  .thumb-btn{ flex:none; display:block; width:64px; height:48px; margin:6px 0 0; padding:0; border:1px solid var(--line-strong); border-radius:6px; background:var(--tint, rgba(7,74,117,.06)); overflow:hidden; cursor:zoom-in; }
+  .thumb-btn img{ display:block; width:100%; height:100%; object-fit:cover; }
+  .thumb-btn:hover, .thumb-btn:focus-visible{ border-color:var(--navy); }
+  .pr-file.thumb-btn{ margin:0 0 5px; max-width:none; text-decoration:none; }
   .rr-keep-as{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft); margin-top:6px; }
   .replace-box{ margin-top:14px; padding:12px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13.5px; }
   .replace-box h4{ margin:0 0 6px; font-size:14px; color:var(--primary); }
@@ -1925,6 +1949,15 @@
   <div id="fpBody"></div>
 </div>
 </dialog>
+<!-- What to do with words selected in a reply's email or flyer (Review Emails). -->
+<div class="pick-menu" id="pickMenu" role="group" aria-label="Add the selected text" hidden>
+  <p class="pm-text"></p>
+  <label class="pm-prop">Property <select id="pmProp" aria-label="Property to add it to"></select></label>
+  <div class="pm-acts"><select id="pmField" aria-label="Add the selected text to a field"></select>
+    <button type="button" class="copy-btn" id="pmNotes" title="Adds the selected text as a line of this property&rsquo;s notes.">Add to notes</button>
+    <button type="button" class="copy-btn" id="pmProperty" title="Adds a property card to this reply with the selected text as its address.">Add as property</button></div>
+  <span class="note-save pm-said" role="status"></span>
+</div>
 
 <!-- Home: the project dashboard. It is drawn by the script (the last part of it), from what is saved with each project. -->
 <div class="view" id="viewHome"><div class="hm" id="home"></div></div>
@@ -3946,6 +3979,7 @@ const FP_MAX_PAGES = 40;
 let fpUrl = '';
 let fpFile = null;            // the file on screen, for "Open in a new tab"
 let fpTurn = 0;               // which preview is on screen: a slow one does not draw into the next
+let fpReply = null;           // the reply whose attachment is on screen: words selected in it can go to that reply's cards
 function base64Bytes(b64){
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
@@ -3971,8 +4005,10 @@ window.addEventListener('message', function(e){
   const f = fpTabs.get(String(d.id));
   if (f) e.source.postMessage({ tsgViewer: 'file', id: String(d.id), name: f.name, type: f.type, bytes: f.bytes }, location.origin);
 });
-/** file: { name, contentBytes (base64) } or { name, bytes (Uint8Array) }. */
-function previewAttachment(a){
+/** file: { name, contentBytes (base64) } or { name, bytes (Uint8Array) }. `reply`: the reply it came with, when it is one's attachment. */
+function previewAttachment(a, reply){
+  fpReply = reply || null;
+  pickHide();
   if (fpUrl) URL.revokeObjectURL(fpUrl);
   const turn = ++fpTurn;
   const ext = fileExt(a.name);
@@ -4036,14 +4072,41 @@ async function drawPdfPages(bytes, box, turn){
     canvas.style.maxWidth = Math.round(view.width / sharp) + 'px';
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Page ' + n + ' of ' + total);
-    box.appendChild(canvas);
+    const sheet = document.createElement('div');
+    sheet.className = 'fp-page';
+    sheet.style.maxWidth = canvas.style.maxWidth;
+    sheet.dataset.wide = String(base.width);
+    sheet.appendChild(canvas);
+    box.appendChild(sheet);
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
     drawn++;
+    // The page's words, laid over the picture of it: they are selected like any text. A scan has none.
+    try {
+      const words = await page.getTextContent();
+      if (turn !== fpTurn) break;
+      if (words.items.length && pdfjsLib.renderTextLayer){
+        const layer = document.createElement('div');
+        layer.className = 'textLayer';
+        sheet.appendChild(layer);
+        // (the reader wants the layer's scale to be the viewport's: it is how wide the page shows, against how wide it is)
+        const fit = fpTextFit(sheet) || 1;
+        await pdfjsLib.renderTextLayer({ textContentSource: words, container: layer, viewport: page.getViewport({ scale: fit }) }).promise;
+      }
+    } catch (err) { /* the page still shows; its words cannot be selected */ }
   }
   if (!drawn) throw new Error('no pages');
   return { drawn, total };
 }
-document.getElementById('filePreviewDialog').addEventListener('close', () => { fpTurn++; document.getElementById('fpBody').innerHTML = ''; });
+/** The words over a page are sized with it: by how wide the page shows, against how wide it is. */
+function fpTextFit(sheet){
+  const layer = sheet.querySelector('.textLayer'), wide = Number(sheet.dataset.wide);
+  const shown = sheet.clientWidth || parseFloat(sheet.style.maxWidth) || 0;
+  if (!layer || !(wide > 0) || !shown) return 0;
+  layer.style.setProperty('--scale-factor', String(shown / wide));
+  return shown / wide;
+}
+window.addEventListener('resize', () => document.querySelectorAll('#fpBody .fp-page').forEach(fpTextFit));
+document.getElementById('filePreviewDialog').addEventListener('close', () => { fpTurn++; fpReply = null; pickHide(); document.getElementById('fpBody').innerHTML = ''; });
 document.getElementById('respList').addEventListener('click', function(e){
   const b = e.target.closest('.att-open, .att-save');
   if (!b) return;
@@ -4051,8 +4114,247 @@ document.getElementById('respList').addEventListener('click', function(e){
   const a = r && r.attachments[Number(b.dataset.n)];
   if (!a) return;
   if (b.classList.contains('att-save')) saveBlob(new Blob([base64Bytes(a.contentBytes)], { type: FP_TYPES[fileExt(a.name)] || 'application/octet-stream' }), a.name);
-  else previewAttachment(a);
+  else previewAttachment(a, r);
 });
+
+// ---- The building photo in a PDF flyer ----
+// A flyer usually carries a photo of the building. When a reply is read, the largest picture on
+// the first pages of each PDF (not a logo, not a strip along the foot of the page) is cut out of
+// the page as it is drawn, and offered on the property cards like an attachment: "Attach photo
+// from flyer.pdf", listed as Photo, beside a small view of it. Nothing is stored until it is
+// selected and saved; it is then a file of the property like any other. It is found on this page,
+// by the reader that draws the preview: nothing is sent anywhere for it.
+const PHOTO_PAGES = 3, PHOTO_PDFS = 4, PHOTO_WIDE = 1600;
+const photoName = name => String(name || 'flyer').replace(/\.[a-z0-9]+$/i, '') + ' - Photo.jpg';
+/** Where the pictures on a page are, in the page as it is drawn at scale 1: [{ x, y, w, h }]. */
+async function pagePictures(page, view){
+  const ops = await page.getOperatorList(), OPS = pdfjsLib.OPS;
+  const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  let at = [1, 0, 0, 1, 0, 0];
+  const held = [], out = [];
+  ops.fnArray.forEach((fn, i) => {
+    const args = ops.argsArray[i];
+    if (fn === OPS.save) held.push(at);
+    else if (fn === OPS.restore) at = held.pop() || at;
+    else if (fn === OPS.transform) at = mul(at, args);
+    else if (fn === OPS.paintFormXObjectBegin){ held.push(at); if (Array.isArray(args[0]) && args[0].length === 6) at = mul(at, args[0]); }
+    else if (fn === OPS.paintFormXObjectEnd) at = held.pop() || at;
+    else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject){
+      // a picture fills the unit square of where it is drawn
+      const m = mul(view.transform, at);
+      const xs = [m[4], m[0] + m[4], m[2] + m[4], m[0] + m[2] + m[4]], ys = [m[5], m[1] + m[5], m[3] + m[5], m[1] + m[3] + m[5]];
+      const x = Math.max(0, Math.min.apply(null, xs)), y = Math.max(0, Math.min.apply(null, ys));
+      out.push({ x, y, w: Math.min(view.width, Math.max.apply(null, xs)) - x, h: Math.min(view.height, Math.max.apply(null, ys)) - y });
+    }
+  });
+  return out;
+}
+/** The building photo of a PDF, as a JPEG in base64; '' when it has none. */
+async function flyerPhoto(bytes){
+  if (!window.pdfjsLib) return '';
+  const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+  try {
+    let whole = null;
+    for (let n = 1; n <= Math.min(doc.numPages, PHOTO_PAGES); n++){
+      const page = await doc.getPage(n), view = page.getViewport({ scale: 1 });
+      // As the reader picks one from a report: wide and tall enough to be a photo, and not along the foot of the page.
+      const fit = (await pagePictures(page, view)).filter(b => b.w >= view.width * 0.2 && b.h >= view.height * 0.12 && (b.y + b.h / 2) <= view.height * 0.85);
+      const size = b => b.w * b.h, full = view.width * view.height * 0.9;
+      const part = fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a))[0];
+      if (part) return await cutFromPage(page, view, part);
+      // A picture over the whole page (a cover) is used only when no page has one of its own.
+      if (!whole && fit.length) whole = { page, view, box: fit[0] };
+    }
+    return whole ? await cutFromPage(whole.page, whole.view, whole.box) : '';
+  } finally { doc.destroy(); }
+}
+async function cutFromPage(page, view, box){
+  const scale = Math.max(1, Math.min(4, PHOTO_WIDE / box.w, 4000 / view.width));
+  const drawn = page.getViewport({ scale });
+  const sheet = document.createElement('canvas');
+  sheet.width = Math.round(drawn.width); sheet.height = Math.round(drawn.height);
+  await page.render({ canvasContext: sheet.getContext('2d'), viewport: drawn }).promise;
+  const cut = document.createElement('canvas');
+  cut.width = Math.max(1, Math.round(box.w * scale)); cut.height = Math.max(1, Math.round(box.h * scale));
+  cut.getContext('2d').drawImage(sheet, Math.round(box.x * scale), Math.round(box.y * scale), cut.width, cut.height, 0, 0, cut.width, cut.height);
+  const url = cut.toDataURL('image/jpeg', 0.86);
+  return url.slice(url.indexOf(',') + 1);
+}
+/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added }]. */
+async function replyPhotos(r){
+  r.photos = r.photos || [];
+  r.photoSeen = r.photoSeen || {};
+  for (const a of r.attachments.filter(x => fileExt(x.name) === 'pdf').slice(0, PHOTO_PDFS)){
+    const mark = a.name + '|' + a.contentBytes.length;
+    if (r.photoSeen[mark]) continue;
+    r.photoSeen[mark] = true;
+    try {
+      const b64 = await flyerPhoto(base64Bytes(a.contentBytes));
+      if (b64 && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: b64, from: a.name, added: !!a.added });
+    } catch (err) { /* a flyer that cannot be drawn has no photo to offer */ }
+  }
+}
+function photoUrl(p){
+  if (!p.url) p.url = URL.createObjectURL(new Blob([base64Bytes(p.contentBytes)], { type: 'image/jpeg' }));
+  return p.url;
+}
+/**
+ * The photos of a reply's flyers, offered on a card under its files. Selected from the start
+ * where the flyer itself is (selected, or attached before), unless the property already has a
+ * photo, or this one was left out of it before.
+ */
+function addPhotoRows(r, e, rec){
+  if (!filesReady() || !r || !(r.photos || []).length) return;
+  e.keep = e.keep || [];
+  const leftBefore = (e.reviewedFiles || (rec && rec.reviewed && rec.reviewed['#files']) || []);
+  r.photos.forEach(p => {
+    if (e.keep.some(k => k.name === p.name)) return;
+    const have = rec && (rec.files || []).find(f => f.name === p.name);
+    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: true, label: have.label || 'Photo', photo: true }); return; }
+    const flyer = e.keep.find(k => k.name === p.from);
+    const hasPhoto = !!(rec && (rec.files || []).some(f => /^photo/i.test(f.label || '')));
+    const leftOut = leftBefore.indexOf(p.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
+    const tick = !!flyer && (flyer.tick || flyer.saved) && !hasPhoto && !leftOut;
+    e.keep.push({ name: p.name, tick, was: tick, saved: false, label: 'Photo', photo: true });
+  });
+}
+
+// ---- Words selected in an email or a flyer, put on a property card ----
+// Selecting text in a reply's subject, its message, the earlier emails of its thread, or a PDF
+// attachment open in the preview offers what the card's own Add field offers: the words become a
+// field's value or a line of the notes, on the card of the property chosen. A selected address
+// becomes a property card (a subject can name several, and not all are always found). Nothing is
+// saved here: the value is on the card, selected, until Save changes.
+const PICK_ZONES = '#respList details.reply-mail pre, #respList .mail-subject .ms-text, #respList details.reply-thread .fu-thread-body, #fpBody .textLayer';
+const PICK_MAX = 2000;
+const pick = { reply: null, text: '' };
+const pickMenu = () => document.getElementById('pickMenu');
+document.getElementById('pmField').addEventListener('change', function(){ if (this.value) pickApply(this.value); this.value = ''; });
+document.getElementById('pmNotes').addEventListener('click', () => pickApply('notes'));
+document.getElementById('pmProperty').addEventListener('click', () => pickAddProperty());
+function pickSay(text, cls){
+  const el = pickMenu().querySelector('.pm-said');
+  el.textContent = text || '';
+  el.className = 'note-save pm-said' + (cls ? ' ' + cls : '');
+}
+function pickHide(){
+  pickMenu().hidden = true;
+  pick.reply = null; pick.text = '';
+}
+/** The reply the selected words belong to: the one whose row they are in, or whose attachment is in the preview. */
+function pickReplyOf(node){
+  const el = node && (node.nodeType === 1 ? node : node.parentElement);
+  if (!el || !el.closest(PICK_ZONES)) return null;
+  if (el.closest('#fpBody')) return fpReply && respReplies.indexOf(fpReply) !== -1 ? fpReply : null;
+  const row = el.closest('#respList .result-row');
+  return (row && respReplies[Number(row.dataset.idx)]) || null;
+}
+/** The cards of the reply, listed in the menu: the one on screen is the one chosen. */
+function pickFill(){
+  const m = pickMenu(), r = pick.reply, ai = r && respAi[r.key];
+  const entries = (ai && ai.entries) || [];
+  const prop = m.querySelector('#pmProp'), field = m.querySelector('#pmField');
+  const was = entries[Number(prop.value)] && prop.dataset.key === r.key ? entries[Number(prop.value)] : null;
+  const on = was || (ai ? cardOf(ai) : null);
+  prop.dataset.key = r.key;
+  prop.innerHTML = entries.map((e, i) => '<option value="' + i + '"' + (e === on ? ' selected' : '') + '>' + escapeHtml(rowLine(e.row) === '(no address)' ? 'Added manually' : rowLine(e.row)) + '</option>').join('');
+  m.querySelector('.pm-prop').hidden = entries.length < 2;
+  const fields = ((appConfig && appConfig.fields) || []).filter(f => f.key !== 'suite' && f.key !== 'notes');
+  const cats = (appConfig && appConfig.categories) || [];
+  field.innerHTML = '<option value="">Add to field\u2026</option>' + cats.map(c => {
+    const here = fields.filter(f => f.cat === c[0]);
+    return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.label) + '</option>').join('') + '</optgroup>' : '';
+  }).join('');
+  field.disabled = m.querySelector('#pmNotes').disabled = !entries.length;
+  m.querySelector('#pmProperty').disabled = !!r.attLoading || !!(ai && ai.state === 'reading');
+  return entries;
+}
+function pickShow(r, text, at, zone){
+  const m = pickMenu();
+  pick.reply = r; pick.text = text;
+  m.querySelector('.pm-text').textContent = '\u201c' + text.replace(/\s+/g, ' ').slice(0, 90) + (text.length > 90 ? '\u2026' : '') + '\u201d';
+  const entries = pickFill();
+  pickSay(entries.length ? '' : 'This reply has no property card yet. Select an address and choose Add as property, or use Read with AI.');
+  // Over a box that is open (the preview), the menu is in that box, so it shows over it.
+  const host = zone.closest('dialog[open]') || document.body;
+  if (m.parentNode !== host) host.appendChild(m);
+  m.hidden = false;
+  pickPlace(at);
+}
+/** The menu sits under the selected words (over them where there is no room), and follows them when the page moves. */
+function pickPlace(at){
+  const m = pickMenu(), sel = window.getSelection();
+  if (m.hidden) return;
+  if (!at){
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;         // the words are no longer selected: the menu stays where it is
+    at = sel.getRangeAt(0).getBoundingClientRect();
+  }
+  const w = m.offsetWidth, h = m.offsetHeight;
+  const under = at.bottom + 8 + h <= window.innerHeight - 8;
+  m.style.left = Math.round(Math.max(8, Math.min(at.left, window.innerWidth - w - 8))) + 'px';
+  m.style.top = Math.round(Math.max(8, Math.min(under ? at.bottom + 8 : at.top - h - 8, window.innerHeight - h - 8))) + 'px';
+}
+/** Looks at what is selected: words of one reply, in its email or its flyer, bring the menu up; anything else puts it away. */
+function pickCheck(){
+  const sel = window.getSelection();
+  const text = sel && !sel.isCollapsed && sel.rangeCount ? sel.toString().replace(/\u00a0/g, ' ').replace(/[ \t\f\v]+/g, ' ').replace(/ *\n\s*/g, '\n').trim() : '';
+  const r = text ? pickReplyOf(sel.anchorNode) : null;
+  if (!r || pickReplyOf(sel.focusNode) !== r || text.length < 2 || !respProjectDetail) return pickHide();
+  const box = sel.getRangeAt(0).getBoundingClientRect();
+  const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  pickShow(r, text.slice(0, PICK_MAX), box, el.closest(PICK_ZONES));
+}
+const pickInMenu = e => !!(e.target && e.target.closest && e.target.closest('#pickMenu'));
+document.addEventListener('mouseup', e => { if (!pickInMenu(e)) setTimeout(pickCheck, 0); });
+document.addEventListener('touchend', e => { if (!pickInMenu(e)) setTimeout(pickCheck, 350); });
+document.addEventListener('keyup', e => {
+  if (e.key === 'Escape') return pickHide();
+  if (pickInMenu(e)) return;
+  if (e.shiftKey || e.key === 'Shift') setTimeout(pickCheck, 0);
+});
+window.addEventListener('scroll', () => { if (!pickMenu().hidden) requestAnimationFrame(() => pickPlace()); }, true);
+window.addEventListener('resize', () => pickPlace());
+/** The selected words, as the value of a field (or a line of the notes) on the card chosen in the menu. */
+function pickApply(key){
+  const r = pick.reply, idx = respReplies.indexOf(r), ai = r && respAi[r.key];
+  const entries = (ai && ai.entries) || [];
+  const e = entries[Number(pickMenu().querySelector('#pmProp').value)] || entries[0];
+  const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
+  if (idx === -1 || !e || !f || !pick.text) return;
+  const label = key === 'notes' ? 'Notes' : f.label;
+  const oneLine = pick.text.replace(/\s+/g, ' ').trim();
+  let v = e.values.find(x => x.key === key && (x.state !== 'same' || x.byHand) && !setAside(x));
+  // A rate for each suite is typed in that suite's box: one selected figure cannot say whose it is.
+  if (v && key !== 'sf' && SUITE_KEYS.indexOf(key) !== -1 && /[\n|]/.test(v.edited || ''))
+    return pickSay('This property has a ' + label + ' for each suite. Type it in the suite\u2019s box on the card.', 'warn');
+  if (!v) v = addHandDetail(e, key);
+  if (!v) return;
+  const had = String(v.edited || '').replace(/\s+$/, '');
+  if (key === 'notes' || key === 'sf') v.edited = (had ? had + '\n' : '') + oneLine;        // a line more: a note, or a space
+  else v.edited = (f.type === 'textarea' ? pick.text : oneLine).slice(0, PICK_MAX);
+  v.tick = true;
+  if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }
+  ai.card = e;
+  if (!r.open){ r.open = true; syncOpen(); }
+  renderReplyAi(idx);
+  pickSay('Added to ' + label + (entries.length > 1 ? ' of ' + ((e.row.address || '').trim() || 'the property added manually') : '') + '. Select Save changes to save it.', 'ok');
+}
+/** The selected words, as the address of a property card on the reply. */
+async function pickAddProperty(){
+  const r = pick.reply, idx = respReplies.indexOf(r);
+  if (idx === -1 || !pick.text) return;
+  const row = collectPropRows(pick.text.replace(/\s*\n\s*/g, ', '))[0];
+  if (!row || looseAddr(row.address).length < 3) return pickSay('Select the property\u2019s address first.', 'warn');
+  const ai = respAi[r.key];
+  const have = ((ai && ai.entries) || []).find(e => looseAddr(String(cardName(e)).replace(SUITE_RE, '')) === looseAddr(row.address.replace(SUITE_RE, '')));
+  if (have){ showCard(idx, have, true); pickFill(); return pickSay(row.address + ' already has a card on this reply.', ''); }
+  const kept = { reply: r, text: pick.text };
+  const e = await addHandProperty(idx, row);
+  if (!e) return;
+  // (the menu stays up, on the new card: the next words selected go to it)
+  if (pick.reply === kept.reply){ pickFill(); pickMenu().querySelector('#pmProp').value = String(respAi[r.key].entries.indexOf(e)); }
+  pickSay((e.pid ? rowLine(e.row) + ' is on this project\u2019s list: its card was added.' : 'A property card was added for ' + row.address + '.') + ' Set its status, then select Save changes.', 'ok');
+}
 
 // ---- A file added to a reply by hand: dragged onto the reply, or chosen ----
 // A flyer saved from a link, a floor plan sent some other way. It joins the reply's attachments,
@@ -4144,7 +4446,9 @@ function removeReplyFile(idx, n){
   respAdded[r.key] = (respAdded[r.key] || []).filter(x => x !== a);
   if (r.docText) delete r.docText[a.name];
   const ai = respAi[r.key];
-  ((ai && ai.entries) || []).forEach(e => { e.keep = (e.keep || []).filter(k => k.name !== a.name || k.saved); });
+  const gone = photoName(a.name);
+  r.photos = (r.photos || []).filter(p => p.from !== a.name);
+  ((ai && ai.entries) || []).forEach(e => { e.keep = (e.keep || []).filter(k => (k.name !== a.name && !(k.photo && k.name === gone)) || k.saved); });
   r.addNote = { text: 'Removed ' + a.name + ' from this reply.', cls: '' };
   renderReplyAtts(idx);
   renderReplyAi(idx);
@@ -8350,6 +8654,7 @@ function readingEntries(r, data, texts){
       const tick = !leftOut && (about || fileNames(a.name, e.row.address) || (!aboutOther && fileStartsOn(a.name, e, entries)));
       return { name: a.name, tick, was: tick, saved: false, label };
     });
+    addPhotoRows(r, e, rec);
   });
   // A property taken off this reply has no card; what was read for it is held, for Put back.
   r.offEntries = entries.filter(e => isOff(r.key, cardName(e)));
@@ -8597,6 +8902,8 @@ async function readReply(idx, show){
     }
     (r.skippedAttachments || []).forEach(n => notes.push(n + ' was not read' + ((r.skippedWhy || {})[n] ? ' (' + r.skippedWhy[n] + ')' : '') + ' \u2014 open it in Outlook.'));
     say('Sorting what the reply says by property…');
+    // The photo on each flyer is looked for meanwhile (on this page): it is offered on the cards with the files.
+    const photos = filesReady() ? replyPhotos(r) : null;
     const data = await aiJson('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/replies/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -8608,6 +8915,7 @@ async function readReply(idx, show){
         notes
       })
     });
+    if (photos) await Promise.race([photos, sleep(8000)]);      // a flyer that is slow to draw does not hold the cards up
     ai.entries = readingEntries(r, data, attachments);
     // The reading is kept with the project: its attachments are kept with it, for the team.
     if (data.kept && data.readId) keepTeamFiles(r, data.readId, data.files);
@@ -8693,7 +9001,7 @@ function coverReply(r, entries, unassigned){
     first.push(e);
   });
   if (first.length) entries.push.apply(entries, first);
-  first.forEach(e => startFiles(e, entries, e.pid ? onFile(e.row.address) : null));
+  first.forEach(e => startFiles(e, entries, e.pid ? onFile(e.row.address) : null, r));
   // Asked about first, then what the landlord brought up; each in the order it had.
   if (entries.some(e => e.asked) && entries.some(e => !e.asked)){
     const sorted = entries.filter(e => e.asked).concat(entries.filter(e => !e.asked));
@@ -8713,10 +9021,11 @@ function coverReply(r, entries, unassigned){
     entries.push(e);
     made.push([e, rec]);
   });
-  made.forEach(x => startFiles(x[0], entries, x[1]));
+  made.forEach(x => startFiles(x[0], entries, x[1], r));
   return entries;
 }
-async function addHandProperty(idx){
+/** A property card added to a reply by hand. `row`: its address, when it was selected in the email ({ address, city, state, zip }). */
+async function addHandProperty(idx, row){
   const r = respReplies[idx];
   if (!r || !respProjectDetail) return;
   const ai = respAi[r.key];
@@ -8725,8 +9034,20 @@ async function addHandProperty(idx){
   const panel = replyPanel(r);
   if (panel.state === 'saved'){ panel.state = 'done'; panel.msg = ''; }
   const e = handEntry(r);
+  let onFile = null;
+  if (row){
+    // The address is one of the project's: the card is that property's. Else it is a new one, with the city the reply gives.
+    const taken = new Set(panel.entries.filter(x => x.pid).map(x => x.pid));
+    onFile = (respProps.list || []).find(p => !taken.has(p.pid) && looseAddr(p.row.address) === looseAddr(row.address)) || null;
+    if (onFile){ handEntryOnFile(e, onFile); backIfOff(r, cardName(e)); }
+    else {
+      Object.assign(e.row, row);
+      const fill = placeToFill(r, e.row);
+      if (fill){ Object.assign(e.row, fill); e.placeFound = placeLine(fill); }
+    }
+  }
   panel.entries.push(e);
-  startFiles(e, panel.entries, null);             // the only card of the reply: its files can be about nothing else
+  startFiles(e, panel.entries, onFile, r);        // the only card of the reply: its files can be about nothing else
   panel.card = e;                                 // the new card is the one that shows
   const at = respReplies.indexOf(r);
   if (!r.open){ r.open = true; syncOpen(); }
@@ -8738,10 +9059,11 @@ async function addHandProperty(idx){
   card.classList.add('fresh');
   card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const first = card.querySelector('.rr-hand select, .rr-hand input');
-  if (first) first.focus({ preventScroll: true });
+  if (first && !row) first.focus({ preventScroll: true });
   const said = document.querySelector('#respList .result-row[data-idx="' + at + '"] .resp-add');
   const ind = said && said.parentNode.querySelector('.note-save');
-  if (ind){ ind.textContent = 'A blank property card was added below.'; ind.className = 'note-save ra-ind ok'; }
+  if (ind){ ind.textContent = row ? 'A property card was added for ' + (e.row.address || 'the selected address') + '.' : 'A blank property card was added below.'; ind.className = 'note-save ra-ind ok'; }
+  return e;
 }
 // ---- a property removed from a reply ----
 // "Remove" on a property of a reply offers two things. Take off this reply: the reply stops
@@ -10310,7 +10632,21 @@ function drawReplyAi(idx){
       cb.checked = !!k.tick;
       cb.addEventListener('change', function(){ k.tick = this.checked; });
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode('Attach ' + k.name));
+      const photo = k.photo ? (r.photos || []).find(p => p.name === k.name) : null;
+      lab.appendChild(document.createTextNode(photo ? 'Attach photo from ' + photo.from : 'Attach ' + k.name));
+      if (photo){
+        // The photo itself, small: it opens large, to check it is the building before it is kept.
+        const view = document.createElement('button');
+        view.type = 'button';
+        view.className = 'thumb-btn rr-photo';
+        view.title = 'View larger';
+        view.setAttribute('aria-label', 'View the photo from ' + photo.from + ' larger');
+        const img = document.createElement('img');
+        img.src = photoUrl(photo); img.alt = '';
+        view.appendChild(img);
+        view.addEventListener('click', () => previewAttachment(photo));
+        line.appendChild(view);
+      }
       // What the file is listed as, in Property data, the Team View and the market survey.
       const as = document.createElement('label');
       as.className = 'rr-keep-as';
@@ -10723,7 +11059,7 @@ async function saveReplyAi(idx, btn, ind){
     for (const e of withFiles){
       if (!e.pid) continue;
       for (const k of e.keep){
-        const a = k.tick && !k.saved && r.attachments.find(x => x.name === k.name);
+        const a = k.tick && !k.saved && (r.attachments.find(x => x.name === k.name) || (k.photo && (r.photos || []).find(x => x.name === k.name)));
         if (!a) continue;
         ind.textContent = 'Saving ' + k.name + '…';
         try {
@@ -11126,6 +11462,7 @@ function replyRowEl(r, idx){
         (r.webLink ? ' <a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>' : '') + '</div>' : '') +
       (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open in Outlook</a></div>' : '') +
       // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
+      (r.subject ? '<div class="mail-subject"><b>Subject:</b> <span class="ms-text">' + escapeHtml(r.subject) + '</span></div>' : '') +
       '<details class="reply-mail" open><summary>Message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
       // The emails before it in the thread, each as its writer typed it: what is read with it, and what a reply is added to.
       (r.thread && r.thread.length > 1 ? '<details class="reply-thread"><summary title="' + (r.threadMore ? 'Earlier emails are read with this one.' : 'Every email of this thread, newest first.') + '">Thread (' + r.thread.length + ')</summary>' +
@@ -11533,13 +11870,14 @@ function fileStartsOn(name, e, entries){
  * was sent about): selected from the start where they can be about no other property, unless they
  * were left out of this property before.
  */
-function startFiles(e, entries, rec){
+function startFiles(e, entries, rec, r){
   const out = (rec && rec.reviewed && rec.reviewed['#files']) || [];
   (e.keep || []).forEach(k => {
-    if (k.saved) return;
+    if (k.saved || k.photo) return;
     const leftOut = out.indexOf(k.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
     k.tick = k.was = !leftOut && (entries.length === 1 || fileNames(k.name, e.row.address));
   });
+  addPhotoRows(r, e, rec);          // a flyer's photo goes where the flyer does
 }
 function fileNames(name, address){
   const num = (/^\s*(\d+[a-z]?)\b/i.exec(address || '') || [])[1];
@@ -13651,7 +13989,11 @@ function propCellHtml(rec, c){
   }
   if (c.kind === 'files'){
     return (rec.files || []).length
-      ? rec.files.map(f => '<button type="button" class="pr-file" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.label || f.name) + '</button>').join('')
+      ? rec.files.map(f => isPhotoFile(f)
+          // A photo shows small, in the line; it opens large like any file.
+          ? '<button type="button" class="pr-file thumb-btn" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml((f.label || 'Photo') + ': ' + f.name + '. Select to view it larger.') + '" aria-label="View ' + escapeHtml((f.label || 'Photo') + ' ' + f.name) + ' larger">' +
+            '<img class="pr-thumb" alt="" data-pid="' + escapeHtml(rec.pid) + '" data-fid="' + escapeHtml(f.id) + '" data-label="' + escapeHtml(f.label || f.name) + '"></button>'
+          : '<button type="button" class="pr-file" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.label || f.name) + '</button>').join('')
       : PR_DASH;
   }
   const meta = rec.meta || {};
@@ -13752,6 +14094,34 @@ function propCellPaint(pid, colKey, cls, text){
   const v = td.querySelector('.pr-val');
   if (v && cls){ v.classList.add(cls); if (text !== undefined) v.textContent = text; }
 }
+// ---- A property's photo, small, in the Files of its line ----
+// A picture listed as Photo (the one found in a flyer, or one attached) shows in the line itself.
+// It is fetched when its line comes into view, once a visit, and opens large when selected.
+const PR_THUMB_MAX = 8 * 1024 * 1024;
+const propThumbUrl = new Map();       // project|property|file → the picture, once fetched
+const isPhotoFile = f => /^photo/i.test(f.label || '') && ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf(fileExt(f.name)) !== -1 && !(f.size > PR_THUMB_MAX);
+function propThumbLoad(img){
+  if (!propsProject || !img.isConnected) return;
+  const key = propsProject.id + '|' + img.dataset.pid + '|' + img.dataset.fid;
+  if (!propThumbUrl.has(key)) propThumbUrl.set(key, apiFetch(fileUrl(propsProject.id, img.dataset.pid, img.dataset.fid))
+    .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.blob(); }).then(b => URL.createObjectURL(b)));
+  propThumbUrl.get(key).then(url => { img.src = url; }, () => {
+    // A picture that cannot be fetched is listed by its name, like any other file.
+    propThumbUrl.delete(key);
+    const b = img.closest('.pr-file');
+    if (b){ b.classList.remove('thumb-btn'); b.textContent = img.dataset.label; }
+  });
+}
+const propThumbSeen = 'IntersectionObserver' in window
+  ? new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting){ propThumbSeen.unobserve(x.target); propThumbLoad(x.target); } }), { rootMargin: '300px' }) : null;
+function propThumbs(){
+  document.querySelectorAll('#propsTable img.pr-thumb:not([data-on])').forEach(img => {
+    img.dataset.on = '1';
+    if (propThumbSeen) propThumbSeen.observe(img); else propThumbLoad(img);
+  });
+}
+new MutationObserver(propThumbs).observe(document.getElementById('propsTable'), { childList: true, subtree: true });
+
 // One line drawn again, after a change made beside the table.
 function propRowPaint(rec){
   const tr = Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === rec.pid);
