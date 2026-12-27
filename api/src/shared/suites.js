@@ -151,6 +151,83 @@ function foldSuite({ sf, suite }) {
   return suiteKey(sizes[0].slice(0, k)) === suiteKey(name) ? { sf: sizes[0], suite: '' } : { sf: sizes[0], suite: suite || '' };
 }
 
+/* ── a size as a reply words it ─────────────────────────────────────────────────
+ * A reply does not write "Floor 1 | 19,319 SF". It writes "Floor 1 – 19,319 SF (two suites)", and
+ * often the total first: "28,093 SF building: Floor 1 – 19,319 SF, Floor 2 – 8,774 SF". Read as
+ * they stand, the floor is taken for part of the size, the remark with it, and the total for a
+ * third space. `tidySizes` puts each line in the one form (the suite or floor, a bar, the size
+ * alone) and gives back what it took out, as lines for the notes.
+ */
+const SIZE_IN = /(?:[±~]\s*|\b(?:approx(?:imately)?\.?|about|up to)\s+)?\d[\d,]*(?:\.\d+)?(?:\s*(?:-|–|—|to)\s*\d[\d,]*(?:\.\d+)?)?\s*(?:r?sf|sq\.?\s*ft\.?|square\s+f(?:ee|oo)t)\b\.?/i;
+// What names a space: "Suite 300", "Ste. 300-310", "#200", "Unit B", "Floor 1", "2nd Floor", "Ground Floor", "Bldg A", "Bay 4"
+const NAME_SRC = '(?:(?:suites?|ste|units?|spaces?|floors?|fl|levels?|bldg|building|bay|pad|lot)\\b\\.?\\s*#?\\s*[\\w-]+(?:\\s*(?:&|and|\\/)\\s*[\\w-]+)*|#\\s*[\\w-]+|\\d+(?:st|nd|rd|th)\\s+(?:floor|fl|level)\\b\\.?|(?:first|second|third|fourth|fifth|sixth|ground|lower|upper|main|top|mezzanine|basement)\\s+(?:floor|level))';
+const SPACE_NAME = new RegExp('^' + NAME_SRC + '$', 'i');
+// "Floor 1 – 19,319 SF": the name, what parts it from its size, and the rest. Tried first, so that "1 – 19,319 SF" is not read as a range.
+const NAME_THEN = new RegExp('^(' + NAME_SRC + ')\\s*(?:[:;,–—-]\\s*)?(?=[±~]?\\s*(?:approx|about|up to|\\d))(.*)$', 'i');
+const TOTAL_NAME = /^(?:total|in total|total available|total size|total sf|building|whole building|entire building|building total|building size|combined)$/i;
+const trimEnds = s => String(s || '').replace(/^[\s:;,–—-]+|[\s:;,–—-]+$/g, '').trim();
+/** "19,319 SF" → 19319; a range, or no figure → 0 */
+function oneFigure(size) {
+  const nums = String(size || '').match(/\d[\d,]*(?:\.\d+)?/g) || [];
+  return nums.length === 1 ? parseFloat(nums[0].replace(/,/g, '')) : 0;
+}
+/** A line with no name at its start (or its name before a bar): the size, what is written before it, and after. */
+function sizePartsPlain(name, rest, m) {
+  const head = trimEnds(rest.slice(0, m.index)), tail = rest.slice(m.index + m[0].length).trim();
+  if (looksLikeRate(tail)) return null;
+  if (head) {
+    if (name || !(SPACE_NAME.test(head) || TOTAL_NAME.test(head))) return null;
+    name = head;
+  }
+  const inner = /^\((.*)\)\.?$/.exec(tail);
+  return { name, size: m[0].replace(/\.$/, '').trim(), remark: trimEnds(inner ? inner[1] : tail) };
+}
+/** One size line → { name, size, remark }, or null when it is not a size this can take apart. */
+function sizeParts(line) {
+  const k = line.indexOf('|');
+  let name = k < 0 ? '' : line.slice(0, k).trim();
+  const rest = k < 0 ? line : line.slice(k + 1).trim();
+  if (rest.indexOf('|') !== -1) return null;                    // "Suite 100 | 2,000 SF | $32.00": splitSizeLine's
+  // the name first, where the line starts with one: what follows it is the size
+  const led = name ? null : NAME_THEN.exec(rest);
+  const after = led ? led[2] : rest;
+  const m = SIZE_IN.exec(after);
+  if (!m || (led && trimEnds(after.slice(0, m.index)))) return led ? null : (m ? sizePartsPlain(name, rest, m) : null);
+  if (led) name = led[1].trim();
+  const head = led ? '' : trimEnds(after.slice(0, m.index)), tail = after.slice(m.index + m[0].length).trim();
+  if (looksLikeRate(tail)) return null;                         // "2,000 SF at $32.00 NNN": the rate is moved by alignSuites
+  if (head) {
+    if (name || !(SPACE_NAME.test(head) || TOTAL_NAME.test(head))) return null;      // words this does not know: left as written
+    name = head;
+  }
+  const inner = /^\((.*)\)\.?$/.exec(tail);
+  return { name, size: m[0].replace(/\.$/, '').trim(), remark: trimEnds(inner ? inner[1] : tail) };
+}
+/**
+ * sf as read → { sf, notes }: each line as "Floor 1 | 19,319 SF"; a remark written after a size
+ * ("(two suites)") and a total that the spaces listed add up to are taken out of it and come back
+ * in `notes`. A value already in that form, or one this cannot take apart, comes back as it was.
+ */
+function tidySizes(sf) {
+  const notes = [];
+  const rows = lines(sf).map(line => ({ line, p: sizeParts(line) }));
+  for (const r of rows) {
+    if (!r.p) continue;
+    if (r.p.remark) notes.push(`${r.p.name || r.p.size}: ${r.p.remark.replace(/\.$/, '')}.`);
+    r.out = TOTAL_NAME.test(r.p.name) ? r.p.size : r.p.name ? `${r.p.name} | ${r.p.size}` : r.p.size;
+  }
+  // A total is not another space: the one line whose figure is the sum of all the others'.
+  if (rows.length >= 3 && rows.every(r => r.p && oneFigure(r.p.size))) {
+    const figs = rows.map(r => oneFigure(r.p.size)), sum = figs.reduce((a, b) => a + b, 0);
+    const at = rows.findIndex((r, i) => (!r.p.name || TOTAL_NAME.test(r.p.name)) && Math.abs(figs[i] * 2 - sum) < 0.5);
+    if (at !== -1 && rows.filter((r, i) => i !== at && r.p.name && !TOTAL_NAME.test(r.p.name)).length === rows.length - 1) {
+      notes.unshift(`Total: ${rows[at].p.size}.`);
+      rows.splice(at, 1);
+    }
+  }
+  return { sf: rows.map(r => r.out || r.line).join('\n'), notes };
+}
+
 /** `data` (a record's values, changed in place) with its suite, space and rate put in that form. → the keys changed */
 function alignData(data) {
   if (!data || (data.sf === undefined && data.rate === undefined && data.suite === undefined)) return [];
@@ -165,4 +242,4 @@ function alignData(data) {
   return changed;
 }
 
-module.exports = { suiteRows, suiteLabel, suiteKey, rateLines, ratesBySuite, composeRates, splitSizeLine, asSuite, foldSuite, alignSuites, alignData };
+module.exports = { suiteRows, suiteLabel, suiteKey, rateLines, ratesBySuite, composeRates, splitSizeLine, asSuite, foldSuite, alignSuites, alignData, tidySizes };

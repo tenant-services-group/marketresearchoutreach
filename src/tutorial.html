@@ -115,7 +115,6 @@
     .menu-bar .tool-item svg{ width:19px; height:19px; }
     .menu-bar .tool-item .tool-l{ min-width:0; overflow-wrap:break-word; }
     .menu-bar > .tool-item{ min-width:0; flex:0 0 38px; }
-    .menu-bar > details.help-menu{ display:none; }   /* Tutorial and Guide are in the phone menu */
     .menu-bar > .tool-item .tool-l{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     .page-menu{ flex:1 1 0; flex-wrap:nowrap; gap:6px; }
     .page-menu .tool-item{ flex:1 1 0; }
@@ -499,12 +498,6 @@
   .shr-mail .mail-head b{color:var(--text);}
   .shr-mail pre{margin:0;font-family:inherit;font-size:13.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
   .shr-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;}
-  details.row-menu{position:relative;display:inline-block;}
-  details.row-menu>summary{list-style:none;cursor:pointer;}
-  details.row-menu>summary::-webkit-details-marker{display:none;}
-  .help-menu .row-pop{position:absolute;z-index:8;top:calc(100% + 4px);left:0;min-width:170px;padding:6px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line-strong, #cfd8df);border-radius:10px;background:var(--paper, #fff);box-shadow:0 10px 26px rgba(7,74,117,.16);}
-  .help-menu .row-pop a{display:block;padding:8px 10px;border-radius:6px;color:inherit;font-size:13px;font-weight:500;text-decoration:none;}
-  .help-menu .row-pop a:hover{background:rgba(7,74,117,.06);}
 </style>
 </head>
 <body>
@@ -543,7 +536,7 @@
     <a class="tool-item" href="/#/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
     <a class="tool-item" href="/#/share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
-  <details class="row-menu help-menu" id="helpMenu"><summary class="tool-item" id="menuHelp" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Help</span></summary><div class="row-pop" role="menu" aria-label="Help"><a role="menuitem" id="menuTutorial" href="/tutorial.html" aria-current="page">Tutorial</a><a role="menuitem" id="menuGuide" href="/guide.html">Guide</a></div></details>
+  <a class="tool-item" id="menuTutorial" href="/tutorial.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span class="tool-l">Tutorial</span></a>
 </nav>
 
 <main id="main" tabindex="-1">

@@ -1980,6 +1980,29 @@ async function replyDropFiles() {
     return [ev.defaultPrevented, other.defaultPrevented, respReplies.reduce((n, r) => n + r.attachments.length, 0)];
   });
   eq(missed, [true, false, 5], 'a file let go beside the replies is not opened in place of the page, and is added to nothing');
+
+  // ---- Where a file starts selected, and what counts as leaving one out. ----
+  const starts = await page.evaluate(() => {
+    const card = (address, values, pid) => ({ pid: pid || '', row: { address }, values: values || [], keep: [{ name: 'Brochure.pdf', tick: false, was: false, saved: false }] });
+    const read = card('7700 Torino Dr', [{ key: 'sf' }]), asked1 = card('1 Main St'), asked2 = card('42 Lake Rd');
+    // one card with something read, the others standing for the properties the email was sent about
+    const onRead = [read, asked1, asked2].map(e => fileStartsOn('Brochure.pdf', e, [read, asked1, asked2]));
+    // a file whose name gives one of the others is that one's alone
+    const named = [read, asked1, asked2].map(e => fileStartsOn('1 Main St - Flyer.pdf', e, [read, asked1, asked2]));
+    // two cards with something read: the file is not guessed onto either
+    const two = [read, card('9 Oak Ave', [{ key: 'rate' }])];
+    const neither = two.map(e => fileStartsOn('Brochure.pdf', e, two));
+    // a card made without a reading: selected when it is the reply's only card, unless left out of the property before
+    const alone = card('7700 Torino Dr', [], 'p1'); startFiles(alone, [alone], null);
+    const leftBefore = card('7700 Torino Dr', [], 'p1'); startFiles(leftBefore, [leftBefore], { reviewed: { '#files': ['brochure.pdf'] } });
+    const beside = card('1 Main St'); startFiles(beside, [read, beside], null);
+    // saved untouched, a file that never started selected is not noted as left out; one the person cleared is
+    const cleared = card('7700 Torino Dr', [], 'p1'); startFiles(cleared, [cleared], null); cleared.keep[0].tick = false;
+    return { onRead, named, neither, alone: alone.keep[0].tick, leftBefore: leftBefore.keep[0].tick, beside: beside.keep[0].tick,
+      noted: [dealtWith(beside)['#files'] || null, dealtWith(cleared)['#files'] || null] };
+  });
+  eq(starts, { onRead: [true, false, false], named: [false, true, false], neither: [false, false], alone: true, leftBefore: false, beside: false, noted: [null, ['Brochure.pdf']] },
+    'a file starts selected on the one property the reply says something about, or the one its name gives, and on a reply\'s only card; a file nobody selected is not noted as left out when the card is saved, and one the person cleared is', starts);
   eq(s.errors, [], 'no script errors');
   await s.close();
   await reset(4380);
@@ -2626,22 +2649,22 @@ async function collectFromMailbox() {
    so it must work signed out, call nothing, and say what the tool really reads. */
 async function tutorial() {
   console.log('The Tutorial');
-  // The menu entry, in the row of pages and in the phone menu. Home has a card that opens it too.
+  // The menu entry, under the person's name and in the phone menu. Home has a card that opens it too: that is the way in for someone not signed in.
   const s = await open(4380, { hash: '#/' });
   const { page } = s;
-  eq(await page.locator('#menuBar a[href="/tutorial.html"]').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry');
+  eq(await page.locator('#menuBar a[href="/tutorial.html"]').evaluate(a => [a.textContent.trim(), a.getAttribute('href')]), ['Tutorial', '/tutorial.html'], 'the menu has a Tutorial entry, under the name of whoever is signed in');
   eq(await page.locator('#mobileMenu a[href="/tutorial.html"]').evaluate(a => a.textContent.trim()), 'Tutorial', 'the phone menu has it too');
   await page.waitForSelector('#hmTutorial a');
   eq(await page.locator('#hmTutorial a').evaluate(a => [a.textContent.trim(), a.getAttribute('href'), /Nothing is sent/.test(a.parentNode.textContent)]), ['Open the tutorial', '/tutorial.html', true], 'Home has a Tutorial card that opens it, and says nothing is sent');
 
   const asked = [];
   page.on('request', r => { if (/\/api\/|graph\.microsoft|login\.microsoftonline|monday\.com/.test(r.url())) asked.push(r.url()); });
-  await page.click('#menuBar a[href="/tutorial.html"]');
+  await page.click('#hmTutorial a');
   await page.waitForFunction(() => window.__tutorial && document.querySelector('#coachTasks li'));
   asked.length = 0;   // what the tool's own page asked for while it was open does not count
   eq(await page.locator('h1').innerText(), 'Tutorial', 'the menu entry opens the Tutorial');
   eq(await page.evaluate(() => window.__tutorial.chapters), ['import', 'review', 'send', 'replies', 'read', 'update', 'share', 'connections', 'fields'], 'its nine chapters');
-  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Help']], 'the same row of pages is over it, with Tutorial marked');
+  eq([await page.locator('#menuBar a[aria-current="page"]').innerText(), await page.locator('#menuBar .tool-item .tool-l').allInnerTexts()], ['Tutorial', ['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Tutorial']], 'the same row of pages is over it, with Tutorial marked');
   const tasks = () => page.$$eval('#coachTasks li', ls => ls.map(l => l.classList.contains('done')));
   const allDone = async what => ok((await tasks()).every(Boolean) && await page.locator('#coachDone').isVisible(), what, await tasks());
 
@@ -3556,8 +3579,13 @@ async function reviewFlow() {
       screen: main.width >= document.documentElement.clientWidth - 66, top: Math.round(bar.top), cut: seen.filter(a => a.scrollWidth > a.clientWidth + 1).length };
   });
   const menu = await menuRow();
-  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share', 'Help'], 1, true, true, 0],
-    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach, the three project pages and the Tutorial', menu);
+  eq([menu.labels, menu.rows, menu.compact, menu.screen, menu.cut], [['Home', 'Start Outreach', 'Review Emails', 'Property Reports', 'Share'], 1, true, true, 0],
+    'the menu is one row of links, each as wide as its label and not stretched to fill the page: Home, Start Outreach and the three project pages', menu);
+  // The Tutorial and the Guide are under the person's name, over Sign out.
+  await page.click('#acctChip');
+  eq([await page.locator('#acctPanel .acct-item').evaluateAll(xs => xs.map(x => [x.textContent.trim(), x.getAttribute('href')])), await page.locator('#menuBar .tool-item', { hasText: /Help|Tutorial/ }).count()],
+    [[['Tutorial', '/tutorial.html'], ['Guide', '/guide.html'], ['Sign out', null]], 0], 'the person\'s name opens the Tutorial, the Guide and Sign out, and the row of pages has no Help or Tutorial of its own');
+  await page.keyboard.press('Escape');
   ok(await page.evaluate(() => !document.getElementById('rail') && !document.querySelector('aside')), 'there is no side menu');
   const corner = await page.evaluate(() => { const l = document.querySelector('.topbar .brand img').getBoundingClientRect(), t = document.querySelector('.topbar .tagline').getBoundingClientRect(), w = document.documentElement.clientWidth;
     return { logo: l.width > 0 && l.left < 80 && l.top < 40, tagline: t.width > 0 && t.right > w - 80 && t.top < 60, text: document.querySelector('.topbar .tagline').textContent }; });
@@ -6140,7 +6168,7 @@ async function homeDashboard() {
   const a = await card(A).evaluate(c => ({ chip: c.querySelector('.hm-chip').textContent, anon: c.querySelector('.hm-anon').textContent, name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent,
     count: c.querySelector('.hm-count').textContent.replace(/\s+/g, ' '), bar: Array.from(c.querySelectorAll('.hm-track .hm-seg')).map(x => x.className.replace('hm-seg ', '') + ' ' + Math.round(parseFloat(x.style.width))),
     legend: Array.from(c.querySelectorAll('.hm-legend li')).map(l => l.textContent), next: [c.querySelector('.hm-next').className, c.querySelector('.hm-next').textContent],
-    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-menu [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   ok(/^Sent [A-Z][a-z]{2} \d{1,2} · Ana D\.$/.test(a.meta), 'a card says when the outreach was sent and whose it is', a.meta);
   delete a.meta;
   eq(a, { chip: 'Office · Plano, TX', anon: 'Anonymous', name: 'Kelly Services: Plano office', count: '1 of 2 replied50%', bar: ['a 25', 'n 25'],
@@ -6179,10 +6207,11 @@ async function homeDashboard() {
   await page.selectOption('#hmScope', 'mine');
   await page.waitForFunction(() => document.querySelectorAll('#hmGrid .hm-card').length === 2);
   // A project with no property on file has no Property Report yet: its card leaves the two buttons out.
-  const acts = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]').evaluateAll(xs => xs.map(x => x.textContent.trim()));
-  eq([await acts(A), await acts(B), await card(B).locator('.hm-acts').evaluate(x => x.classList.contains('few')), await card(B).locator('.hm-act').evaluateAll(xs => xs.every(x => x.getBoundingClientRect().width > 200))],
-    [['Open', 'Property Report', 'Share', 'Mark complete'], ['Open', 'Mark complete'], true, true],
-    'a project with properties on file has Property report and Share on its card; one with none has neither, and its other buttons take the width of the card');
+  const acts = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-menu [role=menuitem]').evaluateAll(xs => xs.map(x => x.textContent.trim()));
+  const small = id => card(id).locator('.hm-acts > .hm-act, .hm-acts .hm-menu > summary').evaluateAll(xs => { const r = xs.map(x => x.getBoundingClientRect()); return [r.every(b => b.height <= 40), new Set(r.map(b => Math.round(b.top))).size]; });
+  eq([await acts(A), await acts(B), await small(A), await small(B)],
+    [['Open', 'Property Report', 'Share', 'Mark complete'], ['Open', 'Mark complete'], [true, 1], [true, 1]],
+    'a project with properties on file has Property report and Share on its card, and one with none has neither; either way the buttons are small and sit on one row');
   await card(A).locator('[data-act="report"]').click();
   await page.waitForFunction(id => document.getElementById('viewReports').classList.contains('active') && document.getElementById('reportsProject').value === id && document.querySelectorAll('#propsList .prop-row, #propsList > *').length > 0, A);
   eq([await page.evaluate(() => location.hash), await page.locator('#propsCard').isVisible(), /Kelly Services: Plano office/.test(await text(page, '#propsProjectName'))], ['#/reports', true, true], 'Property report opens Property Reports on that project');
@@ -6399,7 +6428,7 @@ async function savedBeforeSignIn() {
   await page.waitForSelector('#hmLooseAbout');
   await shot(page, 'no-owner-tab');
   const first = await page.locator('#hmGrid .hm-card').first().evaluate(c => ({ name: c.querySelector('.hm-name').textContent, meta: c.querySelector('.hm-meta').textContent.replace(/^Sent [A-Z][a-z]{2} \d{1,2}/, 'Sent'), next: c.querySelector('.hm-next').textContent,
-    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-more [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
+    acts: Array.from(c.querySelectorAll('.hm-acts > .hm-act, .hm-acts .hm-menu [role=menuitem]')).map(x => [x.textContent, x.getAttribute('href'), x.classList.contains('go')]) }));
   eq([await cards(page), await tabs(page), await page.locator('#hmLoose').count(), /Saved before sign-in was required/.test(await text(page, '#hmLooseAbout')), first],
     [['Old Irving industrial', 'Old Dallas retail'], ['Active projects (1)', 'Completed (0)', 'Unassigned (2) *'], 0, true,
       { name: 'Old Irving industrial', meta: 'Sent · 2 emails', next: 'Unassigned', acts: [['Assign to me', null, true], ['Open', `#/review?project=${OLD2}`, false]] }],     // no property on file, so no Property report button
@@ -7616,13 +7645,264 @@ async function propertyCards() {
   await reset(4380);
 }
 
+/* Words selected in a reply's subject, its message or its PDF flyer are put on a property card:
+   as a field's value, as a line of the notes, or (an address) as a property card of its own. */
+async function selectedText() {
+  console.log('Review Emails: text selected in an email or a flyer is added to a property card');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'North Dallas', subjects: ['Dallas - 5700 Granite Pkwy | 1 Main St | 900 Oak Ave'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: 'Dallas - 5700 Granite Pkwy | 1 Main St | 900 Oak Ave' },
+  ] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const stored = async () => (await call('GET', `/api/projects/${pr}/properties`)).properties;
+  const flyer = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'Jane@CW.example', name: 'Jane Smith' } }, subject: 'RE: Dallas - 5700 Granite Pkwy | 1 Main St | 900 Oak Ave', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '',
+      body: { content: 'Hi,\n1 Main St has 6,167 SF available at $38.00/SF NNN, with covered parking for every tenant.\n900 Oak Ave, Dallas, TX 75204 is coming available in March.\nThanks,\nJane' } },
+  ];
+  const s = await open(4380, { signedIn: ME, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'flyer.pdf', isInline: false, size: flyer.length, contentBytes: flyer.toString('base64') }] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.querySelector('#respList .att-wait'), null, { timeout: 30000 });
+  const jane = page.locator('#respList .result-row').first();
+  if (!(await jane.evaluate(r => r.classList.contains('open')))) await jane.locator('.reply-head').click();
+  // Selects the first run of `text` under `zone`, the way a drag of the mouse leaves it, and lets go of the button.
+  const select = (zone, text) => (picked = text, page.evaluate(([zone, text]) => {
+    for (const z of document.querySelectorAll(zone)){
+      const walk = document.createTreeWalker(z, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()){
+        const at = n.nodeValue.indexOf(text);
+        if (at === -1) continue;
+        const range = document.createRange();
+        range.setStart(n, at); range.setEnd(n, at + text.length);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        n.parentElement.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        return true;
+      }
+    }
+    return false;
+  }, [zone, text]));
+  const MAIL = '#respList details.reply-mail pre', SUBJECT = '#respList .mail-subject .ms-text';
+  const menu = page.locator('#pickMenu');
+  // (the menu is up for the words just selected, not still for the ones before)
+  let picked = '';
+  const up = () => page.waitForFunction(t => !document.getElementById('pickMenu').hidden && document.querySelector('#pickMenu .pm-text').textContent.indexOf(t.slice(0, 40)) === 1, picked);
+  const saidNow = re => page.waitForFunction(src => new RegExp(src).test(document.querySelector('#pickMenu .pm-said').textContent), re.source);
+  const cards = () => jane.locator('.rr-prop .rr-addr').evaluateAll(xs => xs.map(x => x.textContent.split(',')[0].trim()));
+  const card = addr => jane.locator('.rr-prop', { has: page.locator('.rr-addr', { hasText: addr }) });
+
+  // ---- The subject shows with the email, and its words can be selected like the message's. ----
+  eq(await jane.locator('.mail-subject').innerText(), 'Subject: RE: Dallas - 5700 Granite Pkwy | 1 Main St | 900 Oak Ave', 'the subject is shown over the message');
+  eq(await menu.isHidden(), true, 'nothing is offered until something is selected');
+  const before = await cards();
+  ok(await select(MAIL, '6,167 SF'), 'setup: words of the message are selected');
+  await up();
+  eq([await menu.locator('.pm-text').innerText(), await menu.locator('#pmNotes').isDisabled() === !before.length, await menu.locator('#pmProperty').isEnabled()], ['\u201c6,167 SF\u201d', true, true],
+    'selected words bring up a menu that quotes them, with Add to field, Add to notes and Add as property');
+
+  // ---- An address selected in the subject becomes a property card: the project's own property where it is one. ----
+  ok(await select(SUBJECT, '1 Main St'), 'setup: an address in the subject is selected');
+  await up();
+  await menu.locator('#pmProperty').click();
+  await saidNow(before.includes('1 Main St') ? /already has a card/ : /is on this project\u2019s list: its card was added/);
+  ok((await cards()).includes('1 Main St'), 'an address of the project selected in the subject has a card on the reply', await cards());
+  ok(await select(SUBJECT, '900 Oak Ave'), 'setup: an address that is not on the project\'s list is selected');
+  await up();
+  await menu.locator('#pmProperty').click();
+  await saidNow(/A property card was added for 900 Oak Ave\./);
+  const oak = jane.locator('.rr-prop', { has: page.locator('.rr-hand') });
+  eq([await oak.locator('.rr-hand input[data-row="address"]').inputValue(), await oak.locator('.rr-hand input[data-row="city"]').inputValue(), await oak.locator('.rr-hand input[data-row="state"]').inputValue(), await oak.locator('.rr-hand input[data-row="zip"]').inputValue()],
+    ['900 Oak Ave', 'Dallas', 'TX', '75204'], 'an address that is new becomes a card added by hand, with the city, state and zip the email gives after it');
+  await menu.locator('#pmProperty').click();
+  await saidNow(/900 Oak Ave already has a card on this reply\./);
+  eq((await cards()).filter(a => /900 Oak Ave/.test(a)).length, 1, 'the same address is not added twice');
+  eq([await menu.locator('.pm-prop').isVisible(), await menu.locator('#pmProp option:checked').innerText()], [true, '900 Oak Ave, Dallas, TX 75204'], 'with several cards the menu asks which property, starting at the one just added');
+
+  // ---- Selected words become a line of the notes, or a field's value, on the property chosen. ----
+  ok(await select(MAIL, 'covered parking for every tenant'), 'setup: a phrase of the message is selected');
+  await up();
+  await menu.locator('#pmProp').selectOption({ label: '1 Main St, Dallas, TX 75201' });
+  await menu.locator('#pmNotes').click();
+  await saidNow(/^Added to Notes of 1 Main St\. Select Save changes to save it\.$/);
+  eq(await card('1 Main St').locator('textarea[data-detail="notes"]').inputValue(), 'covered parking for every tenant', 'Add to notes puts the words on that property\'s card, as a note');
+  ok(await select(MAIL, '$38.00/SF NNN'), 'setup: a rate is selected');
+  await up();
+  eq(await menu.locator('#pmProp option:checked').innerText(), '1 Main St, Dallas, TX 75201', 'the property chosen stays chosen for the next words');
+  await shot(page, 'review-selected-text');
+  await menu.locator('#pmField').selectOption('rate');
+  await saidNow(/^Added to Rate/);
+  ok(await select(MAIL, '900 Oak Ave, Dallas, TX 75204 is coming available in March'), 'setup: another phrase');
+  await up();
+  await menu.locator('#pmNotes').click();
+  await saidNow(/^Added to Notes of 1 Main St/);
+  eq(await card('1 Main St').locator('textarea[data-detail="notes"]').inputValue(), 'covered parking for every tenant\n900 Oak Ave, Dallas, TX 75204 is coming available in March', 'a second note is a second line');
+  eq((await stored()).find(r => r.row.address === '1 Main St').data || {}, {}, 'nothing is saved by the menu');
+  await page.keyboard.press('Escape');
+  eq(await menu.isHidden(), true, 'Esc puts the menu away');
+
+  // ---- In a PDF flyer open in the preview, the words can be selected, and go to the same cards. ----
+  await jane.locator('.att-open', { hasText: 'flyer.pdf' }).click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .textLayer span').length > 3, null, { timeout: 30000 });
+  const fit = await page.evaluate(() => {
+    const sheet = document.querySelector('#fpBody .fp-page'), cv = sheet.querySelector('canvas').getBoundingClientRect();
+    const span = Array.from(sheet.querySelectorAll('.textLayer span')).find(x => /Year Built/.test(x.textContent)).getBoundingClientRect();
+    return [span.left >= cv.left && span.right <= cv.right && span.top >= cv.top && span.bottom <= cv.bottom, Math.round(span.height) >= 8, getComputedStyle(sheet.querySelector('.textLayer span')).color];
+  });
+  eq(fit, [true, true, 'rgba(0, 0, 0, 0)'], 'the flyer\'s words lie over its picture, in place and unseen, so they can be selected');
+  ok(await select('#fpBody .textLayer', '1999'), 'setup: a figure in the flyer is selected');
+  await up();
+  eq(await page.evaluate(() => { const m = document.getElementById('pickMenu'), b = m.getBoundingClientRect(); return [!!m.closest('dialog[open]'), b.width > 200 && b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth]; }), [true, true],
+    'over the preview, the menu is in the preview\'s box and inside the window');
+  await shot(page, 'review-selected-flyer');
+  await menu.locator('#pmField').selectOption('yearbuilt');
+  await saidNow(/^Added to Year Built/);
+  await page.click('#filePreviewDialog .pop-x');
+  eq([await menu.isHidden(), await card('1 Main St').locator('input[data-detail="yearbuilt"]').inputValue()], [true, '1999'], 'the value is on the card when the preview closes, and the menu is put away');
+
+  // ---- Save changes saves what was added, like anything typed on a card. ----
+  await jane.locator('.rr-save').click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelector('#respList .result-row .rr-msg.ok') || {}).textContent || ''), null, { timeout: 30000 });
+  const main = (await stored()).find(r => r.row.address === '1 Main St').data;
+  eq([main.notes, main.rate, main.yearbuilt], ['covered parking for every tenant\n900 Oak Ave, Dallas, TX 75204 is coming available in March', '$38.00 + NNN', '1999'], 'the note, the rate and the year are saved with the property');
+  // A file kept with a property is not a reply's: words selected in it bring up no menu.
+  await page.evaluate(() => previewAttachment(respReplies[0].attachments[0]));
+  await page.waitForFunction(() => document.querySelectorAll('#fpBody .textLayer span').length > 3, null, { timeout: 30000 });
+  await select('#fpBody .textLayer', '1999');
+  await page.waitForTimeout(150);
+  eq(await menu.isHidden(), true, 'words selected in a file that is not a reply\'s attachment bring up no menu');
+  await page.click('#filePreviewDialog .pop-x');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
+/* The building photo of a PDF flyer is offered on the property card when its reply is read, is
+   kept with the property as a file listed as Photo, and shows small in the Property Report. */
+async function flyerPhotos() {
+  console.log('Review Emails and Property Reports: the photo on a flyer');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Oak Lawn', subjects: ['900 Oak Ave', '42 Lake Rd'], drafts: [
+    { email: 'jane@cw.example', name: 'Jane', subject: '900 Oak Ave' }, { email: 'omar@stream.example', name: 'Omar', subject: '42 Lake Rd' } ] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '900 Oak Ave', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75204' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '42 Lake Rd', firstName: 'Omar', lastName: 'Reyes', email: 'omar@stream.example', city: 'Frisco', state: 'TX', zip: '75034' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const stored = async () => (await call('GET', `/api/projects/${pr}/properties`)).properties;
+  const withPhoto = fs.readFileSync(path.join(FX, 'photo-flyer.pdf')), plain = fs.readFileSync(path.join(FX, 'flyer.pdf'));
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 900 Oak Ave', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '', body: { content: 'Hi,\nThe flyer for 900 Oak Ave is attached.\nJane' } },
+    { id: 'm2', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: true, webLink: '', body: { content: 'See the attached flyer.' } },
+  ];
+  const s = await open(4380, { signedIn: ME, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'photo-flyer.pdf', isInline: false, size: withPhoto.length, contentBytes: withPhoto.toString('base64') }] } });
+    if (/\/messages\/m2\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'flyer.pdf', isInline: false, size: plain.length, contentBytes: plain.toString('base64') }] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.querySelector('#respList .att-wait'), null, { timeout: 30000 });
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  const read = async name => {
+    const r = row(name);
+    if (!(await r.evaluate(x => x.classList.contains('open')))) await r.locator('.reply-head').click();
+    await r.locator('.resp-read').click();
+    await page.waitForFunction(n => { const x = Array.from(document.querySelectorAll('#respList .result-row')).find(y => y.textContent.includes(n)); return x.querySelectorAll('.rr-prop').length >= 1 && !x.querySelector('.resp-read[disabled]'); }, name, { timeout: 40000 });
+    return r;
+  };
+  const keeps = r => r.locator('.rr-keep-row').evaluateAll(ls => ls.map(l => [l.querySelector('.rr-keep').textContent, l.querySelector('.rr-keep input').checked, l.querySelector('.rr-keep-as input').value, !!l.querySelector('.rr-photo img')]));
+
+  // ---- Read with AI finds the photo on the flyer and offers it with the flyer, selected where the flyer is. ----
+  const jane = await read('Jane Smith');
+  eq(await keeps(jane), [['Attach photo-flyer.pdf', true, 'Flyer', false], ['Attach photo from photo-flyer.pdf', true, 'Photo', true]],
+    'a flyer with a photo on it: the photo is offered under the flyer, listed as Photo, selected like the flyer, with a small view of it');
+  await jane.locator('.rr-photo img').evaluate(img => img.decode());
+  const cut = await jane.locator('.rr-photo img').evaluate(img => {
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    // (a colour of the picture, as near as a JPEG keeps it)
+    const near = (x, y, want) => Array.from(g.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data.slice(0, 3)).every((v, i) => Math.abs(v - want[i]) <= 14);
+    return { wide: img.naturalWidth, shape: Math.round(img.naturalWidth / img.naturalHeight * 10) / 10, sky: near(0.05, 0.05, [120, 170, 220]), wall: near(0.5, 0.9, [150, 110, 90]) };
+  });
+  eq(cut, { wide: 1600, shape: 1.6, sky: true, wall: true }, 'it is the building photo, cut from the page at its own shape: not the logo over it, nor the strip along the foot of the page', cut);
+  await jane.locator('.rr-photo').click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && !!document.querySelector('#fpBody img.fp-img'));
+  eq([await page.textContent('#fpH'), await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => i.naturalWidth))], ['photo-flyer - Photo.jpg', 1600], 'the small view opens the photo large, before anything is kept');
+  await page.click('#filePreviewDialog .pop-x');
+  eq((await stored()).map(r => (r.files || []).length), [0, 0], 'nothing is stored by reading');
+  await shot(page, 'review-flyer-photo');
+
+  // ---- A flyer with no picture on it offers none. ----
+  const omar = await read('Omar Reyes');
+  eq(await keeps(omar), [['Attach flyer.pdf', true, 'Flyer', false]], 'a flyer with no photo offers only itself');
+
+  // ---- Save changes keeps the photo with the property, as a file of the reply listed as Photo. ----
+  await jane.locator('.rr-save').click();
+  await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(y => y.textContent.includes('Jane Smith')); return /Saved/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, null, { timeout: 30000 });
+  const oakFiles = ((await stored()).find(r => r.row.address === '900 Oak Ave').files || []).map(f => [f.name, f.label || '', f.type, f.src, f.from || '']);
+  eq(oakFiles, [['photo-flyer.pdf', 'Flyer', 'application/pdf', 'reply', 'jane@cw.example'], ['photo-flyer - Photo.jpg', 'Photo', 'image/jpeg', 'reply', 'jane@cw.example']], 'the flyer and its photo are kept with the property, the photo as a picture listed as Photo');
+  ok(/photo-flyer - Photo\.jpg is attached to this property, labeled Photo/.test(await jane.innerText()), 'and the card says so');
+  // On a later visit a photo already kept is named as attached; a property that has a photo is not given a second one by default.
+  const later = await page.evaluate(() => {
+    const r = respReplies.find(x => (x.photos || []).length);
+    const card = () => ({ keep: [{ name: 'photo-flyer.pdf', tick: true, was: true, saved: false }] });
+    const kept = card(), other = card(), left = card(), noFlyer = { keep: [{ name: 'photo-flyer.pdf', tick: false, was: false, saved: false }] };
+    addPhotoRows(r, kept, { files: [{ name: 'photo-flyer - Photo.jpg', label: 'Photo' }] });
+    addPhotoRows(r, other, { files: [{ name: 'front.jpg', label: 'Photo' }] });
+    addPhotoRows(r, left, { files: [], reviewed: { '#files': ['photo-flyer - photo.jpg'] } });
+    addPhotoRows(r, noFlyer, null);
+    return [kept, other, left, noFlyer].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick]; });
+  });
+  eq(later, [[true, false], [false, false], [false, false], [false, false]], 'a photo already kept is named as attached; one is not selected where the property has a photo, where it was left out before, or where its flyer is not selected');
+
+  // ---- The Property Report shows the photo small in the property's line; selected, it opens large. ----
+  await page.click('#respNextPropsBtn');
+  await page.waitForFunction(prCount(2), null, { timeout: 30000 });
+  const files = prCell(page, '900 Oak Ave', '~files');
+  await files.scrollIntoViewIfNeeded();        // (the picture is fetched when its line comes into view)
+  await page.waitForFunction(() => { const i = document.querySelector('#propsTable img.pr-thumb'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 30000 });
+  const shown = await files.evaluate(td => { const b = td.querySelector('.pr-file.thumb-btn'), r = b.getBoundingClientRect(); return [Array.from(td.querySelectorAll('.pr-file')).map(x => x.classList.contains('thumb-btn') ? 'photo' : x.textContent), Math.round(r.width), Math.round(r.height), b.getAttribute('aria-label')]; });
+  eq(shown, [['Flyer', 'photo'], 64, 48, 'View Photo photo-flyer - Photo.jpg larger'], 'in the Property Report the flyer is listed by name and the photo shows small in the line');
+  eq(await prCell(page, '42 Lake Rd', '~files').locator('.thumb-btn').count(), 0, 'a property with no photo shows none');
+  await shot(page, 'report-photo');
+  await files.locator('.thumb-btn').click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && !!document.querySelector('#fpBody img.fp-img'));
+  const large = await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => [i.naturalWidth, i.getBoundingClientRect().width > 300]));
+  eq([await page.textContent('#fpH'), large], ['photo-flyer - Photo.jpg', [1600, true]], 'selected, the photo opens large over the page, with Download beside it');
+  await page.click('#filePreviewDialog .pop-x');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
