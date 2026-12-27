@@ -1729,6 +1729,9 @@
   .pr-search{ position:relative; flex:1 1 260px; min-width:200px; }
   .pr-search svg{ position:absolute; left:13px; top:50%; width:15px; height:15px; margin-top:-7.5px; color:var(--text-soft); pointer-events:none; }
   .pr-search input[type=search]{ padding-left:38px; border-radius:10px; }
+  .pr-chips{ align-items:center; }
+  select.pr-team-pick{ padding:6px 10px; font-size:13px; }
+  select.pr-team-pick.on{ border-color:var(--navy); box-shadow:inset 0 0 0 1px var(--navy); }
   select.pr-group{ width:auto; max-width:100%; padding:9px 12px; border-radius:10px; background:var(--paper); font-family:var(--display); font-size:13.5px; font-weight:600; cursor:pointer; }
   .pr-count{ margin:12px 0 0; color:var(--text-soft); font-size:.95rem; }
   .pr-count b{ color:var(--text); }
@@ -1872,11 +1875,11 @@
       <button type="button" class="tool-item" data-nav="generate" id="startBtn" aria-haspopup="true" aria-expanded="false" aria-controls="startPanel" title="Start a market research or a broker outreach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4-7.5L3 9.5z"/></svg><span class="tool-l">Start Outreach</span><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="start-panel" id="startPanel" hidden>
         <p class="start-group">Market research</p>
-        <a class="start-opt" data-start="upload" href="#/generate"><span class="start-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span><span><span class="start-t">Upload files</span><span class="start-d">Generate emails from a property report or Excel list</span></span></a>
-        <a class="start-opt" data-start="mailbox" href="#/review?new=mailbox"><span class="start-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg></span><span><span class="start-t">Read mailbox</span><span class="start-d">New project from outreach you already sent in Outlook</span></span></a>
+        <a class="start-opt" data-start="upload" href="#/generate"><span class="start-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span><span><span class="start-t">From report or list</span><span class="start-d">Generate emails from a property report or Excel list</span></span></a>
+        <a class="start-opt" data-start="mailbox" href="#/review?new=mailbox"><span class="start-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg></span><span><span class="start-t">From Outlook mailbox</span><span class="start-d">New project from outreach you already sent in Outlook</span></span></a>
         <div class="start-sep"></div>
         <p class="start-group">Broker outreach</p>
-        <a class="start-opt" data-start="pipedrive" href="#/generate?source=pipedrive"><span class="start-ico broker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg></span><span><span class="start-t">Pipedrive connect</span><span class="start-d">Email the people you own in Pipedrive</span></span></a>
+        <a class="start-opt" data-start="pipedrive" href="#/generate?source=pipedrive"><span class="start-ico broker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg></span><span><span class="start-t">From Pipedrive</span><span class="start-d">Email the people you own in Pipedrive</span></span></a>
       </div>
     </div>
     <a class="tool-item" data-nav="followup" href="#/review" title="Work the replies that came back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
@@ -1909,7 +1912,7 @@
 <div class="page-head">
   <div class="page-head-copy">
     <h1 id="pageH1">Outreach</h1>
-    <p class="page-sub" id="pageSub">Send the emails, read the replies, and keep every landlord&rsquo;s answer in one Property Report.</p>
+    <p class="page-sub" id="pageSub">Send the emails, read the replies, and keep every contact&rsquo;s answer in one Property Report.</p>
   </div>
   <div class="page-head-actions">
     <span class="head-tools" id="reviewHeadTools" hidden>
@@ -2215,12 +2218,12 @@
       <div id="anonMore" hidden>
         <p class="plan-note">Before the drafts are made, the email and the subject are checked for these names, and Generate stops if one is there. Every follow-up is checked too, before it is drafted and before it is sent. The project shows as Anonymous on Review Emails.</p>
         <div class="field-item"><label for="anonNames">Names to keep out</label><input type="text" id="anonNames" maxlength="400" placeholder="The client&rsquo;s business name, brands, abbreviations &mdash; separated by commas"></div>
-        <div class="field-item"><label for="anonDescribe">When a landlord asks who the client is, describe them as (optional)</label><input type="text" id="anonDescribe" maxlength="160" placeholder="e.g. a national discount clothing retailer"></div>
+        <div class="field-item"><label for="anonDescribe">When a contact asks who the client is, describe them as (optional)</label><input type="text" id="anonDescribe" maxlength="160" placeholder="e.g. a national discount clothing retailer"></div>
       </div>
     </div>
     <div class="plan-box" id="planBox">
-      <div class="plan-title">What to collect from each landlord</div>
-      <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each landlord for whatever is still missing. <b>Priority</b> items are always confirmed, however little a landlord says: the rate, the size of the space, the expenses, and a flyer or floor plan.</p>
+      <div class="plan-title">What to collect from each contact</div>
+      <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each contact for whatever is still missing. <b>Priority</b> items are always confirmed, however little a contact says: the rate, the size of the space, the expenses, and a flyer or floor plan.</p>
       <div id="checklistRows"></div>
       <div class="plan-tools">
         <button type="button" class="link-btn" id="checklistAddBtn">+ Add an item</button>
@@ -2402,7 +2405,7 @@
       <div class="review-summary" id="respSummary"></div>
     </div>
       <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
-      <!-- The landlords: the boxes that count them by the kind of response. -->
+      <!-- The contacts: the boxes that count them by the kind of response. -->
       <div id="fuCard" style="display:none;">
     <p class="hint" id="trkEmpty" style="margin:12px 0 0;" hidden></p>
     <div id="trkBody" hidden>
@@ -2412,47 +2415,47 @@
     </div>
       </div>
       <!-- One row of filters and one row of actions over the list. What is only about the replies (need-resp) shows
-           when there is a reply; what is about the landlords (need-trk) once the landlords are worked out. -->
+           when there is a reply; what is about the contacts (need-trk) once the contacts are worked out. -->
       <div class="trk-tools" id="listFilters" hidden>
-        <input type="search" id="trkSearch" class="need-trk" placeholder="Search name, email or address" autocomplete="off" aria-label="Search the landlords">
+        <input type="search" id="trkSearch" class="need-trk" placeholder="Search name, email or address" autocomplete="off" aria-label="Search the contacts">
         <select id="trkStatusPick" class="need-trk" aria-label="Filter by our status for a property">
           <option value="">Any status</option><option value="affirmative">Affirmative</option><option value="possible">Possible</option><option value="pending">Pending</option><option value="non-affirmative">Non-affirmative</option><option value="none">No status</option>
         </select>
-        <select id="trkSort" class="need-trk" aria-label="Sort the landlords">
+        <select id="trkSort" class="need-trk" aria-label="Sort the contacts">
           <option value="attention">Sort: Needs attention</option><option value="latest">Sort: Latest reply</option><option value="name">Sort: Name</option>
         </select>
         <label class="fu-quiet-pick need-resp"><input type="checkbox" id="respHideDone"> Hide completed</label>
-        <label class="fu-quiet-pick need-trk" title="Hides landlords with nothing to do"><input type="checkbox" id="fuHideQuiet"> Action needed only</label>
+        <label class="fu-quiet-pick need-trk" title="Hides contacts with nothing to do"><input type="checkbox" id="fuHideQuiet"> Action needed only</label>
         <span class="trk-count need-trk" id="trkCount"></span>
       </div>
       <div class="btn-row list-actions" id="listActions" hidden>
-        <button type="button" class="primary need-trk" id="fuRunBtn" style="width:auto; margin:0;" title="Reads new replies with AI and drafts a follow-up for each landlord who is due. Nothing is sent.">Draft due follow-ups</button>
+        <button type="button" class="primary need-trk" id="fuRunBtn" style="width:auto; margin:0;" title="Reads new replies with AI and drafts a follow-up for each contact who is due. Nothing is sent.">Draft due follow-ups</button>
         <button type="button" class="link-btn need-resp" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you select Save changes on a reply.">Read all with AI</button>
-        <button type="button" class="link-btn need-trk" id="fuSendAllBtn" disabled hidden title="Sends the drafts of the selected landlords; with none selected, every draft. Each goes from your mailbox, in its own thread.">Send all drafts</button>
+        <button type="button" class="link-btn need-trk" id="fuSendAllBtn" disabled hidden title="Sends the drafts of the selected contacts; with none selected, every draft. Each goes from your mailbox, in its own thread.">Send all drafts</button>
         <button type="button" class="link-btn need-trk" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
         <details class="row-menu list-more" id="listMore">
           <summary class="link-btn" aria-label="More actions">More <span class="caret" aria-hidden="true">&#9662;</span></summary>
           <div class="row-pop" role="menu" aria-label="More actions">
             <button type="button" role="menuitem" class="need-resp" id="respOpenAllBtn" title="Expands or collapses every reply in the list.">Expand all</button>
             <button type="button" role="menuitem" class="need-resp" id="respAllDoneBtn" title="Marks every reply completed and collapses it. Saves nothing else and removes nothing.">Mark all completed</button>
-            <button type="button" role="menuitem" class="need-trk" id="fuPickNoReplyBtn" hidden title="Selects every landlord who has not replied yet.">Select all with no reply</button>
+            <button type="button" role="menuitem" class="need-trk" id="fuPickNoReplyBtn" hidden title="Selects every contact who has not replied yet.">Select all with no reply</button>
           </div>
         </details>
         <span class="note-save" id="respReadStatus"></span>
       </div>
-      <div class="sel-bar need-trk" id="fuSelBar" role="group" aria-label="Selected landlords" hidden>
+      <div class="sel-bar need-trk" id="fuSelBar" role="group" aria-label="Selected contacts" hidden>
         <span class="sel-n" id="fuSelCount"></span>
-        <button type="button" class="link-btn" id="fuDraftSelBtn" disabled title="Drafts a follow-up for each selected landlord. Nothing is sent.">Draft follow-ups</button>
+        <button type="button" class="link-btn" id="fuDraftSelBtn" disabled title="Drafts a follow-up for each selected contact. Nothing is sent.">Draft follow-ups</button>
         <button type="button" class="link-btn" id="fuPickClearBtn">Clear</button>
       </div>
       <p class="fu-manual need-trk" id="fuManual">Nothing is sent until you select <b>Send</b>.<span class="info-i" tabindex="0" role="img" aria-label="A follow-up that is due is ready to be drafted, not on its way. Each one is sent from your mailbox, in the same email thread, only when you select Send." title="A follow-up that is due is ready to be drafted, not on its way. Each one is sent from your mailbox, in the same email thread, only when you select Send.">i</span></p>
       <div class="fu-rates need-trk" id="fuRates" hidden></div>
       <div class="status" id="fuStatus"></div>
-      <!-- One list: every landlord on a line. A line opens to the landlord's email and its property cards, where they stand, and the way to respond. -->
+      <!-- One list: every contact on a line. A line opens to the contact's email and its property cards, where they stand, and the way to respond. -->
       <div class="resp-layout" id="respLayout">
         <nav class="resp-nav" id="respNav" aria-label="Properties" hidden></nav>
         <div id="fuList">
-          <div class="trk-headline" id="trkHeadline" aria-hidden="true" hidden><span></span><span>Landlord</span><span>Properties</span><span>Response</span><span>Sent</span><span>Next step</span></div>
+          <div class="trk-headline" id="trkHeadline" aria-hidden="true" hidden><span></span><span>Contact</span><span>Properties</span><span>Response</span><span>Sent</span><span>Next step</span></div>
           <div id="respList"></div>
           <p class="hint trk-none" id="trkNone" hidden></p>
         </div>
@@ -2772,9 +2775,9 @@
   <a class="mm-item" data-nav="home" href="#/"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>Home</a>
   <button class="mm-item" type="button" id="mmFind"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</button>
   <p class="mm-group">Start Outreach</p>
-  <a class="mm-item" data-nav="generate" data-start="upload" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Upload files</a>
-  <a class="mm-item" data-start="mailbox" href="#/review?new=mailbox"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg>Read mailbox</a>
-  <a class="mm-item" data-start="pipedrive" href="#/generate?source=pipedrive"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg>Pipedrive connect</a>
+  <a class="mm-item" data-nav="generate" data-start="upload" href="#/generate"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>From report or list</a>
+  <a class="mm-item" data-start="mailbox" href="#/review?new=mailbox"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg>From Outlook mailbox</a>
+  <a class="mm-item" data-start="pipedrive" href="#/generate?source=pipedrive"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg>From Pipedrive</a>
   <div class="mm-sep"></div>
   <a class="mm-item" data-nav="followup" href="#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
   <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
@@ -4282,7 +4285,7 @@ document.getElementById('mondayOpenBtn').addEventListener('click', async functio
   if (!panel.classList.contains('open') || mondayLoaded) return;
   setStatus('mondayStatus', 'Loading workspaces and boards\u2026', '');
   try {
-    if (!(await ensureSignedIn())) throw new Error('Sign in (top of the page) to sync with Monday.com.');
+    if (!(await ensureSignedIn())) throw new Error('Sign in to sync with Monday.com.');
     await loadMondayLists();
     setStatus('mondayStatus', '', '');
   } catch (err) {
@@ -5211,14 +5214,14 @@ function renderChecklist(){
   const box = document.getElementById('checklistRows');
   if (!checklist.length){
     box.innerHTML = '<p class="plan-note" style="margin:0;">' + (currentTemplateText().trim() || checklistEdited
-      ? 'Nothing to ask for. Add the items to ask each landlord for.'
+      ? 'Nothing to ask for. Add the items to ask each contact for.'
       : 'Choose the email template first; the list is read from it.') + '</p>';
     return;
   }
   box.innerHTML = checklist.map((it, i) =>
     '<div class="ck-row' + (it.high ? ' high' : '') + '" data-ck="' + i + '">' +
       '<input type="text" class="ck-text" value="' + escapeHtml(it.text) + '" maxlength="200" aria-label="Item ' + (i + 1) + '" placeholder="What to ask for">' +
-      '<label class="ck-pri" title="Always confirmed, however little a landlord says"><input type="checkbox" class="ck-high"' + (it.high ? ' checked' : '') + '> Priority</label>' +
+      '<label class="ck-pri" title="Always confirmed, however little a contact says"><input type="checkbox" class="ck-high"' + (it.high ? ' checked' : '') + '> Priority</label>' +
       '<button type="button" class="ck-del" aria-label="Remove ' + escapeHtml(it.text || 'this item') + '" title="Remove">&times;</button>' +
       '<div class="ck-keys">' + (it.keys.length
         ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('')
@@ -5489,7 +5492,7 @@ function projectTargetChanged(){
       (pr && pr.anonymous ? ' This project is anonymous: its names to keep out are checked below.' : '')
     : projectsLoaded ? (allProjects.length ? '' : 'No saved projects yet. Choose New project to start one.')
     : signedIn() ? 'Your saved projects are listed here once they load. If they don’t, choose New project: the drafts are made either way.'
-    : 'Sign in (top of the page) to list your saved projects.';
+    : 'Sign in to list your saved projects.';
   if (pr && pr.anonymous) adoptAnonymous(id);
   updateGenerateReady();
 }
@@ -5529,7 +5532,7 @@ document.getElementById('projectTarget').addEventListener('focus', function(){ i
 async function addToProject(id){
   const pr = allProjects.find(p => p.id === id) || { name: '' };
   if (!(await ensureSignedIn())){
-    setStatus('genStatus', 'Drafts are ready, but they are not added to the project yet — sign in (top of the page), then click Generate again.', 'warn');
+    setStatus('genStatus', 'Drafts are ready, but they are not added to the project yet — sign in, then select Generate again.', 'warn');
     return;
   }
   const again = addedTo && addedTo.id === id ? addedTo.keys : [];
@@ -5616,7 +5619,7 @@ async function saveProject(){
   // Saving needs the sign-in; the drafts above are ready either way.
   if (!(await ensureSignedIn())){
     setStatus('genStatus', appConfig
-      ? 'Drafts are ready, but the project isn’t saved yet — sign in (top of the page), then click Generate again to save it for Review Emails.'
+      ? 'Drafts are ready, but the project isn’t saved yet — sign in, then select Generate again to save it for Review Emails.'
       : 'Drafts are ready, but the project didn’t save — the projects API isn’t reachable yet.', 'warn');
     return;
   }
@@ -5920,7 +5923,7 @@ async function loadProjects(){
     renderProjects();
     syncProjectPages();
     if (!allProjects.length){
-      setStatus('projectsStatus', (qs ? 'No projects saved under your account. Select \u201cAll team projects\u201d under Projects for the full list, or ' : 'No saved projects yet. To save one, ') + 'add a project name in step 5 of Generate Emails before generating.', '');
+      setStatus('projectsStatus', (qs ? 'No projects saved under your account. Select \u201cAll team projects\u201d under Projects for the full list, or ' : 'No saved projects yet. To save one, ') + 'add a project name in step 5 of Start Outreach before generating.', '');
       return;
     }
     setStatus('projectsStatus', '', '');
@@ -6505,7 +6508,7 @@ async function checkErrorsAccess(){
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-const ERR_PAGES = { home: 'Home', generate: 'Generate Emails', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Property Report (shared link)' };
+const ERR_PAGES = { home: 'Home', generate: 'Start Outreach', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Property Report (shared link)' };
 async function loadErrors(){
   const list = document.getElementById('errorsList');
   const mailNote = document.getElementById('errorsMail');
@@ -6656,8 +6659,8 @@ function showRespAnon(){
   if (box.hidden) return;
   const names = projectAnonNames(p);
   const describe = String(p.anonymous.describe || '').trim();
-  box.innerHTML = '<b>Anonymous outreach.</b> Don’t name the client when you write to a landlord' + (names.length ? ' (' + names.map(escapeHtml).join(', ') + ')' : '') + '. Follow-ups are checked for ' + (names.length === 1 ? 'it' : 'these names') + ' before they are sent.' +
-    (describe ? ' When a landlord asks, describe them as ' + escapeHtml(describe) + '.' : '');
+  box.innerHTML = '<b>Anonymous outreach.</b> Don’t name the client when you write to a contact' + (names.length ? ' (' + names.map(escapeHtml).join(', ') + ')' : '') + '. Follow-ups are checked for ' + (names.length === 1 ? 'it' : 'these names') + ' before they are sent.' +
+    (describe ? ' When a contact asks, describe them as ' + escapeHtml(describe) + '.' : '');
 }
 // The page is drawn at once, without waiting for the browser to report the new address.
 function goTo(hash){
@@ -11131,7 +11134,7 @@ function replyRowEl(r, idx){
       '<div class="reply-readcol">' +
       '<div class="rr-slot" data-idx="' + idx + '"></div>' +
       '<div class="note-row">' +
-        '<div class="note-head"><span class="note-label">Note<span class="info-i" tabindex="0" role="img" aria-label="Saves as you type, with the project. Sent to Monday.com Notes when a board is updated; left blank, the broker’s message is sent." title="Saves as you type, with the project. Sent to Monday.com Notes when a board is updated; left blank, the broker’s message is sent.">i</span></span>' +
+        '<div class="note-head"><span class="note-label">Note<span class="info-i" tabindex="0" role="img" aria-label="Saves as you type, with the project. Sent to Monday.com Notes when a board is updated; left blank, the contact’s message is sent." title="Saves as you type, with the project. Sent to Monday.com Notes when a board is updated; left blank, the contact’s message is sent.">i</span></span>' +
         (noteWaiting.has(r) ? '<span class="note-save error wait" data-idx="' + idx + '">' + SAVE_WAIT_TEXT + '</span>' : '<span class="note-save" data-idx="' + idx + '"></span>') + '</div>' +
         '<textarea class="resp-note" data-idx="' + idx + '" maxlength="1000" placeholder="Availability, rate, terms">' + escapeHtml(r.note || '') + '</textarea>' +
       '</div>' +
@@ -12107,7 +12110,7 @@ async function fuAfterFetch(){
     respReplies.forEach(fuThreadForReply);
     fuAll().forEach(t => { t.draft = t.draft || drafts.get(t.key) || null; t.picked = picks.has(t.key); });
     await fuCheck();
-    fuSay(fuSentItems ? '' : 'Your Sent Items could not be read, so follow-ups sent from Outlook are not counted, and a landlord who has not replied cannot be followed up from here.', fuSentItems ? '' : 'warn');
+    fuSay(fuSentItems ? '' : 'Your Sent Items could not be read, so follow-ups sent from Outlook are not counted, and a contact who has not replied cannot be followed up from here.', fuSentItems ? '' : 'warn');
   } catch (err) {
     fuSay(err.message, 'error');
   }
@@ -12131,7 +12134,7 @@ async function fuRun(){
       await readRepliesWithAi(unread, () => { done++; fuSay('Reading ' + unread.length + ' new repl' + (unread.length === 1 ? 'y' : 'ies') + ' with AI… ' + done + ' done', ''); });
     }
     // 2. What is still missing, and who is due.
-    fuSay('Checking what each landlord has not given yet…', '');
+    fuSay('Checking what each contact has not given yet…', '');
     await fuCheck();
     fuRender();
     // 3. A draft for each landlord who is due, three at a time.
@@ -12409,7 +12412,7 @@ const FU_STOPPED = {
   unavailable: 'Follow-ups stopped: every property in this thread is Non-affirmative.',
   complete: 'Follow-ups stopped: everything asked for is in.',
   called: 'Follow-ups stopped: you spoke by phone.',
-  done: 'Follow-ups stopped: you stopped them for this landlord.',
+  done: 'Follow-ups stopped: you stopped them for this contact.',
 };
 const FU_ORDER = { due: 0, question: 1, callreq: 1, call: 1, referral: 2, unread: 3, wait: 4, complete: 5, unavailable: 5, called: 6, done: 6 };
 function fuMissingHtml(t){
@@ -12608,13 +12611,13 @@ function fuRowHtml(t, withMail){
       acts.push(item('fu-blank', t.reply ? 'Write a reply' : 'Write follow-up', 'Opens an empty email to this thread for you to write. It goes from your mailbox as a reply to all, with your signature.'));
     }
     if (t.reply && t.reply.webLink && (elsewhere || ['question', 'callreq', 'referral'].includes(s.code))) acts.push('<a role="menuitem" class="fu-open" href="' + escapeHtml(t.reply.webLink) + '" target="_blank" rel="noopener">Open in Outlook</a>');
-    if (!['done', 'called'].includes(s.code) && !stopped && !t.pseudo) acts.push(item('fu-phone', 'Log call', 'Logs a call with this landlord. No more follow-up emails are drafted for them.'));
+    if (!['done', 'called'].includes(s.code) && !stopped && !t.pseudo) acts.push(item('fu-phone', 'Log call', 'Logs a call with this contact. No more follow-up emails are drafted for them.'));
     if (s.code === 'called') acts.push(item('fu-unphone', 'Undo call'));
-    if (s.code === 'done') acts.push(item('fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this landlord again when one is due. Nothing is sent until you select Send.'));
-    else if (!stopped && !t.pseudo) acts.push(item('fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this landlord.'));
+    if (s.code === 'done') acts.push(item('fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this contact again when one is due. Nothing is sent until you select Send.'));
+    else if (!stopped && !t.pseudo) acts.push(item('fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this contact.'));
     // Collected from a mailbox: an email ticked by mistake is taken out of the project. A landlord who replied has it under Email status.
     if (respProjectDetail && respProjectDetail.collect && !t.pseudo && !withMail) acts.push(item('fu-remove', 'Remove email', 'Takes this email out of the project. The Property Report is not changed.'));
-    const menu = !acts.length ? '' : '<details class="row-menu fu-menu"><summary class="copy-btn fu-menu-btn" title="Answer this landlord or follow up, log a call, or stop the follow-ups">Respond <span class="caret" aria-hidden="true">&#9662;</span></summary>' +
+    const menu = !acts.length ? '' : '<details class="row-menu fu-menu"><summary class="copy-btn fu-menu-btn" title="Answer this contact or follow up, log a call, or stop the follow-ups">Respond <span class="caret" aria-hidden="true">&#9662;</span></summary>' +
       '<div class="row-pop fu-actions" role="menu" aria-label="Respond">' + acts.join('') + '</div></details>';
     const halt = FU_STOPPED[s.code] ? '<div class="fu-meta fu-stopped">' + FU_STOPPED[s.code] + '</div>' : '';
     const sent = withMail && t.sentNow ? '<div class="rw-sent" role="status">&#10003; Your ' + (t.sentNow === 'answer' || t.sentNow === 'reply' ? 'reply' : 'follow-up') + ' was sent' +
@@ -12698,7 +12701,7 @@ function fuFindHtml(){
   const p = respProjectDetail;
   if (!p || !p.collect) return '';
   const f = fuFound;
-  const head = '<div class="fu-find"><b>Landlords who have not answered.</b> This project was collected from a mailbox, so it lists the emails you selected. ' +
+  const head = '<div class="fu-find"><b>Contacts who have not answered.</b> This project was collected from a mailbox, so it lists the emails you selected. ' +
     'Someone you emailed who has not answered is not on it until you add them. ' +
     '<button type="button" class="link-btn fu-find-go"' + (f.state === 'busy' ? ' disabled' : '') + '>Find emails with no reply</button>' +
     (f.msg ? '<div class="status ' + (f.state === 'error' ? 'error' : f.state === 'none' ? 'warn' : '') + '" style="display:block" role="status">' + escapeHtml(f.msg) + '</div>' : '');
@@ -12790,11 +12793,11 @@ async function fuFoundAdd(){
       body: JSON.stringify({ addThreads: picked.map(x => ({ email: x.email, name: x.name, subject: x.subject })), since: startDay(picked.map(x => x.first).sort()[0]) })
     }));
     if (!data.ok) throw new Error(data.error || 'The project could not be saved.');
-    fuFound = { state: '', rows: [], msg: data.added + ' landlord' + (data.added === 1 ? '' : 's') + ' added. Checking the mailbox for anything they have sent\u2026' };
+    fuFound = { state: '', rows: [], msg: data.added + ' contact' + (data.added === 1 ? '' : 's') + ' added. Checking the mailbox for anything they have sent\u2026' };
     loadProjects();
     // The mailbox is checked again: an answer of theirs that was not ticked is found, and nobody who answered is followed up as if they had not.
     await fetchReplies(p.id);
-    fuFound.msg = data.added + ' landlord' + (data.added === 1 ? '' : 's') + ' added. They are listed below as No reply.';
+    fuFound.msg = data.added + ' contact' + (data.added === 1 ? '' : 's') + ' added. They are listed below as No reply.';
     fuRender();
   } catch (err) {
     fuFound = Object.assign(fuFound, { state: 'found', msg: 'Not added \u2014 ' + (err.message || 'no response') + '.' });
@@ -12908,7 +12911,7 @@ function trkRender(){
   toolsSync();
   const empty = document.getElementById('trkEmpty');
   empty.hidden = !checked || (ready && !!all.length) || (!ready && !(p.drafts || []).length);
-  if (!empty.hidden) empty.textContent = !ready || fuLoading === p.id ? 'Working out where each landlord stands\u2026' : 'This project has not emailed anyone yet.';
+  if (!empty.hidden) empty.textContent = !ready || fuLoading === p.id ? 'Working out where each contact stands…' : 'This project has not emailed anyone yet.';
   const headline = document.getElementById('trkHeadline');
   if (!TRK_FILTERS.some(f => f.id === trk.filter)) trk.filter = 'all';
   const f = TRK_FILTERS.find(x => x.id === trk.filter);
@@ -12976,7 +12979,7 @@ function trkRender(){
     if (can && !pick){
       pick = document.createElement('label');
       pick.className = 'trk-pick';
-      pick.title = 'Select this landlord, to draft or send several at once';
+      pick.title = 'Select this contact, to draft or send several at once';
       pick.innerHTML = '<input type="checkbox" class="fu-pick">';
       el.insertBefore(pick, el.firstChild);
     } else if (!can && pick){ pick.remove(); pick = null; }
@@ -12988,12 +12991,12 @@ function trkRender(){
   });
   trk.force = false;
   fuGiveFocus(held);
-  document.getElementById('trkCount').textContent = !ready ? '' : shown === all.length ? all.length + ' landlord' + (all.length === 1 ? '' : 's')
-    : shown + ' of ' + all.length + ' landlords shown';
+  document.getElementById('trkCount').textContent = !ready ? '' : shown === all.length ? all.length + ' contact' + (all.length === 1 ? '' : 's')
+    : shown + ' of ' + all.length + ' contacts shown';
   headline.hidden = !shown;
   const none = document.getElementById('trkNone');
   none.hidden = !(ready && lines.length && !shown);
-  if (!none.hidden) none.innerHTML = (hide && lines.some(x => f.is(x.t)) && !trk.status && !q ? 'Nothing to do for any landlord right now.' : 'No landlord matches.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button>';
+  if (!none.hidden) none.innerHTML = (hide && lines.some(x => f.is(x.t)) && !trk.status && !q ? 'Nothing to do for any contact right now.' : 'No contact matches.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button>';
 }
 // ---- Review Emails: one list ----
 // The landlords and their emails were two tabs (Responses and Emails) and, before that, two pages.
@@ -13314,7 +13317,7 @@ const SOURCE_LABELS = {
   'costar-sheet': 'CoStar export',
   'excel': 'Excel upload',
   'manual': 'Added manually',
-  'reply': 'Added from a broker\u2019s reply'
+  'reply': 'Added from a reply'
 };
 
 function shortDate(iso){
@@ -13588,11 +13591,15 @@ function renderPropChips(){
   // through before tours are scheduled. Shown while there are any (and while it is the chip chosen).
   const todo = propsUi.filter === 'c:todo' || propsRecords.some(rec => propInFilter(rec, 'c:todo'));
   const chips = [['all', 'All', ''], ['s:affirmative', 'Affirmative', 'affirmative'], ['s:possible', 'Possible', 'possible'], ['s:pending', 'Pending', 'pending'], ['s:non-affirmative', 'Non-affirmative', 'non-affirmative'], ['s:', 'No status', 'none']]
-    .concat(todo ? [['c:todo', 'Contact to confirm', 'affirmative']] : [])
-    .concat(choices.map(l => ['t:' + l, 'Team Choice: ' + l, 'team']));
+    .concat(todo ? [['c:todo', 'Contact to confirm', 'affirmative']] : []);
+  const n = f => propsRecords.filter(rec => propInFilter(rec, f)).length;
+  // The team's choices are one list beside the boxes, so the boxes stay on one row however many labels a board has.
+  const byTeam = propsUi.filter.slice(0, 2) === 't:';
   document.getElementById('propsChips').innerHTML = chips.map(c =>
     '<button type="button" class="pr-chip" data-filter="' + escapeHtml(c[0]) + '" aria-pressed="' + (propsUi.filter === c[0]) + '"><i class="' + c[2] + '" aria-hidden="true"></i>' +
-    escapeHtml(c[1]) + ' <b>' + propsRecords.filter(rec => propInFilter(rec, c[0])).length + '</b></button>').join('');
+    escapeHtml(c[1]) + ' <b>' + n(c[0]) + '</b></button>').join('') +
+    (choices.length ? '<select class="pr-group pr-team-pick' + (byTeam ? ' on' : '') + '" id="propsTeamPick" aria-label="Filter by Team Choice"><option value="">Team Choice: any</option>' +
+      choices.map(l => '<option value="' + escapeHtml('t:' + l) + '"' + (propsUi.filter === 't:' + l ? ' selected' : '') + '>Team Choice: ' + escapeHtml(l) + ' (' + n('t:' + l) + ')</option>').join('') + '</select>' : '');
 }
 
 // ---- the table ----
@@ -13967,6 +13974,13 @@ document.getElementById('propsChips').addEventListener('click', function(e){
   propsUi.filter = b.dataset.filter;
   renderProps();
   const again = Array.from(this.querySelectorAll('.pr-chip')).find(x => x.dataset.filter === propsUi.filter);
+  if (again) again.focus({ preventScroll: true });
+});
+document.getElementById('propsChips').addEventListener('change', function(e){
+  if (e.target.id !== 'propsTeamPick') return;
+  propsUi.filter = e.target.value || 'all';
+  renderProps();
+  const again = document.getElementById('propsTeamPick');
   if (again) again.focus({ preventScroll: true });
 });
 document.getElementById('propsSearch').addEventListener('input', renderPropTable);
@@ -16376,14 +16390,14 @@ const PAGES = {
   home: {
     view: 'viewHome',
     title: 'Outreach',
-    sub: 'Send the emails, read the replies, and keep every landlord’s answer in one Property Report.',
+    sub: 'Send the emails, read the replies, and keep every contact’s answer in one Property Report.',
     doc: 'TSG Outreach'
   },
   generate: {
     view: 'viewGenerate',
-    title: 'Generate Emails',
+    title: 'Start Outreach',
     sub: 'Turn a property report into one draft email per contact.',
-    doc: 'Generate Emails — TSG Outreach'
+    doc: 'Start Outreach — TSG Outreach'
   },
   followup: {
     view: 'viewFollowup',
@@ -16555,15 +16569,15 @@ const HM_ICONS = {
 };
 // The three ways to start an outreach: the same three the menu's Start Outreach offers.
 const HM_STARTS = [
-  { key: 'upload', href: '#/generate', kind: 'Market research', title: 'Upload files', short: 'Market research from a report or list',
+  { key: 'upload', href: '#/generate', kind: 'Market research', title: 'From report or list', short: 'Generate emails from a property report or Excel list',
     long: 'Turn a property report or Excel list into one draft email per leasing contact.' },
-  { key: 'mailbox', href: '#/review?new=mailbox', kind: 'Market research', title: 'Read mailbox', short: 'Outreach already sent from Outlook',
+  { key: 'mailbox', href: '#/review?new=mailbox', kind: 'Market research', title: 'From Outlook mailbox', short: 'For outreach already sent from Outlook',
     long: 'Already sent the emails from Outlook? Start a project from your mailbox and track the replies here.' },
-  { key: 'pipedrive', href: '#/generate?source=pipedrive', kind: 'Broker outreach', title: 'Pipedrive connect', short: 'Broker outreach to your contacts',
+  { key: 'pipedrive', href: '#/generate?source=pipedrive', kind: 'Broker outreach', title: 'From Pipedrive', short: 'Email the people you own in Pipedrive',
     long: 'Email the people you own in Pipedrive, written with their name and company.' }
 ];
 const HM_INDUSTRY = { office: 'Office', retail: 'Retail', industrial: 'Industrial', healthcare: 'Healthcare', land: 'Land' };
-const HM_LEAD = 'Send the emails, read the replies, and keep every landlord’s answer in one Property Report.';
+const HM_LEAD = 'Send the emails, read the replies, and keep every contact’s answer in one Property Report.';
 const HM_LATEST = 5;
 // state: boot (who is signed in is not known yet), out (nobody is), loading, ready, down (the projects could not be read)
 // loose: the projects that have no owner (saved before sign-in was required), listed beside the person's
@@ -16627,7 +16641,7 @@ function hmNext(p){
   const s = p.summary;
   if (!s) return null;
   if (s.toReview) return { cls: 'replies', icon: 'clock', text: hmCount(s.toReview, 'reply', 'replies') + ' to review' };
-  if (s.followupsDue) return { cls: 'due', icon: 'clock', text: 'Follow-ups due for ' + hmCount(s.followupsDue, 'landlord', 'landlords') };
+  if (s.followupsDue) return { cls: 'due', icon: 'clock', text: 'Follow-ups due for ' + hmCount(s.followupsDue, 'contact', 'contacts') };
   if (s.replied){
     const sh = p.share;
     return { cls: 'share', icon: 'done', text: s.replied + ' of ' + s.landlords + ' replied — ' +
@@ -16826,7 +16840,7 @@ function homeDraw(){
       stat('lead', 'Active projects', active.length, finished + ' completed') +
       stat(t.review ? 'hot' : '', 'Replies to review', t.review, t.review ? 'across ' + hmCount(t.reviewIn, 'project', 'projects') : 'nothing waiting') +
       stat('', 'Affirmative properties', t.affirmative, 'in active projects') +
-      stat('', 'Reply rate', t.landlords ? Math.round(100 * t.replied / t.landlords) + '%' : '–', t.landlords ? t.replied + ' of ' + hmCount(t.landlords, 'landlord', 'landlords') : 'no emails on file yet') +
+      stat('', 'Reply rate', t.landlords ? Math.round(100 * t.replied / t.landlords) + '%' : '–', t.landlords ? t.replied + ' of ' + hmCount(t.landlords, 'contact', 'contacts') : 'no emails on file yet') +
     '</div>' +
     '<div class="hm-cols"><div class="hm-main">' +
       '<div class="hm-bar"><div class="hm-tabs" role="tablist" aria-label="Projects">' +
@@ -17022,10 +17036,10 @@ document.getElementById('mmSignOut').addEventListener('click', function(){ close
 // it); a property opens that report with the property open beside the table.
 const FIND_PAGES = [
   { label: 'Home', sub: 'Projects and next steps', hash: '#/', words: 'dashboard' },
-  { label: 'Start Outreach: Upload files', sub: 'Generate emails from a property report or Excel list', hash: '#/generate', words: 'generate emails drafts pdf costar new project' },
-  { label: 'Start Outreach: Read mailbox', sub: 'New project from outreach you already sent in Outlook', hash: '#/review?new=mailbox', words: 'collect new project' },
-  { label: 'Start Outreach: Pipedrive connect', sub: 'Email the people you own in Pipedrive', hash: '#/generate?source=pipedrive', words: 'broker contacts' },
-  { label: 'Review Emails', sub: 'Replies, statuses and follow-ups', hash: '#/review', words: 'check for replies followups follow-ups responses tracker track replied no reply filter landlords' },
+  { label: 'Start Outreach: From report or list', sub: 'Generate emails from a property report or Excel list', hash: '#/generate', words: 'generate emails drafts pdf costar new project' },
+  { label: 'Start Outreach: From Outlook mailbox', sub: 'New project from outreach you already sent in Outlook', hash: '#/review?new=mailbox', words: 'collect new project' },
+  { label: 'Start Outreach: From Pipedrive', sub: 'Email the people you own in Pipedrive', hash: '#/generate?source=pipedrive', words: 'broker contacts' },
+  { label: 'Review Emails', sub: 'Replies, statuses and follow-ups', hash: '#/review', words: 'check for replies followups follow-ups responses tracker track replied no reply filter contacts landlords' },
   { label: 'Property Reports', sub: 'Property data by project', hash: '#/reports', words: 'table' },
   { label: 'Share', sub: 'Update Monday.com or share with the team', hash: '#/share', words: 'team view board' },
   { label: 'Errors', sub: 'Application error log', hash: '#/errors', words: 'admin', admin: true },

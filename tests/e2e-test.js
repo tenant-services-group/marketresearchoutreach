@@ -497,7 +497,7 @@ async function signInAndSave() {
   await generate(page, 'Signed-out project');
   let gen = await statusOf(page, 'genStatus');
   ok((await drafts(page)).length === 2, 'signed out: drafts are generated');
-  ok(/sign in \(top of the page\)/i.test(gen.text) && /warn/.test(gen.cls), 'signed out: told to sign in to save the project', gen);
+  ok(/sign in, then select Generate again/i.test(gen.text) && /warn/.test(gen.cls), 'signed out: told to sign in to save the project', gen);
   eq(await page.evaluate(() => window.__msal.logins), 1, 'signed out: the sign-in window was offered once');
   let t = await tables(4380);
   eq((t.OutreachProjects || []).length, 0, 'signed out: nothing saved');
@@ -800,7 +800,7 @@ async function errorTracking() {
   const rows = await page.$$eval('#errorsList .err-row', a => a.map(r => ({ kind: r.querySelector('.err-kind').textContent, msg: r.querySelector('.err-msg').textContent, meta: r.querySelectorAll('.err-meta')[0].textContent, who: r.querySelectorAll('.err-meta')[1].textContent })));
   eq(rows.map(r => r.kind), ['No answer from the server', 'Error message', 'Server error', 'Script error', 'Error message', 'Error message', 'Sign-in'], 'every error is listed, the latest first', rows);
   const signInRow = rows[6];
-  ok(/^2 times · last .+ · first .+ · Generate Emails$/.test(signInRow.meta) && signInRow.who === 'someone not signed in', 'an entry shows how often, when, on which page and who', signInRow);
+  ok(/^2 times · last .+ · first .+ · Start Outreach$/.test(signInRow.meta) && signInRow.who === 'someone not signed in', 'an entry shows how often, when, on which page and who', signInRow);
   ok(/ana@tsgtest\.com/.test(rows[4].who), 'and names the signed-in person who met it', rows[4]);
   ok(/Email notices are on/.test(await text(page, '#errorsMail')), 'the page says the email notices are on');
   await shot(page, 'errors-list');
@@ -1195,8 +1195,9 @@ async function propertyTable() {
 
   // ---- The toolbar and the table as they open. ----
   const teamLabels = Array.from(new Set([bc[0], bc[1]])).sort((a, b) => a.localeCompare(b));
-  eq(await oneLine(page.locator('#propsChips .pr-chip')), ['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2', 'Contact to confirm 2'].concat(teamLabels.map(l => `Team Choice: ${l} ${l === bc[1] ? 2 : 1}`)),
-    'the chips count every status, the Affirmative properties whose contact is still to confirm, and each Team Choice label in use');
+  eq([await oneLine(page.locator('#propsChips .pr-chip')), await page.locator('#propsTeamPick option').allInnerTexts(), await page.locator('#propsTeamPick').inputValue()],
+    [['All 8', 'Affirmative 2', 'Possible 2', 'Pending 0', 'Non-affirmative 2', 'No status 2', 'Contact to confirm 2'], ['Team Choice: any'].concat(teamLabels.map(l => `Team Choice: ${l} (${l === bc[1] ? 2 : 1})`)), ''],
+    'the chips count every status and the Affirmative properties whose contact is still to confirm; the Team Choice labels in use are one list beside them, with their counts');
   eq(await oneLine(page.locator('#propsTable thead tr').first().locator('th')), ['Property', 'Our status▲', 'Affirmatives', 'Team Choice', 'SF Available', 'Rate', 'NNN Est.', 'Available Date', 'Term', 'TI Allowance', 'Notes', 'Leasing contact', 'Files', ''],
     'the table opens with the default columns, sorted by Our status');
   eq(await oneLine(page.locator('#propsTable thead tr.pr-subhead th')), ['', 'You set this', 'Team’s final', 'Team’s final', '', '', '', '', '', '', '', '', '', ''], 'a line under the header says which columns are ours and which are the team\'s final');
@@ -1251,8 +1252,8 @@ async function propertyTable() {
   // ---- Chips, search and grouping. ----
   await page.locator('#propsChips .pr-chip', { hasText: 'Possible' }).click();
   eq([(await addrs()).sort(), await count().then(c => c.split(' · ')[0]), await page.locator('#propsChips .pr-chip[aria-pressed="true"]').count()], [['7160 N Dallas Pkwy', '88 Harbor Point Dr'], '2 of 8 properties', 1], 'a chip shows only the properties of that status');
-  await page.locator('#propsChips .pr-chip', { hasText: 'Team Choice: ' + bc[1] }).click();
-  eq((await addrs()).sort(), ['220 Lakeshore Blvd', '5700 Granite Pkwy'], 'a Team Choice chip shows the properties the team gave that label');
+  await page.selectOption('#propsTeamPick', 't:' + bc[1]);
+  eq([(await addrs()).sort(), await page.locator('#propsTeamPick').inputValue(), await page.locator('#propsChips .pr-chip[aria-pressed="true"]').count()], [['220 Lakeshore Blvd', '5700 Granite Pkwy'], 't:' + bc[1], 0], 'a Team Choice shows the properties the team gave that label, and no status box is pressed');
   await page.locator('#propsChips .pr-chip', { hasText: 'No status' }).click();
   eq((await addrs()).sort(), ['1780 Commerce Row', '6900 Dallas Pkwy'], 'No status shows the ones not yet decided');
   await page.locator('#propsChips .pr-chip', { hasText: 'All' }).click();
@@ -2031,7 +2032,7 @@ async function repliesToBoard() {
   await fetchReplies(2);
   await page.check('input[name="respTarget"][value="existing"]');
   await page.selectOption('#respBoard', '77');
-  ok(/left blank, the broker’s message is sent/i.test(await row('Omar Reyes').locator('.note-label .info-i').getAttribute('title')) && /you choose whether to add, replace or fill blanks/.test(await page.locator('#respMondayHint .info-i').getAttribute('title')),
+  ok(/left blank, the contact’s message is sent/i.test(await row('Omar Reyes').locator('.note-label .info-i').getAttribute('title')) && /you choose whether to add, replace or fill blanks/.test(await page.locator('#respMondayHint .info-i').getAttribute('title')),
     'the page says what a board gets: the note or the message, and that existing data is asked about first');
 
   // Asked first.
@@ -4156,7 +4157,7 @@ async function followups() {
     eq([await onFile('9 Oak St'), await rowOf('bo@').locator('.fu-elim').count()], [['', ''], 0], 'set back to No status, the reason goes with it and the follow-up is due again');
   }
   ok(/Anonymous/.test(await text(s.page, '#projectsList .result-row')), 'the project is marked Anonymous in Saved projects');
-  ok(await page.locator('#respAnon').isVisible() && /Anonymous outreach\. Don’t name the client when you write to a landlord \(Acme, Acme Robotics\)/.test(await page.locator('#respAnon').innerText()), 'Review Emails says the outreach is anonymous, with the names to keep out', await page.locator('#respAnon').innerText());
+  ok(await page.locator('#respAnon').isVisible() && /Anonymous outreach\. Don’t name the client when you write to a contact \(Acme, Acme Robotics\)/.test(await page.locator('#respAnon').innerText()), 'Review Emails says the outreach is anonymous, with the names to keep out', await page.locator('#respAnon').innerText());
   ok(/describe them as a regional manufacturer\./.test(await page.locator('#respAnon').innerText()), 'and how to describe the client when asked');
   ok(/Call Cy:\s*\(214\) 555-0142/.test(await rowOf('cy@').innerText()), 'the landlord to call shows with the phone number on file', await rowOf('cy@').innerText());
   ok(/Follow-ups sent: 2 of 2/.test(await rowOf('cy@').innerText()) && /First email Dec 6/.test(await rowOf('cy@').innerText()), 'with the date of the first email and the follow-ups sent, from Sent Items', await rowOf('cy@').innerText());
@@ -4236,7 +4237,7 @@ async function followups() {
   await page.waitForFunction(() => /Spoke by phone/.test(Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /cy@/.test(x.textContent)).textContent));
   await rowOf('dee@').locator('.fu-done').click();
   await page.waitForFunction(() => /Done/.test(Array.from(document.querySelectorAll('#fuList .trk-item')).find(x => /dee@/.test(x.textContent)).querySelector('.fu-badge').textContent));
-  eq([await rowOf('dee@').locator('.fu-undone').innerText(), await rowOf('dee@').locator('.fu-done').count(), /^Follow-ups stopped: you stopped them for this landlord\./.test(await rowOf('dee@').locator('.fu-stopped').innerText())], ['Resume follow-ups', 0, true], 'a stopped landlord says so, and the button offers to resume');
+  eq([await rowOf('dee@').locator('.fu-undone').innerText(), await rowOf('dee@').locator('.fu-done').count(), /^Follow-ups stopped: you stopped them for this contact\./.test(await rowOf('dee@').locator('.fu-stopped').innerText())], ['Resume follow-ups', 0, true], 'a stopped landlord says so, and the button offers to resume');
   const log = parse((await tables(4380)).OutreachProjects.find(e => e.rowKey === pr), 'followupsJson');
   const key = i => people[i][0] + '|' + people[i][2].toLowerCase();
   eq([log[key(0)] && log[key(0)].sent.map(x => [x.n, x.by]), log[key(1)] && log[key(1)].sent.map(x => x.n), log[key(2)] && log[key(2)].call.note, !!(log[key(3)] && log[key(3)].done), log[key(3)] && log[key(3)].read.question, log[key(4)] && log[key(4)].read.ooo],
@@ -4279,7 +4280,7 @@ async function followups() {
   ok(/sent from Outlook are not/.test(await page2.locator('#fuRates').innerText()), 'and says that emails sent from Outlook are not counted');
   if (SHOTS) await page2.locator('#fuRates').screenshot({ path: path.join(SHOTS, 'followups-rates.png') });
   await page2.check('#fuHideQuiet');
-  eq([await page2.locator('#fuList .trk-item:not([hidden])').count(), /^Nothing to do for any landlord right now\./.test((await page2.locator('#fuList').innerText()).trim()), await page2.locator('#trkCount').innerText()], [0, true, '0 of 6 landlords shown'],
+  eq([await page2.locator('#fuList .trk-item:not([hidden])').count(), /^Nothing to do for any contact right now\./.test((await page2.locator('#fuList').innerText()).trim()), await page2.locator('#trkCount').innerText()], [0, true, '0 of 6 contacts shown'],
     'with nothing to do today, hiding the quiet landlords leaves an empty list, which says so');
   await page2.locator('#fuList .trk-reset').click();
   eq([await page2.locator('#fuList .trk-item:not([hidden])').count(), await page2.isChecked('#fuHideQuiet')], [6, false], 'Show everyone lists them all again');
@@ -4975,6 +4976,7 @@ async function removals() {
   // Back on Review Emails, the reply of the first project is as it was left.
   await prPick(page, pr);
   await nav('followup');
+  await (page.raw || page).waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1, null, { timeout: 15000 }).catch(() => {});   // the list is put back a moment after the page opens
   ok(/Jane Smith/.test(await text(page, '#respList')) && (await page.locator('#respList .result-row').count()) === 1, 'the replies of the project are still listed');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -6077,7 +6079,7 @@ async function homeDashboard() {
   await page.waitForSelector('#hmEmpty');
   eq([await text(page, '#pageH1'), await text(page, '#hmEmpty span'), await page.locator('#hmGrid .hm-card, #hmStats').count(), await page.locator('#home .hm-start').evaluateAll(as => as.map(a => [a.querySelector('small').textContent, a.querySelector('b').textContent, a.getAttribute('href')])),
     await text(page, '#hmEmpty b'), await page.locator('#hmTutorial a').getAttribute('href')],
-    ['Outreach', 'Sign in with your work Microsoft account to see your projects.', 0, [['Market research', 'Upload files', '#/generate'], ['Market research', 'Read mailbox', '#/review?new=mailbox'], ['Broker outreach', 'Pipedrive connect', '#/generate?source=pipedrive']],
+    ['Outreach', 'Sign in with your work Microsoft account to see your projects.', 0, [['Market research', 'From report or list', '#/generate'], ['Market research', 'From Outlook mailbox', '#/review?new=mailbox'], ['Broker outreach', 'From Pipedrive', '#/generate?source=pipedrive']],
       'No active projects yet', '/tutorial.html'], 'signed out, Home asks for the sign-in and still offers the three ways to start and the Tutorial');
   // One Sign in button, in the menu row, at every width: none on Home, and none in the phone menu.
   for (const [w, what] of [[1280, 'a computer'], [900, 'a tablet'], [390, 'a phone']]) {
@@ -6128,7 +6130,7 @@ async function homeDashboard() {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   eq(await page.locator('#hmStats .hm-stat').evaluateAll(ts => ts.map(t => Array.from(t.children).map(c => c.textContent))),
-    [['Active projects', '2', '0 completed'], ['Replies to review', '1', 'across 1 project'], ['Affirmative properties', '1', 'in active projects'], ['Reply rate', '25%', '1 of 4 landlords']], 'the four numbers at the top');
+    [['Active projects', '2', '0 completed'], ['Replies to review', '1', 'across 1 project'], ['Affirmative properties', '1', 'in active projects'], ['Reply rate', '25%', '1 of 4 contacts']], 'the four numbers at the top');
   eq([graphAsked(s), s.requests.filter(u => /\/api\/followups\/rates|\/api\/projects\/[^?]+\/(replies|properties)/.test(u)).length, s.requests.filter(u => /\/api\/projects\?summary=1&tz=-?\d+&owner=ana%40tsgtest\.com&unclaimed=1$/.test(u)).length >= 1],
     [0, 0, true], 'Home is drawn from one read of the saved projects: no mailbox is searched');
   eq(await page.locator('#home .hm-tab').evaluateAll(bs => bs.map(b => [b.textContent, b.getAttribute('aria-selected')])), [['Active projects (2)', 'true'], ['Completed (0)', 'false']], 'two tabs: Active projects and Completed');
@@ -6150,7 +6152,7 @@ async function homeDashboard() {
   eq(await page.locator('#hmLatest .hm-latest li').evaluateAll(ls => ls.map(l => [l.className, l.children[0].textContent, /^Kelly Services: Plano office · (\d+h ago|Yesterday)$/.test(l.children[1].textContent)])),
     [['affirmative', 'C&W · Affirmative', true]], 'Latest replies lists the newest reply saved with a project, with its status and how long ago');
   eq(await page.locator('#hmStart .start-opt').evaluateAll(as => as.map(x => [x.querySelector('.start-t').textContent, x.getAttribute('href')])),
-    [['Upload files', '#/generate'], ['Read mailbox', '#/review?new=mailbox'], ['Pipedrive connect', '#/generate?source=pipedrive']], 'the side column has Start New Project, with the same three ways to start');
+    [['From report or list', '#/generate'], ['From Outlook mailbox', '#/review?new=mailbox'], ['From Pipedrive', '#/generate?source=pipedrive']], 'the side column has Start New Project, with the same three ways to start');
   await shot(page, 'home-dashboard');
 
   // Sort, search, whose projects.
@@ -6218,15 +6220,15 @@ async function homeDashboard() {
   await page.click('#startBtn');
   eq([await page.locator('#startPanel').isVisible(), await page.getAttribute('#startBtn', 'aria-expanded'), await page.locator('#startPanel .start-group').allInnerTexts().then(t => t.map(x => x.toLowerCase())),
     await page.locator('#startPanel .start-opt').evaluateAll(as => as.map(x => [x.previousElementSibling.className === 'start-group' ? x.previousElementSibling.textContent : '', x.querySelector('.start-t').textContent, x.querySelector('.start-d').textContent, x.getAttribute('href')]))],
-    [true, 'true', ['market research', 'broker outreach'], [['Market research', 'Upload files', 'Generate emails from a property report or Excel list', '#/generate'], ['', 'Read mailbox', 'New project from outreach you already sent in Outlook', '#/review?new=mailbox'],
-      ['Broker outreach', 'Pipedrive connect', 'Email the people you own in Pipedrive', '#/generate?source=pipedrive']]], 'Start Outreach opens the three ways to start, under Market research and Broker outreach');
+    [true, 'true', ['market research', 'broker outreach'], [['Market research', 'From report or list', 'Generate emails from a property report or Excel list', '#/generate'], ['', 'From Outlook mailbox', 'New project from outreach you already sent in Outlook', '#/review?new=mailbox'],
+      ['Broker outreach', 'From Pipedrive', 'Email the people you own in Pipedrive', '#/generate?source=pipedrive']]], 'Start Outreach opens the three ways to start, under Market research and Broker outreach');
   await page.keyboard.press('Escape');
   eq([await page.locator('#startPanel').isVisible(), await page.evaluate(() => document.activeElement.id)], [false, 'startBtn'], 'Escape closes it');
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="pipedrive"]');
   await page.waitForFunction(() => document.getElementById('viewGenerate').classList.contains('active') && document.querySelector('#contactCard .option[data-smode="pipedrive"]').classList.contains('active'));
   eq([await page.evaluate(() => location.hash), await page.locator('#contactCard').isVisible(), await page.isChecked('input[name="srcMode"][value="pipedrive"]'), await page.locator('#startPanel').isVisible(),
-    await page.getAttribute('#startBtn', 'aria-current'), await text(page, '#pageH1')], ['#/generate', true, true, false, 'page', 'Generate Emails'], 'Pipedrive connect opens Generate Emails with Connect to Pipedrive chosen in step 1');
+    await page.getAttribute('#startBtn', 'aria-current'), await text(page, '#pageH1')], ['#/generate', true, true, false, 'page', 'Start Outreach'], 'Pipedrive connect opens Generate Emails with Connect to Pipedrive chosen in step 1');
   await page.click('#startBtn');
   await page.click('#startPanel [data-start="mailbox"]');
   await page.waitForFunction(() => document.getElementById('viewFollowup').classList.contains('active') && document.getElementById('collectDialog').open);
@@ -6274,7 +6276,7 @@ async function homeDashboard() {
   await page.waitForSelector('#hmGrid .hm-card');
   eq([await cards(page), await page.locator('#hmGrid .hm-card .hm-next').evaluateAll(ns => ns.map(n => n.className.replace('hm-next ', '') + ': ' + n.textContent)), await text(page, '#pageSub'), /^Saved Nov 2/.test(await page.locator('#hmGrid .hm-card[data-id$="aaaaa2"] .hm-meta').innerText())],
     [['To review', 'Due more', 'Due', 'Shared', 'No numbers', 'Waiting'],
-      ['replies: 2 replies to review', 'due: Follow-ups due for 8 landlords', 'due: Follow-ups due for 6 landlords', 'share: 4 of 10 replied — selections submitted', 'wait: Reply counts unavailable', 'wait: Waiting on first replies'],
+      ['replies: 2 replies to review', 'due: Follow-ups due for 8 contacts', 'due: Follow-ups due for 6 contacts', 'share: 4 of 10 replied — selections submitted', 'wait: Reply counts unavailable', 'wait: Waiting on first replies'],
       'You have 2 replies to review and follow-ups due on 3 projects.', true],
     'Needs attention first: replies to review, then follow-ups due (the most first), then those with replies, then the rest newest first; each card has one next step, and a project from the mailbox is dated the day it was saved');
   await s.close();
@@ -6284,7 +6286,7 @@ async function homeDashboard() {
   page = s.page.raw;
   await page.waitForSelector('#hmEmpty');
   eq([await text(page, '#pageH1'), /Choose how to start\.$/.test(await text(page, '#pageSub')), await page.locator('#home .hm-start b').allInnerTexts(), await text(page, '#hmEmpty b'), await text(page, '#hmEmpty span'), await page.locator('#hmTutorial').isVisible(), await page.locator('#hmStats, #hmGrid, #hmSignIn').count()],
-    ['Welcome to Outreach, Cara', true, ['Upload files', 'Read mailbox', 'Pipedrive connect'], 'No active projects yet', 'Projects you start appear here.', true, 0],
+    ['Welcome to Outreach, Cara', true, ['From report or list', 'From Outlook mailbox', 'From Pipedrive'], 'No active projects yet', 'Projects you start appear here.', true, 0],
     'a first visit shows the three ways to start as large cards, where the projects will be, and the Tutorial');
   await shot(page, 'home-first-visit');
   await page.click('#homeTeamBtn');
@@ -6356,7 +6358,7 @@ async function homeDashboard() {
   const panel = await page.locator('#startPanel').evaluate(p => { const r = p.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 300; });
   ok(panel, 'and Start Outreach opens within the screen');
   await page.click('#burger');
-  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'Upload files', 'Read mailbox', 'Pipedrive connect', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Guide', 'Dark mode', 'Sign out'],
+  eq(await page.locator('#mobileMenu .mm-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).map(x => x.textContent.trim())), ['Home', 'Search', 'From report or list', 'From Outlook mailbox', 'From Pipedrive', 'Review Emails', 'Property Reports', 'Share', 'Tutorial', 'Guide', 'Dark mode', 'Sign out'],
     'the phone menu has Search, and the three ways to start in place of Generate Emails');
   await shot(page, 'home-phone');
   eq(s.errors, [], 'no script errors on a phone');
@@ -6519,7 +6521,7 @@ async function globalSearch() {
   await page.keyboard.press(KEY);
   await page.waitForSelector('#findDialog[open]');
   eq([await groups(page), (await opts(page)).slice(0, 3), (await opts(page)).includes('Errors'), await say(page), await page.evaluate(() => document.activeElement.id)],
-    [['GO TO'], ['Home', 'Start Outreach: Upload files', 'Start Outreach: Read mailbox'], false, 'Sign in to search projects and properties.', 'findInput'],
+    [['GO TO'], ['Home', 'Start Outreach: From report or list', 'Start Outreach: From Outlook mailbox'], false, 'Sign in to search projects and properties.', 'findInput'],
     'Ctrl+K opens it with the pages listed and the keyboard in the box; signed out, it says projects need the sign-in');
   await typed(page, 'reports');
   eq([await opts(page), await say(page)], [['Property Reports'], 'Sign in to search projects and properties.'], 'a page is found by its name');
@@ -6666,7 +6668,7 @@ async function generateClarity() {
       tagline: tag.right > w - 80, reset: document.getElementById('resetPageBtn').textContent,
       quiet: (c => c.borderTopWidth === '0px' && c.backgroundColor === 'rgba(0, 0, 0, 0)')(getComputedStyle(document.getElementById('resetPageBtn'))) };
   });
-  eq(head, { slim: true, title: 'Generate Emails', oneLine: true, signIn: true, logoAndTagline: true, tagline: true, reset: 'Start over', quiet: true },
+  eq(head, { slim: true, title: 'Start Outreach', oneLine: true, signIn: true, logoAndTagline: true, tagline: true, reset: 'Start over', quiet: true },
     'the title row is slim (title and one line); the top bar holds the logo and the tagline only, Sign in is at the end of the menu; Start over is a quiet text button', head);
   eq(await page.locator('#viewGenerate .step-num:visible').allInnerTexts(), ['1', '2', '3', '4', '5'], 'all five step numbers show before a list is loaded');
   eq([await page.locator('#reviewPending').isVisible(), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim(), await page.locator('#reviewCard').isVisible(), await page.locator('#reviewPending').evaluate(e => e.getBoundingClientRect().height < 70)],
@@ -7229,7 +7231,7 @@ async function threadsAndResponses() {
   await page.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 4 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
   // ---- one list: every landlord on a line, the ones who replied and the ones who have not ----
   eq([await page.locator('#respList .result-row.trk-item').count(), await page.locator('#respList .nr-row.trk-item').count(), await page.locator('#fuList .trk-item.open').count(), (await page.locator('#trkHeadline').innerText()).replace(/\s+/g, ' ').trim()],
-    [2, 2, 0, 'Landlord Properties Response Sent Next step'],
+    [2, 2, 0, 'Contact Properties Response Sent Next step'],
     'the two landlords who replied and the two who have not are four lines of one list, folded, under the names of the columns');
   eq((await listed()).slice().sort(), ['ann@cbre.example', 'bo@jll.example', 'cy@stream.example', 'dee@cush.example'], 'each is listed once');
   ok(/Replied Dec 14/.test(await line('Ann Lee').locator('.trk-ans').innerText()) && /1 Main St/.test(await line('Ann Lee').locator('.trk-props').innerText()) && /No reply/.test(await line('Bo Grant').locator('.trk-ans').innerText()) && /Follow-up 1 on Dec 16/.test(await line('Bo Grant').locator('.fu-badge').innerText()),
@@ -7349,7 +7351,7 @@ async function threadsAndResponses() {
   ok(got.includes('Emailed 4') && got.includes('Replied 2') && got.includes('No reply 2'), 'the boxes count the landlords by the kind of response', got);
   eq(await page.locator('#trkChips .trk-chip[data-f="replied"] b').innerText(), '2', 'with how many have replied');
   await page.locator('#trkChips .trk-chip[data-f="noreply"]').click();
-  eq([(await listed()).sort(), await page.locator('#trkCount').innerText()], [['bo@jll.example', 'cy@stream.example'], '2 of 4 landlords shown'], 'a box pressed shows only those landlords, the open lines of the others included');
+  eq([(await listed()).sort(), await page.locator('#trkCount').innerText()], [['bo@jll.example', 'cy@stream.example'], '2 of 4 contacts shown'], 'a box pressed shows only those landlords, the open lines of the others included');
   await page.locator('#trkChips .trk-chip[data-f="replied"]').click();
   eq((await listed()).sort(), ['ann@cbre.example', 'dee@cush.example'], 'Replied shows who answered');
   await page.locator('#trkChips .trk-chip[data-f="all"]').click();
@@ -7418,7 +7420,7 @@ async function threadsAndResponses() {
   await s2.page.click('#respFetchBtn');
   await p2.waitForFunction(() => document.querySelectorAll('#fuList .trk-item').length === 1 && !/Checking/.test(document.getElementById('fuList').textContent), null, { timeout: 30000 });
   await openLines(p2);
-  ok(/Landlords who have not answered\./.test(await p2.locator('#fuCard .fu-find').innerText()), 'a project collected from a mailbox says the landlords who have not answered are not on it yet');
+  ok(/Contacts who have not answered\./.test(await p2.locator('#fuCard .fu-find').innerText()), 'a project collected from a mailbox says the landlords who have not answered are not on it yet');
   await p2.locator('#fuCard .fu-find-go').click();
   await p2.locator('#fuCard .fu-found-row').first().waitFor({ timeout: 20000 });
   eq([await p2.locator('#fuCard .fu-found-row').count(), /Pat Jones\s+pat@jll\.example/.test(await p2.locator('#fuCard .fu-found-row').innerText()), /Space on Oak · sent Dec 6/.test(await p2.locator('#fuCard .fu-found-row').innerText()), /9 Oak St/.test(await p2.locator('#fuCard .fu-found-row').innerText())],
