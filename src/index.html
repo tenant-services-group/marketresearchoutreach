@@ -4119,8 +4119,8 @@ async function addReplyFiles(idx, fileList, entryIdx){
     entries.forEach(e => {
       e.keep = e.keep || [];
       if (e.keep.some(k => k.name === a.name)) return;
-      const tick = target ? e === target : entries.length === 1 || fileNames(a.name, e.row.address);
-      e.keep.push({ name: a.name, tick, saved: false, label: guessFileLabel(a.name) });
+      const tick = target ? e === target : fileStartsOn(a.name, e, entries);
+      e.keep.push({ name: a.name, tick, was: tick, saved: false, label: guessFileLabel(a.name) });
     });
   });
   let text = '';
@@ -8326,8 +8326,9 @@ function readingEntries(r, data, texts){
     e.elimPick = e.storedElimination || '';
     return e;
   });
-  // A reply's attachments can be kept with a property. Ticked from the start: a flyer whose
-  // text names the property, or any attachment when the reply is about one property only.
+  // A reply's attachments can be kept with a property. Selected from the start: a flyer whose text
+  // or name names the property, any attachment when the reply is about one property only, and any
+  // attachment on the one property the reply says something about (fileStartsOn).
   const storable = filesReady() ? r.attachments.filter(a => FILE_EXT.indexOf(fileExt(a.name)) !== -1) : [];
   const onFile = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
   entries.forEach(e => {
@@ -8341,10 +8342,13 @@ function readingEntries(r, data, texts){
       if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
       // A file already kept with the property (in an earlier visit) is not offered a second time.
       const have = rec && (rec.files || []).find(f => f.name === a.name && f.src === (a.added ? 'upload' : 'reply'));
-      if (have) return { name: a.name, tick: false, saved: true, label: have.label || '' };
+      if (have) return { name: a.name, tick: false, was: false, saved: true, label: have.label || '' };
       // A file left unticked before is not ticked again.
       const leftOut = (e.reviewedFiles || []).indexOf(a.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
-      return { name: a.name, tick: !leftOut && (about || entries.length === 1 || fileNames(a.name, e.row.address)), saved: false, label };
+      // (a file whose text names another property of the reply is that property's)
+      const aboutOther = !about && !!read && entries.some(x => x !== e && x.row.address && addressesInText([x.row.address], read.text).length);
+      const tick = !leftOut && (about || fileNames(a.name, e.row.address) || (!aboutOther && fileStartsOn(a.name, e, entries)));
+      return { name: a.name, tick, was: tick, saved: false, label };
     });
   });
   // A property taken off this reply has no card; what was read for it is held, for Put back.
@@ -8656,7 +8660,7 @@ function handEntry(r){
     row: { address: '', propertyName: '', city: '', state: '', zip: '' },
     status: '', statusQuote: '', storedStatus: '', statusProtected: false, pick: '',
     elimination: '', eliminationQuote: '', storedElimination: '', elimPick: '',
-    values: [], keep: storable.map(a => ({ name: a.name, tick: false, saved: false, label: guessFileLabel(a.name) }))
+    values: [], keep: storable.map(a => ({ name: a.name, tick: false, was: false, saved: false, label: guessFileLabel(a.name) }))
   };
 }
 /**
@@ -8689,6 +8693,7 @@ function coverReply(r, entries, unassigned){
     first.push(e);
   });
   if (first.length) entries.push.apply(entries, first);
+  first.forEach(e => startFiles(e, entries, e.pid ? onFile(e.row.address) : null));
   // Asked about first, then what the landlord brought up; each in the order it had.
   if (entries.some(e => e.asked) && entries.some(e => !e.asked)){
     const sorted = entries.filter(e => e.asked).concat(entries.filter(e => !e.asked));
@@ -8700,12 +8705,15 @@ function coverReply(r, entries, unassigned){
   let recs = list.filter(p => named.indexOf(looseAddr(p.row.address)) !== -1);
   if (!recs.length) recs = list.filter(p => (p.row.email || '').toLowerCase() === r.fromEmail);
   recs = recs.filter(p => !isOff(r.key, p.row.address || p.row.propertyName));
+  const made = [];
   recs.slice(0, 12).forEach(rec => {
     const e = handEntry(r);
     e.manual = false; e.bare = true;
     handEntryOnFile(e, rec);
     entries.push(e);
+    made.push([e, rec]);
   });
+  made.forEach(x => startFiles(x[0], entries, x[1]));
   return entries;
 }
 async function addHandProperty(idx){
@@ -8718,6 +8726,7 @@ async function addHandProperty(idx){
   if (panel.state === 'saved'){ panel.state = 'done'; panel.msg = ''; }
   const e = handEntry(r);
   panel.entries.push(e);
+  startFiles(e, panel.entries, null);             // the only card of the reply: its files can be about nothing else
   panel.card = e;                                 // the new card is the one that shows
   const at = respReplies.indexOf(r);
   if (!r.open){ r.open = true; syncOpen(); }
@@ -9463,7 +9472,8 @@ function dealtWith(e){
     const left = offered.filter(l => { const t = l.trim().toLowerCase(); return !taken.some(k => k === t || (byLine && (tail(k) === t || k === tail(t)))); });
     if (left.length) out[v.key] = left;
   });
-  const files = (e.keep || []).filter(k => !k.tick && !k.saved).map(k => k.name);
+  // (a file that never started selected, as on a card with nothing read, was not left out by anyone)
+  const files = (e.keep || []).filter(k => !k.tick && !k.saved && k.was !== false).map(k => k.name);
   if (files.length) out['#files'] = files;
   return out;
 }
@@ -11507,6 +11517,30 @@ function localRespResults(replies){
 // with AI is left as it was ticked there. A file that names one of the reply's addresses goes to
 // that property only; a file that names none goes to each property of the reply, up to four.
 const KEEP_SPREAD = 4;
+/**
+ * Whether a file of a reply starts selected on the card of `e`: its name names the property, or the
+ * reply has one card, or `e` is the one card with something read for it (the others stand for the
+ * properties the email was sent about, and the reply says nothing of them) and the file names no other.
+ */
+function fileStartsOn(name, e, entries){
+  if (fileNames(name, e.row.address) || entries.length === 1) return true;
+  if (entries.some(x => x !== e && fileNames(name, x.row.address))) return false;
+  const read = entries.filter(x => (x.values || []).length);
+  return read.length === 1 && read[0] === e;
+}
+/**
+ * The files of a card made without a reading (added by hand, or standing for a property the email
+ * was sent about): selected from the start where they can be about no other property, unless they
+ * were left out of this property before.
+ */
+function startFiles(e, entries, rec){
+  const out = (rec && rec.reviewed && rec.reviewed['#files']) || [];
+  (e.keep || []).forEach(k => {
+    if (k.saved) return;
+    const leftOut = out.indexOf(k.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
+    k.tick = k.was = !leftOut && (entries.length === 1 || fileNames(k.name, e.row.address));
+  });
+}
 function fileNames(name, address){
   const num = (/^\s*(\d+[a-z]?)\b/i.exec(address || '') || [])[1];
   if (!num) return false;

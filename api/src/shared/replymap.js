@@ -349,6 +349,8 @@ function replyPrompt({ reply, known, text, thread }) {
     '  "contact_phone" is ONE number, copied as written, with its extension: the mobile or direct line when the signature labels them (M, Mobile, C, Cell, D, Direct), otherwise the office number. Never a fax number, and never a number or a person of the ASKING side. "contact_quote": the exact words the phone number was taken from (without one: the words that name the person), copied verbatim (at most 200 characters). All five are null when the thread does not say who that is.',
     '- "data" lists what is stated about that property, each as a key from the list below, its value, and "quote": the exact words of the email or attachment the value was taken from, copied verbatim (at most 200 characters).',
     '- Several suites or spaces at one property are ONE entry: list each in "sf", one per line, written as "Suite 100 | 36,043 SF"; a single space gives just the size. When the suites have different rates, write "rate" the same way, one line per suite in the same order; when they share a rate, give it once. Write "expenses" the same way when the suites have different NNN or operating-expense figures ("Suite 100 | $7.55"); when they share one, give it once.',
+    '  The suite or floor goes BEFORE the bar and only the size after it: "Floor 1 – 19,319 SF (two suites)" is written "Floor 1 | 19,319 SF". A remark about a space ("two suites", "divisible", "end cap", "second generation") is never part of "sf": it is a note, said with the space it is about.',
+    '  A total is not a space. When the text gives a total and then the spaces that make it up ("28,093 SF building: Floor 1 – 19,319 SF, Floor 2 – 8,774 SF"), list the spaces only, and say the total in a note.',
     '  A flyer usually lists its spaces in an availability table (columns such as Suite, Floor, SF, Rate, Available), a stacking plan, or labels on a site or floor plan. Give EVERY space that is offered: each on its own line of "sf", and when the table gives a rate for each, each on its own line of "rate" under the same suite name ("Suite 100 | $32.00 NNN"). Do not give only the first or the largest space, and do not add them up. A space marked leased, occupied or not available is left out. All the suites of a property go in ONE "sf" value and ONE "rate" value: never one entry, or one "sf", per suite.',
     '- "sf" is the size of the space on offer, and it is wanted whenever the reply OR an attached flyer gives one, however it is worded: "Available: 4,200 SF", "±5,200 RSF", "2,500 - 10,000 SF", "up to 12,000 square feet", "divisible to 3,000 SF", a line of a suite or availability table, or the whole building when the whole building is offered. A flyer is the usual place for it: read its headline, its availability table and its floor plan labels. A range stays a range ("2,500-10,000 SF"). The narrower size keys (maxcontig, smallest, directavail, subletavail, bldgsf, typfloor) are given IN ADDITION when the text states them as such, never instead of "sf".',
     '- A web link to a flyer, brochure or listing for the property goes in "flyer". A link in a signature (a company site, a profile, a contact card, social media) is not one.',
@@ -760,6 +762,17 @@ function cleanReply(raw, { records, known, text, sides, thread, reply }) {
       found.push({ key: f.key, label: f.label, value, said: str(d.value), quote: sanitizeText(d.quote, 240), verified, space });
     }
     sizeOnOffer(found, entry);
+    // The size as a reply words it ("Floor 1 – 19,319 SF (two suites)", a total given with the
+    // spaces that make it up) is put in the one form: the floor before the bar, the size alone
+    // after it. The remark and the total are not lost: they are lines of the notes.
+    {
+      const sizeV = found.find(v => v.key === 'sf');
+      const tidy = sizeV ? suites.tidySizes(sizeV.value) : null;
+      if (tidy && tidy.sf && tidy.sf !== sizeV.value) {
+        sizeV.value = tidy.sf;
+        for (const line of tidy.notes) if (!entry.worked.includes(line)) entry.worked.push(line);
+      }
+    }
     // A suite named apart from its size is written with it ("Suite 200 | 940 SF"), the one form
     // both tools read, and is not offered a second time as a detail of its own.
     {

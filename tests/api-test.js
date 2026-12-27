@@ -576,6 +576,33 @@ async function readDocument(file, name, token) {
       ok(quoteFound('Suite 110 4,200 RSF', flyerText.toLowerCase().replace(/\s+/g, ' ')) && !figuresFound('rate', '$12,000', new Set(['12,000'])) && MAX_ATTACHMENT >= 20000, 'more of a long flyer is read, and only sizes are matched by their figure');
     }
 
+    // a size as a reply words it: the floor goes before the bar, a remark and a total go to the notes
+    {
+      const { cleanReply, replyPrompt } = require('../api/src/shared/replymap');
+      const { tidySizes } = require('../api/src/shared/suites');
+      const said = '28,093 SF Single or Multi-tenant Office/Flex Building. Three separately metered tenant suites. Floor 1 – 19,319 SF (two suites). Floor 2 – 8,774 SF (one suite). For Lease: asking $14.00-15.00/sf NNN depending on final SF, term, etc. OPEX Est.: $3.00/sf';
+      const rec = { pid: 'p1', row: { address: '7700 Torino Dr' }, data: {}, meta: {} };
+      const d = (key, value, quote) => ({ key, value, quote: quote || said });
+      const read = data => cleanReply({ properties: [{ known: 1, status: 'affirmative', status_quote: null, notes: [{ text: 'Three separately metered tenant suites.', quote: 'Three separately metered tenant suites' }], data }], unassigned: [] },
+        { records: [rec], known: [rec], text: said }).entries[0].values.map(v => [v.key, v.value]);
+      eq(read([d('sf', '28,093 SF\nFloor 1 19,319 SF (two suites)\nFloor 2 8,774 SF (one suite)'), d('rate', '$14.00-15.00 NNN'), d('expenses', '$3.00')]),
+        [['sf', 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF'], ['rate', '$14.00-$15.00 + NNN'], ['expenses', '$3.00'],
+          ['notes', 'Three separately metered tenant suites.\nTotal: 28,093 SF.\nFloor 1: two suites.\nFloor 2: one suite.']],
+        'a total given with the floors that make it up, each floor with a remark: the floors are the spaces, each under its name with its size alone; the total and the remarks are notes');
+      eq(read([d('sf', 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF')])[0], ['sf', 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF'], 'a size already in that form is left as it is');
+      eq([['28,093 SF\nFloor 1 – 19,319 SF (two suites)\nFloor 2 – 8,774 SF (one suite)'], ['Suite 300: 8,450 SF - end cap\n2nd Floor 12,100 RSF'], ['Suite 100 - 2,000-4,000 SF'], ['Building total: 28,093 SF\nFloor 1: 19,319 SF\nFloor 2: 8,774 SF']].map(x => tidySizes(x[0])),
+        [{ sf: 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF', notes: ['Total: 28,093 SF.', 'Floor 1: two suites.', 'Floor 2: one suite.'] },
+          { sf: 'Suite 300 | 8,450 SF\n2nd Floor | 12,100 RSF', notes: ['Suite 300: end cap.'] },
+          { sf: 'Suite 100 | 2,000-4,000 SF', notes: [] },
+          { sf: 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF', notes: ['Total: 28,093 SF.'] }],
+        'a dash or a colon between the floor and its size, a remark after a dash, a range under a suite, a total that is named');
+      eq(['4,200 SF', '2,500-10,000 SF', 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', '5,000 SF\n5,000 SF\n10,000 SF', '2,000 SF at $32.00 NNN', 'Suite 100 | 2,000 SF | $32.00 NNN', 'Available: 4,200 SF', 'Suite A | 4,000 SF\n6,000 SF\n10,000 SF'].map(v => tidySizes(v).sf === v && !tidySizes(v).notes.length),
+        [true, true, true, true, true, true, true, true],
+        'left as written: one size, a range, suites already in form, sizes with no names (a sum among them is not taken for a total), a size with its rate, and words it does not know');
+      const prompt = JSON.stringify(replyPrompt({ reply: { fromEmail: 'a@b.com', fromName: 'A', subject: 'x', bodyText: said, addresses: ['7700 Torino Dr'] }, known: [rec], text: said, thread: null }));
+      eq([/"Floor 1 \| 19,319 SF"/.test(prompt.replace(/\\"/g, '"')), /A total is not a space/.test(prompt), /never part of \\?"sf\\?"/.test(prompt)], [true, true, true],
+        'the reader is told the same: the floor before the bar, a remark as a note, and a total not listed as a space');
+    }
     // a figure quoted per month: there is no monthly field, so it is worked out per SF per year when one size is known
     {
       const { cleanReply } = require('../api/src/shared/replymap');

@@ -1980,6 +1980,29 @@ async function replyDropFiles() {
     return [ev.defaultPrevented, other.defaultPrevented, respReplies.reduce((n, r) => n + r.attachments.length, 0)];
   });
   eq(missed, [true, false, 5], 'a file let go beside the replies is not opened in place of the page, and is added to nothing');
+
+  // ---- Where a file starts selected, and what counts as leaving one out. ----
+  const starts = await page.evaluate(() => {
+    const card = (address, values, pid) => ({ pid: pid || '', row: { address }, values: values || [], keep: [{ name: 'Brochure.pdf', tick: false, was: false, saved: false }] });
+    const read = card('7700 Torino Dr', [{ key: 'sf' }]), asked1 = card('1 Main St'), asked2 = card('42 Lake Rd');
+    // one card with something read, the others standing for the properties the email was sent about
+    const onRead = [read, asked1, asked2].map(e => fileStartsOn('Brochure.pdf', e, [read, asked1, asked2]));
+    // a file whose name gives one of the others is that one's alone
+    const named = [read, asked1, asked2].map(e => fileStartsOn('1 Main St - Flyer.pdf', e, [read, asked1, asked2]));
+    // two cards with something read: the file is not guessed onto either
+    const two = [read, card('9 Oak Ave', [{ key: 'rate' }])];
+    const neither = two.map(e => fileStartsOn('Brochure.pdf', e, two));
+    // a card made without a reading: selected when it is the reply's only card, unless left out of the property before
+    const alone = card('7700 Torino Dr', [], 'p1'); startFiles(alone, [alone], null);
+    const leftBefore = card('7700 Torino Dr', [], 'p1'); startFiles(leftBefore, [leftBefore], { reviewed: { '#files': ['brochure.pdf'] } });
+    const beside = card('1 Main St'); startFiles(beside, [read, beside], null);
+    // saved untouched, a file that never started selected is not noted as left out; one the person cleared is
+    const cleared = card('7700 Torino Dr', [], 'p1'); startFiles(cleared, [cleared], null); cleared.keep[0].tick = false;
+    return { onRead, named, neither, alone: alone.keep[0].tick, leftBefore: leftBefore.keep[0].tick, beside: beside.keep[0].tick,
+      noted: [dealtWith(beside)['#files'] || null, dealtWith(cleared)['#files'] || null] };
+  });
+  eq(starts, { onRead: [true, false, false], named: [false, true, false], neither: [false, false], alone: true, leftBefore: false, beside: false, noted: [null, ['Brochure.pdf']] },
+    'a file starts selected on the one property the reply says something about, or the one its name gives, and on a reply\'s only card; a file nobody selected is not noted as left out when the card is saved, and one the person cleared is', starts);
   eq(s.errors, [], 'no script errors');
   await s.close();
   await reset(4380);
