@@ -1656,14 +1656,13 @@ async function replies() {
   await oak.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
   await page.waitForFunction(() => /Saved/.test((document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
-  ok(/Saved 6 values to the Project Report, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
-  eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
-  await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
+  ok(/Saved 6 values to the Project Report, 1 property added\.$/.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  eq(await row(0).locator('textarea.resp-note').inputValue(), '', 'a property\'s notes stay with the property: they are not copied into the note of the reply, which is one box under every card');
   t = await tables(4380);
   const rec = a => t.OutreachProperties.find(e => e.address === a);
   const gd = parse(rec('5700 Granite Pkwy'), 'dataJson'), gm = parse(rec('5700 Granite Pkwy'), 'metaJson');
   eq([gd.sf, gd.rate, gd.flyer, rec('5700 Granite Pkwy').status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property holds its own values and status');
-  eq([gd.notes, gm.notes.src, Object.values(JSON.parse((await tables(4380)).OutreachProjects[0].notesJson || '{}'))], ['The landlord prefers a single tenant for the floor.', 'reply', ['The landlord prefers a single tenant for the floor.']], 'the notes are on the record, and saved as the reply\'s note');
+  eq([gd.notes, gm.notes.src, Object.values(JSON.parse((await tables(4380)).OutreachProjects[0].notesJson || '{}'))], ['The landlord prefers a single tenant for the floor.', 'reply', []], 'the notes are on the record, and no note of the reply is saved for them');
   eq([gm.rate.src, gm.rate.from, gm.rate.by], ['reply', 'jane@cw.example', 'ben@tsgtest.com'], 'each value records whose reply it came from and who saved it');
   eq([rec('1 Main St').status, parse(rec('1 Main St'), 'dataJson')], ['non-affirmative', {}], 'the second property got its status and none of the first one\'s values');
   const od = parse(rec('900 Oak Ave'), 'dataJson'), orow = parse(rec('900 Oak Ave'), 'rowJson');
@@ -1749,7 +1748,7 @@ async function replies() {
   const m1 = sent.find(r => r.fromEmail === 'jane@cw.example'), m2 = sent.find(r => r.fromEmail === 'omar@stream.example'), m3 = sent.find(r => r.fromEmail === 'ann@cbre.example');
   eq(m1.fields, { '5700 granite pkwy': { squareFootage: 'Suite 300 | 6,167 SF; Suite 450 | 2,100 SF', flyerLink: 'https://flyers.example/granite.pdf', eliminationReason: '' }, '1 main st': { squareFootage: '', flyerLink: '', eliminationReason: '' }, '900 oak ave': { squareFootage: '20,000 SF', flyerLink: '', eliminationReason: '' } }, 'Monday gets each address its own square footage and flyer link (and no elimination reason where the reply gave none)');
   eq(m1.addresses, ['5700 Granite Pkwy', '1 Main St', '900 Oak Ave'], 'and a row for the added property');
-  eq([m1.note, m2.note], ['The landlord prefers a single tenant for the floor.', ''], 'the notes go to the Monday Notes column; a reply without notes sends none');
+  eq([m1.note, m2.note], ['The landlord prefers a single tenant for the floor.', ''], 'with no note typed on a reply, the notes on file for its property go to the Monday Notes column; a reply without notes sends none');
   eq(m2.fields, { '42 lake rd': { squareFootage: '3,000 SF', flyerLink: '', eliminationReason: '' } }, 'the flyer reply likewise');
   ok(m3 && m3.fields === undefined && m3.addresses.length === 1, 'a reply read but not saved goes to Monday exactly as before', m3 && Object.keys(m3));
 
@@ -1946,6 +1945,23 @@ async function replyDropFiles() {
   eq([filesOf('5700 Granite Pkwy'), filesOf('1 Main St'), (await blobsNow()).length], [[['5700 Granite Pkwy - Flyer.pdf', 'Flyer', 'upload', ME, '']], [['Floor plan.png', 'Floor Plan', 'upload', ME, '']], 2],
     'each file is kept with the property it was ticked for, under the name of the person who added it, not as a file of the broker\'s reply');
   ok(/5700 Granite Pkwy - Flyer\.pdf is attached to this property, labeled Flyer/.test(await card('5700 Granite Pkwy').innerText()) && /Floor plan\.png is attached to this property/.test(await card('1 Main St').innerText()), 'and the cards say the files are kept');
+  // A file attached to one property of the reply is that property's: the other cards do not offer it again. It is named in one line, and Show offers it.
+  const offered = addr => card(addr).evaluate(c => [Array.from(c.querySelectorAll('.rr-keep')).map(l => l.textContent), (c.querySelector('.rr-sub.away') || { textContent: '' }).textContent]);
+  eq([await offered('5700 Granite Pkwy'), await offered('1 Main St'), await offered('42 Lake Rd')],
+    [[[], '1 file of this reply is attached to another property. Show'], [[], '1 file of this reply is attached to another property. Show'], [[], '2 files of this reply are attached to another property. Show']],
+    'once a file is attached to a property, the other properties of the reply no longer offer it; each card says how many are with another property');
+  await card('42 Lake Rd').locator('.rr-show-away').evaluate(b => b.click());
+  eq(await offered('42 Lake Rd'), [['Attach 5700 Granite Pkwy - Flyer.pdf', 'Attach Floor plan.png'], '2 files of this reply are attached to another property. Hide'], 'Show offers them on that card too, for a file that is about both; Hide puts them away again');
+  eq(await card('42 Lake Rd').locator('.rr-keep input').evaluateAll(xs => xs.map(x => x.checked)), [false, false], 'shown, they are not selected');
+  await card('42 Lake Rd').locator('.rr-show-away').evaluate(b => b.click());
+  eq((await offered('42 Lake Rd'))[0], [], 'and they are off the card again');
+  // With nothing typed on a reply, what goes to the board is the notes on file for its properties, each under its address when there are several; a typed note stands as it is.
+  eq(await page.evaluate(() => {
+    const recs = [{ row: { address: '5700 Granite Pkwy' }, data: { notes: 'Corner suite.\nPylon sign.' } }, { row: { address: '1 Main St' }, data: { notes: 'Fully leased.' } }, { row: { address: '42 Lake Rd' }, data: {} }];
+    const reply = (addresses, note) => ({ addresses, note: note || '' });
+    return [boardNote(reply(['5700 Granite Pkwy']), recs), boardNote(reply(['5700 Granite Pkwy', '1 Main St', '42 Lake Rd']), recs), boardNote(reply(['42 Lake Rd']), recs), boardNote(reply(['5700 Granite Pkwy'], 'Call Jane on Monday.'), recs), boardNote(reply(['1 Main St']), [])];
+  }), ['Corner suite.\nPylon sign.', '5700 Granite Pkwy: Corner suite. Pylon sign.\n1 Main St: Fully leased.', '', 'Call Jane on Monday.', ''],
+    'the board is given the note typed on a reply; with none typed, the notes on file for its properties, a property a line');
 
   // ---- Dropped on a folded reply, the reply opens; an attachment of the email cannot be removed, an added file can. ----
   eq(await omar.evaluate(r => r.classList.contains('open')), false, 'setup: the other reply is folded');
@@ -6998,7 +7014,7 @@ async function saveChanges() {
   await row.locator('.rr-save-foot').click();
   await page.waitForFunction(() => /Saved \d+ value/.test((document.querySelector('#respList .rr') || {}).textContent || ''), null, { timeout: 20000 });
   eq([await data('5700 Granite Pkwy'), await row.locator('.rr-msg.ok').innerText()],
-    [{ sf: 'Suite 300 | 6,167 SF', rate: '$38.00 + NNN', notes: 'The landlord prefers a single tenant for the floor.' }, 'Saved 3 values to the Project Report. The notes were copied to your note below.'],
+    [{ sf: 'Suite 300 | 6,167 SF', rate: '$38.00 + NNN', notes: 'The landlord prefers a single tenant for the floor.' }, 'Saved 3 values to the Project Report.'],
     'Save changes puts the ticked values on the Project Report and says so');
   eq([(await btn()).slice(0, 3), (await btn('.rr-save-foot')).slice(0, 3), (await btn())[3] !== ORANGE, await mark(), await g.locator('.rr-where').innerText()],
     [['Edit', false, true], ['Edit', false, true], true, '✓ Saved', 'In report'],

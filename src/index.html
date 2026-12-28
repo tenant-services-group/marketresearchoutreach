@@ -1080,7 +1080,7 @@
   .rr-suite-tag.file{ color:var(--ok-t); }
   .rr-suite-tag.new, .rr-suite-tag.changed{ color:var(--accent-text); }
   .rr-sub.onfile{ color:var(--ok-t); font-weight:600; }
-  .rr-sub.reviewed .link-btn{ font-size:12px; padding:0; }
+  .rr-sub.reviewed .link-btn, .rr-sub.away .link-btn{ font-size:12px; padding:0; }
   .rr-sub.fresh{ color:var(--accent-text); font-weight:600; }
   select.rr-add-detail{ width:auto; max-width:100%; margin-top:10px; padding:5px 9px; font-size:12.5px; font-weight:600; color:var(--primary); border-style:dashed; cursor:pointer; }
   .rr-foot .rr-add-prop{ padding:6px 12px; font-size:12.5px; }
@@ -10960,8 +10960,15 @@ function drawReplyAi(idx){
       if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
     });
     if (e.notesLeftOut) sub(e.notesLeftOut + ' note' + (e.notesLeftOut === 1 ? ' was' : 's were') + ' left out: the wording ' + (e.notesLeftOut === 1 ? 'it rests' : 'they rest') + ' on was not found in the email.').style.marginLeft = '0';
+    // A file attached to another property of this reply belongs to that property: it is not offered here again.
+    // (It is still named, in one line, and Show offers it: one brochure can cover two buildings.)
+    const onFileHere = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+    const heldBy = (x, name) => (x.keep || []).some(y => y.name === name && y.saved) ||
+      !!(x.pid && ((onFileHere.find(p => p.pid === x.pid) || {}).files || []).some(f => f.name === name && (f.src !== 'reply' || !f.from || f.from === r.fromEmail)));
+    const away = (e.keep || []).filter(k => !k.saved && !k.tick && entries.some(x => x !== e && heldBy(x, k.name)));
     (e.keep || []).forEach(k => {
       if (k.saved){ sub(k.name + ' is attached to this property' + (k.label ? ', labeled ' + k.label : '')).style.marginLeft = '0'; return; }
+      if (!e.showAway && away.indexOf(k) !== -1) return;
       const line = document.createElement('div');
       line.className = 'rr-keep-row';
       const lab = document.createElement('label');
@@ -11013,6 +11020,17 @@ function drawReplyAi(idx){
       line.appendChild(as);
       card.appendChild(line);
     });
+    if (away.length){
+      const d = sub(away.length + ' file' + (away.length === 1 ? '' : 's') + ' of this reply ' + (away.length === 1 ? 'is' : 'are') + ' attached to another property. ', 'away');
+      d.style.marginLeft = '0';
+      const show = document.createElement('button');
+      show.type = 'button';
+      show.className = 'link-btn rr-show-away';
+      show.textContent = e.showAway ? 'Hide' : 'Show';
+      show.title = e.showAway ? 'Leaves them off this property\u2019s card again.' : 'Offers them on this property too: ' + away.map(k => k.name).join(', ') + '.';
+      show.addEventListener('click', () => { e.showAway = !e.showAway; redraw(); });
+      d.appendChild(show);
+    }
     // What was dealt with before is not offered again: it is named in one line, and comes back with Show.
     {
       const past = e.values.filter(setAside), heldNotes = e.notesReviewed || [];
@@ -11369,18 +11387,11 @@ async function saveReplyAi(idx, btn, ind){
     });
     let values = 0, added = 0, kept = 0, leftOut = 0, changes = 0;
     const problems = [];
-    const minuted = [];     // this reply's notes as saved, by property
     (data.results || []).forEach((res, i) => {
       const e = sent[i];
       if (!e) return;
       if (res.error){ problems.push(rowLine(e.row) + ': ' + res.error); return; }
       if (res.created) added++;
-      const nv = e.values.find(v => v.key === 'notes');
-      if (nv && res.applied.indexOf('notes') !== -1){
-        const had = (nv.stored || '').split('\n').map(x => x.trim().toLowerCase());
-        const lines = nv.edited.split('\n').map(x => x.trim()).filter(x => x && had.indexOf(x.toLowerCase()) === -1);
-        if (lines.length) minuted.push({ where: e.row.address || e.row.propertyName || '', lines });
-      }
       values += res.applied.filter(k => k !== 'status' && k !== 'elimination').length;
       changes += res.applied.length + (res.created ? 1 : 0);
       kept += res.kept.length;
@@ -11436,15 +11447,10 @@ async function saveReplyAi(idx, btn, ind){
       fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer'), eliminationReason: e.storedStatus === 'non-affirmative' ? e.storedElimination || '' : '' };
       addAddresses.push(name);
     });
-    // The note that goes to the Monday Notes column: filled from the saved notes when nothing
-    // was typed there. A note the person typed is never replaced.
-    let noteFilled = false;
-    if (minuted.length && !(r.note || '').trim()){
-      r.note = (minuted.length === 1
-        ? minuted[0].lines.join('\n')
-        : minuted.map(m => (m.where ? m.where + ': ' : '') + m.lines.join(' ')).join('\n')).slice(0, 1000);
-      noteFilled = true;
-    }
+    // A property's notes stay with that property. They are not copied into the note of the reply:
+    // that note is one box under every card of the reply, so the notes of one property read there
+    // as if they were the next property's too. What goes to the Monday Notes column with nothing
+    // typed is worked out when the board is updated (boardNote).
     ai.fields = fields;
     ai.addAddresses = addAddresses;
     r.fields = fields;
@@ -11459,7 +11465,6 @@ async function saveReplyAi(idx, btn, ind){
       (kept ? '. ' + kept + ' manually corrected value' + (kept === 1 ? ' was' : 's were') + ' saved' : '') + '.' +
       (leftOut ? ' Cleared or reworded values will not be offered again.' : '') +
       (notAdded.length ? ' ' + notAddedText(notAdded) : '') +
-      (noteFilled ? ' The notes were copied to your note below.' : '') +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
     // An added property shows in the saved-projects count and the Project Report.
     if (data.propertyCount !== undefined){
@@ -11469,7 +11474,6 @@ async function saveReplyAi(idx, btn, ind){
     if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
     renderRespList();
     fuStatusChanged();
-    if (noteFilled) flushNoteSave(respReplies.indexOf(r));
   } catch (err) {
     ind.textContent = 'Not saved — ' + err.message;
     ind.className = 'note-save error';
@@ -12187,15 +12191,35 @@ function respMondayUnavailable(why){
   document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you add to the Project Report, are saved with the project.';
 }
 
+/**
+ * The note a reply sends to the board, and to the Excel report: the one typed on it. With none
+ * typed, the notes on file for its properties (`onFile`: the project's records), each under its
+ * address when there are several. The note on the page is not changed.
+ */
+function boardNote(r, onFile){
+  if ((r.note || '').trim()) return r.note;
+  const mine = (r.addresses || []).map(a => (onFile || []).find(p => looseAddr(p.row.address) === looseAddr(a)))
+    .filter((p, i, all) => p && String((p.data || {}).notes || '').trim() && all.indexOf(p) === i);
+  if (!mine.length) return '';
+  return (mine.length === 1 ? mine[0].data.notes.trim()
+    : mine.map(p => p.row.address + ': ' + p.data.notes.trim().replace(/\s*\n\s*/g, ' ')).join('\n')).slice(0, 1000);
+}
+/** The project's records as they are on file now, for boardNote; none when they cannot be read. */
+async function recordsNow(){
+  try {
+    const d = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/properties'));
+    return d.ok ? d.properties || [] : [];
+  } catch (err) { return []; }
+}
 // The rows of the Excel report when no board is updated: what the page holds for each reply.
-function localRespResults(replies){
+function localRespResults(replies, onFile){
   const out = [];
   replies.forEach(r => {
     const names = r.addresses.length ? r.addresses : [''];
     names.forEach(address => {
       const own = (r.fields || {})[address.trim().toLowerCase()] || {};
       out.push({
-        address, squareFootage: own.squareFootage || '', notes: r.note || '', flyerLink: own.flyerLink || '',
+        address, squareFootage: own.squareFootage || '', notes: boardNote(r, onFile), flyerLink: own.flyerLink || '',
         attachments: r.attachments.map(a => a.name).join(', '), fromEmail: r.fromEmail, receivedAt: (r.receivedAt || '').slice(0, 10)
       });
     });
@@ -12387,7 +12411,7 @@ async function runRespond(existing){
     btn.disabled = true;
     try {
       Object.keys(noteSaveTimers).forEach(k => flushNoteSave(Number(k)));
-      respResults = localRespResults(pendingReplies);
+      respResults = localRespResults(pendingReplies, await recordsNow());
       const files = await keepReplyFiles(pendingReplies);
       const body = completedBody(pendingReplies);
       pendingReplies.forEach(r => { r.completed = true; r.newSince = false; });
@@ -12425,6 +12449,8 @@ async function runRespond(existing){
   const boardPick = document.getElementById('respBoard');
   const boardLabel = target.type === 'new' ? target.name : ((boardPick.options[boardPick.selectedIndex] || {}).textContent || '').trim();
   btn.disabled = true;
+  // With no note typed on a reply, the notes on file for its properties are what the board is given.
+  const onFile = await recordsNow();
   // An existing board is asked first what it already holds. When the answer cannot be had, the
   // replies go on as before; the board itself then says what is wrong.
   if (!isNew && !existing){
@@ -12436,7 +12462,7 @@ async function runRespond(existing){
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target: { boardId: target.boardId }, replies: pendingReplies.filter(r => r.addresses.length).map(r => ({
           fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText,
-          note: r.note || '', addresses: r.addresses, fields: r.fields, hasFiles: !!(forBoard(r).attachments.length || (r.skippedAttachments || []).length)
+          note: boardNote(r, onFile), addresses: r.addresses, fields: r.fields, hasFiles: !!(forBoard(r).attachments.length || (r.skippedAttachments || []).length)
         })) })
       });
       check = await readApiJson(res);
@@ -12464,7 +12490,7 @@ async function runRespond(existing){
       setStatus('respGoStatus', 'Reading ' + pendingReplies.length + ' repl' + (pendingReplies.length === 1 ? 'y' : 'ies') +
         ' and updating Monday.com… this can take a minute' +
         (batches.length > 1 ? ' (batch ' + (b + 1) + ' of ' + batches.length + ')' : '') + '.', '');
-      const sent = { target: curTarget, replies: batch.map(forBoard) };
+      const sent = { target: curTarget, replies: batch.map(x => Object.assign({}, forBoard(x), { note: boardNote(x, onFile) })) };
       sent.replies.forEach(x => { if (x.notOnBoard) files.notOnBoard = files.notOnBoard.concat(x.notOnBoard); });
       if (existing === 'keep' || existing === 'add') sent.existing = existing;
       const res = await apiFetch('/api/respond', {
