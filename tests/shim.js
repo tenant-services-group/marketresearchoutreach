@@ -33,7 +33,7 @@ const PLACES = [
   ['monday', /#resp(GoBtn|GoStatus|Board|BoardFilter|Workspace|BoardName|ExistingFields|NewFields|ExcelBtn|MondayHint|Replace\w*)\b|name="?respTarget/],
   ['replies', /#respList\b|\.(resp-(read|add|done|note)|rr-[\w-]+|reply-[\w-]+)\b/],
   ['landlords', /#(fu|trk)[A-Z]\w*\b/],
-  ['followup', /#(resp\w+|projectsOpenBtn|collectOpenBtn|projectsStatus)\b/],
+  ['followup', /#(resp\w+|projectsOpenBtn|checklistOpenBtn|projectsStatus)\b/],
   ['props', /#props\w+|#reportsProject\b/],
   ['share', /#(share(?!Opt|Pick)\w+|sig(?!n)\w+)\b/],
 ];
@@ -72,7 +72,7 @@ async function goTo(raw, place, sel) {
     if (picker && pop && pop.hidden && pop.contains(document.getElementById('reportsProject'))) document.getElementById('propsChangeBtn').click();
     if (place === 'projects' && !document.getElementById('projectsDialog').open) document.getElementById('projectsOpenBtn').click();
     // the mailbox box closes once its project is saved; what is done in it next opens it again
-    if (place === 'collect' && !document.getElementById('collectDialog').open) document.getElementById('collectOpenBtn').click();
+    if (place === 'collect' && !document.getElementById('collectDialog').open) openCollect();
     if (place === 'monday' && document.getElementById('mondayCard').style.display === 'none' && !document.getElementById('shareOptMonday').disabled) document.getElementById('shareOptMonday').click();
     if (place === 'share' && document.getElementById('shareCard').style.display === 'none' && !document.getElementById('shareOptBroker').disabled) document.getElementById('shareOptBroker').click();
     if (place === 'replies') document.querySelectorAll('#respList .result-row:not(.open) > .reply-head').forEach(h => h.click());

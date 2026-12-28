@@ -2208,7 +2208,9 @@ async function repliesByHand() {
   // The page is the response report under two buttons. Saved projects and New project from my mailbox
   // each open in a box over it; the Project Report and the two ways to share are pages of their own.
   const raw = page.raw;
-  eq((await raw.locator('#reviewHeadTools button').allInnerTexts()).map(t => t.replace(/ \(\d+\)$/, '')), ['Projects', 'New from mailbox'], 'outreach sent from Outlook becomes a project with "New project from my mailbox", beside Saved projects');
+  eq((await raw.locator('#reviewHeadTools button').allInnerTexts()).map(t => t.replace(/ \(\d+\)$/, '')), ['Projects', 'Checklist'], 'beside the page\'s name are Saved projects and the Checklist');
+  eq(await raw.locator('#startPanel .start-opt[data-start="mailbox"], #mobileMenu .mm-item[data-start="mailbox"]').evaluateAll(xs => xs.map(x => x.getAttribute('href'))), ['#/review?new=mailbox', '#/review?new=mailbox'],
+    'outreach sent from Outlook becomes a project with "New project from my mailbox", opened from Start Outreach (From Outlook mailbox)');
   ok(/nothing is read with AI here/i.test(await page.locator('#collectCard .info-i').first().getAttribute('title')), 'and its card says that collecting emails uses no AI');
   eq(await raw.evaluate(() => [document.getElementById('projectsDialog').open, document.getElementById('collectDialog').open, document.getElementById('responseCard').getClientRects().length > 0]), [false, false, true],
     'the page opens on the response report alone: the two boxes are closed');
@@ -2229,7 +2231,7 @@ async function repliesByHand() {
   ok(Math.max(...tops) - Math.min(...tops) <= 2 && rowBox.height < 130, 'the steps sit side by side, so a project is one short row', JSON.stringify({ tops, height: rowBox.height }));
   await raw.click('#projectsDialog .pop-x');
   ok(!(await raw.locator('#projectsDialog').isVisible()), 'and the box closes again');
-  await raw.click('#collectOpenBtn');
+  await raw.evaluate(() => openCollect());
   ok(await raw.locator('#collectDialog').isVisible() && await raw.locator('#collectCard').isVisible(), 'New project from my mailbox opens in a box of its own');
   await raw.keyboard.press('Escape');
   ok(!(await raw.locator('#collectDialog').isVisible()), 'which Escape closes');
@@ -2443,7 +2445,7 @@ async function collectFromMailbox() {
   const saved = n => page.waitForFunction(k => document.querySelectorAll('#respList .result-row').length === k && document.getElementById('respFound').style.display === 'block', n, { timeout: 15000 });
 
   ok(!(await page.locator('#collectCard').isVisible()), 'the collect card stays out of the way until asked for');
-  await page.click('#collectOpenBtn');
+  await page.evaluate(() => openCollect());
   await page.waitForFunction(() => document.querySelectorAll('#collectFolder option').length === 4);
   eq(await page.$$eval('#collectFolder option', os => os.map(o => o.textContent)), ['All folders', 'Inbox', 'Inbox / Plano search', 'Sent Items'], 'the person\'s Outlook folders are offered');
   eq([await page.inputValue('#collectFrom'), await page.inputValue('#collectTo')], ['', ''], 'no dates are asked for: the search is by the property list, whenever an email was received');
@@ -2592,7 +2594,7 @@ async function collectFromMailbox() {
   const s3 = await openFollowup();
   const p3 = s3.page;
   await p3.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
-  await p3.click('#collectOpenBtn');
+  await p3.evaluate(() => openCollect());
   await p3.fill('#collectProps', '5700 Granite Pkwy\n42 Lake Rd');
   await p3.fill('#collectName', 'Any time');
   await p3.click('#collectSearchBtn');
@@ -2611,7 +2613,7 @@ async function collectFromMailbox() {
   const s2 = await openFollowup();
   const p2 = s2.page;
   await p2.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
-  await p2.click('#collectOpenBtn');
+  await p2.evaluate(() => openCollect());
   await p2.waitForFunction(() => document.querySelectorAll('#collectFolder option').length === 4);
   await p2.selectOption('#collectFolder', 'plano-id');
   await p2.fill('#collectFrom', '2026-11-15');
@@ -3609,8 +3611,9 @@ async function reviewFlow() {
   await page.click('#pageMenu .tool-item[data-nav="followup"]');
   await active('viewFollowup');
   eq([await page.locator('#pageH1').innerText(), await page.evaluate(() => location.hash)], ['Review Emails', '#/review'], 'the page is named Review Emails');
-  const tools = await page.evaluate(() => ['projectsOpenBtn', 'collectOpenBtn', 'reviewHelpLink'].map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect(), h = document.getElementById('pageH1').getBoundingClientRect(); return [b.textContent.replace(/ \(\d+\)$/, ''), r.height < 48, Math.abs((r.top + r.bottom) / 2 - (h.top + h.bottom) / 2) < 24]; }));
-  eq([tools, await page.locator('#reviewHelpLink').getAttribute('href')], [[['Projects', true, true], ['New from mailbox', true, true], ['Help', true, true]], '/guide.html#followup'], 'Saved projects, New project from my mailbox and Help are small buttons beside the page\'s name', tools);
+  const tools = await page.evaluate(() => ['projectsOpenBtn', 'checklistOpenBtn', 'reviewHelpLink'].map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect(), h = document.getElementById('pageH1').getBoundingClientRect(); return [b.textContent.replace(/ \(\d+\)$/, ''), r.height < 48, Math.abs((r.top + r.bottom) / 2 - (h.top + h.bottom) / 2) < 24]; }));
+  eq([tools, await page.locator('#reviewHelpLink').getAttribute('href')], [[['Projects', true, true], ['Checklist', true, true], ['Help', true, true]], '/guide.html#followup'], 'Saved projects, the Checklist and Help are small buttons beside the page\'s name, in that order', tools);
+  eq(await page.locator('#collectOpenBtn').count(), 0, 'New project from my mailbox is opened from Start Outreach and Home, not from here');
   await page.waitForFunction(id => Array.from(document.getElementById('respProject').options).some(o => o.value === id), pr);
   await page.selectOption('#respProject', pr);
   await page.click('#respFetchBtn');
@@ -4577,7 +4580,7 @@ async function sharedMailboxes() {
   ok(/in the shared mailbox former@tsgtest\.com, not in yours/.test(why) && !asked.some(u => /\/replyAll|\/reply\b/.test(u)), 'a follow-up is not tried from a mailbox that is not the person\'s own', why);
 
   // New project from my mailbox: every mailbox's folders, and the outreach sent from it left out.
-  await page.click('#collectOpenBtn');
+  await page.evaluate(() => openCollect());
   await page.waitForFunction(() => document.querySelectorAll('#collectFolder optgroup').length === 2);
   eq([await page.isChecked('#collectMbxShared'), await page.isVisible('#collectMbxAddBtn')], [true, true], 'the card has the same choice, ticked, and with it Add a shared mailbox');
   await shot(page, 'shared-mailboxes-on-collect');
@@ -7924,13 +7927,100 @@ async function flyerPhotos() {
   await reset(4380);
 }
 
+/* Review Emails: the project's checklist beside the page's name, Read all with AI beside Check
+   for replies, and the boxes over the list (no Stopped, no Not available; the two about items outlined). */
+async function reviewChecklist() {
+  console.log('Review Emails: the checklist, and the boxes over the list');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const LIST = [{ text: 'Rental rate', keys: ['rate'], high: true }, { text: 'Square footage of the space', keys: ['sf'], high: true }, { text: 'Parking ratio', keys: ['parking'], high: false }];
+  const pr = (await call('POST', '/api/projects', { name: 'North Dallas', subjects: ['5700 Granite Pkwy'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }], checklist: LIST })).id;
+  const bare = (await call('POST', '/api/projects', { name: 'No list', subjects: ['1 Main St'], drafts: [{ email: 'omar@stream.example', name: 'Omar', subject: '1 Main St' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, source: { kind: 'layout', file: 'r.pdf' } } ] });
+  const saved = async id => (await call('GET', `/api/projects/${id}`)).project.checklist;
+  const messages = [
+    { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '',
+      body: { content: 'Hi,\n5700 Granite Pkwy: we have 6,167 SF available at $38.00/SF NNN.\nThanks,\nJane' } },
+  ];
+  const s = await open(4380, { signedIn: ME, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+
+  // ---- Beside the page's name: Projects, Checklist, Help. The checklist needs a project. ----
+  eq([await page.locator('#reviewHeadTools > *').evaluateAll(xs => xs.map(x => x.textContent.replace(/ \(\d+\)$/, ''))), await page.isDisabled('#checklistOpenBtn')], [['Projects', 'Checklist', 'Help'], true],
+    'Checklist is between Projects and Help, and waits for a project to be chosen');
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !!document.querySelector('#trkChips .trk-chip'), null, { timeout: 30000 });
+  // Read all with AI is beside Check for replies, in the row with the project.
+  eq(await page.evaluate(() => { const b = document.getElementById('respReadAllBtn'), f = document.getElementById('respFetchBtn').getBoundingClientRect(), r = b.getBoundingClientRect(); return [b.previousElementSibling.id, !!b.closest('.resp-top'), !document.querySelector('#listActions #respReadAllBtn'), r.width > 0 && r.left >= f.right && Math.abs((r.top + r.bottom) / 2 - (f.top + f.bottom) / 2) < 12]; }),
+    ['respFetchBtn', true, true, true], 'Read all with AI is beside Check for replies, and no longer in the row of actions over the list');
+  await page.click('#respReadAllBtn');
+  await page.waitForFunction(() => !!document.querySelector('#trkChips .trk-chip[data-f="missing"]'), null, { timeout: 40000 });
+
+  // ---- The boxes: no Stopped, no Not available; the two about items carry a light orange outline. ----
+  const chips = () => page.locator('#trkChips .trk-chip').evaluateAll(xs => xs.map(x => [x.dataset.f, x.querySelector('b').textContent, x.classList.contains('items'), getComputedStyle(x).borderTopColor]));
+  const first = await chips();
+  eq([first.filter(c => ['stopped', 'unavailable'].includes(c[0])).length, first.filter(c => c[2]).map(c => c.slice(0, 2)), first.filter(c => c[2]).every(c => c[3] === 'rgba(244, 125, 72, 0.6)'), first.filter(c => !c[2]).some(c => c[3] === 'rgba(244, 125, 72, 0.6)')],
+    [0, [['missing', '1']], true, false], 'a contact who gave the rate and the size but not the parking is counted under Items missing, outlined in light orange; the other boxes are not', first);
+  eq(await page.evaluate(() => [typeof TRK_FILTERS.find(f => f.id === 'stopped'), typeof TRK_FILTERS.find(f => f.id === 'unavailable'), TRK_FILTERS.filter(f => /items/i.test(f.label)).map(f => f.id)]), ['undefined', 'undefined', ['missing', 'complete']],
+    'there is no Stopped box and no Not available box; the two boxes about items are Items missing and All items received');
+  await shot(page, 'review-boxes');
+  const jane = page.locator('#respList .result-row').first();
+  if (!(await jane.evaluate(r => r.classList.contains('open')))) await jane.locator('.reply-head').click();
+  // (what was read counts at once: the line is worked out again a moment after the reading)
+  const still = await page.waitForFunction(() => /Still missing:\s*parking ratio/.test(document.querySelector('#respList .result-row .fu-slot').textContent), null, { timeout: 20000 }).then(() => true, () => false);
+  ok(still, 'the reply names what is still missing: only the parking, since the rate and the size were read', (await jane.locator('.fu-slot').innerText()).slice(0, 200));
+
+  // ---- Checklist opens the project's list: what it asks each contact for, and it can be changed. ----
+  await page.click('#checklistOpenBtn');
+  await page.waitForFunction(() => document.getElementById('pcDialog').open && document.querySelectorAll('#pcRows .ck-row').length === 3);
+  const rows = () => page.locator('#pcRows .ck-row').evaluateAll(xs => xs.map(x => [x.querySelector('.ck-text').value, x.querySelector('.ck-high').checked, Array.from(x.querySelectorAll('.ck-key')).map(k => k.textContent)]));
+  eq([await rows(), /^North Dallas — what each contact is asked for\./.test(await page.locator('#pcIntro').innerText()), await page.isDisabled('#pcSaveBtn')],
+    [[['Rental rate', true, ['Rate']], ['Square footage of the space', true, ['Space / Square Footage']], ['Parking ratio', false, ['Parking Ratio']]], true, true],
+    'the box lists the project\'s items, which are priority, and the field each one fills; nothing is to save until something changes', await rows());
+  await shot(page, 'review-checklist');
+  await page.locator('#pcRows .ck-row').nth(2).locator('.ck-del').click();
+  await page.click('#pcAddBtn');
+  await page.locator('#pcRows .ck-row').nth(2).locator('.ck-text').fill('Rental rate');
+  await page.locator('#pcRows .ck-row').nth(2).locator('.ck-del').click();
+  eq([(await rows()).map(r => r[0]), await page.isEnabled('#pcSaveBtn'), (await saved(pr)).length], [['Rental rate', 'Square footage of the space'], true, 3], 'an item can be removed or added; nothing is saved until Save checklist');
+  await page.click('#pcSaveBtn');
+  await page.waitForFunction(() => /^Saved\./.test(document.getElementById('pcSaid').textContent));
+  eq((await saved(pr)).map(i => [i.text, i.keys, i.high]), [['Rental rate', ['rate'], true], ['Square footage of the space', ['sf'], true]], 'Save checklist saves the list with the project');
+  await page.click('#pcDialog .pop-x');
+  // What is missing is worked out again by the new list: the contact has now given everything.
+  await page.waitForFunction(() => !!document.querySelector('#trkChips .trk-chip[data-f="complete"]') && !document.querySelector('#trkChips .trk-chip[data-f="missing"]'), null, { timeout: 30000 });
+  const after = await chips();
+  eq(after.filter(c => c[2]).map(c => c.slice(0, 2)), [['complete', '1']], 'with the parking off the list, the contact is counted under All items received, outlined the same way', after);
+
+  // ---- A project saved without a list is held to the standard four, and the box says so. ----
+  await page.selectOption('#respProject', bare);
+  await page.click('#checklistOpenBtn');
+  await page.waitForFunction(() => document.getElementById('pcDialog').open && document.querySelectorAll('#pcRows .ck-row').length === 4);
+  eq([(await rows()).map(r => r[0]), /No list was saved with this project, so the standard four apply\./.test(await page.locator('#pcIntro').innerText())],
+    [['Rental rate', 'Square footage of the space', 'Expenses (NNN or other)', 'Flyer or floor plan'], true], 'a project with no list of its own shows the standard four, and says so');
+  await page.click('#pcDialog .pop-x');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

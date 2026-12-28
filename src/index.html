@@ -1287,6 +1287,7 @@
   .trk-chip b{ font-size:20px; line-height:1.1; color:var(--primary); }
   .trk-chip span{ font-size:12px; color:var(--text-soft); white-space:nowrap; }
   .trk-chip.hot b{ color:var(--accent-text); }
+  .trk-chip.items:not([aria-pressed="true"]){ border-color:rgba(244,125,72,.6); box-shadow:0 0 0 1px rgba(244,125,72,.22); }     /* counted from the checklist */
   .trk-chip:hover{ border-color:rgba(244,125,72,.55); }
   .trk-chip[aria-pressed="true"]{ border-color:var(--navy); background:var(--navy); }
   .trk-chip[aria-pressed="true"] b, .trk-chip[aria-pressed="true"] span{ color:#fff; }
@@ -1939,7 +1940,7 @@
   <div class="page-head-actions">
     <span class="head-tools" id="reviewHeadTools" hidden>
       <button type="button" class="link-btn" id="projectsOpenBtn" aria-haspopup="dialog" title="Open a saved project">Projects<span id="projectsOpenCount"></span></button>
-      <button type="button" class="link-btn" id="collectOpenBtn" aria-haspopup="dialog" title="Start a project from outreach already sent from Outlook">New from mailbox</button>
+      <button type="button" class="link-btn" id="checklistOpenBtn" aria-haspopup="dialog" title="What this project asks each contact for. Items missing and All items received are counted from it." disabled>Checklist</button>
       <a class="link-btn" id="reviewHelpLink" href="/guide.html#followup" target="_blank" rel="noopener">Help</a>
     </span>
     <button type="button" class="text-btn" id="resetPageBtn" title="Clear the contact list, the drafts and what was typed on this page" style="display:none;">Start over</button>
@@ -2327,6 +2328,19 @@
 
   <div class="status" id="projectsStatus" style="margin:0 0 12px;"></div>
 
+  <!-- The project's checklist: what each contact is asked for. The same list step 5 of Start Outreach saves. -->
+  <dialog class="pop" id="pcDialog" aria-labelledby="pcH">
+  <div class="card">
+    <div class="pop-head"><h2 id="pcH">Checklist</h2><button type="button" class="pop-x" data-close="pcDialog" aria-label="Close">&times;</button></div>
+    <p class="plan-note" id="pcIntro"></p>
+    <div id="pcRows"></div>
+    <div class="plan-tools"><button type="button" class="link-btn" id="pcAddBtn">+ Add an item</button></div>
+    <div class="btn-row" style="margin-top:14px; align-items:center;">
+      <button type="button" class="primary" id="pcSaveBtn" style="width:auto; margin:0;" disabled>Save checklist</button>
+      <span class="note-save" id="pcSaid" role="status"></span>
+    </div>
+  </div>
+  </dialog>
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
@@ -2427,6 +2441,7 @@
       </div>
       <label class="mbx-opt" title="Only your mailbox is searched, all folders, unless this is selected. Shared mailboxes are those you can open in Outlook. Remembered on this computer."><input type="checkbox" class="mbx-shared" id="respMbxShared" disabled> Include shared mailboxes</label>
       <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin:0;" title="Searches your mailbox for replies to this project. Nothing is read with AI or saved." disabled>Check for replies</button>
+      <button type="button" class="link-btn need-resp" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you select Save changes on a reply.">Read all with AI</button>
     </div>
     <p class="hint" id="respSignInHint">Sign in to view projects and search your mailbox.</p>
     <div class="status" id="respStatus"></div>
@@ -2461,7 +2476,6 @@
       </div>
       <div class="btn-row list-actions" id="listActions" hidden>
         <button type="button" class="primary need-trk" id="fuRunBtn" style="width:auto; margin:0;" title="Reads new replies with AI and drafts a follow-up for each contact who is due. Nothing is sent.">Draft due follow-ups</button>
-        <button type="button" class="link-btn need-resp" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you select Save changes on a reply.">Read all with AI</button>
         <button type="button" class="link-btn need-trk" id="fuSendAllBtn" disabled hidden title="Sends the drafts of the selected contacts; with none selected, every draft. Each goes from your mailbox, in its own thread.">Send all drafts</button>
         <button type="button" class="link-btn need-trk" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
         <details class="row-menu list-more" id="listMore">
@@ -7060,7 +7074,123 @@ document.getElementById('sharingPicked').addEventListener('click', function(e){
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;
   document.getElementById('respFetchBtn').disabled = !(msalAccount && picked);
+  document.getElementById('checklistOpenBtn').disabled = !(msalAccount && picked);
 }
+
+// ---- The project's checklist, on Review Emails ----
+// What the project asks each contact for: the list saved with it at Generate (step 5 of Start
+// Outreach). It is shown, and can be changed, where the replies are worked: "Still missing",
+// Items missing and All items received are all counted from it. A project saved without one is
+// held to the standard four (the same as DEFAULT_CHECKLIST in api/src/shared/followup.js).
+const PC_STANDARD = [
+  { text: 'Rental rate', keys: ['rate'], high: true },
+  { text: 'Square footage of the space', keys: ['sf'], high: true },
+  { text: 'Expenses (NNN or other)', keys: ['expenses'], high: true },
+  { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'], high: true },
+];
+const pc = { id: '', items: [], standard: false, busy: false };
+const pcKeysHtml = it => it.keys.length ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>';
+function pcSay(text, cls){
+  const el = document.getElementById('pcSaid');
+  el.textContent = text || '';
+  el.className = 'note-save' + (cls ? ' ' + cls : '');
+}
+function pcRender(){
+  document.getElementById('pcRows').innerHTML = pc.items.length ? pc.items.map((it, i) =>
+    '<div class="ck-row' + (it.high ? ' high' : '') + '" data-pc="' + i + '">' +
+      '<input type="text" class="ck-text" value="' + escapeHtml(it.text) + '" maxlength="200" aria-label="Item ' + (i + 1) + '" placeholder="What to ask for">' +
+      '<label class="ck-pri" title="Always confirmed, however little a contact says"><input type="checkbox" class="ck-high"' + (it.high ? ' checked' : '') + '> Priority</label>' +
+      '<button type="button" class="ck-del" aria-label="Remove ' + escapeHtml(it.text || 'this item') + '" title="Remove">&times;</button>' +
+      '<div class="ck-keys">' + pcKeysHtml(it) + '</div>' +
+    '</div>').join('') : '<p class="plan-note" style="margin:0;">No items. Saved like this, the project goes back to the standard four: rate, size, expenses, and a flyer or floor plan.</p>';
+}
+function pcEdited(){
+  document.getElementById('pcSaveBtn').disabled = pc.busy;
+  pcSay('');
+}
+async function pcOpen(){
+  const id = document.getElementById('respProject').value;
+  if (!id) return;
+  const intro = document.getElementById('pcIntro');
+  pc.id = id; pc.items = []; pc.busy = false;
+  document.getElementById('pcRows').innerHTML = '';
+  document.getElementById('pcSaveBtn').disabled = true;
+  document.getElementById('pcAddBtn').disabled = true;
+  pcSay('');
+  intro.textContent = 'Loading the checklist\u2026';
+  openPop('pcDialog');
+  let list = respProjectDetail && respProjectDetail.id === id ? respProjectDetail.checklist || [] : null;
+  if (!list){
+    try {
+      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id)));
+      if (!data.ok) throw new Error(data.error || 'the project could not be read');
+      list = (data.project && data.project.checklist) || [];
+    } catch (err) {
+      if (pc.id === id) intro.textContent = 'The checklist could not be loaded: ' + err.message + '. Close this and try again.';
+      return;
+    }
+  }
+  if (pc.id !== id) return;
+  pc.standard = !list.length;
+  pc.items = (list.length ? list : PC_STANDARD).map(i => ({ text: i.text || '', keys: (i.keys || []).slice(), high: !!i.high }));
+  intro.innerHTML = '<b>' + escapeHtml(projectName(id) || 'This project') + '</b> \u2014 what each contact is asked for. Follow-ups ask for what is still missing, and <b>Items missing</b> and <b>All items received</b> are counted from this list. ' +
+    '<b>Priority</b> items are always confirmed.' + (pc.standard ? ' No list was saved with this project, so the standard four apply.' : '');
+  document.getElementById('pcAddBtn').disabled = false;
+  pcRender();
+}
+document.getElementById('checklistOpenBtn').addEventListener('click', pcOpen);
+document.getElementById('pcRows').addEventListener('input', e => {
+  const row = e.target.closest('.ck-row');
+  if (!row || !e.target.classList.contains('ck-text')) return;
+  const it = pc.items[+row.dataset.pc];
+  it.text = e.target.value;
+  it.keys = checklistKeys(it.text);
+  row.querySelector('.ck-keys').innerHTML = pcKeysHtml(it);
+  pcEdited();
+});
+document.getElementById('pcRows').addEventListener('change', e => {
+  const row = e.target.closest('.ck-row');
+  if (!row || !e.target.classList.contains('ck-high')) return;
+  pc.items[+row.dataset.pc].high = e.target.checked;
+  row.classList.toggle('high', e.target.checked);
+  pcEdited();
+});
+document.getElementById('pcRows').addEventListener('click', e => {
+  const del = e.target.closest('.ck-del');
+  if (!del) return;
+  pc.items.splice(+del.closest('.ck-row').dataset.pc, 1);
+  pcRender();
+  pcEdited();
+});
+document.getElementById('pcAddBtn').addEventListener('click', () => {
+  pc.items.push({ text: '', keys: [], high: false });
+  pcRender();
+  pcEdited();
+  const rows = document.querySelectorAll('#pcRows .ck-text');
+  if (rows.length) rows[rows.length - 1].focus();
+});
+document.getElementById('pcSaveBtn').addEventListener('click', async function(){
+  if (pc.busy || !pc.id) return;
+  const id = pc.id;
+  const list = pc.items.filter(i => i.text.trim()).map(i => ({ text: i.text.trim(), keys: i.keys.slice(), high: !!i.high }));
+  pc.busy = true;
+  this.disabled = true;
+  pcSay('Saving\u2026');
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checklist: list }) }));
+    if (!data.ok) throw new Error(data.error || 'the server did not save it');
+    if (respProjectDetail && respProjectDetail.id === id) respProjectDetail.checklist = list;
+    pc.busy = false;
+    pc.items = (list.length ? list : PC_STANDARD).map(i => ({ text: i.text, keys: i.keys.slice(), high: !!i.high }));
+    pcRender();
+    pcSay(list.length ? 'Saved. What is missing for each contact is worked out again.' : 'Saved. The standard four apply.', 'ok');
+    fuStatusChanged();          // what is still missing, by the new list
+  } catch (err) {
+    pc.busy = false;
+    this.disabled = false;
+    pcSay('Not saved: ' + err.message + '.', 'error');
+  }
+});
 // The project chosen in the response report: { id, name }.
 function respPicked(){
   const sel = document.getElementById('respProject');
@@ -7592,6 +7722,7 @@ function openCollect(){
   collectListNote('');
   fillCollectTargets();
   loadCollectFolders();
+  collectFilterSync(true);
   openPop('collectDialog');
 }
 function closeCollect(){
@@ -7599,7 +7730,6 @@ function closeCollect(){
   if (d.open) d.close(); else document.getElementById('collectCard').style.display = 'none';
 }
 document.getElementById('collectDialog').addEventListener('close', function(){ document.getElementById('collectCard').style.display = 'none'; });
-document.getElementById('collectOpenBtn').addEventListener('click', openCollect);
 // Filters (optional): folded until one is used, and the heading says how many are set.
 function collectFilterSync(open){
   const n = ['collectFolder', 'collectWords', 'collectFrom', 'collectTo'].filter(id => document.getElementById(id).value).length;
@@ -7607,7 +7737,6 @@ function collectFilterSync(open){
   if (open && n) document.getElementById('collectFilters').open = true;
 }
 ['collectFolder', 'collectWords', 'collectFrom', 'collectTo'].forEach(id => ['input', 'change'].forEach(ev => document.getElementById(id).addEventListener(ev, () => collectFilterSync(false))));
-document.getElementById('collectOpenBtn').addEventListener('click', () => collectFilterSync(true));
 document.getElementById('collectCloseBtn').addEventListener('click', closeCollect);
 
 function updateCollectTicked(){
@@ -13257,11 +13386,9 @@ const TRK_FILTERS = [
   { id: 'unread', label: 'Reply not read', hint: 'Replied, and the reply has not been read with AI yet', is: t => t.state.code === 'unread' },
   { id: 'missing', label: 'Items missing', hint: 'Replied, with something still missing from what was asked', is: t => !!t.state.theirAt && !!t.check && !t.check.complete && !t.check.unavailable && t.state.code !== 'unread' },
   { id: 'complete', label: 'All items received', hint: 'Gave everything that was asked for', is: t => t.state.code === 'complete' },
-  { id: 'unavailable', label: 'Not available', hint: 'Every property in the thread is Non-affirmative', is: t => t.state.code === 'unavailable' },
   { id: 'call', label: 'Call', hint: 'Two follow-ups sent with no answer', is: t => t.state.code === 'call' },
   { id: 'auto', label: 'Automatic reply', hint: 'Their latest email is an automatic reply', is: t => !!(t.reply && t.state.read && t.state.read.ooo) },
   { id: 'drafted', label: 'Drafted', hint: 'A draft is waiting to be sent', is: t => !!t.draft },
-  { id: 'stopped', label: 'Stopped', hint: 'You stopped the follow-ups, or spoke by phone', is: t => ['done', 'called'].includes(t.state.code) },
 ];
 /** How a landlord answered, in a few words, for their line. */
 function trkAnswer(t){
@@ -13359,7 +13486,7 @@ function trkRender(){
     document.getElementById('trkChips').innerHTML = TRK_FILTERS.map((x, i) => {
       const n = all.filter(x.is).length;
       if (!n && i > 2 && trk.filter !== x.id) return '';
-      return '<button type="button" class="trk-chip' + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
+      return '<button type="button" class="trk-chip' + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + (x.id === 'missing' || x.id === 'complete' ? ' items' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
         '<b>' + n + '</b><span>' + escapeHtml(x.label) + '</span></button>';
     }).join('');
   }
