@@ -697,7 +697,7 @@ async function patchProject(request, id, user) {
   // Email threads taken out of a collected project: ticked by mistake when it was collected. What
   // the project keeps by the thread's key goes with it, so nothing of it comes back if the same
   // thread is collected again: its completed mark, its note, its follow-up log. The property
-  // records are left as they are (a property is removed in the Property Report).
+  // records are left as they are (a property is removed in the Project Report).
   let removed;
   if (removeThreads.length) {
     if (!entity.collected) return json(400, { ok: false, error: 'Emails can only be removed from a project that was collected from a mailbox.' });

@@ -1074,7 +1074,7 @@ function withContacts(kept, asking) {
 /**
  * A reading is kept as it was made (shared/replyreads.js). When it is shown again, by the person
  * who read it or by a colleague, the records may have moved on: a value has been added to the
- * Property Report, a status chosen, a property removed. Each entry is set against the records as
+ * Project Report, a status chosen, a property removed. Each entry is set against the records as
  * they are now, so a value already on file shows as on file and nothing is offered twice.
  */
 function refreshEntries(entries, records) {

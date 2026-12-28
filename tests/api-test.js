@@ -1369,14 +1369,14 @@ async function readDocument(file, name, token) {
     eq([late.data.share.state, late.data.share.draftAt === draft.data.share.draftAt, listed.state, listed.draftAt], ['finished', true, 'finished', ''], 'finished selections are not turned back into a draft');
     await fetch(BASE + '/mock/reset');
   }
-  // One link per Property Report: the history, a Monday.com update, and shares saved before there was one link.
+  // One link per Project Report: the history, a Monday.com update, and shares saved before there was one link.
   {
     const B = { token: TEAMMATE };
     const mk = async name => (await api('POST', '/api/projects', { name, subjects: ['s'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }] })).data.id;
     const put = entity => fetch(BASE + '/mock/row', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ table: 'OutreachShares', entity }) });
     const rowsOf = async pr => ((await (await fetch(BASE + '/mock/tables')).json()).OutreachShares || []).filter(e => e.partitionKey === pr).map(e => e.rowKey).sort();
 
-    // A project with no Property Report: it cannot be shared, and a Monday.com update is still noted.
+    // A project with no Project Report: it cannot be shared, and a Monday.com update is still noted.
     const bare = await mk('No report');
     eq((await api('GET', `/api/projects/${bare}/shares`)).data.report, null, 'a project with nothing on file has no shared view');
     eq((await api('POST', `/api/projects/${bare}/shares`, { view: true })).status, 400, 'and none is made for it');
@@ -2186,7 +2186,7 @@ async function readDocument(file, name, token) {
     r = await api('PATCH', base, { takeOff: [{ key: kTim, address: '424 S Sullivan' }, { key: kAndy, address: '1005 N Pines Rd' }] }, { token: TEAMMATE });
     eq(r.data.offReply, { [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, 'each reply keeps its own, and anyone on the team can do it');
     eq([(await api('GET', base)).data.project.offReply, (await api('GET', base + '/properties')).data.properties.map(x => x.row.address)],
-      [{ [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, ['1005 N Pines Rd', '424 S Sullivan Rd']], 'the project hands it back, and the Property Report is not touched');
+      [{ [kTim]: ['424 S Sullivan Rd', '424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, ['1005 N Pines Rd', '424 S Sullivan Rd']], 'the project hands it back, and the Project Report is not touched');
     r = await api('PATCH', base, { putBack: [{ key: kTim, address: '424 s sullivan RD' }, { key: kTim, address: 'never taken off' }] });
     eq(r.data.offReply, { [kTim]: ['424 S Sullivan'], [kAndy]: ['1005 N Pines Rd'] }, 'put back, it is on the reply again; one that was never taken off changes nothing');
     r = await api('PATCH', base, { putBack: [{ key: kAndy, address: '1005 N Pines Rd' }], takeOff: [{ key: kAndy, address: '9 Other St' }] });

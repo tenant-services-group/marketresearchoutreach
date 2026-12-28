@@ -6,7 +6,7 @@
  * cannot open that mailbox. When a reply is read with AI, the email as it was read and what the
  * reader found are kept here, so that the person who read it finds it again after leaving the
  * page, and a colleague who opens the project sees the same reply and the same reading and can
- * finish the work: check the values, set the status, add them to the Property Report.
+ * finish the work: check the values, set the status, add them to the Project Report.
  *
  * One row per reply (table OutreachReplyReads, partition = the project, row = a hash of the
  * reply's key, "sender|subject"):

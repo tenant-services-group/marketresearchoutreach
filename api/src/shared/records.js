@@ -713,7 +713,7 @@ async function remove(projectId, pid) {
     throw err;
   }
   const rec = toRecord(entity);
-  if (!removable(rec)) throw new HttpError(400, 'This property came with the list the project was sent to, so it stays on the Property Report. Only a property added by hand or from a reply can be removed.');
+  if (!removable(rec)) throw new HttpError(400, 'This property came with the list the project was sent to, so it stays on the Project Report. Only a property added by hand or from a reply can be removed.');
   try {
     await client.deleteEntity(projectId, pid);
   } catch (err) {
