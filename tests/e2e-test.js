@@ -3169,12 +3169,14 @@ async function shareWithBroker() {
   eq([sent[0].auth, mail.toRecipients.map(r => r.emailAddress.address), mail.subject, mail.body.contentType, sent[0].body.saveToSentItems],
     ['Bearer graph-token', [BEN], 'North Dallas: Top Picks For Your Review', 'HTML', true], 'it goes from the sender’s own mailbox, to the broker, and is kept in Sent Items; a subject typed in small letters is sent with capitals');
   ok((await page.evaluate(() => window.__msal.asked)).includes('Mail.Send'), 'permission to send is asked of Microsoft, as the person signed in');
-  ok(/Hi Benjamin, Ben, these are the four for North Dallas\. Please pick your top two\. Open the Project Report/.test(plain), 'the email carries the greeting, the message and the button', plain);
-  ok(nameAsked.some(u => u.includes("from/emailAddress/address eq 'ben.cho@tsgtest.com'")) && !/Hi Ben\.cho|Hi Ben Cho/i.test(plain), 'the broker is greeted by the first name Microsoft shows for them ("Cho, Benjamin"), found in the sender’s mailbox, not by a name made from their address');
+  ok(/^\s*Ben, these are the four for North Dallas\. Please pick your top two\. Open the Project Report/.test(plain) && !/Hi Benjamin|Hello,/.test(plain), 'the email carries the message as it was typed, with the greeting its writer gave it and no second one over it, then the button', plain);
   const button = (/<table[^>]*>\s*<tr>\s*<td[^>]*bgcolor="#074A75"[^>]*>[\s\S]*?<\/td>/.exec(html) || [''])[0];
   ok(/<td[^>]*bgcolor="#074A75"[^>]*padding:9px 18px/.test(button) && !/<a [^>]*padding/.test(button) && !/mso-padding-alt/.test(button) && /<a href="[^"]*#\/share\/[^"]+"[^>]*font-size:14px[^>]*color:#ffffff/.test(button) && />Open the Project Report<\/span><\/a>/.test(button),
     'the button is a small navy cell with white lettering: its padding is on the cell and none is on the link, so Outlook draws it at the size written', button);
-  ok(new RegExp('If the button does not open, use this link: ' + link.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).test(plain), 'under it, the same link in full for a mail app that shows no buttons');
+  ok(!/does not open/.test(plain) && !plain.includes(link) && html.split(link).length === 2, 'the link is the button only: it is not written out under it', plain);
+  // The logo keeps its shape in any mail app: its width is written with its height (it is twice as wide as it is tall), and its cell does not give way.
+  const logo = (/<img[^>]*tsg-logo-color\.png[^>]*>/.exec(html) || [''])[0], logoCell = (/<td[^>]*>(?=<img[^>]*tsg-logo-color)/.exec(html) || [''])[0];
+  ok(/width="112"/.test(logo) && /height="56"/.test(logo) && /width:112px/.test(logo) && /height:56px/.test(logo) && !/width:auto/.test(logo) && /min-width:124px/.test(logoCell), 'the logo is sent with its width and its height, twice as wide as tall, in a cell that keeps that width', logo);
   eq(link, link0, 'the button opens the report\'s one link on this site: the same link as the first share\'s');
   ok(/Ana Lopez Market Research Analyst M: \(214\) 555-0100 E: ana\.lopez@tsgtest\.com Built for the Tenant\.\s*$/.test(plain) && html.includes(base(4380) + '/assets/tsg-logo-color.png'), 'it closes with the signature, logo and tagline', plain);
   ok(/#074A75/.test(html) && /#F47D48/.test(html), 'in the TSG colours');
@@ -3504,7 +3506,9 @@ async function shareWithBroker() {
   const buttons = Array.from(both.body.content.matchAll(/<a href="([^"]*#\/share\/[^"]+)"[^>]*>\s*<span[^>]*>([^<]+)<\/span>/g)).map(m => [m[2], m[1].split('/share/')[1].split('/')[0]]);
   eq([sent.length - sentBefore, both.subject, both.toRecipients.map(r => r.emailAddress.address), buttons], [1, 'North Dallas, Plano Office: Properties For Your Review', [BEN], [['Open North Dallas', firstId], ['Open Plano Office', second]]],
     'one email goes out for the two projects, with a button for each that opens that project’s Team View', buttons);
-  ok(/Hi Benjamin, The properties for North Dallas and Plano Office are ready for your review\. /.test(bodyText(both.body.content)) && !/I will take it from there/.test(bodyText(both.body.content)), 'with no message typed, the email says in one line what the buttons open', bodyText(both.body.content).slice(0, 200));
+  ok(/Hi Benjamin, The properties for North Dallas and Plano Office are ready for your review\. /.test(bodyText(both.body.content)) && !/I will take it from there/.test(bodyText(both.body.content)), 'with no message typed, the email says in one line what the buttons open, under a greeting', bodyText(both.body.content).slice(0, 200));
+  ok(nameAsked.some(u => u.includes("from/emailAddress/address eq 'ben.cho@tsgtest.com'")) && !/Hi Ben\.cho|Hi Ben Cho/i.test(bodyText(both.body.content)) && !/does not open/.test(bodyText(both.body.content)),
+    'there the broker is greeted by the first name Microsoft shows for them ("Cho, Benjamin"), found in the sender’s mailbox, not by a name made from their address; no link is written out under the buttons');
   eq((await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey) && e.rowKey !== 'report').map(e => e.message), ['', ''], 'and no note is kept with the share for the Team View to show');
   const newShares = (await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey) && e.rowKey !== 'report').map(e => e.partitionKey).sort();
   eq(newShares, [firstId, second].sort(), 'and each project has a line of its own in its history');

@@ -2737,7 +2737,7 @@
         </div>
         <div class="field-item">
           <label for="shareMessage">Message (optional)</label>
-          <textarea class="share-msg" id="shareMessage" maxlength="4000" placeholder="Optional note to the team"></textarea>
+          <textarea class="share-msg" id="shareMessage" maxlength="4000" placeholder="Sent as written: include your own greeting. Leave blank to send a standard note."></textarea>
         </div>
         <div class="field-item" id="shareBoardField" style="display:none;">
           <label for="shareBoard">Monday.com board (optional)</label>
@@ -15897,15 +15897,18 @@ async function loadMe(){
 /* ---- the email: laid out as TSG signs its own, the logo on the left and the details in navy ---- */
 const MAIL_FONT = 'font-family:Segoe UI,Helvetica,Arial,sans-serif;';
 function signatureHtml(p){
-  const line = (html, extra) => '<tr><td style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#074A75;white-space:nowrap;' + (extra || '') + '">' + html + '</td></tr>';
+  // (a long name or address goes onto a second line on a narrow screen: the room it would take is not taken from the logo)
+  const line = (html, extra) => '<tr><td style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#074A75;' + (extra || '') + '">' + html + '</td></tr>';
   const tel = String(p.phone || '').replace(/[^0-9+]/g, '');
   return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:34px 0 0 0"><tr>' +
-    '<td valign="middle" style="padding:0 18px 0 0"><img src="' + location.origin + '/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" height="72" style="display:block;height:72px;width:auto;border:0"></td>' +
+    // (the logo is twice as wide as it is tall. Both sizes are written, on the picture and on its cell: with the height alone, a
+    // mail app on a narrow screen gave the room to the lines beside it and drew the logo squeezed)
+    '<td valign="middle" width="124" style="width:124px;min-width:124px;padding:0 12px 0 0"><img src="' + location.origin + '/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" width="112" height="56" style="display:block;width:112px;min-width:112px;max-width:112px;height:56px;border:0"></td>' +
     '<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0">' +
       (p.name ? line(escapeHtml(p.name), 'font-weight:700;font-size:15px;') : '') +
       (p.title ? line(escapeHtml(p.title)) : '') +
-      (p.phone ? line('M: <a href="tel:' + escapeHtml(tel) + '" style="color:#074A75;text-decoration:none">' + escapeHtml(p.phone) + '</a>') : '') +
-      (p.email ? line('E: <a href="mailto:' + escapeHtml(p.email) + '" style="color:#074A75;text-decoration:underline">' + escapeHtml(p.email) + '</a>') : '') +
+      (p.phone ? line('M: <a href="tel:' + escapeHtml(tel) + '" style="color:#074A75;text-decoration:none">' + escapeHtml(p.phone) + '</a>', 'white-space:nowrap;') : '') +
+      (p.email ? line('E: <a href="mailto:' + escapeHtml(p.email) + '" style="color:#074A75;text-decoration:underline">' + escapeHtml(p.email) + '</a>', 'word-break:break-all;') : '') +
     '</table></td></tr></table>';
 }
 /**
@@ -15922,29 +15925,25 @@ function mailButton(href, label, margin){
         '<span style="color:#ffffff;text-decoration:none">' + escapeHtml(label) + '</span></a>' +
     '</td></tr></table>';
 }
-/** `o.links`: [{ href, label, name }], a button each; or `o.href` and `o.button` for the one. */
+/** `o.links`: [{ href, label, name }], a button each; or `o.href` and `o.button` for the one. `o.greeting` is left out when it is empty. The link is the button only: it is not written out under it. */
 function mailHtml(o){
   const para = text => String(text || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean)
     .map(t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>').join('');
   const links = o.links && o.links.length ? o.links : [{ href: o.href, label: o.button }];
   const one = links.length === 1;
-  const plain = l => '<a href="' + escapeHtml(l.href) + '" style="color:#074A75;word-break:break-all">' + escapeHtml(l.href) + '</a>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
     '<body style="margin:0;padding:0;background:#f4f2f0">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f2f0"><tr><td align="center" style="padding:24px 12px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #e4dfda">' +
     '<tr><td style="background:#074A75;border-bottom:3px solid #F47D48;height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>' +
-    '<tr><td style="padding:32px 28px 28px 28px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
-      '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' + para(o.text) + (o.listHtml || '') +
+    '<tr><td style="padding:32px 24px 28px 24px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
+      (o.greeting ? '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' : '') + para(o.text) + (o.listHtml || '') +
       (one ? mailButton(links[0].href, links[0].label)
            : links.map((l, i) => mailButton(l.href, l.label, (i ? '0' : '20px') + ' 0 ' + (i === links.length - 1 ? '18px' : '10px') + ' 0')).join('')) +
-      '<p style="margin:0 0 10px 0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
-      (one ? '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If the button does not open, use this link: ' + plain(links[0]) + '</p>'
-           : '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If a button does not open, use its link:' +
-             links.map(l => '<br>' + escapeHtml(l.name || l.label) + ': ' + plain(l)).join('') + '</p>') +
+      '<p style="margin:0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
       signatureHtml(o.from) +
     '</td></tr>' +
-    '<tr><td style="padding:18px 28px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
+    '<tr><td style="padding:18px 24px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
     '</table></td></tr></table></body></html>';
 }
 /** Permission to send as the signed-in person. Microsoft asks once, in its own window; this is called
@@ -16401,8 +16400,10 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     for (const m of made) m.mailKept = await keepReplyEmails(m.project.id);
     if (many && carried && document.getElementById('respProject').value !== carried) setWorkProject(carried);
     const sentTo = made[0].share.to;
-    const first = sentTo.length === 1 ? await firstNameFor(sentTo[0], me) : '';
-    const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
+    // A message that is typed is sent as it is typed, with the greeting its writer gave it: none is put over it.
+    // With none typed, the one line the email says is greeted by first name.
+    const first = !message && sentTo.length === 1 ? await firstNameFor(sentTo[0], me) : '';
+    const greeting = message ? '' : first ? 'Hi ' + first + ',' : 'Hello,';
     const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
     const links = made.map(m => ({ href: m.url, name: m.project.name, label: many ? 'Open ' + m.project.name : 'Open the Project Report' }));
     // With no message typed, the email says in one line what the button opens. It is not kept with the share.
