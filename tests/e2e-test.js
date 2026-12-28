@@ -7810,6 +7810,12 @@ async function selectedText() {
   await menu.locator('#pmNotes').click();
   await saidNow(/^Added to Notes of 1 Main St/);
   eq(await card('1 Main St').locator('textarea[data-detail="notes"]').inputValue(), 'covered parking for every tenant\n900 Oak Ave, Dallas, TX 75204 is coming available in March', 'a second note is a second line');
+  // Words that are already in the notes are not added a second time.
+  ok(await select(MAIL, 'covered parking for every tenant'), 'setup: the first phrase is selected again');
+  await up();
+  await menu.locator('#pmNotes').click();
+  await saidNow(/^Those words are already in the notes of this property\.$/);
+  eq(await card('1 Main St').locator('textarea[data-detail="notes"]').inputValue(), 'covered parking for every tenant\n900 Oak Ave, Dallas, TX 75204 is coming available in March', 'words already in the notes are not added again');
   eq((await stored()).find(r => r.row.address === '1 Main St').data || {}, {}, 'nothing is saved by the menu');
   await page.keyboard.press('Escape');
   eq(await menu.isHidden(), true, 'Esc puts the menu away');
@@ -8100,6 +8106,15 @@ async function reviewChecklist() {
   await page.waitForFunction(() => !!document.querySelector('#trkChips .trk-chip[data-f="complete"]') && !document.querySelector('#trkChips .trk-chip[data-f="missing"]'), null, { timeout: 30000 });
   const after = await chips();
   eq(after.filter(c => c[2]).map(c => c.slice(0, 2)), [['complete', '1']], 'with the parking off the list, the contact is counted under All items received, outlined the same way', after);
+
+  // ---- The line of a contact, and the Any status filter, stand at the status its reply's card shows. ----
+  await jane.locator('.rr-prop select.rr-status').first().selectOption('non-affirmative');
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .result-row .rr-prop').textContent), null, { timeout: 20000 });
+  // (the line's own copy of the record is behind: as when a colleague set the status, or a check was running when it was saved)
+  await page.evaluate(() => { const p = fuThreads[0].props[0]; p.rec = Object.assign({}, p.rec, { status: 'possible' }); delete p.pick; fuRender(); });
+  const shownFor = async st => { await page.selectOption('#trkStatusPick', st); return page.evaluate(() => [Array.from(document.querySelectorAll('#respList .result-row, #fuList .trk-item')).filter(x => x.getClientRects().length).length, (document.querySelector('#respList .result-row .trk-dot') || {}).className || '']); };
+  eq([await shownFor('possible'), await shownFor('non-affirmative'), await shownFor('')], [[0, 'trk-dot non-affirmative'], [1, 'trk-dot non-affirmative'], [1, 'trk-dot non-affirmative']],
+    'a contact whose property is Non-affirmative on the reply\'s card is listed under Non-affirmative and not under Possible, and the dot on the line says the same');
 
   // ---- A project saved without a list is held to the standard four, and the box says so. ----
   await page.selectOption('#respProject', bare);

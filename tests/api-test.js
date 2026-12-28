@@ -588,6 +588,23 @@ async function readDocument(file, name, token) {
         'a link copied from a PDF viewer is kept as the file\'s own address; click marks are left off and everything else of the address is kept; what is not a web address is not a link');
       eq(cleanUrl('https://x.example/a.pdf?siteid=7017'), 'https://x.example/a.pdf?siteid=7017', 'an address with nothing to tidy comes back as it was');
     }
+    // a note already on file is not added again, also when the notes on file are kept as one paragraph
+    {
+      const { cleanReply } = require('../api/src/shared/replymap');
+      const said = 'The full building is currently vacant. Nearby anchors include Fischers Neighborhood Market and Whataburger. The roof was replaced in 2024.';
+      const notesFor = onFile => {
+        const rec = { pid: 'p1', row: { address: '4411 Evans Rd' }, data: { notes: onFile }, meta: {} };
+        const e = cleanReply({ properties: [{ known: 1, status: 'affirmative', status_quote: null, data: [], notes: [
+          { text: 'Nearby anchors include Fischers Neighborhood Market and Whataburger.', quote: 'Nearby anchors include Fischers Neighborhood Market and Whataburger' },
+          { text: 'The roof was replaced in 2024.', quote: 'The roof was replaced in 2024' }] }], unassigned: [] }, { records: [rec], known: [rec], text: said }).entries[0];
+        const v = e.values.find(x => x.key === 'notes');
+        return v ? [v.value, v.added, v.state] : null;
+      };
+      const paragraph = 'The full building is currently vacant. Nearby anchors include Fischers Neighborhood Market and Whataburger. Tenant Improvement Allowance starting at $35.00/SF.';
+      eq(notesFor(paragraph), [paragraph + '\nThe roof was replaced in 2024.', ['The roof was replaced in 2024.'], 'changed'],
+        'a sentence that stands inside the notes on file is not added a second time; one that is new is added under them');
+      eq(notesFor('Nearby anchors include Fischers Neighborhood Market and Whataburger.\nThe roof was replaced in 2024.')[2], 'same', 'notes that are all on file, a line each, add nothing');
+    }
     // a size as a reply words it: the floor goes before the bar, a remark and a total go to the notes
     {
       const { cleanReply, replyPrompt } = require('../api/src/shared/replymap');

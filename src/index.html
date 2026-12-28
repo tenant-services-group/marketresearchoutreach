@@ -4451,6 +4451,9 @@ function pickApply(key){
   if (!v) v = addHandDetail(e, key);
   if (!v) return;
   const had = String(v.edited || '').replace(/\s+$/, '');
+  // Words that are already in the notes are not added a second time.
+  const flat = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').replace(/[.!;]+$/, '').trim();
+  if (key === 'notes' && flat(oneLine).length >= 4 && flat(had).indexOf(flat(oneLine)) !== -1){ renderReplyAi(idx); return pickSay('Those words are already in the notes of this property.', ''); }
   if (key === 'notes' || key === 'sf') v.edited = (had ? had + '\n' : '') + oneLine;        // a line more: a note, or a space
   else v.edited = (f.type === 'textarea' ? pick.text : oneLine).slice(0, PICK_MAX);
   v.tick = true;
@@ -13166,7 +13169,7 @@ function fuStatusChanged(){
   if (!fuThreads.length || !respProjectDetail || fuFor !== respProjectDetail.id) return;
   clearTimeout(fuStatusTimer);
   fuStatusTimer = setTimeout(async () => {
-    if (fuBusy) return;
+    if (fuBusy){ fuStatusChanged(); return; }       // a check or a draft is running: once it is done
     try {
       // The records as they are now, then what is still missing for each landlord.
       const onFile = (respProps.id === respProjectDetail.id && respProps.list) || [];
@@ -13600,11 +13603,25 @@ function trkAnswer(t){
   if (t.reply) return { text: 'Automatic reply ' + fuDay(Date.parse(t.reply.receivedAt)), cls: 'auto' };
   return { text: 'No reply', cls: 'no' };
 }
-const trkStatusOf = p => (p.pick !== undefined ? p.pick : (p.rec && p.rec.status) || '');
+/**
+ * The status one property of a contact stands at. Where the contact's reply has a card for the
+ * property, it is the status that card shows: the line, the Any status filter and the reply's own
+ * chip then say the same thing. (The line's own copy of the record can be behind: a status set on
+ * the card by a colleague, or while a check was running, did not always reach it, so a property
+ * marked Non-affirmative was still listed under Possible.) Without a card: what was chosen on the
+ * line, or else what is on file.
+ */
+function trkStatusOf(p, t){
+  const ai = t && t.reply && respAi[t.reply.key];
+  const same = e => (!!p.pid && e.pid === p.pid) || (!!looseAddr(cardName(e)) && looseAddr(cardName(e)) === looseAddr(p.address));
+  const card = ai && ai.entries ? ai.entries.find(e => (!e.isNew || e.include) && same(e)) : null;
+  if (card) return card.pick || '';
+  return p.pick !== undefined ? p.pick : (p.rec && p.rec.status) || '';
+}
 /** A landlord's line: their properties, whether they replied, the emails sent and where they stand. */
 function trkCells(t){
   const s = t.state, ans = trkAnswer(t);
-  const props = t.props.length ? t.props.map(x => '<span class="trk-prop"><span class="trk-dot ' + escapeHtml(trkStatusOf(x) || 'none') + '" title="' + escapeHtml(STATUS_LABELS[trkStatusOf(x)] || 'No status') + '"></span>' + escapeHtml(x.address) + '</span>').join('')
+  const props = t.props.length ? t.props.map(x => '<span class="trk-prop"><span class="trk-dot ' + escapeHtml(trkStatusOf(x, t) || 'none') + '" title="' + escapeHtml(STATUS_LABELS[trkStatusOf(x, t)] || 'No status') + '"></span>' + escapeHtml(x.address) + '</span>').join('')
     : '<span class="trk-prop">' + escapeHtml(stripReplyPrefix(t.subject) || '(no subject)') + '</span>';
   const ours = (s.first ? 'First ' + fuDay(s.first) : '\u2014') + (s.n ? ' \u00b7 ' + s.n + ' follow-up' + (s.n === 1 ? '' : 's') : '');
   return '<span class="trk-props">' + props + '</span>' +
@@ -13701,7 +13718,7 @@ function trkRender(){
   const isOpen = x => x.r ? !!x.r.open : trk.open.has(x.t.key);
   const hay = t => [fuWho(t), t.email, t.subject, t.state.label].concat(t.props.map(x => x.address)).join(' ').toLowerCase();
   const fits = t => f.is(t) && !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow) &&
-    (!trk.status || t.props.some(x => (trkStatusOf(x) || 'none') === trk.status)) && (!q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1));
+    (!trk.status || t.props.some(x => (trkStatusOf(x, t) || 'none') === trk.status)) && (!q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1));
   // The order: worked out after a check and when the sort is changed; in between, a line keeps its place and a new one goes last.
   if (ready){
     const lastOf = t => Math.max(t.state.theirAt || 0, t.reply ? Date.parse(t.reply.receivedAt) || 0 : 0);
