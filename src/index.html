@@ -1103,6 +1103,13 @@
   .att-open{ display:inline; padding:0; border:0; background:none; font:inherit; color:var(--primary); text-decoration:underline; cursor:pointer; overflow-wrap:anywhere; }
   .att-open:hover{ color:var(--accent-text); }
   details.reply-mail pre a{ color:var(--primary); text-decoration:underline; overflow-wrap:anywhere; }
+  /* what is not the message (a signature, a disclaimer, the emails quoted under it) is folded behind a small button */
+  .mail-more{ display:inline-flex; align-items:center; gap:6px; height:22px; margin:2px 0; padding:0 10px; border:1px solid var(--line-strong); border-radius:999px; background:var(--paper); color:var(--text-soft); font-family:var(--body, inherit); font-size:12px; font-weight:600; line-height:1; white-space:nowrap; cursor:pointer; vertical-align:middle; }
+  .mail-more::after{ content:attr(data-label); }
+  .mail-more:hover, .mail-more:focus-visible{ border-color:var(--primary); color:var(--primary); }
+  .mail-more[aria-expanded="true"]{ background:var(--inset-bg); }
+  .mail-fold{ color:var(--text-soft); }
+  .mail-fold[hidden]{ display:none; }
   dialog.pop.file{ width:min(1100px, calc(100vw - 24px)); }
   .fp-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
   .fp-frame{ width:100%; height:min(75vh, 900px); border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
@@ -3978,8 +3985,10 @@ function replyHref(r, url){
   return safe || (/^https?:\/\//i.test(url) ? url : '');
 }
 /** An email's text for the page, its web addresses made into links that open in a new tab. */
-function linkedMailText(r){
-  const text = String(r.bodyText || '');
+function linkedMailText(r){ return linkedText(r.bodyText, r); }
+/** Any text of an email of `r`, its web addresses made into links (through Safe Links where Outlook wrapped them). */
+function linkedText(value, r){
+  const text = String(value || '');
   let out = '', at = 0;
   text.replace(MAIL_URL, (raw, pos) => {
     const url = raw.replace(/[.,;:!?)]+$/, '');
@@ -8125,9 +8134,8 @@ function ourSide(address){
   const dom = me.split('@')[1] || '';
   return !!dom && a.split('@')[1] === dom;
 }
-/** The part of an email its writer typed: what stands above the first email quoted under it. */
-function mailOwnText(text){
-  const lines = String(text || '').replace(/\r/g, '').split('\n');
+/** The line an email's quoted emails start at (its length when it quotes none). */
+function mailQuoteStart(lines){
   const bare = i => String(lines[i] || '').replace(/^(?:>\s?)+/, '').trim();
   const headAt = i => /^(sent|date|to|cc|subject):/i.test(bare(i));
   let cut = lines.length;
@@ -8140,8 +8148,93 @@ function mailOwnText(text){
   }
   // The rule a mail program draws above a quoted email goes with it.
   while (cut > 0 && /^(_{8,}|-{8,})?$/.test(lines[cut - 1].trim())) cut--;
-  return lines.slice(0, cut).join('\n').trim();
+  return cut;
 }
+/** The part of an email its writer typed: what stands above the first email quoted under it. */
+function mailOwnText(text){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  return lines.slice(0, mailQuoteStart(lines)).join('\n').trim();
+}
+
+// ---- An email as it is shown: the message, with the rest folded ----
+// An email as it arrives is long: a blank line after every line, a signature block, a disclaimer,
+// and under it every earlier email with its From / Sent / To / Subject lines. The page shows the
+// message, single spaced, and folds the rest behind a small button each: the signature (what
+// follows the sign-off and the name), a disclaimer, and the emails quoted under it. This is how the
+// email is SHOWN only: what is read with AI, searched and kept is the whole email, and every word
+// of it is still in the page (a value's source is found, and shown, inside a fold too).
+const MAIL_SIGNOFF = /^(?:thanks(?: so much| again| a lot)?|thank you(?: so much| again| in advance)?|many thanks|best|all the best|best regards|kind regards|warm regards|regards|sincerely|cheers|respectfully|cordially|take care|talk soon|have a (?:great|good|nice|wonderful) (?:day|weekend|evening|week))\s*[,.!]*$/i;
+const MAIL_DISCLAIMER = /confidentiality notice|(?:this|the) (?:e-?mail|message|communication|transmission)[^.]{0,80}(?:confidential|privileged|intended)|intended (?:only |solely )?for the (?:use of the )?(?:individual|addressee|person|recipient|named)|(?:not|are) the intended recipient|information about brokerage services|texas law requires all license holders|consumer protection notice|\bunsubscribe\b|please consider the environment|^sent from my \w+|^get outlook for /i;
+/** A line that is part of what was written to be read, or that gives a figure: never folded as a signature. */
+const mailSaysSomething = line => line.length > 110 || (line.trim().split(/\s+/).length >= 8 && /[.?!]$/.test(line.trim())) || /\$\s?\d/.test(line) || /\b\d[\d,.]*\s*(?:r?sf|sq\.? ?ft)\b/i.test(line);
+/** Lines with their spacing closed up: no blank line where every line had one after it; otherwise one where there were several. */
+function mailSingleSpaced(lines){
+  const at = lines.map((l, i) => (l.trim() ? i : -1)).filter(i => i !== -1);
+  let apart = 0;
+  for (let k = 1; k < at.length; k++) if (at[k] - at[k - 1] >= 2) apart++;
+  const doubled = at.length >= 4 && apart / (at.length - 1) >= 0.7;
+  const out = [];
+  at.forEach((i, k) => {
+    const gap = k ? i - at[k - 1] - 1 : 0;
+    if (k && gap >= (doubled ? 2 : 1)) out.push('');
+    out.push(lines[i].replace(/\s+$/, ''));
+  });
+  return out.join('\n');
+}
+/**
+ * An email in parts: [{ label, text }], the first the message (label ''), then what is folded.
+ * `fromName`: who wrote it, for a signature that follows no sign-off. `quoted`: false for an
+ * email already cut above what it quotes.
+ */
+function mailParts(text, fromName, quoted){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const cut = quoted === false ? lines.length : mailQuoteStart(lines);
+  const own = lines.slice(0, cut);
+  const full = i => own[i].trim();
+  const next = i => { for (let j = i + 1; j < own.length; j++) if (full(j)) return j; return -1; };
+  // The signature: what follows the sign-off and the name under it; without a sign-off, what follows the writer's own name.
+  let sig = own.length;
+  const who = String(fromName || '').trim().toLowerCase();
+  for (let i = own.length - 1; i >= 0 && sig === own.length; i--){
+    const line = full(i);
+    if (!line || line.length > 60) continue;
+    if (MAIL_SIGNOFF.test(line)){ const name = next(i); sig = name !== -1 && full(name).length <= 60 && !MAIL_DISCLAIMER.test(full(name)) ? name + 1 : i + 1; }
+    else if (who && who.indexOf(' ') !== -1 && i >= own.length - 25 && line.toLowerCase().replace(/[,|].*$/, '').trim() === who) sig = i + 1;
+  }
+  let note = own.length;
+  for (let i = 0; i < own.length; i++) if (MAIL_DISCLAIMER.test(full(i))){ note = i; break; }
+  // What follows the sign-off is a signature only while it reads like one: a line that says something, or gives a figure, is the message.
+  if (sig < own.length && own.slice(sig, Math.max(sig, note)).some(l => l.trim() && mailSaysSomething(l))) sig = own.length;
+  const tail = Math.min(sig, note);
+  const parts = [{ label: '', text: mailSingleSpaced(own.slice(0, tail)) }];
+  const rest = mailSingleSpaced(own.slice(tail));
+  if (rest) parts.push({ label: sig < own.length && note < own.length ? 'Signature and disclaimer' : sig < own.length ? 'Signature' : 'Disclaimer', text: rest });
+  const under = mailSingleSpaced(lines.slice(cut));
+  if (under) parts.push({ label: 'Earlier emails', text: under });
+  return parts;
+}
+/** That email for the page: the message, then a button for each part folded under it. Its web addresses are links. */
+function mailViewHtml(text, r, fromName, quoted){
+  const parts = mailParts(text, fromName, quoted);
+  const html = t => linkedText(t, r);
+  return (parts[0].text ? html(parts[0].text) : parts.length > 1 ? '<i>Nothing typed above the earlier emails.</i>' : '') +
+    parts.slice(1).map(p => '\n<button type="button" class="mail-more" aria-expanded="false" data-label="' + escapeHtml(p.label) + '" title="Show: ' + escapeHtml(p.label.toLowerCase()) + '" aria-label="Show: ' + escapeHtml(p.label.toLowerCase()) + '">\u22EF </button>' +
+      '<span class="mail-fold" hidden>\n' + html(p.text) + '</span>').join('');
+}
+/** Opens or closes a folded part of an email. */
+function mailFoldSet(btn, open){
+  const fold = btn && btn.nextElementSibling;
+  if (!fold || !fold.classList.contains('mail-fold')) return;
+  fold.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const what = (btn.dataset.label || '').toLowerCase();
+  btn.title = (open ? 'Hide: ' : 'Show: ') + what;
+  btn.setAttribute('aria-label', btn.title);
+}
+document.addEventListener('click', function(e){
+  const btn = e.target.closest && e.target.closest('.mail-more');
+  if (btn) mailFoldSet(btn, btn.getAttribute('aria-expanded') !== 'true');
+});
 /** One email of a thread as the page holds it. `text` is what its writer typed; `full` the email with what is quoted under it. */
 function threadMessage(m, mbx){
   const from = mailPeople([m.from])[0] || { name: '', address: '' };
@@ -8257,7 +8350,7 @@ function threadHtml(msgs, opts){
         '<span class="tm-when">' + escapeHtml(when(m.at)) + '</span>' +
         (m.hasAttachments ? '<span class="tm-att" title="This email has attachments">&#128206;</span>' : '') +
         (o.mark && o.mark(m) ? '<span class="tm-tag">' + escapeHtml(o.mark(m)) + '</span>' : '') + '</div>' +
-      '<pre>' + (m.text ? linkedMailText({ bodyText: m.whole ? m.full : m.text, safeLinks: m.safeLinks }) : '<i>Nothing typed above the earlier emails.</i>') + '</pre>' +
+      '<pre>' + (m.text ? mailViewHtml(m.whole ? m.full : m.text, { safeLinks: m.safeLinks }, m.from && m.from.name, !!m.whole) : '<i>Nothing typed above the earlier emails.</i>') + '</pre>' +
     '</div>').join('');
 }
 /** Every email in one mailbox since a date from these senders, each asked for by address. `tell`: the search's progress. */
@@ -10301,6 +10394,8 @@ function showValueSource(r, v, line){
   let mark = markQuote(mail && mail.querySelector('pre'), v.quote);
   if (mark){ mail.open = true; said.textContent = 'Highlighted in the email.'; }
   else if ((mark = markQuote(thread && thread.querySelector('.fu-thread-body'), v.quote))){ thread.open = true; said.textContent = 'Highlighted in an earlier email of the thread.'; }
+  // (the words may be in a part of the email that is folded: it is opened)
+  if (mark && mark.closest('.mail-fold')) mailFoldSet(mark.closest('.mail-fold').previousElementSibling, true);
   if (mark) srcReveal(mark, row);
   else {
     // Not in the emails: read from an attachment. The one whose text holds the words; when its text
@@ -11666,7 +11761,7 @@ function replyRowEl(r, idx){
       (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open in Outlook</a></div>' : '') +
       // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
       (r.subject ? '<div class="mail-subject"><b>Subject:</b> <span class="ms-text">' + escapeHtml(r.subject) + '</span></div>' : '') +
-      '<details class="reply-mail" open><summary>Message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
+      '<details class="reply-mail" open><summary>Message</summary><pre>' + mailViewHtml(r.bodyText, r, r.fromName) + '</pre></details>' +
       // The emails before it in the thread, each as its writer typed it: what is read with it, and what a reply is added to.
       (r.thread && r.thread.length > 1 ? '<details class="reply-thread"><summary title="' + (r.threadMore ? 'Earlier emails are read with this one.' : 'Every email of this thread, newest first.') + '">Thread (' + r.thread.length + ')</summary>' +
         '<div class="fu-thread-body">' + threadHtml(r.thread, { mark: m => isReplyMail(r, m) ? 'This email' : '' }) + '</div></details>' : '') +

@@ -6237,7 +6237,8 @@ async function homeDashboard() {
   await page.waitForFunction(id => document.getElementById('viewReports').classList.contains('active') && document.getElementById('reportsProject').value === id && document.querySelectorAll('#propsList .prop-row, #propsList > *').length > 0, A);
   eq([await page.evaluate(() => location.hash), await page.locator('#propsCard').isVisible(), /Kelly Services: Plano office/.test(await text(page, '#propsProjectName'))], ['#/reports', true, true], 'Project Report opens Project Reports on that project');
   await goHome(page);
-  await card(A).locator('[data-act="share"]').click();
+  // (Share is under the card's menu; Home can draw its cards again as its numbers arrive, which closes a menu just opened)
+  await card(A).locator('[data-act="share"]').evaluate(a => a.click());
   await page.waitForFunction(id => document.getElementById('viewSharing').classList.contains('active') && Array.from(document.querySelectorAll('#sharingPicked .pick-chip')).map(c => c.dataset.id).join() === id, A);
   eq(await page.evaluate(() => location.hash), '#/share', 'Share opens the Share page on that project');
 
@@ -7943,7 +7944,8 @@ async function reviewChecklist() {
   const saved = async id => (await call('GET', `/api/projects/${id}`)).project.checklist;
   const messages = [
     { id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 5700 Granite Pkwy', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '',
-      body: { content: 'Hi,\n5700 Granite Pkwy: we have 6,167 SF available at $38.00/SF NNN.\nThanks,\nJane' } },
+      // an email as it arrives: a blank line after every line, a signature block, a disclaimer, and the email it answers quoted under it
+      body: { content: 'Hi,\n\n5700 Granite Pkwy: we have 6,167 SF available at $38.00/SF NNN.\n\nThanks,\n\nJane Smith\n\nSenior Vice President\n\nCushman & Wakefield\n\n(214) 555-0101\n\nThis email and any attachments are confidential and intended solely for the addressee.\n\nFrom: Ben <ben@tsgtest.com>\nSent: Tuesday, December 1, 2026 9:00 AM\nTo: Jane Smith\nSubject: 5700 Granite Pkwy\n\nHi Jane, is anything available at 5700 Granite Pkwy?' } },
   ];
   const s = await open(4380, { signedIn: ME, hash: '#/followup' });
   await s.context.route('https://graph.microsoft.com/**', route => {
@@ -7953,6 +7955,33 @@ async function reviewChecklist() {
   });
   const page = s.page.raw;
   await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+
+  // ---- How an email is cut into what is shown and what is folded (the rules, on emails of each kind). ----
+  const cut = await page.evaluate(() => {
+    const parts = (t, who, quoted) => mailParts(t, who, quoted).map(p => [p.label, p.text]);
+    return {
+      // the sign-off and the name stay; the title, the company and the number are the signature
+      plain: parts('Hi,\n\nNothing is available.\n\nThanks,\n\nJane Smith\nSenior Vice President\nCushman & Wakefield\n(214) 555-0101', 'Jane Smith'),
+      // no sign-off: what follows the writer's own name
+      named: parts('Nothing available.\nJane Smith\nCushman & Wakefield\n(214) 555-0101', 'Jane Smith'),
+      // what follows a "Thanks!" at the top is the message, not a signature: it says something and gives a figure
+      early: parts('Thanks!\n\nWe have 2,000 SF available at $32 NNN.\n\nJohn Smith\nCBRE\n214-555-0100', 'John Smith'),
+      // a disclaimer with no signature before it
+      note: parts('We have 2,000 SF.\n\nThis message is confidential and intended only for the named recipient.', 'Al B'),
+      // several blank lines become one; a blank line after every line becomes none
+      spaced: [mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.']), mailSingleSpaced(['A', '', 'B', '', 'C', '', 'D'])],
+      // nothing to fold: the email is shown whole
+      whole: parts('Hi,\nWe have 2,000 SF at $32.00 NNN.\nThanks,\nJane', 'Jane Smith'),
+    };
+  });
+  eq(cut, {
+    plain: [['', 'Hi,\nNothing is available.\nThanks,\nJane Smith'], ['Signature', 'Senior Vice President\nCushman & Wakefield\n(214) 555-0101']],
+    named: [['', 'Nothing available.\nJane Smith'], ['Signature', 'Cushman & Wakefield\n(214) 555-0101']],
+    early: [['', 'Thanks!\n\nWe have 2,000 SF available at $32 NNN.\n\nJohn Smith'], ['Signature', 'CBRE\n214-555-0100']],
+    note: [['', 'We have 2,000 SF.'], ['Disclaimer', 'This message is confidential and intended only for the named recipient.']],
+    spaced: ['One.\n\nTwo, with a second line\nright under it.\n\nThree.', 'A\nB\nC\nD'],
+    whole: [['', 'Hi,\nWe have 2,000 SF at $32.00 NNN.\nThanks,\nJane']],
+  }, 'an email is shown as its message, single spaced; the signature after the sign-off and the name, a disclaimer and the quoted emails are the parts folded; a line that says something or gives a figure is never folded as a signature', cut);
 
   // ---- Beside the page's name: Projects, Checklist, Help. The checklist needs a project. ----
   eq([await page.locator('#reviewHeadTools > *').evaluateAll(xs => xs.map(x => x.textContent.replace(/ \(\d+\)$/, ''))), await page.isDisabled('#checklistOpenBtn')], [['Projects', 'Checklist', 'Help'], true],
@@ -7976,6 +8005,18 @@ async function reviewChecklist() {
   await shot(page, 'review-boxes');
   const jane = page.locator('#respList .result-row').first();
   if (!(await jane.evaluate(r => r.classList.contains('open')))) await jane.locator('.reply-head').click();
+  // ---- The email shows its message; the signature, the disclaimer and the email it answers are each behind a small button. ----
+  const mail = jane.locator('details.reply-mail pre');
+  const more = () => mail.locator('.mail-more').evaluateAll(xs => xs.map(x => [x.dataset.label, x.getAttribute('aria-expanded'), x.nextElementSibling.hidden]));
+  eq([(await mail.innerText()).replace(/\u22EF\s*/g, '').trim().split('\n').filter(Boolean), await more()],
+    [['Hi,', '5700 Granite Pkwy: we have 6,167 SF available at $38.00/SF NNN.', 'Thanks,', 'Jane Smith'], [['Signature and disclaimer', 'false', true], ['Earlier emails', 'false', true]]],
+    'the message is shown single spaced, down to the sign-off and the name; the signature with its disclaimer, and the email it answers, are folded', await mail.innerText());
+  await shot(page, 'review-mail-folded');
+  await mail.locator('.mail-more').nth(1).click();
+  ok(/From: Ben <ben@tsgtest\.com>\s+Sent: Tuesday, December 1, 2026 9:00 AM\s+To: Jane Smith\s+Subject: 5700 Granite Pkwy\s+Hi Jane, is anything available/.test(await mail.innerText()) && (await more())[1][1] === 'true', 'the button opens what it folds: the earlier email, with its From, Sent, To and Subject lines', (await mail.innerText()).slice(-300));
+  await mail.locator('.mail-more').nth(1).click();
+  eq([(await more())[1], /From: Ben/.test(await mail.innerText())], [['Earlier emails', 'false', true], false], 'and closes it again');
+  eq(await page.evaluate(() => respReplies[0].bodyText.includes('Senior Vice President') && respReplies[0].bodyText.includes('Hi Jane, is anything available')), true, 'the email itself is whole: only how it is shown changes');
   // (what was read counts at once: the line is worked out again a moment after the reading)
   const still = await page.waitForFunction(() => /Still missing:\s*parking ratio/.test(document.querySelector('#respList .result-row .fu-slot').textContent), null, { timeout: 20000 }).then(() => true, () => false);
   ok(still, 'the reply names what is still missing: only the parking, since the rate and the size were read', (await jane.locator('.fu-slot').innerText()).slice(0, 200));
