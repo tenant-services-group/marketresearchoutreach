@@ -1,9 +1,9 @@
 'use strict';
 /**
- * Share with Team: a project's Property Report, reviewed by the team at the report's shared link.
+ * Share with Team: a project's Project Report, reviewed by the team at the report's shared link.
  * Every route needs a signed-in TSG user (shared/auth.js).
  *
- * A Property Report has ONE shared link (#/share/<project>) and one view, the same for everyone.
+ * A Project Report has ONE shared link (#/share/<project>) and one view, the same for everyone.
  * `{sid}` below is 'report'. The id of a share made before there was one link per report is
  * taken as well and answers with the report's view, so a link already sent keeps working.
  *
@@ -196,12 +196,12 @@ app.http('projectShares', {
     if (request.method === 'GET') {
       const recs = await records.list(project.id);
       const history = await shares.history(project.id);
-      // A project with a Property Report has its one shared view; a project with nothing on file has none.
+      // A project with a Project Report has its one shared view; a project with nothing on file has none.
       const report = recs.length ? await shares.report(project.id) : null;
       return json(200, { ok: true, project, shares: history, report, columns: shares.columnsWithData(recs), properties: recs.length });
     }
     const body = await readJson(request, 64 * 1024);
-    // A project without a Property Report can only be updated in Monday.com.
+    // A project without a Project Report can only be updated in Monday.com.
     if (body.method !== 'monday' && !(await records.count(project.id))) throw new HttpError(400, 'This project has no properties on file to share.');
     const made = await shares.create(project.id, body, user);
     if (made.share && made.report) await markProject(project.id, made.report);

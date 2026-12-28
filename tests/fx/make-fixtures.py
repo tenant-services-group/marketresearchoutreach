@@ -64,8 +64,8 @@ for line in ["42 Lake Rd, Frisco, TX 75034", "Available: 3,000 SF", "Asking Rate
 c.showPage()
 c.save()
 
-# 3b. A flyer with a building photo on it: a small logo at the top, the photo under it, and a
-#     strip along the foot of the page (neither of those is the photo).
+# 3b. A flyer with a building photo on it: a small logo at the top, the photo under it with a
+#     banner printed over its corner, and a strip along the foot of the page.
 from reportlab.lib.utils import ImageReader
 from PIL import Image, ImageDraw
 def picture(w, h, sky, wall):
@@ -80,6 +80,10 @@ c.drawImage(picture(120, 60, (7, 74, 117), (244, 125, 72)), 50, H - 100, width=9
 c.setFont("Helvetica-Bold", 14); c.drawString(50, H - 130, "Oak Avenue Offices")
 c.setFont("Helvetica", 10); c.drawString(50, H - 146, "900 Oak Ave, Dallas, TX 75204")
 c.drawImage(picture(800, 500, (120, 170, 220), (150, 110, 90)), 50, H - 420, width=400, height=250)      # the building
+# what a flyer prints over its photo: a banner and words. They are not part of the picture.
+c.setFillColorRGB(1, 1, 1); c.rect(50, H - 200, 200, 30, stroke=0, fill=1)
+c.setFillColorRGB(0.96, 0.49, 0.28); c.setFont("Helvetica-Bold", 14); c.drawString(60, H - 190, "FOR LEASE")
+c.setFillColorRGB(0, 0, 0); c.setFont("Helvetica", 10)
 c.drawString(50, H - 440, "Available: 8,450 SF")
 c.drawImage(picture(600, 40, (186, 179, 173), (186, 179, 173)), 0, 0, width=W, height=40)                # a footer strip
 c.showPage()

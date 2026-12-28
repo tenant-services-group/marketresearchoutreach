@@ -1,8 +1,8 @@
 'use strict';
 /**
- * Shares: a project's Property Report, handed to the team to review.
+ * Shares: a project's Project Report, handed to the team to review.
  *
- * A Property Report has ONE shared link and one view, the same for everyone it is shared with.
+ * A Project Report has ONE shared link and one view, the same for everyone it is shared with.
  * What that view is (which columns the team sees, the Monday.com board their choices are also
  * written to, whether they have finished) is kept in one row of the OutreachShares table:
  * PartitionKey = the project's id, RowKey = 'report'. It is made once, the first time it is

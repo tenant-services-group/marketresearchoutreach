@@ -6,11 +6,11 @@
      • Saved projects and New project from my mailbox open as boxes over Review Emails;
      • a reply is a folded line in the response report until it is opened;
      • the Monday.com step is on the Share page, beside Share with Team;
-     • Property data is the Property Reports page.
+     • Property data is the Project Reports page.
 
    Later the side menu was taken away: every page is reached from the row of links under the heading.
 
-   The Property Report then became a table: a property opens in a panel beside it, and the project
+   The Project Report then became a table: a property opens in a panel beside it, and the project
    picker moved into the Change project menu once a project is open. What a check does in the panel
    (or in the page's other boxes) leaves that box open, and the picker's menu is opened before the
    picker is used.
@@ -33,7 +33,7 @@ const PLACES = [
   ['monday', /#resp(GoBtn|GoStatus|Board|BoardFilter|Workspace|BoardName|ExistingFields|NewFields|ExcelBtn|MondayHint|Replace\w*)\b|name="?respTarget/],
   ['replies', /#respList\b|\.(resp-(read|add|done|note)|rr-[\w-]+|reply-[\w-]+)\b/],
   ['landlords', /#(fu|trk)[A-Z]\w*\b/],
-  ['followup', /#(resp\w+|projectsOpenBtn|collectOpenBtn|projectsStatus)\b/],
+  ['followup', /#(resp\w+|projectsOpenBtn|checklistOpenBtn|projectsStatus)\b/],
   ['props', /#props\w+|#reportsProject\b/],
   ['share', /#(share(?!Opt|Pick)\w+|sig(?!n)\w+)\b/],
 ];
@@ -47,7 +47,7 @@ const READS = ['$eval', '$$eval', 'textContent', 'innerText', 'allInnerTexts', '
 const ACTS = ['click', 'dblclick', 'fill', 'check', 'uncheck', 'selectOption', 'setInputFiles', 'hover', 'focus', 'press', 'type', 'waitFor', 'waitForSelector', 'scrollIntoViewIfNeeded', 'dispatchEvent', 'setChecked', 'pressSequentially', 'blur'];
 const MAKES = ['locator', 'first', 'last', 'nth', 'filter', 'getByText', 'getByRole', 'getByLabel', 'getByPlaceholder', 'and', 'or'];
 
-// the Property Report's own boxes: what is done inside one leaves it (and the panel under it) open
+// the Project Report's own boxes: what is done inside one leaves it (and the panel under it) open
 const PROPS_BOXES = [[/#propsPanel\w*/, ['propsPanel']], [/#propsMail\w+/, ['propsMailDialog', 'propsPanel']], [/#propsAdd(?!Btn)\w+/, ['propsAddDialog']], [/#propsHowDialog\b/, ['propsHowDialog']], [/#propsElimPop\b/, ['propsPanel']]];
 const keepOf = sel => { const hit = typeof sel === 'string' && PROPS_BOXES.find(b => b[0].test(sel)); return hit ? hit[1] : []; };
 
@@ -72,7 +72,7 @@ async function goTo(raw, place, sel) {
     if (picker && pop && pop.hidden && pop.contains(document.getElementById('reportsProject'))) document.getElementById('propsChangeBtn').click();
     if (place === 'projects' && !document.getElementById('projectsDialog').open) document.getElementById('projectsOpenBtn').click();
     // the mailbox box closes once its project is saved; what is done in it next opens it again
-    if (place === 'collect' && !document.getElementById('collectDialog').open) document.getElementById('collectOpenBtn').click();
+    if (place === 'collect' && !document.getElementById('collectDialog').open) openCollect();
     if (place === 'monday' && document.getElementById('mondayCard').style.display === 'none' && !document.getElementById('shareOptMonday').disabled) document.getElementById('shareOptMonday').click();
     if (place === 'share' && document.getElementById('shareCard').style.display === 'none' && !document.getElementById('shareOptBroker').disabled) document.getElementById('shareOptBroker').click();
     if (place === 'replies') document.querySelectorAll('#respList .result-row:not(.open) > .reply-head').forEach(h => h.click());

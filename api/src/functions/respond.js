@@ -116,7 +116,7 @@ app.http('config', {
       : null,
     fields: FIELDS,
     categories: CATEGORIES,
-    // Why a Non-affirmative property is out: the reasons that can be chosen on a reply and in the Property Report.
+    // Why a Non-affirmative property is out: the reasons that can be chosen on a reply and in the Project Report.
     eliminations: records.ELIMINATIONS,
   }),
 });

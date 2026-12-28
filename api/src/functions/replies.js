@@ -142,7 +142,7 @@ app.http('replyList', {
     const listed = all.some(r => !r.source || r.source.kind !== 'reply');
     // A reading kept before contacts were read is given the reply's own contact, from the email as kept.
     const asking = replymap.askingSide(user);
-    // ?contacts=1: only who each property's newest reading says to reach, for the Property Report.
+    // ?contacts=1: only who each property's newest reading says to reach, for the Project Report.
     if (request.query.get('contacts')) {
       const contacts = {};
       for (const k of kept) {

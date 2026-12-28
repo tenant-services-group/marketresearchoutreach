@@ -812,7 +812,7 @@
   .resp-removed li b{ color:var(--text); }
   .resp-removed .link-btn{ padding:4px 11px; font-size:12px; }
   .resp-removed .note-save{ min-height:0; }
-  /* Save Changes: the one press that puts a reply's ticked values on the Property Report. Orange while there is
+  /* Save Changes: the one press that puts a reply's ticked values on the Project Report. Orange while there is
      something to save; once it is saved the same button reads Edit fields, and is quiet. */
   .rr-save, .rr-save-foot{ background:var(--orange); color:#fff; border-color:var(--orange); }
   .rr-save:hover:not(:disabled), .rr-save-foot:hover:not(:disabled){ background:var(--orange-dark); border-color:var(--orange-dark); }
@@ -876,7 +876,7 @@
   .rr-elim select{ width:auto; padding:5px 9px; font-size:13px; }
   .rr-elim .link-btn{ padding:3px 10px; font-size:12px; }
   .rr-suggest .link-btn{ padding:3px 10px; font-size:12px; }
-  /* The contact of a property, confirmed once it is Affirmative: on a reply card, and in the Property Report's panel. */
+  /* The contact of a property, confirmed once it is Affirmative: on a reply card, and in the Project Report's panel. */
   .rr-contact{ margin-top:8px; padding:10px 12px; border-radius:var(--r); background:var(--inset-bg); border:1px solid var(--line-strong); }
   .rr-contact.need{ border-color:var(--orange); background:var(--accent-50); }
   .rc-head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
@@ -1103,6 +1103,13 @@
   .att-open{ display:inline; padding:0; border:0; background:none; font:inherit; color:var(--primary); text-decoration:underline; cursor:pointer; overflow-wrap:anywhere; }
   .att-open:hover{ color:var(--accent-text); }
   details.reply-mail pre a{ color:var(--primary); text-decoration:underline; overflow-wrap:anywhere; }
+  /* what is not the message (a signature, a disclaimer, the emails quoted under it) is folded behind a small button */
+  .mail-more{ display:inline-flex; align-items:center; gap:6px; height:22px; margin:2px 0; padding:0 10px; border:1px solid var(--line-strong); border-radius:999px; background:var(--paper); color:var(--text-soft); font-family:var(--body, inherit); font-size:12px; font-weight:600; line-height:1; white-space:nowrap; cursor:pointer; vertical-align:middle; }
+  .mail-more::after{ content:attr(data-label); }
+  .mail-more:hover, .mail-more:focus-visible{ border-color:var(--primary); color:var(--primary); }
+  .mail-more[aria-expanded="true"]{ background:var(--inset-bg); }
+  .mail-fold{ color:var(--text-soft); }
+  .mail-fold[hidden]{ display:none; }
   dialog.pop.file{ width:min(1100px, calc(100vw - 24px)); }
   .fp-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
   .fp-frame{ width:100%; height:min(75vh, 900px); border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
@@ -1190,7 +1197,7 @@
   .pd-file-meta{ flex:1; min-width:180px; font-size:12px; color:var(--text-soft); overflow-wrap:anywhere; }
   .pd-file-label, .rr-keep-as input{ width:150px; max-width:100%; padding:3px 7px; font:inherit; font-size:12.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
   .rr-keep-row{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
-  /* a picture, small: on a card (the photo found in a flyer) and in the Property Report's Files. It opens large. */
+  /* a picture, small: on a card (the photo found in a flyer) and in the Project Report's Files. It opens large. */
   .thumb-btn{ flex:none; display:block; width:64px; height:48px; margin:6px 0 0; padding:0; border:1px solid var(--line-strong); border-radius:6px; background:var(--tint, rgba(7,74,117,.06)); overflow:hidden; cursor:zoom-in; }
   .thumb-btn img{ display:block; width:100%; height:100%; object-fit:cover; }
   .thumb-btn:hover, .thumb-btn:focus-visible{ border-color:var(--navy); }
@@ -1287,6 +1294,7 @@
   .trk-chip b{ font-size:20px; line-height:1.1; color:var(--primary); }
   .trk-chip span{ font-size:12px; color:var(--text-soft); white-space:nowrap; }
   .trk-chip.hot b{ color:var(--accent-text); }
+  .trk-chip.items:not([aria-pressed="true"]){ border-color:rgba(244,125,72,.6); box-shadow:0 0 0 1px rgba(244,125,72,.22); }     /* counted from the checklist */
   .trk-chip:hover{ border-color:rgba(244,125,72,.55); }
   .trk-chip[aria-pressed="true"]{ border-color:var(--navy); background:var(--navy); }
   .trk-chip[aria-pressed="true"] b, .trk-chip[aria-pressed="true"] span{ color:#fff; }
@@ -1409,8 +1417,9 @@
   .hm-btn.quiet:hover{ border-color:rgba(244,125,72,.55); background:var(--paper); }
   .hm-wait{ margin:var(--sp-3) 0; color:var(--text-soft); font-size:14px; }
 
-  .hm-stats{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:var(--sp-2); margin:0 0 var(--sp-3); }
-  .hm-stat{ min-width:0; padding:18px 20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
+  /* Four small boxes, each as wide as what it says: about half the page between them. */
+  .hm-stats{ display:grid; grid-template-columns:repeat(4, minmax(150px, max-content)); justify-content:start; gap:var(--sp-2); margin:0 0 var(--sp-5); }
+  .hm-stat{ min-width:0; padding:14px 18px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
   .hm-stat .k{ display:block; font-family:var(--display); font-size:13px; font-weight:500; color:var(--text-soft); }
   .hm-stat .v{ display:block; margin:2px 0; font-family:var(--display); font-size:2rem; font-weight:700; line-height:1.15; letter-spacing:-.02em; font-variant-numeric:tabular-nums; color:var(--primary); }
   .hm-stat .s{ display:block; font-size:12.5px; color:var(--text-soft); }
@@ -1420,7 +1429,7 @@
   .hm-stat.hot .v{ color:var(--accent-text); }
 
   .hm-cols{ display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:var(--sp-3); align-items:start; }
-  .hm-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 var(--sp-2); }
+  .hm-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 var(--sp-3); }
   .hm-tabs{ display:inline-flex; gap:2px; padding:4px; border-radius:12px; background:var(--inset-bg); }
   .hm-tab{ padding:8px 14px; border:0; border-radius:9px; background:none; color:var(--text-soft); font-family:var(--display); font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer; }
   .hm-tab[aria-selected="true"]{ background:var(--paper); color:var(--primary); box-shadow:var(--sh-1); }
@@ -1431,7 +1440,13 @@
   .hm-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:var(--sp-2); }
   .hm-about{ grid-column:1 / -1; margin:0; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
   .hm-none{ grid-column:1 / -1; margin:0; padding:28px 20px; border:1.5px dashed var(--line-strong); border-radius:var(--r-lg); text-align:center; color:var(--text-soft); font-size:14px; }
-  .hm-card{ display:flex; flex-direction:column; gap:12px; min-width:0; padding:20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); }
+  .hm-card{ position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; padding:20px; border:1px solid var(--glass-line); border-radius:var(--r-lg); background:var(--glass-3); box-shadow:var(--sh-1); transition:border-color .12s, box-shadow .12s; }
+  /* The whole card opens its project: the project's name is the link, and it covers the card. */
+  .hm-name a{ color:inherit; text-decoration:none; }
+  .hm-name a::after{ content:''; position:absolute; inset:0; border-radius:inherit; }
+  .hm-name a:focus-visible{ outline:none; }
+  .hm-card:has(.hm-name a):hover, .hm-card:has(.hm-name a:focus-visible){ border-color:var(--primary); box-shadow:0 0 0 1px var(--primary), var(--sh-1); cursor:pointer; }
+  .hm-card .hm-acts{ position:relative; z-index:1; }
   .hm-top{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 8px; }
   .hm-top:empty{ display:none; }
   .hm-chip{ display:inline-block; padding:3px 10px; border-radius:var(--r-pill); background:var(--primary-100); color:var(--primary); font-size:12px; font-weight:600; overflow-wrap:anywhere; }
@@ -1513,7 +1528,7 @@
   .hm-empty button{ margin-top:10px; }
   @media (max-width:1100px){
     .hm-cols, .hm-first{ grid-template-columns:minmax(0, 1fr); }
-    .hm-stats{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .hm-stats{ grid-template-columns:repeat(2, minmax(0, 1fr)); margin-bottom:var(--sp-4); }
   }
   @media (max-width:760px){
     /* Start Outreach shares the row with the other pages, and its choices open across the screen */
@@ -1702,7 +1717,7 @@
   @media (max-width:700px){ table.bv td:first-child, table.bv th:first-child{ position:static; } .bv-wrap{ max-height:none; } }
   .pd-readonly{ font-size:13.5px; color:var(--text); overflow-wrap:anywhere; white-space:pre-wrap; }
 
-  /* ---- the Property Report: one editable table, a line a property ---- */
+  /* ---- the Project Report: one editable table, a line a property ---- */
   body.pr-open .page-head{ display:none; }
   .pr-head{ position:relative; z-index:8; margin:var(--sp-1) 0 var(--sp-2); }
   .pr-back{ display:inline-block; font-family:var(--display); font-size:14px; font-weight:600; color:var(--primary); text-decoration:none; }
@@ -1724,7 +1739,7 @@
   .pr-menu{ position:relative; display:inline-flex; }
   .pr-pop{ position:absolute; z-index:30; top:calc(100% + 6px); left:0; width:min(340px, calc(100vw - 2 * var(--edge))); padding:14px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-3); }
   .pr-pop.end{ left:auto; right:0; }
-  /* The Share menu of a Property Report: Copy Link, Email Team, Update Monday.com. */
+  /* The Share menu of a Project Report: Copy Link, Email Team, Update Monday.com. */
   .pr-pop.menu{ display:grid; gap:2px; width:max-content; min-width:200px; padding:6px; }
   .pr-pop.menu[hidden]{ display:none; }
   .pr-pop.menu button{ display:block; width:100%; margin:0; padding:9px 12px; border:0; border-radius:8px; background:none; color:var(--text); font-family:var(--display); font-size:13.5px; font-weight:600; line-height:1.2; text-align:left; white-space:nowrap; cursor:pointer; }
@@ -1902,7 +1917,7 @@
       </div>
     </div>
     <a class="tool-item" data-nav="followup" href="#/review" title="Work the replies that came back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg><span class="tool-l">Review Emails</span></a>
-    <a class="tool-item" data-nav="reports" href="#/reports" title="What is on file for each property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Property Reports</span></a>
+    <a class="tool-item" data-nav="reports" href="#/reports" title="What is on file for each property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg><span class="tool-l">Project Reports</span></a>
     <a class="tool-item" data-nav="sharing" href="#/share" title="Update Monday.com or share it with the team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg><span class="tool-l">Share</span></a>
   </div>
   <a class="tool-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg><span class="tool-l">Errors</span></a>
@@ -1927,12 +1942,12 @@
 <div class="page-head">
   <div class="page-head-copy">
     <h1 id="pageH1">Outreach</h1>
-    <p class="page-sub" id="pageSub">Send the emails, read the replies, and keep every contact&rsquo;s answer in one Property Report.</p>
+    <p class="page-sub" id="pageSub">Send the emails, read the replies, and keep every contact&rsquo;s answer in one Project Report.</p>
   </div>
   <div class="page-head-actions">
     <span class="head-tools" id="reviewHeadTools" hidden>
       <button type="button" class="link-btn" id="projectsOpenBtn" aria-haspopup="dialog" title="Open a saved project">Projects<span id="projectsOpenCount"></span></button>
-      <button type="button" class="link-btn" id="collectOpenBtn" aria-haspopup="dialog" title="Start a project from outreach already sent from Outlook">New from mailbox</button>
+      <button type="button" class="link-btn" id="checklistOpenBtn" aria-haspopup="dialog" title="What this project asks each contact for. Items missing and All items received are counted from it." disabled>Checklist</button>
       <a class="link-btn" id="reviewHelpLink" href="/guide.html#followup" target="_blank" rel="noopener">Help</a>
     </span>
     <button type="button" class="text-btn" id="resetPageBtn" title="Clear the contact list, the drafts and what was typed on this page" style="display:none;">Start over</button>
@@ -2320,6 +2335,19 @@
 
   <div class="status" id="projectsStatus" style="margin:0 0 12px;"></div>
 
+  <!-- The project's checklist: what each contact is asked for. The same list step 5 of Start Outreach saves. -->
+  <dialog class="pop" id="pcDialog" aria-labelledby="pcH">
+  <div class="card">
+    <div class="pop-head"><h2 id="pcH">Checklist</h2><button type="button" class="pop-x" data-close="pcDialog" aria-label="Close">&times;</button></div>
+    <p class="plan-note" id="pcIntro"></p>
+    <div id="pcRows"></div>
+    <div class="plan-tools"><button type="button" class="link-btn" id="pcAddBtn">+ Add an item</button></div>
+    <div class="btn-row" style="margin-top:14px; align-items:center;">
+      <button type="button" class="primary" id="pcSaveBtn" style="width:auto; margin:0;" disabled>Save checklist</button>
+      <span class="note-save" id="pcSaid" role="status"></span>
+    </div>
+  </div>
+  </dialog>
   <dialog class="pop" id="projectsDialog" aria-labelledby="projectsH">
   <div class="card" id="projectsCard">
     <div class="pop-head"><h2 id="projectsH">Saved projects</h2><button type="button" class="pop-x" data-close="projectsDialog" aria-label="Close">&times;</button></div>
@@ -2420,6 +2448,7 @@
       </div>
       <label class="mbx-opt" title="Only your mailbox is searched, all folders, unless this is selected. Shared mailboxes are those you can open in Outlook. Remembered on this computer."><input type="checkbox" class="mbx-shared" id="respMbxShared" disabled> Include shared mailboxes</label>
       <button type="button" class="primary" id="respFetchBtn" style="width:auto; margin:0;" title="Searches your mailbox for replies to this project. Nothing is read with AI or saved." disabled>Check for replies</button>
+      <button type="button" class="link-btn need-resp" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you select Save changes on a reply.">Read all with AI</button>
     </div>
     <p class="hint" id="respSignInHint">Sign in to view projects and search your mailbox.</p>
     <div class="status" id="respStatus"></div>
@@ -2454,7 +2483,6 @@
       </div>
       <div class="btn-row list-actions" id="listActions" hidden>
         <button type="button" class="primary need-trk" id="fuRunBtn" style="width:auto; margin:0;" title="Reads new replies with AI and drafts a follow-up for each contact who is due. Nothing is sent.">Draft due follow-ups</button>
-        <button type="button" class="link-btn need-resp" id="respReadAllBtn" title="Reads every reply that is not completed and not read yet. Nothing is saved until you select Save changes on a reply.">Read all with AI</button>
         <button type="button" class="link-btn need-trk" id="fuSendAllBtn" disabled hidden title="Sends the drafts of the selected contacts; with none selected, every draft. Each goes from your mailbox, in its own thread.">Send all drafts</button>
         <button type="button" class="link-btn need-trk" id="fuRatesBtn" aria-expanded="false" aria-controls="fuRates">Reply rates</button>
         <details class="row-menu list-more" id="listMore">
@@ -2488,7 +2516,7 @@
         <span class="next-label">Next</span>
         <button type="button" class="primary" id="respNextShareBtn" style="width:auto; margin:0;">Share with Team</button>
         <button type="button" class="link-btn" id="respNextMondayBtn">Update Monday.com</button>
-        <button type="button" class="link-btn" id="respNextPropsBtn">Property Report</button>
+        <button type="button" class="link-btn" id="respNextPropsBtn">Project Report</button>
       </div>
     <details class="resp-removed" id="respRemoved" hidden>
       <summary id="respRemovedSum"></summary>
@@ -2515,7 +2543,7 @@
     <div class="pr-head">
       <a class="pr-back" href="#/">&larr; Home</a>
       <h1 class="pr-title" id="propsProjectName"></h1>
-      <p class="pr-sub">Property Report &middot; Changes save automatically. <a class="pr-how" id="propsHowBtn" href="/guide.html#reports" target="_blank" rel="noopener">Help</a></p>
+      <p class="pr-sub">Project Report &middot; Changes save automatically. <a class="pr-how" id="propsHowBtn" href="/guide.html#reports" target="_blank" rel="noopener">Help</a></p>
       <div class="pr-actions">
         <span class="pr-menu">
           <button type="button" class="pr-btn" id="propsChangeBtn" data-pr-menu="propsChangePop" aria-haspopup="true" aria-expanded="false" aria-controls="propsChangePop">Change project</button>
@@ -2524,7 +2552,7 @@
         <button type="button" class="pr-btn line" id="propsTeamBtn" title="The table of this project&rsquo;s properties, as the team sees it. No one is emailed.">Open Team View</button>
         <span class="pr-menu">
           <button type="button" class="pr-btn solid" id="propsShareBtn" data-pr-menu="propsSharePop" aria-haspopup="true" aria-expanded="false" aria-controls="propsSharePop">Share <span class="caret" aria-hidden="true">&#9662;</span></button>
-          <div class="pr-pop menu" id="propsSharePop" role="menu" aria-label="Share this Property Report" hidden>
+          <div class="pr-pop menu" id="propsSharePop" role="menu" aria-label="Share this Project Report" hidden>
             <button type="button" role="menuitem" id="propsShareCopy" title="Copies this report&rsquo;s link.">Copy link</button>
             <button type="button" role="menuitem" id="propsShareEmail" title="Opens Share with Team for this project.">Email team</button>
             <button type="button" role="menuitem" id="propsShareMonday" title="Opens Update Monday.com for this project.">Update Monday.com</button>
@@ -2622,13 +2650,13 @@
   <div class="card" id="sharePickCard">
     <div class="tool-menu tiles" id="shareOptions">
       <button type="button" class="tool-item tile" id="shareOptMonday" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span class="tool-l">Update Monday.com</span><span class="tool-d">Write a project&rsquo;s replies to a board</span></button>
-      <button type="button" class="tool-item tile" id="shareOptBroker" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Team</span><span class="tool-d">Email the Property Report for the team to review</span></button>
+      <button type="button" class="tool-item tile" id="shareOptBroker" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="m16 11 2 2 4-4.5"/></svg><span class="tool-l">Share with Team</span><span class="tool-d">Email the Project Report for the team to review</span></button>
     </div>
     <div class="fields-grid">
       <div class="field-item">
         <label for="sharingProject">Projects</label>
         <select id="sharingProject"><option value="">Load projects first&hellip;</option></select>
-        <p class="share-note" id="sharingNote" hidden>Active projects with a Property Report</p>
+        <p class="share-note" id="sharingNote" hidden>Active projects with a Project Report</p>
       </div>
     </div>
     <div class="pick-chips" id="sharingPicked" aria-label="Projects chosen"></div>
@@ -2637,7 +2665,7 @@
 
   <div class="card" id="mondayCard" style="display:none;">
     <h2 style="margin-bottom:4px;">Update Monday.com <span id="mondayProjectName" style="font-weight:400; text-transform:none; letter-spacing:0; margin-left:6px;"></span></h2>
-    <p class="hint" id="respMondayHint">Writes each open reply to its property&rsquo;s row: your note to Notes, the email to Updates, attachments to Files.<span class="info-i" tabindex="0" role="img" aria-label="A board is optional: notes and the Property Report are saved with the project either way. With no note, the broker&rsquo;s message goes to Notes. When a row already holds something a reply would change, you choose whether to add, replace or fill blanks." title="A board is optional: notes and the Property Report are saved with the project either way. With no note, the broker&rsquo;s message goes to Notes. When a row already holds something a reply would change, you choose whether to add, replace or fill blanks.">i</span></p>
+    <p class="hint" id="respMondayHint">Writes each open reply to its property&rsquo;s row: your note to Notes, the email to Updates, attachments to Files.<span class="info-i" tabindex="0" role="img" aria-label="A board is optional: notes and the Project Report are saved with the project either way. With no note, the broker&rsquo;s message goes to Notes. When a row already holds something a reply would change, you choose whether to add, replace or fill blanks." title="A board is optional: notes and the Project Report are saved with the project either way. With no note, the broker&rsquo;s message goes to Notes. When a row already holds something a reply would change, you choose whether to add, replace or fill blanks.">i</span></p>
     <p class="review-summary" id="mondayPending"></p>
       <div class="monday-choice">
         <label><input type="radio" name="respTarget" value="none"> No board</label>
@@ -2709,7 +2737,7 @@
         </div>
         <div class="field-item">
           <label for="shareMessage">Message (optional)</label>
-          <textarea class="share-msg" id="shareMessage" maxlength="4000" placeholder="Optional note to the team"></textarea>
+          <textarea class="share-msg" id="shareMessage" maxlength="4000" placeholder="Sent as written: include your own greeting. Leave blank to send a standard note."></textarea>
         </div>
         <div class="field-item" id="shareBoardField" style="display:none;">
           <label for="shareBoard">Monday.com board (optional)</label>
@@ -2752,7 +2780,7 @@
   <div class="card" id="bvIntro">
     <div class="bv-from">
       <div>
-        <p class="bv-project" id="bvProject">Property Report</p>
+        <p class="bv-project" id="bvProject">Project Report</p>
         <p class="bv-meta" id="bvMeta"></p>
         <p class="bv-message" id="bvMessage" style="display:none;"></p>
         <p class="bv-meta" id="bvBoard" style="margin-top:10px;"></p>
@@ -2804,7 +2832,7 @@
   <a class="mm-item" data-start="pipedrive" href="#/generate?source=pipedrive"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.1"/></svg>From Pipedrive</a>
   <div class="mm-sep"></div>
   <a class="mm-item" data-nav="followup" href="#/review"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="m8 12.5 3 3 5.5-6.5"/></svg>Review Emails</a>
-  <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Property Reports</a>
+  <a class="mm-item" data-nav="reports" href="#/reports"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7M9 17h5"/></svg>Project Reports</a>
   <a class="mm-item" data-nav="sharing" href="#/share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6"/><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/></svg>Share</a>
   <a class="mm-item" data-nav="errors" data-admin href="#/errors" style="display:none;"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2h.01"/></svg>Errors</a>
   <div class="mm-sep"></div>
@@ -3776,7 +3804,7 @@ function updateReviewSummary(){
   const note = document.getElementById('reviewStored');
   note.textContent = stored
     ? stored + ' other detail' + (stored === 1 ? '' : 's') + ' from the report ' + (stored === 1 ? 'is' : 'are') +
-      ' kept with these properties (size, rate, building facts). They aren\u2019t shown here \u2014 they\u2019re saved with the project when you generate the drafts, and can be viewed on the Property Reports page.'
+      ' kept with these properties (size, rate, building facts). They aren\u2019t shown here \u2014 they\u2019re saved with the project when you generate the drafts, and can be viewed on the Project Reports page.'
     : '';
   note.classList.toggle('visible', !!stored);
 }
@@ -3957,8 +3985,10 @@ function replyHref(r, url){
   return safe || (/^https?:\/\//i.test(url) ? url : '');
 }
 /** An email's text for the page, its web addresses made into links that open in a new tab. */
-function linkedMailText(r){
-  const text = String(r.bodyText || '');
+function linkedMailText(r){ return linkedText(r.bodyText, r); }
+/** Any text of an email of `r`, its web addresses made into links (through Safe Links where Outlook wrapped them). */
+function linkedText(value, r){
+  const text = String(value || '');
   let out = '', at = 0;
   text.replace(MAIL_URL, (raw, pos) => {
     const url = raw.replace(/[.,;:!?)]+$/, '');
@@ -4119,14 +4149,19 @@ document.getElementById('respList').addEventListener('click', function(e){
 
 // ---- The building photo in a PDF flyer ----
 // A flyer usually carries a photo of the building. When a reply is read, the largest picture on
-// the first pages of each PDF (not a logo, not a strip along the foot of the page) is cut out of
-// the page as it is drawn, and offered on the property cards like an attachment: "Attach photo
+// the first pages of each PDF (not a logo, not a strip along the foot of the page) is taken from
+// the file as it is held there, without what the page prints over it, and offered on the property
+// cards like an attachment: "Attach photo
 // from flyer.pdf", listed as Photo, beside a small view of it. Nothing is stored until it is
 // selected and saved; it is then a file of the property like any other. It is found on this page,
 // by the reader that draws the preview: nothing is sent anywhere for it.
 const PHOTO_PAGES = 3, PHOTO_PDFS = 4, PHOTO_WIDE = 1600;
 const photoName = name => String(name || 'flyer').replace(/\.[a-z0-9]+$/i, '') + ' - Photo.jpg';
-/** Where the pictures on a page are, in the page as it is drawn at scale 1: [{ x, y, w, h }]. */
+/**
+ * The pictures placed on a page: [{ x, y, w, h, at, id, inline }]. x, y, w, h are where the picture
+ * shows on the page as it is drawn at scale 1; `at` takes the picture's own square (0 to 1 across,
+ * 0 to 1 down) to that place; `id` names the picture in the file (`inline` holds one written in the page).
+ */
 async function pagePictures(page, view){
   const ops = await page.getOperatorList(), OPS = pdfjsLib.OPS;
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -4140,16 +4175,52 @@ async function pagePictures(page, view){
     else if (fn === OPS.paintFormXObjectBegin){ held.push(at); if (Array.isArray(args[0]) && args[0].length === 6) at = mul(at, args[0]); }
     else if (fn === OPS.paintFormXObjectEnd) at = held.pop() || at;
     else if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject){
-      // a picture fills the unit square of where it is drawn
-      const m = mul(view.transform, at);
+      // A picture fills the unit square of where it is drawn, its top row along the top of that square.
+      const m = mul(mul(view.transform, at), [1, 0, 0, -1, 0, 1]);
       const xs = [m[4], m[0] + m[4], m[2] + m[4], m[0] + m[2] + m[4]], ys = [m[5], m[1] + m[5], m[3] + m[5], m[1] + m[3] + m[5]];
-      const x = Math.max(0, Math.min.apply(null, xs)), y = Math.max(0, Math.min.apply(null, ys));
-      out.push({ x, y, w: Math.min(view.width, Math.max.apply(null, xs)) - x, h: Math.min(view.height, Math.max.apply(null, ys)) - y });
+      const x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+      out.push({ x, y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y, at: m,
+        id: fn === OPS.paintImageXObject ? args[0] : '', inline: fn === OPS.paintInlineImageXObject ? args[0] : null });
     }
   });
   return out;
 }
-/** The building photo of a PDF, as a JPEG in base64; '' when it has none. */
+/** A picture of the file, as the reader holds it ({ bitmap } or { data, kind }, with width and height); null when it does not come. */
+function pagePicture(page, pic){
+  if (pic.inline) return Promise.resolve(pic.inline);
+  const from = String(pic.id).indexOf('g_') === 0 ? page.commonObjs : page.objs;
+  return new Promise(resolve => {
+    const late = setTimeout(() => resolve(null), 4000);
+    try { from.get(pic.id, img => { clearTimeout(late); resolve(img || null); }); }
+    catch (err) { clearTimeout(late); resolve(null); }
+  });
+}
+/** That picture on a canvas of its own size. */
+function pictureCanvas(img){
+  if (!img || !(img.width > 0) || !(img.height > 0)) return null;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  if (img.bitmap){ g.drawImage(img.bitmap, 0, 0); return c; }
+  if (!img.data) return null;
+  const out = g.createImageData(img.width, img.height), src = img.data, dst = out.data, n = img.width * img.height;
+  if (img.kind === 3) dst.set(src.subarray(0, n * 4));                                         // red, green, blue and how solid
+  else if (img.kind === 2) for (let i = 0; i < n; i++){ dst[4 * i] = src[3 * i]; dst[4 * i + 1] = src[3 * i + 1]; dst[4 * i + 2] = src[3 * i + 2]; dst[4 * i + 3] = 255; }
+  else if (img.kind === 1){                                                                    // black and white, a bit a dot
+    const row = (img.width + 7) >> 3;
+    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++){
+      const v = (src[y * row + (x >> 3)] & (0x80 >> (x & 7))) ? 255 : 0, k = 4 * (y * img.width + x);
+      dst[k] = dst[k + 1] = dst[k + 2] = v; dst[k + 3] = 255;
+    }
+  } else return null;
+  g.putImageData(out, 0, 0);
+  return c;
+}
+/**
+ * The building photo of a PDF, as a JPEG in base64; '' when it has none. It is the picture as it
+ * is held in the file, on its own: what the flyer prints over it (a title, a banner, a logo) is
+ * not part of it.
+ */
 async function flyerPhoto(bytes){
   if (!window.pdfjsLib) return '';
   const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
@@ -4160,24 +4231,32 @@ async function flyerPhoto(bytes){
       // As the reader picks one from a report: wide and tall enough to be a photo, and not along the foot of the page.
       const fit = (await pagePictures(page, view)).filter(b => b.w >= view.width * 0.2 && b.h >= view.height * 0.12 && (b.y + b.h / 2) <= view.height * 0.85);
       const size = b => b.w * b.h, full = view.width * view.height * 0.9;
-      const part = fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a))[0];
-      if (part) return await cutFromPage(page, view, part);
-      // A picture over the whole page (a cover) is used only when no page has one of its own.
-      if (!whole && fit.length) whole = { page, view, box: fit[0] };
+      for (const pic of fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a)).slice(0, 3)){
+        const cut = await photoOf(page, pic);
+        if (cut) return cut;
+      }
+      // A picture over the whole page is a cover photo when the page has words of its own over it. With none, the page is
+      // a scan, and its words are in the picture: that is not a photo.
+      if (!whole && fit.length && (await page.getTextContent()).items.some(t => String(t.str || '').trim())) whole = { page, pic: fit[0] };
     }
-    return whole ? await cutFromPage(whole.page, whole.view, whole.box) : '';
+    return whole ? await photoOf(whole.page, whole.pic) : '';
   } finally { doc.destroy(); }
 }
-async function cutFromPage(page, view, box){
-  const scale = Math.max(1, Math.min(4, PHOTO_WIDE / box.w, 4000 / view.width));
-  const drawn = page.getViewport({ scale });
-  const sheet = document.createElement('canvas');
-  sheet.width = Math.round(drawn.width); sheet.height = Math.round(drawn.height);
-  await page.render({ canvasContext: sheet.getContext('2d'), viewport: drawn }).promise;
+/** One picture of a page as a JPEG in base64, the right way up as the page shows it; '' when the file does not give it. */
+async function photoOf(page, pic){
+  const src = pictureCanvas(await pagePicture(page, pic));
+  if (!src) return '';
+  // As many dots as the picture has, up to PHOTO_WIDE across; `at` turns or flips it as the page does.
+  const across = Math.hypot(pic.at[0], pic.at[1]) || 1;
+  const k = Math.min(src.width / across, PHOTO_WIDE / pic.w);
   const cut = document.createElement('canvas');
-  cut.width = Math.max(1, Math.round(box.w * scale)); cut.height = Math.max(1, Math.round(box.h * scale));
-  cut.getContext('2d').drawImage(sheet, Math.round(box.x * scale), Math.round(box.y * scale), cut.width, cut.height, 0, 0, cut.width, cut.height);
-  const url = cut.toDataURL('image/jpeg', 0.86);
+  cut.width = Math.max(1, Math.round(pic.w * k)); cut.height = Math.max(1, Math.round(pic.h * k));
+  const g = cut.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, cut.width, cut.height);
+  g.setTransform(k * pic.at[0], k * pic.at[1], k * pic.at[2], k * pic.at[3], k * (pic.at[4] - pic.x), k * (pic.at[5] - pic.y));
+  g.drawImage(src, 0, 0, 1, 1);
+  const url = cut.toDataURL('image/jpeg', 0.88);
   return url.slice(url.indexOf(',') + 1);
 }
 /** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added }]. */
@@ -5758,7 +5837,7 @@ let addedTo = null;            // { id, keys }: the saved project these drafts w
 
 // Step 5 saves to a new project (its name is asked for) or adds to one that is already saved (it
 // is picked from the list). Adding to a saved project puts the new drafts and properties with it,
-// so its replies, Property Report and Team View are one. Nothing already in the project is
+// so its replies, Project Report and Team View are one. Nothing already in the project is
 // replaced: a contact and subject it has is left as it is, and so is a property at an address it has.
 function saveMode(){
   const r = document.querySelector('input[name="saveMode"]:checked');
@@ -6071,13 +6150,13 @@ function renderProjects(){
       '</div>' +
       '<div class="result-actions">' +
         '<button type="button" class="copy-btn first proj-replies" data-id="' + escapeHtml(pr.id) + '" title="Opens this project on Review Emails with the replies found when it was last checked">Open</button>' +
-        (reportOnFile(pr) ? '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens this project’s Property Report">Property Report</button>' : '') +
+        (reportOnFile(pr) ? '<button type="button" class="copy-btn proj-data" data-id="' + escapeHtml(pr.id) + '" title="Opens this project’s Project Report">Project Report</button>' : '') +
         (pr.propertyCount ? '<button type="button" class="copy-btn proj-share" data-id="' + escapeHtml(pr.id) + '" title="Opens the Share page for this project: update Monday.com or share with the team">Share</button>' : '') +
         (pr.unclaimed ? '<button type="button" class="copy-btn proj-claim" data-id="' + escapeHtml(pr.id) + '" data-on="1" title="Saved before sign-in was required. Assigns it to you.">Assign to me</button>' : '') +
         // What is rarely pressed is under More: Not mine (a project the person added to their list) and Delete.
         '<details class="row-menu proj-more"><summary class="copy-btn" title="More actions" aria-label="More actions for ' + escapeHtml(pr.name || 'this project') + '"><span aria-hidden="true">&#8943;</span></summary><div class="row-pop" role="menu">' +
           (!pr.unclaimed && pr.claimed && String(pr.owner || '').toLowerCase() === currentUser() ? '<button type="button" role="menuitem" class="proj-claim" data-id="' + escapeHtml(pr.id) + '" title="Returns this project to the unassigned projects.">Unassign</button>' : '') +
-          '<button type="button" role="menuitem" class="proj-del" data-id="' + escapeHtml(pr.id) + '" title="Deletes this project with its Property Report and files.">Delete</button>' +
+          '<button type="button" role="menuitem" class="proj-del" data-id="' + escapeHtml(pr.id) + '" title="Deletes this project with its Project Report and files.">Delete</button>' +
         '</div></details></div>';
     list.appendChild(row);
   });
@@ -6205,13 +6284,14 @@ async function loadProjects(){
     }
     projectsLoaded = true;
     allProjects = data.projects;
-    // The project pickers (Review Emails, Property Reports, Share) always offer every project, search or not.
+    // The project pickers (Review Emails, Project Reports, Share) always offer every project, search or not.
     const keep = document.getElementById('respProject').value;
     document.querySelectorAll('select.proj-pick').forEach(sel => {
       sel.innerHTML = '<option value="">Choose a project\u2026</option>' +
         allProjects.map(pr => '<option value="' + escapeHtml(pr.id) + '">' + escapeHtml(pr.name) + ' (' + pr.draftCount + (pr.collected ? ' thread' : ' draft') + (pr.draftCount === 1 ? '' : 's') + ')</option>').join('');
       if (keep && allProjects.some(pr => pr.id === keep)) sel.value = keep;
     });
+    respPickSync();
     fillCollectTargets();
     fillProjectTargets();
     updateRespReady();
@@ -6680,7 +6760,7 @@ async function apiFetch(url, opts){
 }
 
 // ================= Changes that wait for the server =================
-// A change that saves on its own (a status, a note, a value in a Property Report, a choice in the
+// A change that saves on its own (a status, a note, a value in a Project Report, a choice in the
 // Team View) has no button to press again. When the server does not answer, the change is kept
 // here and sent again once it does. The page says so at the foot of the window, and asks before
 // it is closed with a change still waiting.
@@ -6803,7 +6883,7 @@ async function checkErrorsAccess(){
   if (document.getElementById('viewErrors').classList.contains('active')) loadErrors();
 }
 const errWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
-const ERR_PAGES = { home: 'Home', generate: 'Start Outreach', followup: 'Review Emails', reports: 'Property Reports', sharing: 'Share', errors: 'Errors', share: 'Property Report (shared link)' };
+const ERR_PAGES = { home: 'Home', generate: 'Start Outreach', followup: 'Review Emails', reports: 'Project Reports', sharing: 'Share', errors: 'Errors', share: 'Project Report (shared link)' };
 async function loadErrors(){
   const list = document.getElementById('errorsList');
   const mailNote = document.getElementById('errorsMail');
@@ -6896,7 +6976,7 @@ document.getElementById('projectsOpenBtn').addEventListener('click', function(){
   if (!projectsLoaded) loadProjects();
 });
 
-// ---- the project being worked: one choice, followed by Review Emails, Property Reports and Share ----
+// ---- the project being worked: one choice, followed by Review Emails, Project Reports and Share ----
 function projectName(id){
   const pr = allProjects.find(p => p.id === id);
   if (pr) return pr.name;
@@ -6924,7 +7004,24 @@ function setWorkProject(id){
   if (!id) sharePicked = []; else if (sharePicked.indexOf(id) === -1) sharePicked = [id];
   // The replies on screen belong to one project: choosing another clears them.
   if (respProjectDetail && respProjectDetail.id !== id) clearReplies();
+  respPickSync();
   updateRespReady();
+}
+/**
+ * Review Emails works the active projects: one marked completed is left out of its list. The
+ * one that is open stays listed (a completed project is still opened from Home), marked completed.
+ */
+function respPickSync(){
+  const sel = document.getElementById('respProject');
+  Array.from(sel.options).forEach(o => {
+    const pr = o.value ? allProjects.find(x => x.id === o.value) : null;
+    const done = !!(pr && pr.outreachCompletedAt), open = o.value === sel.value;
+    o.hidden = o.disabled = done && !open;
+    if (o.value){
+      const name = o.textContent.replace(/ \u2014 completed$/, '');
+      o.textContent = done && open ? name + ' \u2014 completed' : name;
+    }
+  });
 }
 function clearReplies(){
   respReplies = [];
@@ -6986,7 +7083,123 @@ document.getElementById('sharingPicked').addEventListener('click', function(e){
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;
   document.getElementById('respFetchBtn').disabled = !(msalAccount && picked);
+  document.getElementById('checklistOpenBtn').disabled = !(msalAccount && picked);
 }
+
+// ---- The project's checklist, on Review Emails ----
+// What the project asks each contact for: the list saved with it at Generate (step 5 of Start
+// Outreach). It is shown, and can be changed, where the replies are worked: "Still missing",
+// Items missing and All items received are all counted from it. A project saved without one is
+// held to the standard four (the same as DEFAULT_CHECKLIST in api/src/shared/followup.js).
+const PC_STANDARD = [
+  { text: 'Rental rate', keys: ['rate'], high: true },
+  { text: 'Square footage of the space', keys: ['sf'], high: true },
+  { text: 'Expenses (NNN or other)', keys: ['expenses'], high: true },
+  { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'], high: true },
+];
+const pc = { id: '', items: [], standard: false, busy: false };
+const pcKeysHtml = it => it.keys.length ? it.keys.map(k => '<span class="ck-key">' + escapeHtml(fieldLabel(k)) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>';
+function pcSay(text, cls){
+  const el = document.getElementById('pcSaid');
+  el.textContent = text || '';
+  el.className = 'note-save' + (cls ? ' ' + cls : '');
+}
+function pcRender(){
+  document.getElementById('pcRows').innerHTML = pc.items.length ? pc.items.map((it, i) =>
+    '<div class="ck-row' + (it.high ? ' high' : '') + '" data-pc="' + i + '">' +
+      '<input type="text" class="ck-text" value="' + escapeHtml(it.text) + '" maxlength="200" aria-label="Item ' + (i + 1) + '" placeholder="What to ask for">' +
+      '<label class="ck-pri" title="Always confirmed, however little a contact says"><input type="checkbox" class="ck-high"' + (it.high ? ' checked' : '') + '> Priority</label>' +
+      '<button type="button" class="ck-del" aria-label="Remove ' + escapeHtml(it.text || 'this item') + '" title="Remove">&times;</button>' +
+      '<div class="ck-keys">' + pcKeysHtml(it) + '</div>' +
+    '</div>').join('') : '<p class="plan-note" style="margin:0;">No items. Saved like this, the project goes back to the standard four: rate, size, expenses, and a flyer or floor plan.</p>';
+}
+function pcEdited(){
+  document.getElementById('pcSaveBtn').disabled = pc.busy;
+  pcSay('');
+}
+async function pcOpen(){
+  const id = document.getElementById('respProject').value;
+  if (!id) return;
+  const intro = document.getElementById('pcIntro');
+  pc.id = id; pc.items = []; pc.busy = false;
+  document.getElementById('pcRows').innerHTML = '';
+  document.getElementById('pcSaveBtn').disabled = true;
+  document.getElementById('pcAddBtn').disabled = true;
+  pcSay('');
+  intro.textContent = 'Loading the checklist\u2026';
+  openPop('pcDialog');
+  let list = respProjectDetail && respProjectDetail.id === id ? respProjectDetail.checklist || [] : null;
+  if (!list){
+    try {
+      const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id)));
+      if (!data.ok) throw new Error(data.error || 'the project could not be read');
+      list = (data.project && data.project.checklist) || [];
+    } catch (err) {
+      if (pc.id === id) intro.textContent = 'The checklist could not be loaded: ' + err.message + '. Close this and try again.';
+      return;
+    }
+  }
+  if (pc.id !== id) return;
+  pc.standard = !list.length;
+  pc.items = (list.length ? list : PC_STANDARD).map(i => ({ text: i.text || '', keys: (i.keys || []).slice(), high: !!i.high }));
+  intro.innerHTML = '<b>' + escapeHtml(projectName(id) || 'This project') + '</b> \u2014 what each contact is asked for. Follow-ups ask for what is still missing, and <b>Items missing</b> and <b>All items received</b> are counted from this list. ' +
+    '<b>Priority</b> items are always confirmed.' + (pc.standard ? ' No list was saved with this project, so the standard four apply.' : '');
+  document.getElementById('pcAddBtn').disabled = false;
+  pcRender();
+}
+document.getElementById('checklistOpenBtn').addEventListener('click', pcOpen);
+document.getElementById('pcRows').addEventListener('input', e => {
+  const row = e.target.closest('.ck-row');
+  if (!row || !e.target.classList.contains('ck-text')) return;
+  const it = pc.items[+row.dataset.pc];
+  it.text = e.target.value;
+  it.keys = checklistKeys(it.text);
+  row.querySelector('.ck-keys').innerHTML = pcKeysHtml(it);
+  pcEdited();
+});
+document.getElementById('pcRows').addEventListener('change', e => {
+  const row = e.target.closest('.ck-row');
+  if (!row || !e.target.classList.contains('ck-high')) return;
+  pc.items[+row.dataset.pc].high = e.target.checked;
+  row.classList.toggle('high', e.target.checked);
+  pcEdited();
+});
+document.getElementById('pcRows').addEventListener('click', e => {
+  const del = e.target.closest('.ck-del');
+  if (!del) return;
+  pc.items.splice(+del.closest('.ck-row').dataset.pc, 1);
+  pcRender();
+  pcEdited();
+});
+document.getElementById('pcAddBtn').addEventListener('click', () => {
+  pc.items.push({ text: '', keys: [], high: false });
+  pcRender();
+  pcEdited();
+  const rows = document.querySelectorAll('#pcRows .ck-text');
+  if (rows.length) rows[rows.length - 1].focus();
+});
+document.getElementById('pcSaveBtn').addEventListener('click', async function(){
+  if (pc.busy || !pc.id) return;
+  const id = pc.id;
+  const list = pc.items.filter(i => i.text.trim()).map(i => ({ text: i.text.trim(), keys: i.keys.slice(), high: !!i.high }));
+  pc.busy = true;
+  this.disabled = true;
+  pcSay('Saving\u2026');
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checklist: list }) }));
+    if (!data.ok) throw new Error(data.error || 'the server did not save it');
+    if (respProjectDetail && respProjectDetail.id === id) respProjectDetail.checklist = list;
+    pc.busy = false;
+    pc.items = (list.length ? list : PC_STANDARD).map(i => ({ text: i.text, keys: i.keys.slice(), high: !!i.high }));
+    pcRender();
+    pcSay(list.length ? 'Saved. What is missing for each contact is worked out again.' : 'Saved. The standard four apply.', 'ok');
+    fuStatusChanged();          // what is still missing, by the new list
+  } catch (err) {
+    pc.busy = false;
+    this.disabled = false;
+    pcSay('Not saved: ' + err.message + '.', 'error');
+  }
+});
 // The project chosen in the response report: { id, name }.
 function respPicked(){
   const sel = document.getElementById('respProject');
@@ -7518,6 +7731,7 @@ function openCollect(){
   collectListNote('');
   fillCollectTargets();
   loadCollectFolders();
+  collectFilterSync(true);
   openPop('collectDialog');
 }
 function closeCollect(){
@@ -7525,7 +7739,6 @@ function closeCollect(){
   if (d.open) d.close(); else document.getElementById('collectCard').style.display = 'none';
 }
 document.getElementById('collectDialog').addEventListener('close', function(){ document.getElementById('collectCard').style.display = 'none'; });
-document.getElementById('collectOpenBtn').addEventListener('click', openCollect);
 // Filters (optional): folded until one is used, and the heading says how many are set.
 function collectFilterSync(open){
   const n = ['collectFolder', 'collectWords', 'collectFrom', 'collectTo'].filter(id => document.getElementById(id).value).length;
@@ -7533,7 +7746,6 @@ function collectFilterSync(open){
   if (open && n) document.getElementById('collectFilters').open = true;
 }
 ['collectFolder', 'collectWords', 'collectFrom', 'collectTo'].forEach(id => ['input', 'change'].forEach(ev => document.getElementById(id).addEventListener(ev, () => collectFilterSync(false))));
-document.getElementById('collectOpenBtn').addEventListener('click', () => collectFilterSync(true));
 document.getElementById('collectCloseBtn').addEventListener('click', closeCollect);
 
 function updateCollectTicked(){
@@ -7922,9 +8134,8 @@ function ourSide(address){
   const dom = me.split('@')[1] || '';
   return !!dom && a.split('@')[1] === dom;
 }
-/** The part of an email its writer typed: what stands above the first email quoted under it. */
-function mailOwnText(text){
-  const lines = String(text || '').replace(/\r/g, '').split('\n');
+/** The line an email's quoted emails start at (its length when it quotes none). */
+function mailQuoteStart(lines){
   const bare = i => String(lines[i] || '').replace(/^(?:>\s?)+/, '').trim();
   const headAt = i => /^(sent|date|to|cc|subject):/i.test(bare(i));
   let cut = lines.length;
@@ -7937,8 +8148,93 @@ function mailOwnText(text){
   }
   // The rule a mail program draws above a quoted email goes with it.
   while (cut > 0 && /^(_{8,}|-{8,})?$/.test(lines[cut - 1].trim())) cut--;
-  return lines.slice(0, cut).join('\n').trim();
+  return cut;
 }
+/** The part of an email its writer typed: what stands above the first email quoted under it. */
+function mailOwnText(text){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  return lines.slice(0, mailQuoteStart(lines)).join('\n').trim();
+}
+
+// ---- An email as it is shown: the message, with the rest folded ----
+// An email as it arrives is long: a blank line after every line, a signature block, a disclaimer,
+// and under it every earlier email with its From / Sent / To / Subject lines. The page shows the
+// message, single spaced, and folds the rest behind a small button each: the signature (what
+// follows the sign-off and the name), a disclaimer, and the emails quoted under it. This is how the
+// email is SHOWN only: what is read with AI, searched and kept is the whole email, and every word
+// of it is still in the page (a value's source is found, and shown, inside a fold too).
+const MAIL_SIGNOFF = /^(?:thanks(?: so much| again| a lot)?|thank you(?: so much| again| in advance)?|many thanks|best|all the best|best regards|kind regards|warm regards|regards|sincerely|cheers|respectfully|cordially|take care|talk soon|have a (?:great|good|nice|wonderful) (?:day|weekend|evening|week))\s*[,.!]*$/i;
+const MAIL_DISCLAIMER = /confidentiality notice|(?:this|the) (?:e-?mail|message|communication|transmission)[^.]{0,80}(?:confidential|privileged|intended)|intended (?:only |solely )?for the (?:use of the )?(?:individual|addressee|person|recipient|named)|(?:not|are) the intended recipient|information about brokerage services|texas law requires all license holders|consumer protection notice|\bunsubscribe\b|please consider the environment|^sent from my \w+|^get outlook for /i;
+/** A line that is part of what was written to be read, or that gives a figure: never folded as a signature. */
+const mailSaysSomething = line => line.length > 110 || (line.trim().split(/\s+/).length >= 8 && /[.?!]$/.test(line.trim())) || /\$\s?\d/.test(line) || /\b\d[\d,.]*\s*(?:r?sf|sq\.? ?ft)\b/i.test(line);
+/** Lines with their spacing closed up: no blank line where every line had one after it; otherwise one where there were several. */
+function mailSingleSpaced(lines){
+  const at = lines.map((l, i) => (l.trim() ? i : -1)).filter(i => i !== -1);
+  let apart = 0;
+  for (let k = 1; k < at.length; k++) if (at[k] - at[k - 1] >= 2) apart++;
+  const doubled = at.length >= 4 && apart / (at.length - 1) >= 0.7;
+  const out = [];
+  at.forEach((i, k) => {
+    const gap = k ? i - at[k - 1] - 1 : 0;
+    if (k && gap >= (doubled ? 2 : 1)) out.push('');
+    out.push(lines[i].replace(/\s+$/, ''));
+  });
+  return out.join('\n');
+}
+/**
+ * An email in parts: [{ label, text }], the first the message (label ''), then what is folded.
+ * `fromName`: who wrote it, for a signature that follows no sign-off. `quoted`: false for an
+ * email already cut above what it quotes.
+ */
+function mailParts(text, fromName, quoted){
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const cut = quoted === false ? lines.length : mailQuoteStart(lines);
+  const own = lines.slice(0, cut);
+  const full = i => own[i].trim();
+  const next = i => { for (let j = i + 1; j < own.length; j++) if (full(j)) return j; return -1; };
+  // The signature: what follows the sign-off and the name under it; without a sign-off, what follows the writer's own name.
+  let sig = own.length;
+  const who = String(fromName || '').trim().toLowerCase();
+  for (let i = own.length - 1; i >= 0 && sig === own.length; i--){
+    const line = full(i);
+    if (!line || line.length > 60) continue;
+    if (MAIL_SIGNOFF.test(line)){ const name = next(i); sig = name !== -1 && full(name).length <= 60 && !MAIL_DISCLAIMER.test(full(name)) ? name + 1 : i + 1; }
+    else if (who && who.indexOf(' ') !== -1 && i >= own.length - 25 && line.toLowerCase().replace(/[,|].*$/, '').trim() === who) sig = i + 1;
+  }
+  let note = own.length;
+  for (let i = 0; i < own.length; i++) if (MAIL_DISCLAIMER.test(full(i))){ note = i; break; }
+  // What follows the sign-off is a signature only while it reads like one: a line that says something, or gives a figure, is the message.
+  if (sig < own.length && own.slice(sig, Math.max(sig, note)).some(l => l.trim() && mailSaysSomething(l))) sig = own.length;
+  const tail = Math.min(sig, note);
+  const parts = [{ label: '', text: mailSingleSpaced(own.slice(0, tail)) }];
+  const rest = mailSingleSpaced(own.slice(tail));
+  if (rest) parts.push({ label: sig < own.length && note < own.length ? 'Signature and disclaimer' : sig < own.length ? 'Signature' : 'Disclaimer', text: rest });
+  const under = mailSingleSpaced(lines.slice(cut));
+  if (under) parts.push({ label: 'Earlier emails', text: under });
+  return parts;
+}
+/** That email for the page: the message, then a button for each part folded under it. Its web addresses are links. */
+function mailViewHtml(text, r, fromName, quoted){
+  const parts = mailParts(text, fromName, quoted);
+  const html = t => linkedText(t, r);
+  return (parts[0].text ? html(parts[0].text) : parts.length > 1 ? '<i>Nothing typed above the earlier emails.</i>' : '') +
+    parts.slice(1).map(p => '\n<button type="button" class="mail-more" aria-expanded="false" data-label="' + escapeHtml(p.label) + '" title="Show: ' + escapeHtml(p.label.toLowerCase()) + '" aria-label="Show: ' + escapeHtml(p.label.toLowerCase()) + '">\u22EF </button>' +
+      '<span class="mail-fold" hidden>\n' + html(p.text) + '</span>').join('');
+}
+/** Opens or closes a folded part of an email. */
+function mailFoldSet(btn, open){
+  const fold = btn && btn.nextElementSibling;
+  if (!fold || !fold.classList.contains('mail-fold')) return;
+  fold.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const what = (btn.dataset.label || '').toLowerCase();
+  btn.title = (open ? 'Hide: ' : 'Show: ') + what;
+  btn.setAttribute('aria-label', btn.title);
+}
+document.addEventListener('click', function(e){
+  const btn = e.target.closest && e.target.closest('.mail-more');
+  if (btn) mailFoldSet(btn, btn.getAttribute('aria-expanded') !== 'true');
+});
 /** One email of a thread as the page holds it. `text` is what its writer typed; `full` the email with what is quoted under it. */
 function threadMessage(m, mbx){
   const from = mailPeople([m.from])[0] || { name: '', address: '' };
@@ -8054,7 +8350,7 @@ function threadHtml(msgs, opts){
         '<span class="tm-when">' + escapeHtml(when(m.at)) + '</span>' +
         (m.hasAttachments ? '<span class="tm-att" title="This email has attachments">&#128206;</span>' : '') +
         (o.mark && o.mark(m) ? '<span class="tm-tag">' + escapeHtml(o.mark(m)) + '</span>' : '') + '</div>' +
-      '<pre>' + (m.text ? linkedMailText({ bodyText: m.whole ? m.full : m.text, safeLinks: m.safeLinks }) : '<i>Nothing typed above the earlier emails.</i>') + '</pre>' +
+      '<pre>' + (m.text ? mailViewHtml(m.whole ? m.full : m.text, { safeLinks: m.safeLinks }, m.from && m.from.name, !!m.whole) : '<i>Nothing typed above the earlier emails.</i>') + '</pre>' +
     '</div>').join('');
 }
 /** Every email in one mailbox since a date from these senders, each asked for by address. `tell`: the search's progress. */
@@ -8591,7 +8887,7 @@ function mergeAddresses(r, more){
 // ---- a property taken off a reply ----
 // A reply can list a property it is not about: another broker handles it, or the reader placed it
 // there. Taken off, the reply stops listing it (its address line, its cards, its bookmarks, its
-// follow-up) and the property stays on the Property Report. The project keeps which were taken
+// follow-up) and the property stays on the Project Report. The project keeps which were taken
 // off, by reply key, so it holds for the next visit and for the team: { key: [address] }.
 const cardName = e => ((e.row && (e.row.address || e.row.propertyName)) || '').trim();
 function offNames(key){ const p = respProjectDetail; return (p && p.offReply && p.offReply[key]) || []; }
@@ -9067,8 +9363,8 @@ async function addHandProperty(idx, row){
 }
 // ---- a property removed from a reply ----
 // "Remove" on a property of a reply offers two things. Take off this reply: the reply stops
-// listing it, the property stays on the Property Report, and Put back undoes it. Delete the
-// property: it leaves the Property Report as well, where it was added by hand or from a reply.
+// listing it, the property stays on the Project Report, and Put back undoes it. Delete the
+// property: it leaves the Project Report as well, where it was added by hand or from a reply.
 async function saveOff(body){
   const p = respProjectDetail;
   const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(p.id), {
@@ -9129,7 +9425,7 @@ async function takeOffReply(r, name){
   if (busy) throw new Error(busy);
   if (!isOff(r.key, name)) await saveOff({ takeOff: [{ key: r.key, address: name }] });
   dropFromReply(r, name);
-  redrawReply(r, name + ' was removed from this reply.' + (replyRecord(name) ? ' It is still on the Property Report.' : ''), 'ok');
+  redrawReply(r, name + ' was removed from this reply.' + (replyRecord(name) ? ' It is still on the Project Report.' : ''), 'ok');
 }
 // The property on file an address or a name of a reply stands for, or null.
 function replyRecord(name, pid){
@@ -9207,7 +9503,7 @@ async function deleteFromReply(r, rec){
     } catch (err) { /* deleted all the same: its card shows as a property not on file */ }
   }
   propGone(p.id, rec.pid, data.propertyCount);
-  redrawReply(r, 'Deleted ' + rowLine(rec.row) + ' from the Property Report.', 'ok');
+  redrawReply(r, 'Deleted ' + rowLine(rec.row) + ' from the Project Report.', 'ok');
 }
 /** What "Remove" offers for a property of a reply: `name` as the reply shows it, `pid` when its card is on file. */
 /**
@@ -9229,8 +9525,8 @@ function addressBox(r, e, redraw, close){
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', 'Edit the address of ' + rowLine(e.row));
   const hint = document.createElement('p');
-  hint.textContent = e.pid ? 'Correct the address. The property keeps its values, status and files; the change is saved to the Property Report.'
-    : 'Correct the address. It is saved with the property when it is added to the Property Report.';
+  hint.textContent = e.pid ? 'Correct the address. The property keeps its values, status and files; the change is saved to the Project Report.'
+    : 'Correct the address. It is saved with the property when it is added to the Project Report.';
   box.appendChild(hint);
   const grid = document.createElement('div');
   grid.className = 'rr-fixgrid';
@@ -9275,12 +9571,12 @@ function addressBox(r, e, redraw, close){
       if (twin && ai.entries.some(x => x !== e && x.pid === twin.pid)){ fail(rowLine(twin.row) + ' already has a card on this reply.'); return; }
       if (twin){ handEntryOnFile(e, twin); e.include = true; }
       else { if (!e.readAddress) e.readAddress = e.row.address || ''; e.row = Object.assign({}, e.row, row); }
-      e.flash = twin ? 'This is ' + (twin.row.address || 'a property') + ' on the Property Report' : 'Address changed';
+      e.flash = twin ? 'This is ' + (twin.row.address || 'a property') + ' on the Project Report' : 'Address changed';
       redraw();
       renderRespNav();
       return;
     }
-    if (twin){ fail('Another property on the Property Report already has that address: ' + rowLine(twin.row) + '.'); return; }
+    if (twin){ fail('Another property on the Project Report already has that address: ' + rowLine(twin.row) + '.'); return; }
     const projectId = respProjectDetail.id, was = e.row.address || '';
     save.disabled = true; save.textContent = 'Saving\u2026'; say.textContent = ''; say.className = 'note-save';
     try {
@@ -9357,8 +9653,8 @@ function removeChoice(r, name, pid, close){
     off.disabled = true; off.textContent = 'Removing…';
     try { await takeOffReply(r, name); } catch (err) { fail(off, 'Remove from reply', err); }
   });
-  line(off, rec ? 'This reply stops listing it. The property stays on the Property Report, and can be restored here.'
-    : 'This reply stops listing it. It is not on the Property Report. It can be restored here.');
+  line(off, rec ? 'This reply stops listing it. The property stays on the Project Report, and can be restored here.'
+    : 'This reply stops listing it. It is not on the Project Report. It can be restored here.');
   if (rec && propRemovable(rec)){
     const del = button('Delete property', 'copy-btn rr-del');
     del.addEventListener('click', async function(){
@@ -9372,9 +9668,9 @@ function removeChoice(r, name, pid, close){
       try { await deleteFromReply(r, rec); } catch (err) { del.dataset.confirm = ''; fail(del, 'Delete property', err); }
     });
     const n = (rec.files || []).length;
-    line(del, 'A duplicate, or added by mistake: takes ' + rowLine(rec.row) + ' off the Property Report as well, for every reply, with its details' + (n ? ', ' + n + ' file' + (n === 1 ? '' : 's') : '') + ' and its status. It cannot be undone.');
+    line(del, 'A duplicate, or added by mistake: takes ' + rowLine(rec.row) + ' off the Project Report as well, for every reply, with its details' + (n ? ', ' + n + ' file' + (n === 1 ? '' : 's') : '') + ' and its status. It cannot be undone.');
   } else if (rec){
-    line(null, 'It came with the list this project was started from, so it cannot be deleted from the Property Report.');
+    line(null, 'It came with the list this project was started from, so it cannot be deleted from the Project Report.');
   }
   const foot = document.createElement('div');
   foot.className = 'rr-out-row';
@@ -9456,7 +9752,7 @@ function drawReplyAbout(idx, text, cls){
   }
 }
 // The status of a property is saved as soon as it is chosen: it is the person's own decision,
-// like a value corrected in the Property Report. A property that is not on file yet (added by
+// like a value corrected in the Project Report. A property that is not on file yet (added by
 // hand, or named by the reply) is added to the report with the status chosen for it.
 const statusInds = new WeakMap();      // a card's entry -> where its status says it is saved, as drawn now
 const elimInds = new WeakMap();        // and where its elimination reason says so
@@ -9466,9 +9762,9 @@ async function saveStatusNow(e, ind, r, project){
   if (!project && !respProjectDetail) return;
   if (!e.pid){
     // Not on file yet (added by hand, or named by the reply and not on the list): choosing its
-    // status adds it to the Property Report with that status, so the choice is not lost.
+    // status adds it to the Project Report with that status, so the choice is not lost.
     if (!e.pick){ say('', ''); return; }
-    if (!r){ say('Saved when you add this property to the Property Report.', ''); return; }
+    if (!r){ say('Saved when you add this property to the Project Report.', ''); return; }
     if (!(e.row.address || '').trim() && !(e.row.propertyName || '').trim()){ say('Type the street address: the status is saved with it.', 'error'); return; }
     if (e.adding) return;
     e.adding = true;
@@ -9498,7 +9794,7 @@ async function saveStatusNow(e, ind, r, project){
       drawReplyAbout(respReplies.indexOf(r));
       if (data.propertyCount !== undefined){ const p = allProjects.find(x => x.id === projectId); if (p){ p.propertyCount = data.propertyCount; renderProjects(); } }
       if (propsProject && propsProject.id === projectId) loadProps();
-      e.flash = res.created ? 'Added to the Property Report with its status' : 'Status saved';
+      e.flash = res.created ? 'Added to the Project Report with its status' : 'Status saved';
       renderReplyAi(respReplies.indexOf(r));
       renderRespMeta();
       fuStatusChanged();
@@ -9562,7 +9858,7 @@ async function saveStatusNow(e, ind, r, project){
 // the Market Survey tool reads the listing broker, so a tour schedule can put the name and the
 // number at the stop. The person a reply came from is not always that person (the property belongs
 // to another broker, or the inquiry was passed on), so once a property is Affirmative the contact
-// is checked and confirmed: on its reply card, or in the Property Report. The record then notes
+// is checked and confirmed: on its reply card, or in the Project Report. The record then notes
 // who confirmed it and when (`contact`), and what was confirmed is not replaced by a later reply.
 const CONTACT_FIELDS = [['first', 'First name', 100], ['last', 'Last name', 100], ['company', 'Company', 255], ['email', 'Email', 254], ['phone', 'Phone', 40]];
 const PHONE_KINDS = { mobile: 'Mobile', direct: 'Direct', office: 'Office' };
@@ -9769,7 +10065,7 @@ function handEntryOnFile(e, rec){
 function notAddedText(list){
   const names = list.map(e => e.row.address || e.row.propertyName).filter(Boolean);
   return (list.length === 1 ? '1 property in this reply is' : list.length + ' properties in this reply are') + ' not on the project’s list and ' + (list.length === 1 ? 'was' : 'were') +
-    ' not added to the Property Report: ' + names.slice(0, 4).join('; ') + (names.length > 4 ? '; and ' + (names.length - 4) + ' more' : '') +
+    ' not added to the Project Report: ' + names.slice(0, 4).join('; ') + (names.length > 4 ? '; and ' + (names.length - 4) + ' more' : '') +
     '. To add, select the property on ' + (list.length === 1 ? 'its card' : 'their cards') + ' and select Save changes again.';
 }
 // A value someone dealt with before, in an earlier reading of this property: left unticked, or
@@ -10098,6 +10394,8 @@ function showValueSource(r, v, line){
   let mark = markQuote(mail && mail.querySelector('pre'), v.quote);
   if (mark){ mail.open = true; said.textContent = 'Highlighted in the email.'; }
   else if ((mark = markQuote(thread && thread.querySelector('.fu-thread-body'), v.quote))){ thread.open = true; said.textContent = 'Highlighted in an earlier email of the thread.'; }
+  // (the words may be in a part of the email that is folded: it is opened)
+  if (mark && mark.closest('.mail-fold')) mailFoldSet(mark.closest('.mail-fold').previousElementSibling, true);
   if (mark) srcReveal(mark, row);
   else {
     // Not in the emails: read from an attachment. The one whose text holds the words; when its text
@@ -10165,7 +10463,7 @@ function drawReplyAi(idx){
   if (ai.state === 'saved' && ai.msg) msg(ai.msg, 'ok');
   if (ai.read && ai.state !== 'error'){
     if (!entries.length && !(ai.unassigned || []).length) msg('Nothing about a property was found in this reply. If it is about one, add it manually below.');
-    else if (entries.length && entries.every(e => e.bare && !e.values.length) && ai.state !== 'saved') msg('The reader found nothing to add to the Property Report. Set the status of each property below; it is saved as you choose it.');
+    else if (entries.length && entries.every(e => e.bare && !e.values.length) && ai.state !== 'saved') msg('The reader found nothing to add to the Project Report. Set the status of each property below; it is saved as you choose it.');
     else if (!anything && ai.state !== 'saved' && !entries.every(e => e.bare)) msg(reviewedBefore ? 'Nothing new. This reply’s details are in the report or were reviewed before.' : 'Nothing new. This reply’s details are already in the report.');
   }
 
@@ -10229,8 +10527,8 @@ function drawReplyAi(idx){
     const saved = !!(e.pid && !e.isNew);
     where.className = 'rr-where' + (saved ? ' on' : '');
     where.textContent = saved ? 'In report' : 'Not in report';
-    where.title = saved ? 'In this project’s Property Report. The status saves when set; selected values and files save with Save changes.'
-      : 'Added to the Property Report when you set its status or select Save changes.';
+    where.title = saved ? 'In this project’s Project Report. The status saves when set; selected values and files save with Save changes.'
+      : 'Added to the Project Report when you set its status or select Save changes.';
     // On the report with its status is not the same as saved: what is ticked here and not saved yet is said.
     const waits = document.createElement('span');
     waits.className = 'rr-unsaved';
@@ -10292,7 +10590,7 @@ function drawReplyAi(idx){
     const sub = (text, cls) => { const d = document.createElement('div'); d.className = 'rr-sub' + (cls ? ' ' + cls : ''); d.textContent = text; card.appendChild(d); return d; };
     if (e.bare && !e.values.length) sub('Nothing to add for this property. Set its status here; use Add field to enter a value.').style.marginLeft = '0';
     // Asked about in this email and not on file: its card is here so the answer has a property to go to.
-    if (e.asked && e.isNew && !e.manual && !e.values.length) sub('This email was sent about this property. Set its status here to add it to the Property Report; use Add field to enter a value.').style.marginLeft = '0';
+    if (e.asked && e.isNew && !e.manual && !e.values.length) sub('This email was sent about this property. Set its status here to add it to the Project Report; use Add field to enter a value.').style.marginLeft = '0';
     if (typing){
       // Which property this is: one on file, or a new one typed here.
       const hand = document.createElement('div');
@@ -10350,7 +10648,7 @@ function drawReplyAi(idx){
         placeNote.className = 'rr-sub' + (e.placeFound ? ' onfile' : '');
         placeNote.textContent = e.placeFound ? e.placeFound + ' was found in this reply for that street — check it.'
           : street && !(e.row.city && e.row.state && e.row.zip) ? 'The reply does not give the city, state or zip after this street. Type them here; nothing is guessed.'
-          : !street ? 'Type the address, then choose the status: the property is added to the Property Report with it.' : '';
+          : !street ? 'Type the address, then choose the status: the property is added to the Project Report with it.' : '';
         placeNote.style.display = placeNote.textContent ? '' : 'none';
       };
       sayPlace();
@@ -10545,7 +10843,7 @@ function drawReplyAi(idx){
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!v.tick;
-      if (rows) cb.setAttribute('aria-label', 'Add ' + v.label + ' of ' + rowLine(e.row) + ' to the Property Report');
+      if (rows) cb.setAttribute('aria-label', 'Add ' + v.label + ' of ' + rowLine(e.row) + ' to the Project Report');
       cb.addEventListener('change', function(){ v.tick = this.checked; });
       const lab = document.createElement('span');
       lab.className = 'rr-label';
@@ -10699,7 +10997,7 @@ function drawReplyAi(idx){
     if (same){
       sub(same + ' value' + (same === 1 ? '' : 's') + ' in this reply ' + (same === 1 ? 'is' : 'are') + ' already in the report.').style.marginLeft = '0';
       // What is on file is shown, not only counted: whoever opens the reply next (a colleague
-      // finishing the work) sees what was confirmed from it without going to the Property Report.
+      // finishing the work) sees what was confirmed from it without going to the Project Report.
       const list = document.createElement('dl');
       list.className = 'rr-onfile';
       e.values.filter(v => v.state === 'same').forEach(v => {
@@ -10873,7 +11171,7 @@ function setCardsAll(on){
 
 // ---- Save Changes, Edit fields, and the Saved mark ----
 // A status is saved the moment it is chosen, and it alone: the values and files ticked on a card
-// reach the Property Report (and so the Team View and the Market Survey tool) only with Save
+// reach the Project Report (and so the Team View and the Market Survey tool) only with Save
 // Changes. So the page says, wherever the reply is seen, whether something on it is still waiting.
 /** What a card holds that is ticked and not saved yet: values, files, a city found for the address, a property to add. */
 function entryUnsaved(e){
@@ -10888,7 +11186,7 @@ function replyUnsaved(r){
   const ai = r && respAi[r.key];
   return ai && ai.entries && ai.state !== 'reading' ? ai.entries.reduce((n, e) => n + entryUnsaved(e), 0) : 0;
 }
-/** Whether something this reply said is on the Property Report: saved in this visit, or marked on a record as coming from it. */
+/** Whether something this reply said is on the Project Report: saved in this visit, or marked on a record as coming from it. */
 function replySaved(r){
   const ai = r && respAi[r.key];
   if (!r) return false;
@@ -10921,15 +11219,15 @@ function syncSaveState(idx){
     btn.classList.toggle('edit', edit);
     btn.disabled = !entries.length || reading;
     btn.title = edit ? 'Opens the values saved from this reply, to change them. Save changes saves what you change.'
-      : unsaved ? unsaved + ' selected item' + (unsaved === 1 ? ' is' : 's are') + ' not saved to the Property Report.' : '';
+      : unsaved ? unsaved + ' selected item' + (unsaved === 1 ? ' is' : 's are') + ' not saved to the Project Report.' : '';
   });
   const mark = row.querySelector('.save-state');
   if (mark){
     const saved = !unsaved && !reading && replySaved(r);
     // An Affirmative property whose contact nobody has confirmed yet is said beside it.
     const toConfirm = reading ? 0 : contactsToConfirm(r).length;
-    mark.innerHTML = (unsaved ? '<span class="unsaved-badge" title="' + unsaved + ' selected item' + (unsaved === 1 ? '' : 's') + ' on this reply ' + (unsaved === 1 ? 'is' : 'are') + ' not saved to the Property Report. Open the reply and select Save changes.">Not saved</span>'
-      : saved ? '<span class="saved-badge" title="What was selected on this reply is on the Property Report.">&#10003; Saved</span>' : '') +
+    mark.innerHTML = (unsaved ? '<span class="unsaved-badge" title="' + unsaved + ' selected item' + (unsaved === 1 ? '' : 's') + ' on this reply ' + (unsaved === 1 ? 'is' : 'are') + ' not saved to the Project Report. Open the reply and select Save changes.">Not saved</span>'
+      : saved ? '<span class="saved-badge" title="What was selected on this reply is on the Project Report.">&#10003; Saved</span>' : '') +
       (toConfirm ? '<span class="unsaved-badge contact-badge" title="' + (toConfirm === 1 ? 'An Affirmative property on this reply has' : toConfirm + ' Affirmative properties on this reply have') + ' no confirmed contact yet. Open the reply and select Confirm contact on the card.">Confirm contact</span>' : '');
   }
   row.querySelectorAll('.rr-slot .rr-prop').forEach(card => {
@@ -11097,16 +11395,16 @@ async function saveReplyAi(idx, btn, ind){
     ai.state = 'saved';
     ai.editing = false;
     const what = [];
-    if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the Property Report');
+    if (values || !filesKept) what.push(values + ' value' + (values === 1 ? '' : 's') + ' to the Project Report');
     if (added) what.push(added + ' propert' + (added === 1 ? 'y' : 'ies') + ' added');
     if (filesKept) what.push(filesKept + ' file' + (filesKept === 1 ? '' : 's') + ' saved');
-    ai.msg = (!changes && !filesKept ? (leftOut ? 'Nothing was added' : 'Nothing was changed: the values are as on the Property Report') : 'Saved ' + what.join(', ')) +
+    ai.msg = (!changes && !filesKept ? (leftOut ? 'Nothing was added' : 'Nothing was changed: the values are as on the Project Report') : 'Saved ' + what.join(', ')) +
       (kept ? '. ' + kept + ' manually corrected value' + (kept === 1 ? ' was' : 's were') + ' saved' : '') + '.' +
       (leftOut ? ' Cleared or reworded values will not be offered again.' : '') +
       (notAdded.length ? ' ' + notAddedText(notAdded) : '') +
       (noteFilled ? ' The notes were copied to your note below.' : '') +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
-    // An added property shows in the saved-projects count and the Property Report.
+    // An added property shows in the saved-projects count and the Project Report.
     if (data.propertyCount !== undefined){
       const pr = allProjects.find(p => p.id === respProjectDetail.id);
       if (pr){ pr.propertyCount = data.propertyCount; renderProjects(); }
@@ -11153,7 +11451,7 @@ document.getElementById('respReadAllBtn').addEventListener('click', async functi
     tell();
     await readRepliesWithAi(todo, () => { done++; tell(); });
     const bad = todo.filter(r => respAi[r.key] && respAi[r.key].state === 'error').length;
-    ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Open each one, set its status and add what is right to the Property Report.';
+    ind.textContent = 'Read ' + (todo.length - bad) + ' repl' + (todo.length - bad === 1 ? 'y' : 'ies') + (bad ? ', ' + bad + ' could not be read' : '') + '. Open each one, set its status and add what is right to the Project Report.';
   } finally {
     setBusy(this, false);
   }
@@ -11274,7 +11572,7 @@ function renderRespMeta(){
  * The properties a reply is about that its subject line does not name: one the landlord brought
  * up, one added by hand, one found in a flyer. Each is listed under its reply in the bookmarks.
  * → [{ address, status, card, saved }] where `card` is its place among the reply's cards, or -1,
- * and `saved` says whether the property is on the Property Report.
+ * and `saved` says whether the property is on the Project Report.
  */
 function replyExtras(r){
   const subject = ' ' + looseAddr(stripReplyPrefix(r.subject)) + ' ';
@@ -11414,7 +11712,7 @@ function replyRowEl(r, idx){
         (r.attachments.length ? 'Its attachments were saved with it: they open below, and can be added to a property.' + (r.keptAttachments && r.keptAttachments.length ? ' The ones named without a link stay in their mailbox.' : '')
           : r.keptAttachments && r.keptAttachments.length ? (r.filesPending
             ? 'Its attachments are not saved here yet: they are copied from ' + escapeHtml(who) + '’s mailbox the next time ' + escapeHtml(who) + ' opens this tool. Check for replies again after that.'
-            : 'Its attachments stay in their mailbox; the ones saved with a property are in the Property Report.') : '') + '</div>'
+            : 'Its attachments stay in their mailbox; the ones saved with a property are in the Project Report.') : '') + '</div>'
       : r.readBy && r.readBy !== currentUser() && respAi[r.key] && respAi[r.key].read
         ? '<div class="reply-kept">Read with AI by <b>' + escapeHtml(who) + '</b>' + (r.readAt ? ' on ' + escapeHtml(shortDate(r.readAt)) : '') + '. <b>Read again</b> reads it afresh.</div>' : '';
     row.innerHTML =
@@ -11432,9 +11730,9 @@ function replyRowEl(r, idx){
       '<div class="reply-actions">' +
         (replyReaderReady() && !r.kept ? ra('<button type="button" class="copy-btn resp-read" data-idx="' + idx + '"' + (reading ? ' disabled aria-busy="true"' : '') + '>' +
           (reading ? '<span class="spin" aria-hidden="true"></span>Reading…' : respAi[r.key] && respAi[r.key].read ? 'Read again' : 'Read with AI') + '</button>',
-          'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Property Report until you select Save changes.') : '') +
+          'Reads this email and its flyers and fills in a card per property beside it. Nothing goes to the Project Report until you select Save changes.') : '') +
         ra('<button type="button" class="copy-btn resp-add" data-idx="' + idx + '"' + (r.attLoading ? ' disabled title="Ready once this reply\u2019s attachments are in"' : '') + '>Add property</button>', 'Adds a blank property card to this reply, to fill in manually.') +
-        ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Save changes</button>', 'Saves the selected values and files to this project’s Property Report.') +
+        ra('<button type="button" class="copy-btn rr-save" data-idx="' + idx + '" disabled>Save changes</button>', 'Saves the selected values and files to this project’s Project Report.') +
         // The email itself: completed or pending, and taken off the project. One menu, under an icon.
         '<details class="row-menu es-menu"><summary class="link-btn es-btn" title="Email status" aria-label="Email status: ' + (r.completed ? 'completed' : 'open') + '">' +
           '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>' +
@@ -11442,8 +11740,8 @@ function replyRowEl(r, idx){
           '<div class="row-pop" role="menu" aria-label="Email status">' +
             '<div class="ra"><button type="button" role="menuitem" class="resp-done" data-idx="' + idx + '" title="' + (r.completed ? 'Returns this reply to the open ones.' : 'Marks this reply completed and collapses it. Values are not saved: use Save changes first.') + '">' + (r.completed ? 'Mark open' : 'Mark completed') + '</button><span class="note-save ra-ind"></span></div>' +
             // Collected from a mailbox: an email ticked by mistake is taken out of the project. Sent out from here: one about something else is taken off its report.
-            (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" role="menuitem" class="resp-remove" data-idx="' + idx + '" title="Takes this email out of the project. It stays in your mailbox, and the Property Report is not changed.">Remove email</button><span class="note-save"></span></div>'
-              : respProjectDetail ? '<div class="reply-out"><button type="button" role="menuitem" class="resp-out" data-idx="' + idx + '" title="Takes this email off the report for everyone. It stays in the mailbox, the Property Report is not changed, and it can be restored under the list.">Remove email</button><span class="note-save"></span></div>' : '') +
+            (respProjectDetail && respProjectDetail.collect ? '<div class="reply-out"><button type="button" role="menuitem" class="resp-remove" data-idx="' + idx + '" title="Takes this email out of the project. It stays in your mailbox, and the Project Report is not changed.">Remove email</button><span class="note-save"></span></div>'
+              : respProjectDetail ? '<div class="reply-out"><button type="button" role="menuitem" class="resp-out" data-idx="' + idx + '" title="Takes this email off the report for everyone. It stays in the mailbox, the Project Report is not changed, and it can be restored under the list.">Remove email</button><span class="note-save"></span></div>' : '') +
           '</div></details>' +
       '</div>' +
       // Where the landlord stands, what is still missing, and the way to respond (fuRowHtml): drawn when the line is open.
@@ -11463,7 +11761,7 @@ function replyRowEl(r, idx){
       (r.webLink ? '<div class="subj mail-links"><a href="' + escapeHtml(r.webLink) + '" target="_blank" rel="noopener" class="resp-outlook">Open in Outlook</a></div>' : '') +
       // The whole email, as it was received: what the cards below were read from. Its links open in a new tab.
       (r.subject ? '<div class="mail-subject"><b>Subject:</b> <span class="ms-text">' + escapeHtml(r.subject) + '</span></div>' : '') +
-      '<details class="reply-mail" open><summary>Message</summary><pre>' + linkedMailText(r) + '</pre></details>' +
+      '<details class="reply-mail" open><summary>Message</summary><pre>' + mailViewHtml(r.bodyText, r, r.fromName) + '</pre></details>' +
       // The emails before it in the thread, each as its writer typed it: what is read with it, and what a reply is added to.
       (r.thread && r.thread.length > 1 ? '<details class="reply-thread"><summary title="' + (r.threadMore ? 'Earlier emails are read with this one.' : 'Every email of this thread, newest first.') + '">Thread (' + r.thread.length + ')</summary>' +
         '<div class="fu-thread-body">' + threadHtml(r.thread, { mark: m => isReplyMail(r, m) ? 'This email' : '' }) + '</div></details>' : '') +
@@ -11608,7 +11906,7 @@ function redrawReplyRow(r){
 // ---- an email taken out of a project that was collected from a mailbox ----
 // Ticked by mistake in New project from my mailbox. The thread leaves the project with what the
 // project keeps for it (its completed mark, note, follow-up log and kept reading); the email stays
-// in the mailbox and the Property Report is left as it is.
+// in the mailbox and the Project Report is left as it is.
 async function removeThread(key){
   const p = respProjectDetail;
   if (!p || !p.collect) throw new Error('This project was not collected from a mailbox.');
@@ -11762,7 +12060,7 @@ function confirmRemoveThread(btn, key, ind){
   btn.textContent = 'Removing\u2026';
   removeThread(key).then(() => {
     const left = respProjectDetail && !(respProjectDetail.drafts || []).length ? ' This project has no emails left: more can be added with New project from my mailbox.' : '';
-    setStatus('respStatus', 'The email was taken out of the project. It is still in your mailbox, and the Property Report was not changed.' + left, 'ok');
+    setStatus('respStatus', 'The email was taken out of the project. It is still in your mailbox, and the Project Report was not changed.' + left, 'ok');
   }).catch(err => {
     btn.disabled = false;
     btn.dataset.confirm = '';
@@ -11829,7 +12127,7 @@ document.querySelectorAll('input[name="respTarget"]').forEach(r => {
 function respMondayUnavailable(why){
   setRespTarget('none', false);
   document.querySelectorAll('input[name="respTarget"]').forEach(r => { if (r.value !== 'none') r.disabled = true; });
-  document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you add to the Property Report, are saved with the project.';
+  document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you add to the Project Report, are saved with the project.';
 }
 
 // The rows of the Excel report when no board is updated: what the page holds for each reply.
@@ -11908,7 +12206,7 @@ async function keepReplyFiles(replies){
       const named = recs.filter(rec => fileNames(a.name, rec.row.address));
       const where = named.length ? named : recs;
       if (where.length > KEEP_SPREAD){
-        out.problems.push(a.name + ' was not saved: the reply is about ' + where.length + ' properties. Keep it from Read with AI or the Property Report.');
+        out.problems.push(a.name + ' was not saved: the reply is about ' + where.length + ' properties. Keep it from Read with AI or the Project Report.');
         continue;
       }
       let label = guessFileLabel(a.name);
@@ -12789,7 +13087,7 @@ function fuMissingHtml(t){
 /**
  * A landlord who has not replied has no reply card to set a status on, so each of their
  * properties on file takes its status here, and the reason when it is Non-affirmative. It is the
- * property's own status: the one the Property Report shows.
+ * property's own status: the one the Project Report shows.
  */
 function fuStatusHtml(t){
   if (t.reply) return '';
@@ -12979,7 +13277,7 @@ function fuRowHtml(t, withMail){
     if (s.code === 'done') acts.push(item('fu-undone', 'Resume follow-ups', 'Follow-ups are drafted for this contact again when one is due. Nothing is sent until you select Send.'));
     else if (!stopped && !t.pseudo) acts.push(item('fu-done', 'Stop follow-ups', 'No more follow-ups are drafted for this contact.'));
     // Collected from a mailbox: an email ticked by mistake is taken out of the project. A landlord who replied has it under Email status.
-    if (respProjectDetail && respProjectDetail.collect && !t.pseudo && !withMail) acts.push(item('fu-remove', 'Remove email', 'Takes this email out of the project. The Property Report is not changed.'));
+    if (respProjectDetail && respProjectDetail.collect && !t.pseudo && !withMail) acts.push(item('fu-remove', 'Remove email', 'Takes this email out of the project. The Project Report is not changed.'));
     const menu = !acts.length ? '' : '<details class="row-menu fu-menu"><summary class="copy-btn fu-menu-btn" title="Answer this contact or follow up, log a call, or stop the follow-ups">Respond <span class="caret" aria-hidden="true">&#9662;</span></summary>' +
       '<div class="row-pop fu-actions" role="menu" aria-label="Respond">' + acts.join('') + '</div></details>';
     const halt = FU_STOPPED[s.code] ? '<div class="fu-meta fu-stopped">' + FU_STOPPED[s.code] + '</div>' : '';
@@ -13087,7 +13385,7 @@ async function fuFindSent(){
   try {
     const onFile = await loadRespProps();
     const streets = onFile.map(x => x.row.address).filter(Boolean).slice(0, FOUND_STREETS);
-    if (!streets.length){ say('none', 'This project has no property list. Add the properties in the Property Report first.'); return; }
+    if (!streets.length){ say('none', 'This project has no property list. Add the properties in the Project Report first.'); return; }
     const boxes = await mailboxes();
     const jobs = [];
     for (const mbx of boxes){
@@ -13183,11 +13481,9 @@ const TRK_FILTERS = [
   { id: 'unread', label: 'Reply not read', hint: 'Replied, and the reply has not been read with AI yet', is: t => t.state.code === 'unread' },
   { id: 'missing', label: 'Items missing', hint: 'Replied, with something still missing from what was asked', is: t => !!t.state.theirAt && !!t.check && !t.check.complete && !t.check.unavailable && t.state.code !== 'unread' },
   { id: 'complete', label: 'All items received', hint: 'Gave everything that was asked for', is: t => t.state.code === 'complete' },
-  { id: 'unavailable', label: 'Not available', hint: 'Every property in the thread is Non-affirmative', is: t => t.state.code === 'unavailable' },
   { id: 'call', label: 'Call', hint: 'Two follow-ups sent with no answer', is: t => t.state.code === 'call' },
   { id: 'auto', label: 'Automatic reply', hint: 'Their latest email is an automatic reply', is: t => !!(t.reply && t.state.read && t.state.read.ooo) },
   { id: 'drafted', label: 'Drafted', hint: 'A draft is waiting to be sent', is: t => !!t.draft },
-  { id: 'stopped', label: 'Stopped', hint: 'You stopped the follow-ups, or spoke by phone', is: t => ['done', 'called'].includes(t.state.code) },
 ];
 /** How a landlord answered, in a few words, for their line. */
 function trkAnswer(t){
@@ -13285,7 +13581,7 @@ function trkRender(){
     document.getElementById('trkChips').innerHTML = TRK_FILTERS.map((x, i) => {
       const n = all.filter(x.is).length;
       if (!n && i > 2 && trk.filter !== x.id) return '';
-      return '<button type="button" class="trk-chip' + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
+      return '<button type="button" class="trk-chip' + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + (x.id === 'missing' || x.id === 'complete' ? ' items' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
         '<b>' + n + '</b><span>' + escapeHtml(x.label) + '</span></button>';
     }).join('');
   }
@@ -14431,7 +14727,7 @@ function propsPickPlace(){
 function propsHead(){
   const here = document.getElementById('viewReports').classList.contains('active');
   document.body.classList.toggle('pr-open', here && !!propsProject);
-  if (here && propsProject) document.title = propsProject.name + ' \u2014 Property Report \u2014 TSG Outreach';
+  if (here && propsProject) document.title = propsProject.name + ' \u2014 Project Report \u2014 TSG Outreach';
   if (!here){ closePropPanel(); propElimClose(); propMenuClose(); }
 }
 
@@ -14456,8 +14752,8 @@ document.getElementById('propsExcelBtn').addEventListener('click', function(){
   const ws = XLSX.utils.aoa_to_sheet([out.map(x => x[0])].concat(rows.map(rec => out.map(x => x[2](rec)))));
   ws['!cols'] = out.map(x => ({ wch: x[1] }));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Property Report');
-  const name = (propsProject.name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Project') + ' - Property Report.xlsx';
+  XLSX.utils.book_append_sheet(wb, ws, 'Project Report');
+  const name = (propsProject.name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Project') + ' - Project Report.xlsx';
   saveBlob(new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name);
 });
 
@@ -14499,7 +14795,7 @@ document.getElementById('propsAddForm').addEventListener('submit', async functio
     document.getElementById('propsSearch').value = '';
     await loadProps();
     if (propsProject !== project) return;
-    setStatus('propsStatus', 'Added ' + (row.address || row.propertyName) + ' to the Property Report.', 'ok');
+    setStatus('propsStatus', 'Added ' + (row.address || row.propertyName) + ' to the Project Report.', 'ok');
     const rec = propsRecords.slice().reverse().find(x => (x.row.address || '') === row.address && (x.row.propertyName || '') === row.propertyName);
     const tr = rec && Array.from(document.querySelectorAll('#propsTable tbody tr')).find(x => x.dataset.pid === rec.pid);
     if (tr){ tr.classList.add('pr-flash'); tr.scrollIntoView({ block: 'nearest' }); tr.querySelector('.pr-addr').focus({ preventScroll: true }); }
@@ -15014,7 +15310,7 @@ function buildPropBody(rec, item){
     del.type = 'button';
     del.className = 'copy-btn pd-remove';
     del.textContent = 'Remove property';
-    del.title = 'Takes this property off the Property Report, with its details and files.';
+    del.title = 'Takes this property off the Project Report, with its details and files.';
     del.addEventListener('click', function(){ removeProp(rec, item, this); });
     end.appendChild(del);
   }
@@ -15075,7 +15371,7 @@ async function removeProp(rec, item, btn){
     // Already gone (removed by a colleague a moment ago) counts as removed.
     if (!data.ok && res.status !== 404) throw new Error(data.error || 'The property was not removed.');
     propGone(project.id, rec.pid, data.propertyCount);
-    if (propsProject === project) setStatus('propsStatus', 'Removed ' + propAddress(rec) + ' from the Property Report.', 'ok');
+    if (propsProject === project) setStatus('propsStatus', 'Removed ' + propAddress(rec) + ' from the Project Report.', 'ok');
   } catch (err) {
     say('Not removed \u2014 ' + err.message, 'error');
     btn.disabled = false;
@@ -15438,7 +15734,7 @@ function closeProps(){
 function propsRevisit(){
   if (propsProject && !propsBusy) loadProps();
 }
-// Share, on a Property Report: Copy Link, Email Team (the Share with Team form) and Update Monday.com.
+// Share, on a Project Report: Copy Link, Email Team (the Share with Team form) and Update Monday.com.
 // A report with nothing on file has no link to share; it can still be updated in Monday.com.
 function propsShareable(){
   if (propsRecords.length || propsBusy) return true;
@@ -15545,7 +15841,7 @@ let myPerson = null;        // the signed-in person's signature details: { email
 let brokerView = null;      // what the Team View shows
 let brokerAt = null;        // { pid, sid } of the shared report that is open (sid is always the report's own)
 
-// A Property Report has one shared link, the same for everyone: it is made of the project's id, so
+// A Project Report has one shared link, the same for everyone: it is made of the project's id, so
 // it never changes and always shows the report as it stands. A link sent before there was one link
 // per report (#/share/<project>/<share>) opens it too.
 const shareUrl = pid => location.origin + '/#/share/' + pid;
@@ -15601,15 +15897,18 @@ async function loadMe(){
 /* ---- the email: laid out as TSG signs its own, the logo on the left and the details in navy ---- */
 const MAIL_FONT = 'font-family:Segoe UI,Helvetica,Arial,sans-serif;';
 function signatureHtml(p){
-  const line = (html, extra) => '<tr><td style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#074A75;white-space:nowrap;' + (extra || '') + '">' + html + '</td></tr>';
+  // (a long name or address goes onto a second line on a narrow screen: the room it would take is not taken from the logo)
+  const line = (html, extra) => '<tr><td style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#074A75;' + (extra || '') + '">' + html + '</td></tr>';
   const tel = String(p.phone || '').replace(/[^0-9+]/g, '');
   return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:34px 0 0 0"><tr>' +
-    '<td valign="middle" style="padding:0 18px 0 0"><img src="' + location.origin + '/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" height="72" style="display:block;height:72px;width:auto;border:0"></td>' +
+    // (the logo is twice as wide as it is tall. Both sizes are written, on the picture and on its cell: with the height alone, a
+    // mail app on a narrow screen gave the room to the lines beside it and drew the logo squeezed)
+    '<td valign="middle" width="124" style="width:124px;min-width:124px;padding:0 12px 0 0"><img src="' + location.origin + '/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" width="112" height="56" style="display:block;width:112px;min-width:112px;max-width:112px;height:56px;border:0"></td>' +
     '<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0">' +
       (p.name ? line(escapeHtml(p.name), 'font-weight:700;font-size:15px;') : '') +
       (p.title ? line(escapeHtml(p.title)) : '') +
-      (p.phone ? line('M: <a href="tel:' + escapeHtml(tel) + '" style="color:#074A75;text-decoration:none">' + escapeHtml(p.phone) + '</a>') : '') +
-      (p.email ? line('E: <a href="mailto:' + escapeHtml(p.email) + '" style="color:#074A75;text-decoration:underline">' + escapeHtml(p.email) + '</a>') : '') +
+      (p.phone ? line('M: <a href="tel:' + escapeHtml(tel) + '" style="color:#074A75;text-decoration:none">' + escapeHtml(p.phone) + '</a>', 'white-space:nowrap;') : '') +
+      (p.email ? line('E: <a href="mailto:' + escapeHtml(p.email) + '" style="color:#074A75;text-decoration:underline">' + escapeHtml(p.email) + '</a>', 'word-break:break-all;') : '') +
     '</table></td></tr></table>';
 }
 /**
@@ -15626,29 +15925,25 @@ function mailButton(href, label, margin){
         '<span style="color:#ffffff;text-decoration:none">' + escapeHtml(label) + '</span></a>' +
     '</td></tr></table>';
 }
-/** `o.links`: [{ href, label, name }], a button each; or `o.href` and `o.button` for the one. */
+/** `o.links`: [{ href, label, name }], a button each; or `o.href` and `o.button` for the one. `o.greeting` is left out when it is empty. The link is the button only: it is not written out under it. */
 function mailHtml(o){
   const para = text => String(text || '').split(/\n{2,}/).map(t => t.trim()).filter(Boolean)
     .map(t => '<p style="margin:0 0 14px 0">' + escapeHtml(t).replace(/\n/g, '<br>') + '</p>').join('');
   const links = o.links && o.links.length ? o.links : [{ href: o.href, label: o.button }];
   const one = links.length === 1;
-  const plain = l => '<a href="' + escapeHtml(l.href) + '" style="color:#074A75;word-break:break-all">' + escapeHtml(l.href) + '</a>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
     '<body style="margin:0;padding:0;background:#f4f2f0">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f2f0"><tr><td align="center" style="padding:24px 12px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background:#ffffff;border:1px solid #e4dfda">' +
     '<tr><td style="background:#074A75;border-bottom:3px solid #F47D48;height:8px;line-height:8px;font-size:0">&nbsp;</td></tr>' +
-    '<tr><td style="padding:32px 28px 28px 28px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
-      '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' + para(o.text) + (o.listHtml || '') +
+    '<tr><td style="padding:32px 24px 28px 24px;' + MAIL_FONT + 'color:#1d1d1d;font-size:16px;line-height:1.55">' +
+      (o.greeting ? '<p style="margin:0 0 14px 0">' + escapeHtml(o.greeting) + '</p>' : '') + para(o.text) + (o.listHtml || '') +
       (one ? mailButton(links[0].href, links[0].label)
            : links.map((l, i) => mailButton(l.href, l.label, (i ? '0' : '20px') + ' 0 ' + (i === links.length - 1 ? '18px' : '10px') + ' 0')).join('')) +
-      '<p style="margin:0 0 10px 0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
-      (one ? '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If the button does not open, use this link: ' + plain(links[0]) + '</p>'
-           : '<p style="margin:0;font-size:12px;line-height:1.5;color:#6f6862">If a button does not open, use its link:' +
-             links.map(l => '<br>' + escapeHtml(l.name || l.label) + ': ' + plain(l)).join('') + '</p>') +
+      '<p style="margin:0;font-size:13px;line-height:1.5;color:#6f6862">' + escapeHtml(o.after) + '</p>' +
       signatureHtml(o.from) +
     '</td></tr>' +
-    '<tr><td style="padding:18px 28px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
+    '<tr><td style="padding:18px 24px;border-top:1px solid #e4dfda;' + MAIL_FONT + 'font-size:13px;line-height:1.5;color:#6f6862">Built for the Tenant.</td></tr>' +
     '</table></td></tr></table></body></html>';
 }
 /** Permission to send as the signed-in person. Microsoft asks once, in its own window; this is called
@@ -15691,14 +15986,14 @@ const namesList = names => names.length < 2 ? (names[0] || '') : names.slice(0, 
 function sharePickedProjects(){ return sharePicked.map(id => ({ id, name: projectName(id) })); }
 /** The projects chosen that can be shared: the ones with properties on file. */
 function shareable(){ return sharePickedProjects().filter(p => { const d = shareSets.get(p.id); return !!(d && d.properties); }); }
-/** Whether a project has a Property Report: something on file. What was read for sharing says so; before that, the saved projects' count does. */
+/** Whether a project has a Project Report: something on file. What was read for sharing says so; before that, the saved projects' count does. */
 function hasReport(p){
   const d = shareSets.get(p.id), pr = allProjects.find(x => x.id === p.id);
   return d ? !!d.properties : !pr || pr.propertyCount > 0;
 }
 /**
  * The projects the Share page's list offers: the active ones (not marked Outreach completed), and
- * for Share with Team only those of them with a Property Report. A project saved a moment ago,
+ * for Share with Team only those of them with a Project Report. A project saved a moment ago,
  * not yet in the list as read, is offered.
  */
 function shareOffered(){
@@ -15790,7 +16085,7 @@ function renderShareList(){
     list.appendChild(group);
   });
 }
-const NO_REPORT_TEXT = 'This project has no Property Report to share. It can only be updated in Monday.com.';
+const NO_REPORT_TEXT = 'This project has no Project Report to share. It can only be updated in Monday.com.';
 async function copyText(text, btn){
   const was = btn.textContent;
   try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
@@ -15838,7 +16133,7 @@ function renderShareLinks(){
   const list = sharePickedProjects().filter(hasReport);
   document.getElementById('shareLinkField').style.display = list.length ? '' : 'none';
   box.innerHTML = list.map(p => { const url = shareUrl(p.id); return (list.length > 1 ? '<span class="share-link-name">' + escapeHtml(p.name) + '</span>' : '') +
-    '<div class="share-link"><input type="text" readonly value="' + escapeHtml(url) + '" aria-label="' + escapeHtml('Link to the Property Report of ' + p.name) + '">' +
+    '<div class="share-link"><input type="text" readonly value="' + escapeHtml(url) + '" aria-label="' + escapeHtml('Link to the Project Report of ' + p.name) + '">' +
     '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(url) + '">Copy link</button></div>'; }).join('');
 }
 
@@ -15892,7 +16187,7 @@ async function loadShareForm(){
     if (pickKey() !== key) return;
     const left = sharePickedProjects().filter(p => !shareSets.get(p.id).properties);
     if (left.length === ids.length){
-      setStatus('shareStatus', 'No properties are saved for ' + (ids.length > 1 ? 'these projects' : 'this project') + ' yet, so there is nothing to share. They are saved when drafts are generated. A project without a Property Report can only be updated in Monday.com.', 'warn');
+      setStatus('shareStatus', 'No properties are saved for ' + (ids.length > 1 ? 'these projects' : 'this project') + ' yet, so there is nothing to share. They are saved when drafts are generated. A project without a Project Report can only be updated in Monday.com.', 'warn');
       return;
     }
     btn.disabled = false;
@@ -15929,15 +16224,15 @@ function renderSharePicked(){
     one.className = 'pick-one';
     one.appendChild(chip);
     one.insertAdjacentHTML('beforeend', '<button type="button" class="copy-btn share-copy" data-url="' + escapeHtml(shareUrl(p.id)) + '" title="' +
-      escapeHtml('Copies the link of this project’s Property Report. It is the same link for everyone it is shared with.') + '" aria-label="' + escapeHtml('Copy the link of ' + p.name) + '">Copy link</button>');
+      escapeHtml('Copies the link of this project’s Project Report. It is the same link for everyone it is shared with.') + '" aria-label="' + escapeHtml('Copy the link of ' + p.name) + '">Copy link</button>');
     box.appendChild(one);
   });
   const offered = shareOffered(), left = offered.filter(o => sharePicked.indexOf(o.value) === -1);
   const any = Array.from(document.getElementById('respProject').options).some(o => o.value);
   document.getElementById('sharingNote').hidden = sharingOpt !== 'broker';
   sel.innerHTML = '<option value="">' + (!any ? (projectsLoaded ? 'No saved projects yet' : 'Load projects first…')
-    : !offered.length ? (sharingOpt === 'broker' ? 'No active project has a Property Report' : 'No active projects')
-    : !left.length ? (sharingOpt === 'broker' ? 'No other active project has a Property Report' : 'No other active projects')
+    : !offered.length ? (sharingOpt === 'broker' ? 'No active project has a Project Report' : 'No active projects')
+    : !left.length ? (sharingOpt === 'broker' ? 'No other active project has a Project Report' : 'No other active projects')
     : sharePicked.length ? 'Add another project…' : 'Choose a project…') + '</option>' +
     left.map(o => '<option value="' + escapeHtml(o.value) + '">' + escapeHtml(o.textContent) + '</option>').join('');
   sel.value = '';
@@ -16105,10 +16400,12 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     for (const m of made) m.mailKept = await keepReplyEmails(m.project.id);
     if (many && carried && document.getElementById('respProject').value !== carried) setWorkProject(carried);
     const sentTo = made[0].share.to;
-    const first = sentTo.length === 1 ? await firstNameFor(sentTo[0], me) : '';
-    const greeting = first ? 'Hi ' + first + ',' : 'Hello,';
+    // A message that is typed is sent as it is typed, with the greeting its writer gave it: none is put over it.
+    // With none typed, the one line the email says is greeted by first name.
+    const first = !message && sentTo.length === 1 ? await firstNameFor(sentTo[0], me) : '';
+    const greeting = message ? '' : first ? 'Hi ' + first + ',' : 'Hello,';
     const after = 'You will be asked to sign in with your TSG Microsoft account. Your choices save as you make them.';
-    const links = made.map(m => ({ href: m.url, name: m.project.name, label: many ? 'Open ' + m.project.name : 'Open the Property Report' }));
+    const links = made.map(m => ({ href: m.url, name: m.project.name, label: many ? 'Open ' + m.project.name : 'Open the Project Report' }));
     // With no message typed, the email says in one line what the button opens. It is not kept with the share.
     const ready = 'The properties for ' + namesList(made.map(m => m.project.name)) + ' are ready for your review.';
 
@@ -16135,7 +16432,7 @@ document.getElementById('shareSendBtn').addEventListener('click', async function
     } else {
       // The shares themselves are saved. Offer the same email as a draft in the person's mail app, and the links.
       const body = greeting + '\n\n' + (message || ready) + '\n\n' +
-        (many ? made.map(m => m.project.name + ':\n' + m.url).join('\n\n') : 'Open the Property Report:\n' + made[0].url) + '\n\n' + after + '\n\n' + signatureText(me);
+        (many ? made.map(m => m.project.name + ':\n' + m.url).join('\n\n') : 'Open the Project Report:\n' + made[0].url) + '\n\n' + after + '\n\n' + signatureText(me);
       const href = 'mailto:' + encodeURIComponent(sentTo.join(',')) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
       setStatus('shareStatus', '', '');
       result.className = 'share-result visible warn';
@@ -16389,7 +16686,7 @@ function renderBrokerView(){
   const v = brokerView, s = v.share;
   const by = v.sharedBy || {};
   document.getElementById('pageSub').textContent = v.project.name;
-  document.title = v.project.name + ' — Property Report — TSG Outreach';
+  document.title = v.project.name + ' — Project Report — TSG Outreach';
   document.getElementById('bvProject').textContent = v.project.name;
   // Who shared the report last, with their details; a report no one has been emailed says so.
   document.getElementById('bvMeta').textContent = !s.createdBy ? 'Not shared by email: no one was emailed'
@@ -16430,7 +16727,7 @@ async function loadBrokerView(pid){
   document.getElementById('bvCard').style.display = 'none';
   document.getElementById('bvSignInBtn').style.display = 'none';
   document.getElementById('bvBanner').className = 'bv-banner';
-  document.getElementById('bvProject').textContent = 'Property Report';
+  document.getElementById('bvProject').textContent = 'Project Report';
   ['bvMeta', 'bvBoard', 'bvDraft'].forEach(id => { document.getElementById(id).textContent = ''; });
   document.getElementById('bvMessage').style.display = 'none';
   setStatus('bvStatus', 'Loading…', '');
@@ -16445,7 +16742,7 @@ async function loadBrokerView(pid){
     const res = await apiFetch('/api/projects/' + encodeURIComponent(pid) + '/shares/' + encodeURIComponent(sid));
     const data = await readApiJson(res);
     if (!brokerAt || brokerAt.pid !== pid || brokerAt.sid !== sid) return;     // another one was opened meanwhile
-    if (!data.ok) throw new Error(data.error || 'This Property Report could not be opened.');
+    if (!data.ok) throw new Error(data.error || 'This Project Report could not be opened.');
     brokerView = data;
     setStatus('bvStatus', '', '');
     renderBrokerView();
@@ -16465,7 +16762,7 @@ function openBrokerFromHash(){
   if (brokerView && brokerAt && brokerAt.pid === parts[1]){
     // Already open: the page keeps the report's name, which arriving at the address had put back to the page's own.
     document.getElementById('pageSub').textContent = brokerView.project.name;
-    document.title = brokerView.project.name + ' — Property Report — TSG Outreach';
+    document.title = brokerView.project.name + ' — Project Report — TSG Outreach';
     return;
   }
   loadBrokerView(parts[1]);
@@ -16779,13 +17076,13 @@ document.getElementById('bvReopenBtn').addEventListener('click', async function(
 // ================= Pages (home / generate / review emails / team view) =================
 // Everything lives in this one file, so the pages are separate hash routes over the same
 // document: Home at #/, then #/generate, #/review, #/reports and #/share, with the menu over
-// each of them. The link of a shared Property Report is #/share/<project>. An address can ask for more
+// each of them. The link of a shared Project Report is #/share/<project>. An address can ask for more
 // than its page (#/review?project=<id>, #/generate?source=pipedrive): see routeAsk, with Home.
 const PAGES = {
   home: {
     view: 'viewHome',
     title: 'Outreach',
-    sub: 'Send the emails, read the replies, and keep every contact’s answer in one Property Report.',
+    sub: 'Send the emails, read the replies, and keep every contact’s answer in one Project Report.',
     doc: 'TSG Outreach'
   },
   generate: {
@@ -16802,9 +17099,9 @@ const PAGES = {
   },
   reports: {
     view: 'viewReports',
-    title: 'Property Reports',
+    title: 'Project Reports',
     sub: 'Property data, statuses and files by project.',
-    doc: 'Property Reports — TSG Outreach'
+    doc: 'Project Reports — TSG Outreach'
   },
   sharing: {
     view: 'viewSharing',
@@ -16820,9 +17117,9 @@ const PAGES = {
   },
   share: {
     view: 'viewShare',
-    title: 'Property Report',
+    title: 'Project Report',
     sub: 'Review the properties a colleague shared with you, make your selections, and mark them finished.',
-    doc: 'Property Report — TSG Outreach'
+    doc: 'Project Report — TSG Outreach'
   }
 };
 
@@ -16830,7 +17127,7 @@ let shownPage = '';
 function showPage(){
   const asked = (location.hash || '').replace(/^#\/?/, '').split('?');
   const parts = asked[0].split('/');
-  // #/share is the Share page; #/share/<project> is the shared Property Report a share email links
+  // #/share is the Share page; #/share/<project> is the shared Project Report a share email links
   // to (a link from before there was one per report, #/share/<project>/<share>, opens it as well).
   // #/review is Review Emails; #/followup, its earlier address, still opens it. So does #/responses:
   // Responses was a page of its own, then a tab, and is the list of Review Emails now.
@@ -16859,7 +17156,7 @@ function showPage(){
   document.body.classList.toggle('wide', name === 'share');      // the Team View is a wide table
   const arrived = shownPage !== name;
   shownPage = name;
-  propsHead();                                                   // on Property Reports an open project's name is the title
+  propsHead();                                                   // on Project Reports an open project's name is the title
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>
   // Saved projects load themselves the first time a page that works a project is opened.
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
@@ -16972,7 +17269,7 @@ const HM_STARTS = [
     long: 'Email the people you own in Pipedrive, written with their name and company.' }
 ];
 const HM_INDUSTRY = { office: 'Office', retail: 'Retail', industrial: 'Industrial', healthcare: 'Healthcare', land: 'Land' };
-const HM_LEAD = 'Send the emails, read the replies, and keep every contact’s answer in one Property Report.';
+const HM_LEAD = 'Send the emails, read the replies, and keep every contact’s answer in one Project Report.';
 const HM_LATEST = 5;
 // state: boot (who is signed in is not known yet), out (nobody is), loading, ready, down (the projects could not be read)
 // loose: the projects that have no owner (saved before sign-in was required), listed beside the person's
@@ -17060,7 +17357,7 @@ function hmTotals(list){
   return t;
 }
 
-/** Whether a project has a Property Report to open: at least one property on file. One whose count is not known is taken to have one. */
+/** Whether a project has a Project Report to open: at least one property on file. One whose count is not known is taken to have one. */
 const reportOnFile = p => !p || p.propertyCount === undefined || p.propertyCount > 0 || !!(p.summary && p.summary.properties);
 function hmCard(p){
   const s = p.summary, id = encodeURIComponent(p.id), chip = hmChip(p), finished = !!p.outreachCompletedAt;
@@ -17069,14 +17366,18 @@ function hmCard(p){
   const meta = [when ? (p.collected ? 'Saved ' : 'Sent ') + when : '', hmOwner(p)].filter(Boolean).join(' · ');
   let h = '<article class="hm-card" data-id="' + escapeHtml(p.id) + '">';
   if (chip || p.anonymous) h += '<div class="hm-top">' + (chip ? '<span class="hm-chip">' + escapeHtml(chip) + '</span>' : '') + (p.anonymous ? '<span class="hm-anon">Anonymous</span>' : '') + '</div>';
-  h += '<div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>';
-  // A project with no property on file has no Property Report yet: its buttons are left out until it has one.
-  const links = !reportOnFile(p) ? '' : '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property Report</a>' +
-    '<a class="hm-act" data-act="share" href="#/share?project=' + id + '">' + HM_ICONS.share + 'Share</a>';
+  // The card opens the project: its name is the link, and the link covers the card.
+  h += '<div><h3 class="hm-name"><a data-act="check" href="#/review?project=' + id + '" title="Open ' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + '</a></h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>';
+  // A project with no property on file has no Project Report yet: its button and Share are left out until it has one.
+  const report = !reportOnFile(p) ? '' : '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Project Report</a>';
+  // What is pressed less often is under one menu, on every card: Share, then Mark complete (Reopen on a completed project).
+  const more = '<details class="row-menu hm-menu"><summary class="hm-act" title="More actions" aria-label="More actions for ' + escapeHtml(p.name) + '"><span aria-hidden="true">&#8943;</span></summary><div class="row-pop" role="menu">' +
+    (report ? '<a role="menuitem" data-act="share" href="#/share?project=' + id + '">Share</a>' : '') +
+    (finished ? '<button type="button" role="menuitem" data-reopen="' + escapeHtml(p.id) + '">Reopen</button>' : '<button type="button" role="menuitem" data-done="' + escapeHtml(p.id) + '">Mark complete</button>') + '</div></details>';
   if (finished){
     const at = hmDay(p.outreachCompletedAt);
     return h + '<p class="hm-next share">' + HM_ICONS.done + '<span>Completed' + (at ? ' ' + escapeHtml(at) : '') + '</span></p>' +
-      '<div class="hm-acts">' + links + '<button type="button" class="hm-act" data-reopen="' + escapeHtml(p.id) + '">' + HM_ICONS.back + 'Reopen</button></div></article>';
+      '<div class="hm-acts">' + report + more + '</div></article>';
   }
   if (s && s.landlords){
     // The bar is as long as the share of landlords who replied, split the way the project's properties stand.
@@ -17089,22 +17390,17 @@ function hmCard(p){
   }
   const next = hmNext(p) || { cls: 'wait', icon: 'clock', text: 'Reply counts unavailable' };
   h += '<p class="hm-next ' + next.cls + '">' + HM_ICONS[next.icon] + '<span>' + escapeHtml(next.text) + '</span></p>';
-  // Mark complete is rarely pressed: beside the two links it is under a small menu; on its own it is a button.
-  return h + '<div class="hm-acts"><a class="hm-act go" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open</a>' + links +
-    (links ? '<details class="row-menu hm-menu"><summary class="hm-act" title="More actions" aria-label="More actions for ' + escapeHtml(p.name) + '"><span aria-hidden="true">&#8943;</span></summary><div class="row-pop" role="menu">' +
-        '<button type="button" role="menuitem" data-done="' + escapeHtml(p.id) + '">Mark complete</button></div></details>'
-      : '<button type="button" class="hm-act" data-done="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Mark complete</button>') + '</div></article>';
+  return h + '<div class="hm-acts">' + report + more + '</div></article>';
 }
 
 /** A project with no owner: what it is, and the button that puts it on the signed-in person's list. */
 function hmLooseCard(p){
   const id = encodeURIComponent(p.id), when = hmDay(p.createdAt);
   const meta = [when ? 'Sent ' + when : '', hmCount(p.draftCount || 0, 'email', 'emails')].filter(Boolean).join(' · ');
-  return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name">' + escapeHtml(p.name) + '</h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
+  return '<article class="hm-card" data-id="' + escapeHtml(p.id) + '"><div><h3 class="hm-name"><a data-act="check" href="#/review?project=' + id + '" title="Open ' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + '</a></h3>' + (meta ? '<p class="hm-meta">' + escapeHtml(meta) + '</p>' : '') + '</div>' +
     '<p class="hm-next wait">' + HM_ICONS.clock + '<span>Unassigned</span></p>' +
     '<div class="hm-acts"><button type="button" class="hm-act go" data-claim="' + escapeHtml(p.id) + '">' + HM_ICONS.done + 'Assign to me</button>' +
-    '<a class="hm-act" data-act="check" href="#/review?project=' + id + '">' + HM_ICONS.replies + 'Open</a>' +
-    (reportOnFile(p) ? '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Property Report</a>' : '') + '</div></article>';
+    (reportOnFile(p) ? '<a class="hm-act" data-act="report" href="#/reports?project=' + id + '">' + HM_ICONS.report + 'Project Report</a>' : '') + '</div></article>';
 }
 /** The note that says there are projects with no owner, until it is dismissed or they are opened. */
 function hmLooseNote(){
@@ -17322,6 +17618,10 @@ async function homeFinish(id, on, button){
     const data = await res.json().catch(() => null);
     if (!data || !data.ok) throw new Error((data && data.error) || 'The server did not save it.');
     p.outreachCompletedAt = data.outreachCompletedAt || '';
+    // (the list of projects on Review Emails follows: a completed one leaves it, a reopened one comes back)
+    const listed = allProjects.find(x => x.id === id);
+    if (listed) listed.outreachCompletedAt = p.outreachCompletedAt;
+    respPickSync();
   } catch (err) {
     if (button) button.disabled = false;
     showToast('Couldn’t save that for “' + p.name + '”. ' + (signInExpired ? 'Your sign-in has expired: sign in again, then try once more.' : 'Check your connection and try again.'));
@@ -17427,7 +17727,7 @@ document.getElementById('mmSignOut').addEventListener('click', function(){ close
 // ================= Search (Ctrl+K) =================
 // One box for the whole tool: the pages, the team's saved projects and their properties. The
 // pages are matched here; projects and properties are asked of the server (GET /api/search),
-// which needs the sign-in. A project opens its Property Report (Replies and Share are beside
+// which needs the sign-in. A project opens its Project Report (Replies and Share are beside
 // it); a property opens that report with the property open beside the table.
 const FIND_PAGES = [
   { label: 'Home', sub: 'Projects and next steps', hash: '#/', words: 'dashboard' },
@@ -17435,7 +17735,7 @@ const FIND_PAGES = [
   { label: 'Start Outreach: From Outlook mailbox', sub: 'New project from outreach you already sent in Outlook', hash: '#/review?new=mailbox', words: 'collect new project' },
   { label: 'Start Outreach: From Pipedrive', sub: 'Email the people you own in Pipedrive', hash: '#/generate?source=pipedrive', words: 'broker contacts' },
   { label: 'Review Emails', sub: 'Replies, statuses and follow-ups', hash: '#/review', words: 'check for replies followups follow-ups responses tracker track replied no reply filter contacts landlords' },
-  { label: 'Property Reports', sub: 'Property data by project', hash: '#/reports', words: 'table' },
+  { label: 'Project Reports', sub: 'Property data by project', hash: '#/reports', words: 'table property reports' },
   { label: 'Share', sub: 'Update Monday.com or share with the team', hash: '#/share', words: 'team view board' },
   { label: 'Errors', sub: 'Application error log', hash: '#/errors', words: 'admin', admin: true },
   { label: 'Tutorial', sub: 'Practice each step on sample data', href: '/tutorial.html', words: 'help learn' },
@@ -17525,7 +17825,7 @@ function findMark(scroll){
   if (on) input.setAttribute('aria-activedescendant', on.id); else input.removeAttribute('aria-activedescendant');
   if (on && scroll) on.scrollIntoView({ block: 'nearest' });
 }
-/** Opens a result: a page, a project's Property Report (or its replies, or Share), a property beside its report. */
+/** Opens a result: a page, a project's Project Report (or its replies, or Share), a property beside its report. */
 function findGo(i, act){
   const x = finder.items[i];
   if (!x) return;
