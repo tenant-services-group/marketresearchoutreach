@@ -1202,6 +1202,7 @@
   .thumb-btn img{ display:block; width:100%; height:100%; object-fit:cover; }
   .thumb-btn:hover, .thumb-btn:focus-visible{ border-color:var(--navy); }
   .pr-file.thumb-btn{ margin:0 0 5px; max-width:none; text-decoration:none; }
+  .rr-photo-next{ margin-top:6px; padding:3px 10px; font-size:12px; }
   .rr-keep-as{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft); margin-top:6px; }
   .replace-box{ margin-top:14px; padding:12px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13.5px; }
   .replace-box h4{ margin:0 0 6px; font-size:14px; color:var(--primary); }
@@ -4217,35 +4218,64 @@ function pictureCanvas(img){
   return c;
 }
 /**
- * The building photo of a PDF, as a JPEG in base64; '' when it has none. It is the picture as it
- * is held in the file, on its own: what the flyer prints over it (a title, a banner, a logo) is
- * not part of it.
+ * Whether a picture is drawn, not photographed: a page of a brochure saved as one picture, a
+ * map, a chart, a logo on a plain ground. Such a picture is mostly one flat colour (the paper,
+ * a panel) or has only a few colours; a photograph has neither. Told from a small copy of it,
+ * its colours counted in coarse steps.
  */
-async function flyerPhoto(bytes){
-  if (!window.pdfjsLib) return '';
+function pictureIsDrawn(src){
+  const n = 48, small = document.createElement('canvas');
+  small.width = n; small.height = n;
+  const g = small.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, n, n);
+  g.drawImage(src, 0, 0, n, n);
+  const px = g.getImageData(0, 0, n, n).data, seen = new Map();
+  for (let i = 0; i < px.length; i += 4){
+    const k = (px[i] >> 4) << 8 | (px[i + 1] >> 4) << 4 | (px[i + 2] >> 4);
+    seen.set(k, (seen.get(k) || 0) + 1);
+  }
+  let most = 0;
+  seen.forEach(c => { if (c > most) most = c; });
+  return most / (n * n) >= 0.5 || seen.size < 16;
+}
+/**
+ * The pictures of a PDF that can be its building photo, the likeliest first: up to PHOTO_CHOICES
+ * JPEGs in base64, none when it has none. Each is the picture as it is held in the file, on its
+ * own: what the flyer prints over it (a title, a banner, a logo) is not part of it. A picture
+ * that is drawn (pictureIsDrawn) is left out: a brochure page saved as one picture has its words
+ * in the picture, and nothing can take them out.
+ */
+const PHOTO_CHOICES = 4;
+async function flyerPhotos(bytes){
+  if (!window.pdfjsLib) return [];
   const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+  const own = [], covers = [];
   try {
-    let whole = null;
-    for (let n = 1; n <= Math.min(doc.numPages, PHOTO_PAGES); n++){
+    for (let n = 1; n <= Math.min(doc.numPages, PHOTO_PAGES) && own.length < PHOTO_CHOICES; n++){
       const page = await doc.getPage(n), view = page.getViewport({ scale: 1 });
       // As the reader picks one from a report: wide and tall enough to be a photo, and not along the foot of the page.
       const fit = (await pagePictures(page, view)).filter(b => b.w >= view.width * 0.2 && b.h >= view.height * 0.12 && (b.y + b.h / 2) <= view.height * 0.85);
       const size = b => b.w * b.h, full = view.width * view.height * 0.9;
-      for (const pic of fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a)).slice(0, 3)){
+      for (const pic of fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a)).slice(0, PHOTO_CHOICES)){
         const cut = await photoOf(page, pic);
-        if (cut) return cut;
+        if (cut && own.indexOf(cut) === -1) own.push(cut);
       }
       // A picture over the whole page is a cover photo when the page has words of its own over it. With none, the page is
       // a scan, and its words are in the picture: that is not a photo.
-      if (!whole && fit.length && (await page.getTextContent()).items.some(t => String(t.str || '').trim())) whole = { page, pic: fit[0] };
+      const over = fit.filter(b => size(b) >= full)[0];
+      if (over && !covers.length && (await page.getTextContent()).items.some(t => String(t.str || '').trim())){
+        const cut = await photoOf(page, over);
+        if (cut) covers.push(cut);
+      }
     }
-    return whole ? await photoOf(whole.page, whole.pic) : '';
   } finally { doc.destroy(); }
+  return own.concat(covers).slice(0, PHOTO_CHOICES);
 }
-/** One picture of a page as a JPEG in base64, the right way up as the page shows it; '' when the file does not give it. */
+/** One picture of a page as a JPEG in base64, the right way up as the page shows it; '' when the file does not give it, or it is drawn and not a photograph. */
 async function photoOf(page, pic){
   const src = pictureCanvas(await pagePicture(page, pic));
-  if (!src) return '';
+  if (!src || pictureIsDrawn(src)) return '';
   // As many dots as the picture has, up to PHOTO_WIDE across; `at` turns or flips it as the page does.
   const across = Math.hypot(pic.at[0], pic.at[1]) || 1;
   const k = Math.min(src.width / across, PHOTO_WIDE / pic.w);
@@ -4259,7 +4289,7 @@ async function photoOf(page, pic){
   const url = cut.toDataURL('image/jpeg', 0.88);
   return url.slice(url.indexOf(',') + 1);
 }
-/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added }]. */
+/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added, choices, at }], `choices` the pictures it can be and `at` the one chosen. */
 async function replyPhotos(r){
   r.photos = r.photos || [];
   r.photoSeen = r.photoSeen || {};
@@ -4268,8 +4298,8 @@ async function replyPhotos(r){
     if (r.photoSeen[mark]) continue;
     r.photoSeen[mark] = true;
     try {
-      const b64 = await flyerPhoto(base64Bytes(a.contentBytes));
-      if (b64 && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: b64, from: a.name, added: !!a.added });
+      const found = await flyerPhotos(base64Bytes(a.contentBytes));
+      if (found.length && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: found[0], from: a.name, added: !!a.added, choices: found, at: 0 });
     } catch (err) { /* a flyer that cannot be drawn has no photo to offer */ }
   }
 }
@@ -4277,6 +4307,14 @@ function photoUrl(p){
   if (!p.url) p.url = URL.createObjectURL(new Blob([base64Bytes(p.contentBytes)], { type: 'image/jpeg' }));
   return p.url;
 }
+/** The next of the pictures a flyer's photo can be: the one offered, shown and kept from here on. */
+function photoNext(p){
+  if (!p.choices || p.choices.length < 2) return;
+  p.at = (p.at + 1) % p.choices.length;
+  p.contentBytes = p.choices[p.at];
+  if (p.url){ URL.revokeObjectURL(p.url); p.url = ''; }
+}
+const photoBytes = p => Math.floor(p.contentBytes.length * 3 / 4);
 /**
  * The photos of a reply's flyers, offered on a card under its files. Selected from the start
  * where the flyer itself is (selected, or attached before), unless the property already has a
@@ -4289,7 +4327,10 @@ function addPhotoRows(r, e, rec){
   r.photos.forEach(p => {
     if (e.keep.some(k => k.name === p.name)) return;
     const have = rec && (rec.files || []).find(f => f.name === p.name);
-    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: true, label: have.label || 'Photo', photo: true }); return; }
+    // Kept before. A picture that is not the one kept (it is found another way now, or another was chosen) can take its
+    // place: that is offered, and never done unasked.
+    const other = !!(have && have.size > 0 && Math.abs(photoBytes(p) - have.size) / have.size > 0.1);
+    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: !other, label: have.label || 'Photo', photo: true, replaces: other ? have.id : '' }); return; }
     const flyer = e.keep.find(k => k.name === p.from);
     const hasPhoto = !!(rec && (rec.files || []).some(f => /^photo/i.test(f.label || '')));
     const leftOut = leftBefore.indexOf(p.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
@@ -10931,7 +10972,7 @@ function drawReplyAi(idx){
       cb.addEventListener('change', function(){ k.tick = this.checked; });
       lab.appendChild(cb);
       const photo = k.photo ? (r.photos || []).find(p => p.name === k.name) : null;
-      lab.appendChild(document.createTextNode(photo ? 'Attach photo from ' + photo.from : 'Attach ' + k.name));
+      lab.appendChild(document.createTextNode(photo ? (k.replaces ? 'Replace the photo kept from ' : 'Attach photo from ') + photo.from : 'Attach ' + k.name));
       if (photo){
         // The photo itself, small: it opens large, to check it is the building before it is kept.
         const view = document.createElement('button');
@@ -10944,6 +10985,16 @@ function drawReplyAi(idx){
         view.appendChild(img);
         view.addEventListener('click', () => previewAttachment(photo));
         line.appendChild(view);
+        // A flyer has more than one picture: when this is not the building, the next one is tried.
+        if ((photo.choices || []).length > 1){
+          const next = document.createElement('button');
+          next.type = 'button';
+          next.className = 'link-btn rr-photo-next';
+          next.textContent = 'Other picture';
+          next.title = 'Picture ' + (photo.at + 1) + ' of ' + photo.choices.length + ' found in ' + photo.from + '. Shows the next one.';
+          next.addEventListener('click', () => { photoNext(photo); redraw(); });
+          line.appendChild(next);
+        }
       }
       // What the file is listed as, in Property data, the Team View and the market survey.
       const as = document.createElement('label');
@@ -11361,6 +11412,12 @@ async function saveReplyAi(idx, btn, ind){
         if (!a) continue;
         ind.textContent = 'Saving ' + k.name + '…';
         try {
+          // (a photo that takes the place of the one kept: the one kept goes first, so the property holds one of that name)
+          if (k.replaces){
+            const gone = await readApiJson(await apiFetch(fileUrl(respProjectDetail.id, e.pid, k.replaces), { method: 'DELETE' }));
+            if (!gone.ok) throw new Error(gone.error || 'the photo kept before could not be replaced');
+            k.replaces = '';
+          }
           await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, a.added ? { label: k.label || '' } : { from: r.fromEmail, date: r.receivedAt, label: k.label || '' });
           k.saved = true;
           filesKept++;

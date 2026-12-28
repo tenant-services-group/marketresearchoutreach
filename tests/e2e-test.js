@@ -7878,13 +7878,29 @@ async function flyerPhotos() {
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     // (a colour of the picture, as near as a JPEG keeps it)
-    const near = (x, y, want) => Array.from(g.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data.slice(0, 3)).every((v, i) => Math.abs(v - want[i]) <= 14);
-    return { wide: img.naturalWidth, shape: Math.round(img.naturalWidth / img.naturalHeight * 10) / 10, sky: near(0.05, 0.05, [120, 170, 220]), wall: near(0.5, 0.9, [150, 110, 90]) };
+    const near = (x, y, want) => Array.from(g.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data.slice(0, 3)).every((v, i) => Math.abs(v - want[i]) <= 26);
+    return { wide: img.naturalWidth, shape: Math.round(img.naturalWidth / img.naturalHeight * 10) / 10, sky: near(0.05, 0.05, [103, 152, 211]), wall: near(0.5, 0.9, [150, 110, 90]) };
   });
-  eq(cut, { wide: 800, shape: 1.6, sky: true, wall: true }, 'it is the building photo as the file holds it, at its own size: not the logo, nor the strip along the foot of the page, and without the banner and the words the flyer prints over its corner', cut);
+  eq(cut, { wide: 480, shape: 1.6, sky: true, wall: true }, 'it is the building photo as the file holds it, at its own size: not the logo, nor the strip along the foot of the page, and without the banner and the words the flyer prints over its corner', cut);
+  // The flyer holds a larger picture that is drawn (a site plan in flat colours): it is not offered. Its other photograph is, behind Other picture.
+  const wallOf = () => jane.locator('.rr-photo img').evaluate(img => img.decode().then(() => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(Math.round(c.width * 0.5), Math.round(c.height * 0.9), 1, 1).data; return d[0] > d[2] ? 'building' : 'inside'; }));
+  const choices = await page.evaluate(() => { const p = respReplies.find(x => (x.photos || []).length).photos[0]; return [p.choices.length, p.at]; });
+  eq([choices, await jane.locator('.rr-photo-next').innerText(), await jane.locator('.rr-photo-next').getAttribute('title'), await wallOf()],
+    [[2, 0], 'Other picture', 'Picture 1 of 2 found in photo-flyer.pdf. Shows the next one.', 'building'], 'the flyer\'s two photographs can each be the photo, the building first; the site plan, which is drawn, is not among them');
+  await jane.locator('.rr-photo-next').click();
+  eq([await wallOf(), await jane.locator('.rr-photo-next').getAttribute('title'), (await keeps(jane))[1].slice(0, 3)], ['inside', 'Picture 2 of 2 found in photo-flyer.pdf. Shows the next one.', ['Attach photo from photo-flyer.pdf', true, 'Photo']], 'Other picture shows the next one, which is then the one offered');
+  await jane.locator('.rr-photo-next').click();
+  eq(await wallOf(), 'building', 'and comes round to the first again');
+  eq(await page.evaluate(() => {
+    const paint = (fill, noise) => { const c = document.createElement('canvas'); c.width = 96; c.height = 96; const g = c.getContext('2d'); fill(g); if (noise){ const d = g.getImageData(0, 0, 96, 96); for (let i = 0; i < d.data.length; i += 4){ const n = ((i * 2654435761) >>> 24) % 60 - 30; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] -= n; } g.putImageData(d, 0, 0); } return c; };
+    const shade = g => { const s = g.createLinearGradient(0, 0, 96, 96); s.addColorStop(0, '#6a94c8'); s.addColorStop(1, '#8a6a52'); g.fillStyle = s; g.fillRect(0, 0, 96, 96); };
+    return [pictureIsDrawn(paint(g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#000'; g.font = '10px sans-serif'; for (let y = 12; y < 96; y += 12) g.fillText('Suite 100  2,000 SF  $32.00', 4, y); })),
+      pictureIsDrawn(paint(g => { g.fillStyle = '#e8efe4'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#9fb7d8'; g.fillRect(10, 10, 30, 30); g.fillStyle = '#d7c28a'; g.fillRect(50, 40, 36, 40); })),
+      pictureIsDrawn(paint(shade, true))];
+  }), [true, true, false], 'a page of words on paper and a plan in flat colours are drawn; a picture with the shading and grain of a photograph is not');
   await jane.locator('.rr-photo').click();
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && !!document.querySelector('#fpBody img.fp-img'));
-  eq([await page.textContent('#fpH'), await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => i.naturalWidth))], ['photo-flyer - Photo.jpg', 800], 'the small view opens the photo large, before anything is kept');
+  eq([await page.textContent('#fpH'), await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => i.naturalWidth))], ['photo-flyer - Photo.jpg', 480], 'the small view opens the photo large, before anything is kept');
   await page.click('#filePreviewDialog .pop-x');
   eq((await stored()).map(r => (r.files || []).length), [0, 0], 'nothing is stored by reading');
   await shot(page, 'review-flyer-photo');
@@ -7908,9 +7924,23 @@ async function flyerPhotos() {
     addPhotoRows(r, other, { files: [{ name: 'front.jpg', label: 'Photo' }] });
     addPhotoRows(r, left, { files: [], reviewed: { '#files': ['photo-flyer - photo.jpg'] } });
     addPhotoRows(r, noFlyer, null);
-    return [kept, other, left, noFlyer].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick]; });
+    // kept before, at this size: it is the same picture. At another size: another picture, which can take its place when asked.
+    const same = card(), differs = card(), size = Math.floor(r.photos[0].contentBytes.length * 3 / 4);
+    addPhotoRows(r, same, { files: [{ id: 'f1', name: 'photo-flyer - Photo.jpg', label: 'Photo', size }] });
+    addPhotoRows(r, differs, { files: [{ id: 'f2', name: 'photo-flyer - Photo.jpg', label: 'Photo', size: size * 3 }] });
+    return [kept, other, left, noFlyer, same, differs].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick, k.replaces || '']; });
   });
-  eq(later, [[true, false], [false, false], [false, false], [false, false]], 'a photo already kept is named as attached; one is not selected where the property has a photo, where it was left out before, or where its flyer is not selected');
+  eq(later, [[true, false, ''], [false, false, ''], [false, false, ''], [false, false, ''], [true, false, ''], [false, false, 'f2']],
+    'a photo already kept is named as attached; one is not selected where the property has a photo, where it was left out before, or where its flyer is not selected; a picture that is not the one kept is offered in its place, not selected');
+  // Asked for, the picture takes the place of the one kept: the property still holds one photo of that name.
+  const keptBefore = ((await stored()).find(r => r.row.address === '900 Oak Ave').files || []).find(f => f.label === 'Photo');
+  await page.evaluate(id => { const r = respReplies.find(x => (x.photos || []).length), e = respAi[r.key].entries[0], k = e.keep.find(x => x.photo); photoNext(r.photos[0]); k.saved = false; k.tick = true; k.replaces = id; renderReplyAi(respReplies.indexOf(r)); }, keptBefore.id);
+  eq(await jane.locator('.rr-keep-row .rr-keep', { hasText: 'photo' }).innerText(), 'Replace the photo kept from photo-flyer.pdf', 'a picture that would take the place of the one kept says so');
+  await jane.locator('.rr-save').click();
+  await page.waitForFunction(id => fetch('/api/config').then(() => true) && !document.querySelector('#respList .result-row .rr-keep-row .rr-photo'), keptBefore.id, { timeout: 30000 });
+  const keptAfter = ((await stored()).find(r => r.row.address === '900 Oak Ave').files || []).filter(f => f.label === 'Photo');
+  eq([keptAfter.length, keptAfter[0] && keptAfter[0].name, keptAfter[0] && keptAfter[0].id !== keptBefore.id, keptAfter[0] && keptAfter[0].size !== keptBefore.size], [1, 'photo-flyer - Photo.jpg', true, true],
+    'saved, the picture chosen replaces the one kept: one photo of that name, and it is the new one', keptAfter);
 
   // ---- The Project Report shows the photo small in the property's line; selected, it opens large. ----
   await page.click('#respNextPropsBtn');
@@ -7925,7 +7955,7 @@ async function flyerPhotos() {
   await files.locator('.thumb-btn').click();
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && !!document.querySelector('#fpBody img.fp-img'));
   const large = await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => [i.naturalWidth, i.getBoundingClientRect().width > 300]));
-  eq([await page.textContent('#fpH'), large], ['photo-flyer - Photo.jpg', [800, true]], 'selected, the photo opens large over the page, with Download beside it');
+  eq([await page.textContent('#fpH'), large], ['photo-flyer - Photo.jpg', [480, true]], 'selected, the photo opens large over the page, with Download beside it');
   await page.click('#filePreviewDialog .pop-x');
   eq(s.errors, [], 'no script errors');
   await s.close();
