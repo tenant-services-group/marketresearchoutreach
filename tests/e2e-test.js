@@ -1945,6 +1945,14 @@ async function replyDropFiles() {
   eq([filesOf('5700 Granite Pkwy'), filesOf('1 Main St'), (await blobsNow()).length], [[['5700 Granite Pkwy - Flyer.pdf', 'Flyer', 'upload', ME, '']], [['Floor plan.png', 'Floor Plan', 'upload', ME, '']], 2],
     'each file is kept with the property it was ticked for, under the name of the person who added it, not as a file of the broker\'s reply');
   ok(/5700 Granite Pkwy - Flyer\.pdf is attached to this property, labeled Flyer/.test(await card('5700 Granite Pkwy').innerText()) && /Floor plan\.png is attached to this property/.test(await card('1 Main St').innerText()), 'and the cards say the files are kept');
+  // An attached file's name opens it, so a flyer that was dropped is found on the card (the Flyer link field is for a web link).
+  await card('5700 Granite Pkwy').locator('.rr-kept-open').evaluate(b => b.click());
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0);
+  eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer'],
+    'the name of an attached file opens it in the preview');
+  await page.click('#filePreviewDialog .pop-x');
+  eq(await card('5700 Granite Pkwy').locator('.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), ['Flyer link', 'Floor plan link'],
+    'on a card the two link fields are named as links, apart from the files of the same name');
   // A file attached to one property of the reply is that property's: the other cards do not offer it again. It is named in one line, and Show offers it.
   const offered = addr => card(addr).evaluate(c => [Array.from(c.querySelectorAll('.rr-keep')).map(l => l.textContent), (c.querySelector('.rr-sub.away') || { textContent: '' }).textContent]);
   eq([await offered('5700 Granite Pkwy'), await offered('1 Main St'), await offered('42 Lake Rd')],

@@ -1081,6 +1081,7 @@
   .rr-suite-tag.new, .rr-suite-tag.changed{ color:var(--accent-text); }
   .rr-sub.onfile{ color:var(--ok-t); font-weight:600; }
   .rr-sub.reviewed .link-btn, .rr-sub.away .link-btn{ font-size:12px; padding:0; }
+  .rr-sub.kept-file .rr-kept-open{ padding:0; border:0; background:none; box-shadow:none; font:inherit; font-weight:600; color:var(--primary); text-decoration:underline; cursor:pointer; }
   .rr-sub.fresh{ color:var(--accent-text); font-weight:600; }
   select.rr-add-detail{ width:auto; max-width:100%; margin-top:10px; padding:5px 9px; font-size:12.5px; font-weight:600; color:var(--primary); border-style:dashed; cursor:pointer; }
   .rr-foot .rr-add-prop{ padding:6px 12px; font-size:12.5px; }
@@ -4383,7 +4384,7 @@ function pickFill(){
   const cats = (appConfig && appConfig.categories) || [];
   field.innerHTML = '<option value="">Add to field\u2026</option>' + cats.map(c => {
     const here = fields.filter(f => f.cat === c[0]);
-    return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.label) + '</option>').join('') + '</optgroup>' : '';
+    return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(cardLabel(f.key, f.label)) + '</option>').join('') + '</optgroup>' : '';
   }).join('');
   field.disabled = m.querySelector('#pmNotes').disabled = !entries.length;
   m.querySelector('#pmProperty').disabled = !!r.attLoading || !!(ai && ai.state === 'reading');
@@ -4441,7 +4442,7 @@ function pickApply(key){
   const e = entries[Number(pickMenu().querySelector('#pmProp').value)] || entries[0];
   const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
   if (idx === -1 || !e || !f || !pick.text) return;
-  const label = key === 'notes' ? 'Notes' : f.label;
+  const label = key === 'notes' ? 'Notes' : cardLabel(key, f.label);
   const oneLine = pick.text.replace(/\s+/g, ' ').trim();
   let v = e.values.find(x => x.key === key && (x.state !== 'same' || x.byHand) && !setAside(x));
   // A rate for each suite is typed in that suite's box: one selected figure cannot say whose it is.
@@ -10142,6 +10143,10 @@ function fieldsToAdd(e){
   // The suite or floor is typed with its size, in Space / Square Footage: it is not a detail of its own.
   return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key) && f.key !== 'suite');
 }
+// "Flyer" and "Floor Plan" are two things on a card: a web link (a field), and a file attached to the
+// property. On the cards the field says it is the link, so a flyer that was dropped is not looked for there.
+const LINK_LABEL = { flyer: 'Flyer link', floorplan: 'Floor plan link' };
+const cardLabel = (key, label) => LINK_LABEL[key] || label;
 function addHandDetail(e, key){
   const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
   if (!f) return null;
@@ -10888,7 +10893,7 @@ function drawReplyAi(idx){
       cb.addEventListener('change', function(){ v.tick = this.checked; });
       const lab = document.createElement('span');
       lab.className = 'rr-label';
-      lab.textContent = v.label;
+      lab.textContent = cardLabel(v.key, v.label);
       line.appendChild(cb);
       line.appendChild(lab);
       if (v.key === 'sf'){
@@ -10967,7 +10972,27 @@ function drawReplyAi(idx){
       !!(x.pid && ((onFileHere.find(p => p.pid === x.pid) || {}).files || []).some(f => f.name === name && (f.src !== 'reply' || !f.from || f.from === r.fromEmail)));
     const away = (e.keep || []).filter(k => !k.saved && !k.tick && entries.some(x => x !== e && heldBy(x, k.name)));
     (e.keep || []).forEach(k => {
-      if (k.saved){ sub(k.name + ' is attached to this property' + (k.label ? ', labeled ' + k.label : '')).style.marginLeft = '0'; return; }
+      if (k.saved){
+        // An attached file is named, and its name opens it: a flyer dropped on the reply is here, not in the Flyer link field.
+        const d = sub('', 'kept-file');
+        d.style.marginLeft = '0';
+        const held = r.attachments.find(x => x.name === k.name) || (r.photos || []).find(x => x.name === k.name);
+        const kept = ((onFileHere.find(p => p.pid === e.pid) || {}).files || []).find(f => f.name === k.name);
+        if (held || kept){
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'link-btn rr-kept-open';
+          open.textContent = k.name;
+          open.title = 'Preview ' + k.name;
+          open.addEventListener('click', async function(){
+            if (held) return previewAttachment(held, r);
+            try { await downloadFile(respProjectDetail.id, e.pid, kept); } catch (err) { showToast(err.message); }
+          });
+          d.appendChild(open);
+        } else d.appendChild(document.createTextNode(k.name));
+        d.appendChild(document.createTextNode(' is attached to this property' + (k.label ? ', labeled ' + k.label : '')));
+        return;
+      }
       if (!e.showAway && away.indexOf(k) !== -1) return;
       const line = document.createElement('div');
       line.className = 'rr-keep-row';
@@ -11071,7 +11096,7 @@ function drawReplyAi(idx){
       list.className = 'rr-onfile';
       e.values.filter(v => v.state === 'same').forEach(v => {
         const dt = document.createElement('dt');
-        dt.textContent = v.label;
+        dt.textContent = cardLabel(v.key, v.label);
         const dd = document.createElement('dd');
         dd.textContent = v.stored || v.edited || '';
         list.appendChild(dt);
@@ -11111,7 +11136,7 @@ function drawReplyAi(idx){
       const cats = (appConfig && appConfig.categories) || [];
       add.innerHTML = '<option value="">Add field…</option>' + cats.map(c => {
         const here = more.filter(f => f.cat === c[0]);
-        return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.key === 'notes' ? 'Notes' : f.label) + '</option>').join('') + '</optgroup>' : '';
+        return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.key === 'notes' ? 'Notes' : cardLabel(f.key, f.label)) + '</option>').join('') + '</optgroup>' : '';
       }).join('');
       add.addEventListener('change', function(){
         const v = addHandDetail(e, this.value);

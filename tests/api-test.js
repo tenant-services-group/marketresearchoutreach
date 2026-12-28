@@ -576,6 +576,18 @@ async function readDocument(file, name, token) {
       ok(quoteFound('Suite 110 4,200 RSF', flyerText.toLowerCase().replace(/\s+/g, ' ')) && !figuresFound('rate', '$12,000', new Set(['12,000'])) && MAX_ATTACHMENT >= 20000, 'more of a long flyer is read, and only sizes are matched by their figure');
     }
 
+    // a web address is kept as the file's own: a PDF viewer's address in front of it, and a site's click marks after it, are left off
+    {
+      const { normalizeValue, cleanUrl } = require('../api/src/shared/mapping');
+      const flyer = { key: 'flyer', label: 'Flyer', type: 'url' };
+      eq(['extension://efaidnbmnnnibpcajpcglclefindmkaj/https://images1.example/d2/G4AlRL/Marketing%20Brochure%20%20Flyer.pdf?siteid=7017&lang=en-US&_gl=1*tbmjzg*_gcl_au*MTYz*_ga*ODYx',
+        'chrome-extension://efaidnbmnnnibpcajpcglclefindmkaj/https://x.example/a.pdf', 'https://x.example/a.pdf?utm_source=mail&id=7#page=2', 'https://x.example/a.pdf?_gl=1&gclid=abc',
+        'https://x.example/a.pdf', 'not a link', 'file:///C:/a.pdf', 'extension://abc/notes.txt'].map(u => normalizeValue(flyer, u)),
+        ['https://images1.example/d2/G4AlRL/Marketing%20Brochure%20%20Flyer.pdf?siteid=7017&lang=en-US', 'https://x.example/a.pdf', 'https://x.example/a.pdf?id=7#page=2', 'https://x.example/a.pdf',
+          'https://x.example/a.pdf', '', '', ''],
+        'a link copied from a PDF viewer is kept as the file\'s own address; click marks are left off and everything else of the address is kept; what is not a web address is not a link');
+      eq(cleanUrl('https://x.example/a.pdf?siteid=7017'), 'https://x.example/a.pdf?siteid=7017', 'an address with nothing to tidy comes back as it was');
+    }
     // a size as a reply words it: the floor goes before the bar, a remark and a total go to the notes
     {
       const { cleanReply, replyPrompt } = require('../api/src/shared/replymap');
