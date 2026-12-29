@@ -1127,7 +1127,7 @@ async function propertyData() {
 }
 
 async function propertyTable() {
-  console.log('Project Report: the table — header, chips, search, columns, sorting, grouping, typing over a value, the status and its reason, the panel, Excel, and a property added by hand');
+  console.log('Project Report: the table — header, chips, search, columns, sorting, grouping, typing over a value, the status and its reason, several properties at once, the panel, Excel, and a property added by hand');
   await reset(4380);
   const ME = 'ben@tsgtest.com';
   const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
@@ -1228,7 +1228,7 @@ async function propertyTable() {
   eq(team, { a: af[0], c: bc[0], tinted: true, editable: 0 }, 'Affirmatives and Team Choice show what the team chose, on a tinted column, with nothing to click');
   await prCell(page, '4100 Meridian Pkwy', 'b.brokerChoice').click();
   await prCell(page, '4100 Meridian Pkwy', 'b.brokerChoice').dblclick();
-  eq(await page.locator('#propsTable textarea, #propsTable input').count(), 0, 'clicking a team cell opens nothing to type in');
+  eq(await page.locator('#propsTable textarea, #propsTable input:not(.pr-pick)').count(), 0, 'clicking a team cell opens nothing to type in');
 
   // ---- A value from a reply: the orange dot. ----
   eq([await prCell(page, '4100 Meridian Pkwy', 'd.rate').locator('.pr-dot').getAttribute('title'), await prCell(page, '4100 Meridian Pkwy', '~contact').locator('.pr-dot').count(), await prCell(page, '1780 Commerce Row', 'd.rate').locator('.pr-dot').count()],
@@ -1405,6 +1405,108 @@ async function propertyTable() {
   await st.locator('select').selectOption('affirmative');
   await page.waitForFunction(() => /Pending 0/.test(document.getElementById('propsChips').textContent));
   for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'affirmative'; i++) await page.waitForTimeout(100);
+
+  // ---- Several properties at once: a tick on each line, and a box at the foot of the window that sets their status. ----
+  const standing = async () => (await stored()).map(r => [r.row.address, r.status || '', r.elimination || '']).sort((a, b) => a[0].localeCompare(b[0]));
+  const stood = await standing();
+  const tick = addr => prRow(page, addr).locator('input.pr-pick');
+  const selBox = page.locator('#propsSel');
+  const selSays = () => page.locator('#propsSelCount').innerText();
+  const picked = async () => (await page.locator(`${PR_ROWS}.picked .pr-addr`).allInnerTexts()).sort();
+  const allTick = () => page.locator('#propsPickAll').evaluate(b => [b.checked, b.indeterminate]);
+  const toastSays = async re => { await page.waitForFunction(r => !document.getElementById('toast').hidden && new RegExp(r).test(document.getElementById('toastText').textContent), re.source); return page.locator('#toastText').innerText(); };
+  const statusOfLine = addr => prCell(page, addr, 'status').locator('select').inputValue();
+  eq([await page.locator(`${PR_ROWS} input.pr-pick`).count(), await page.locator(`${PR_ROWS} input.pr-pick:checked`).count(), await allTick(), await selBox.isVisible()], [8, 0, [false, false], false],
+    'every line has a tick, with one over the Property column; nothing is selected, and there is no box');
+  await tick('6900 Dallas Pkwy').check();
+  eq([await selBox.isVisible(), await selSays(), await picked(), await allTick(), await page.locator('#propsSelSet button').allInnerTexts(), await tick('6900 Dallas Pkwy').getAttribute('aria-label')],
+    [true, '1 selected', ['6900 Dallas Pkwy'], [false, true], ['Affirmative', 'Possible', 'Pending', 'Non-affirmative', 'No status'], 'Select 6900 Dallas Pkwy'],
+    'a tick selects its property: a box at the foot of the window says how many are selected and offers every status');
+  const boxAt = await page.evaluate(() => {
+    const r = document.getElementById('propsSel').getBoundingClientRect(), t = document.querySelector('#propsTable tbody tr.picked td'), plain = document.querySelector('#propsTable tbody tr:not(.picked) td');
+    return [getComputedStyle(document.getElementById('propsSel')).position, r.bottom <= innerHeight && r.top > innerHeight / 2, Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2, r.left >= 0 && r.right <= innerWidth, getComputedStyle(t).backgroundColor !== getComputedStyle(plain).backgroundColor];
+  });
+  eq(boxAt, ['fixed', true, true, true, true], 'the box stays at the foot of the window, in the middle, and a selected line is tinted');
+  await tick('6900 Dallas Pkwy').uncheck();
+  eq([await selBox.isVisible(), await picked()], [false, []], 'the tick taken off, nothing is selected and the box is gone');
+  const order = await addrs();
+  await tick(order[1]).check();
+  await tick(order[4]).click({ modifiers: ['Shift'] });
+  eq([await picked(), await selSays()], [order.slice(1, 5).sort(), '4 selected'], 'Shift and a click selects every line from the one ticked last to the one clicked');
+  await tick(order[2]).click({ modifiers: ['Shift'] });
+  eq(await picked(), [order[1]], 'a tick taken off with Shift held takes off every line from the one ticked last to it');
+  await page.locator('#propsPickAll').check();
+  eq([await selSays(), (await picked()).length, await allTick()], ['8 selected', 8, [true, false]], 'the tick over the column selects every line showing');
+  await page.locator('#propsChips .pr-chip', { hasText: 'Possible' }).click();
+  eq([await selSays(), (await picked()).length, await allTick(), await selBox.isVisible()], ['8 selected (6 not showing)', 2, [true, false], true], 'filtered, the selection is kept, and the box says how many of the selected are not showing');
+  await page.locator('#propsPickAll').uncheck();
+  eq([await selSays(), await allTick()], ['6 selected (6 not showing)', [false, false]], 'the tick over the column taken off, only the lines showing are no longer selected');
+  await page.locator('#propsChips .pr-chip', { hasText: 'All' }).click();
+  eq([(await picked()).length, await allTick()], [6, [false, true]], 'with every line showing again, the six still selected are ticked');
+  await page.click('#propsSelClear');
+  eq([await selBox.isVisible(), await picked(), await page.evaluate(() => document.activeElement.id), await standing()], [false, [], 'propsPickAll', stood], 'Clear selects nothing, closes the box and changes nothing');
+
+  // A status chosen in the box goes to each selected property that does not have it; Undo puts them back.
+  for (const a of ['6900 Dallas Pkwy', '7160 N Dallas Pkwy', '5700 Granite Pkwy']) await tick(a).check();
+  await shot(page, 'report-table-selected');
+  await page.locator('#propsSelSet button', { hasText: /^Affirmative$/ }).click();
+  let said = await toastSays(/set to/);
+  let now = Object.fromEntries((await standing()).map(x => [x[0], x[1]]));
+  eq([said, now['6900 Dallas Pkwy'], now['7160 N Dallas Pkwy'], now['5700 Granite Pkwy'], await statusOfLine('6900 Dallas Pkwy'), await statusOfLine('7160 N Dallas Pkwy'), await selBox.isVisible(), await picked(), (await oneLine(page.locator('#propsChips .pr-chip'))).slice(1, 3).concat((await oneLine(page.locator('#propsChips .pr-chip')))[5]), await page.locator('#toastUndo').isVisible()],
+    ['2 properties set to Affirmative. 1 already was.', 'affirmative', 'affirmative', 'affirmative', 'affirmative', 'affirmative', false, [], ['Affirmative 5', 'Possible 1', 'No status 0'], true],
+    'a status chosen in the box is saved on each selected property that did not have it, their lines and the chips follow, the selection is cleared, and the message says how many were set and offers Undo');
+  ok(await prCell(page, '6900 Dallas Pkwy', '~contact').locator('.pr-conf').count() === 1, 'a property made Affirmative this way asks for its contact to be confirmed, as one set in its line does');
+  const marked = (await rec('6900 Dallas Pkwy')).meta.status;
+  eq([marked.src, marked.by], ['edit', ME], 'each is marked as set by hand, by the person, like a status chosen in its line');
+  await page.click('#toastUndo');
+  said = await toastSays(/put back/);
+  eq([said, await standing(), await statusOfLine('6900 Dallas Pkwy'), await statusOfLine('7160 N Dallas Pkwy'), await prCell(page, '6900 Dallas Pkwy', '~contact').locator('.pr-conf').count()], ['2 properties put back as they were.', stood, '', 'possible', 0], 'Undo gives each one the status it had');
+
+  // Non-affirmative asks why once, for all of them.
+  for (const a of ['6900 Dallas Pkwy', '915 Alder St', '220 Lakeshore Blvd']) await tick(a).check();
+  await page.locator('#propsSelSet button', { hasText: 'Non-affirmative' }).click();
+  eq([await page.locator('#propsSelWhyQ').innerText(), await page.locator('#propsSelReasons button').allInnerTexts(), await page.locator('#propsSelMain').isVisible(), await standing()],
+    ['Why are the 3 selected properties out?', reasons.concat('No reason for now'), false, stood], 'Non-affirmative asks why first, once for all of them, from the same reasons; nothing is saved yet');
+  await page.keyboard.press('Escape');
+  eq([await page.locator('#propsSelWhy').isVisible(), await page.locator('#propsSelMain').isVisible(), await selSays(), await page.evaluate(() => document.activeElement.dataset.set), await standing()], [false, true, '3 selected', 'non-affirmative', stood], 'Esc goes back to the statuses with the selection kept and nothing saved');
+  await page.locator('#propsSelSet button', { hasText: 'Non-affirmative' }).click();
+  await page.locator('#propsSelReasons button', { hasText: reasons[2] }).click();
+  said = await toastSays(/set to/);
+  now = Object.fromEntries((await standing()).map(x => [x[0], x.slice(1)]));
+  eq([said, now['6900 Dallas Pkwy'], now['915 Alder St'], now['220 Lakeshore Blvd'], await prCell(page, '6900 Dallas Pkwy', 'status').locator('.pr-reason').innerText(), await selBox.isVisible()],
+    [`3 properties set to Non-affirmative (${reasons[2]}).`, ['non-affirmative', reasons[2]], ['non-affirmative', reasons[2]], ['non-affirmative', reasons[2]], reasons[2], false],
+    'the reason chosen is saved with the status on every one of them, and shows under the status in each line');
+  await page.click('#toastUndo');
+  await toastSays(/put back/);
+  eq(await standing(), stood, 'Undo gives each one its status and its reason back (one had a reason of its own, one had none, one had no status)');
+  for (const a of ['6900 Dallas Pkwy', '915 Alder St']) await tick(a).check();
+  await page.locator('#propsSelSet button', { hasText: 'Non-affirmative' }).click();
+  await page.locator('#propsSelReasons button', { hasText: 'No reason for now' }).click();
+  said = await toastSays(/set to/);
+  now = Object.fromEntries((await standing()).map(x => [x[0], x.slice(1)]));
+  eq([said, now['6900 Dallas Pkwy'], now['915 Alder St']], ['1 property set to Non-affirmative. 1 already was.', ['non-affirmative', ''], ['non-affirmative', 'Availability Issues']], 'No reason for now sets the status alone: a property that already has a reason keeps it');
+  await page.click('#toastUndo');
+  await toastSays(/put back/);
+
+  // A save the server refuses: that property stays selected, to be tried again, and the others are saved.
+  const refusedPid = by('7160 N Dallas Pkwy');
+  await page.route('**/api/projects/*/properties/' + refusedPid, route => route.request().method() === 'PATCH'
+    ? route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'This one was refused.' }) }) : route.continue());
+  for (const a of ['6900 Dallas Pkwy', '7160 N Dallas Pkwy']) await tick(a).check();
+  await page.locator('#propsSelSet button', { hasText: 'Pending' }).click();
+  said = await toastSays(/set to/);
+  now = Object.fromEntries((await standing()).map(x => [x[0], x[1]]));
+  eq([said, now['6900 Dallas Pkwy'], now['7160 N Dallas Pkwy'], await statusOfLine('7160 N Dallas Pkwy'), await picked(), await selSays()],
+    ['1 property set to Pending. 1 property not saved — This one was refused.', 'pending', 'possible', 'possible', ['7160 N Dallas Pkwy'], '1 selected'],
+    'a property whose save is refused keeps its status and stays selected, and the message says so; the others are saved');
+  const clear = await page.evaluate(() => { const t = document.getElementById('toast').getBoundingClientRect(), b = document.getElementById('propsSel').getBoundingClientRect(); return t.bottom <= b.top; });
+  ok(clear, 'the message sits over the box, not on it');
+  await page.unroute('**/api/projects/*/properties/' + refusedPid);
+  await page.click('#toastUndo');
+  await toastSays(/put back/);
+  await page.click('#propsSelClear');
+  eq([await standing(), await selBox.isVisible()], [stood, false], 'after all of it the report is as it was');
+  await page.click('#toastClose');
 
   // ---- Open: the whole property in a panel beside the table. ----
   const panel = page.locator('#propsPanel');
@@ -3254,7 +3356,15 @@ async function shareWithBroker() {
   eq(await page.locator(`#bvTable .bv-mail-btn[data-pid="${about[0]}"]`).evaluate(b => [b.textContent.trim(), getComputedStyle(b).backgroundColor]), ['View email', 'rgb(7, 74, 117)'], 'the button reads View Email, and stands out: a filled navy button');
   await page.click(`#bvTable .bv-mail-btn[data-pid="${about[0]}"]`);
   await page.waitForFunction(() => document.getElementById('bvMailDialog').open && document.getElementById('bvMailText').textContent.length > 0);
-  eq(await page.locator('#bvMailText').evaluate(e => e.textContent), replyText, 'it shows the latest email of the thread as it was written, with the earlier email quoted under it');
+  // The message, single spaced; the earlier email is folded under it, as on Review Emails. Every word of the email is still there.
+  const seen = () => page.locator('#bvMailText').evaluate(e => ({ shown: e.innerText.replace(/\u22EF\s*/g, '').trim(), folds: Array.from(e.querySelectorAll('.mail-more')).map(b => [b.dataset.label, b.getAttribute('aria-expanded')]),
+    words: e.textContent.replace(/\u22EF /g, '').split('\n').map(l => l.trim()).filter(Boolean) }));
+  let mailSeen = await seen();
+  eq([mailSeen.shown, mailSeen.folds, mailSeen.words], ['Hello Ana,\nYes, the space is available: 4,200 SF at $31.00 NNN.\nCorrection: the rate is $30.00 NNN.\nLee', [['Earlier emails', 'false']], replyText.split('\n').map(l => l.trim()).filter(Boolean)],
+    'it shows the latest email of the thread: the message with no blank line between its lines, and the earlier email folded under it, with nothing of the email left out');
+  await page.click('#bvMailText .mail-more');
+  mailSeen = await seen();
+  ok(/Lee\s+On Dec 1, 2026, Ana Lopez wrote:\n> We have a client looking in North Dallas\.$/.test(mailSeen.shown) && mailSeen.folds[0][1] === 'true', 'the button under the message opens the earlier email', mailSeen.shown);
   const mailHead = (await text(page, '#bvMailHead')).replace(/\s+/g, ' '), mailNote = await text(page, '#bvMailNote');
   ok(mailHead.includes('From Lee Landlord <' + drafts[0].email.toLowerCase() + '>') && /Received /.test(mailHead) && mailHead.includes('Subject RE: ' + drafts[0].subject) && /^Reply email — /.test(await page.locator('#bvMailH').evaluate(e => e.textContent)),
     'with the property it is for, who sent it, when, and its subject', { mailHead, title: await text(page, '#bvMailH') });
@@ -3452,6 +3562,8 @@ async function shareWithBroker() {
   await page.waitForFunction(() => document.getElementById('propsMailDialog').open && document.getElementById('propsMailText').textContent.length > 0);
   eq([await page.locator('#propsMailH').textContent(), /From .+Received /.test((await text(page, '#propsMailHead')).replace(/\s+/g, ' ')), await page.evaluate(() => document.getElementById('propsPanel').open)], ['Reply email — ' + mailed, true, false],
     'Read Email opens the reply over the table: the panel stays closed', await text(page, '#propsMailHead'));
+  eq(await page.locator('#propsMailText').evaluate(e => [/\n\s*\n/.test(e.innerText.replace(/\u22EF\s*/g, '').trim()), e.querySelectorAll('.mail-more').length, e.querySelectorAll('.mail-fold:not([hidden])').length]), [false, 1, 0],
+    'the reply reads the same way there: single spaced, with the earlier email folded under it');
   await page.click('#propsMailDialog .pop-x');
   const mp = await prOpen(page, mailed);
   eq((await mp.locator('.pr-mail').innerText()).trim(), 'View email', 'the panel has the same button, under Where the values came from');
@@ -5677,6 +5789,24 @@ async function savesWaitForServer() {
   let rec = (await tables(4380)).OutreachProperties.find(e => e.address === GR);
   eq([JSON.parse(rec.dataJson || '{}').sf, rec.status, await prCell(page, GR, 'd.sf').locator('.pr-val.unsaved').count(), await prRow(page, GR).locator('.pr-wait').count(),
     await prRow(page, GR).locator('select.pr-status').inputValue()], ['12,500 SF', 'possible', 0, 0, 'possible'], 'both are saved when the server answers, with nothing pressed (the size written as SF), and the table says so no more');
+  // Several properties at once, from the box at the foot of the window.
+  const fileWas = (await onFile())[0];                 // one of the two is already Non-affirmative, with a reason: another reason is given to both
+  const why0 = await page.evaluate(had => appConfig.eliminations.find(x => !had.includes(x)), fileWas.map(x => x[2]));
+  await outage.on();
+  await page.locator('#propsPickAll').check();
+  await page.locator('#propsSelSet button', { hasText: 'Non-affirmative' }).click();
+  await page.locator('#propsSelReasons button', { hasText: why0 }).click();
+  await noticeIs(/2 changes will save when it returns/);
+  await page.waitForFunction(() => !document.getElementById('toast').hidden && /will save when the connection returns/.test(document.getElementById('toastText').textContent));
+  eq([await page.locator('#toastText').innerText(), await page.locator(`${PR_ROWS} select.pr-status`).evaluateAll(xs => xs.map(x => x.value)), await page.locator(`${PR_ROWS} .pr-reason`).allInnerTexts(), await page.locator(`${PR_ROWS} .pr-wait`).count(),
+    await page.locator('#propsSel').isVisible(), await page.locator('#toastUndo').isVisible(), (await onFile())[0]],
+    ['2 properties will save when the connection returns.', ['non-affirmative', 'non-affirmative'], [why0, why0], 2, false, false, fileWas],
+    'a status and its reason given to several properties while the server is down: each line shows them as chosen and says it is not saved yet, and the message says they wait');
+  await outage.off();
+  await noticeIs(/^Connection restored\. 2 changes saved\.$/);
+  eq([(await onFile())[0].map(x => x.slice(1)), await page.locator(`${PR_ROWS} .pr-wait`).count(), await page.locator(`${PR_ROWS} .pr-reason`).allInnerTexts()], [[['non-affirmative', why0], ['non-affirmative', why0]], 0, [why0, why0]],
+    'and each is saved, status and reason together, when the server answers');
+  await page.click('#toastClose');
   // In the panel beside the table.
   await prOpen(page, GR);
   const pf = key => page.locator('#propsPanel .pd-field [data-key="' + key + '"]');
@@ -8034,7 +8164,22 @@ async function reviewChecklist() {
       // a disclaimer with no signature before it
       note: parts('We have 2,000 SF.\n\nThis message is confidential and intended only for the named recipient.', 'Al B'),
       // several blank lines become one; a blank line after every line becomes none
-      spaced: [mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.']), mailSingleSpaced(['A', '', 'B', '', 'C', '', 'D'])],
+      // the message has no blank line at all, however it arrived (lines that hold only a character that does not show are blank too);
+      // the emails quoted under it keep one where their writer left a break, and none where every line only has one after it
+      spaced: [mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.']), mailSingleSpaced(['A', '', 'B', '', 'C']), mailSingleSpaced(['A', '\u200B', 'B', ' \u00A0', 'C']),
+        mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.'], true), mailSingleSpaced(['A', '', 'B', '', '', '', 'C', '', 'D'], true), mailSingleSpaced(['A', '', '', '', 'B', '', '', '', 'C'], true)],
+      // a reply of three lines is single spaced like any other
+      short: parts('Vanessa,\r\n\r\nSee the attached flyer.\r\n\r\nThanks\r\n', 'Jane Smith'),
+      // the writer's name as a mailbox gives it ("Smith, Jane @ Dallas") and as the signature writes it
+      mailbox: parts('Nothing is available.\n\nJane R. Smith, SIOR\n\nCushman & Wakefield\n\n(214) 555-0101', 'Smith, Jane @ Dallas'),
+      // a first name under the sign-off, then the block: the message ends at the first name
+      first: parts('We have 2,000 SF.\n\nThanks,\nJane\n\nJane Smith\nSenior Vice President', 'Jane Smith'),
+      // a long line in the signature (an address, a licence notice) is folded with it
+      long: parts('Nothing is available.\n\nThanks,\nJane Smith\nSenior Vice President\nCushman & Wakefield | 2021 McKinney Avenue, Suite 900 | Dallas, TX 75201 | T +1 214 555 0101 | jane.smith@cw.example | www.cw.example\nLicensed real estate broker in the State of Texas and a member of several professional associations in the region.', 'Jane Smith'),
+      // a sentence right under the name is the message
+      ps: parts('Nothing on 2.\n\nThanks,\nJane Smith\nP.S. the third floor comes back in March.\nCushman & Wakefield', 'Jane Smith'),
+      // the lines over a quoted email may stand several blank lines apart
+      apart: parts('Nothing is available.\n\n\n\nFrom: Ben <ben@tsgtest.com>\n\n\n\nSent: Tuesday, December 1, 2026 9:00 AM\n\n\n\nTo: Jane Smith\n\n\n\nSubject: 5700 Granite Pkwy\n\n\n\n\n\n\n\nHi Jane,\n\n\n\n\n\n\n\nIs anything available?', 'Jane Smith'),
       // nothing to fold: the email is shown whole
       whole: parts('Hi,\nWe have 2,000 SF at $32.00 NNN.\nThanks,\nJane', 'Jane Smith'),
     };
@@ -8042,11 +8187,17 @@ async function reviewChecklist() {
   eq(cut, {
     plain: [['', 'Hi,\nNothing is available.\nThanks,\nJane Smith'], ['Signature', 'Senior Vice President\nCushman & Wakefield\n(214) 555-0101']],
     named: [['', 'Nothing available.\nJane Smith'], ['Signature', 'Cushman & Wakefield\n(214) 555-0101']],
-    early: [['', 'Thanks!\n\nWe have 2,000 SF available at $32 NNN.\n\nJohn Smith'], ['Signature', 'CBRE\n214-555-0100']],
+    early: [['', 'Thanks!\nWe have 2,000 SF available at $32 NNN.\nJohn Smith'], ['Signature', 'CBRE\n214-555-0100']],
     note: [['', 'We have 2,000 SF.'], ['Disclaimer', 'This message is confidential and intended only for the named recipient.']],
-    spaced: ['One.\n\nTwo, with a second line\nright under it.\n\nThree.', 'A\nB\nC\nD'],
+    spaced: ['One.\nTwo, with a second line\nright under it.\nThree.', 'A\nB\nC', 'A\nB\nC', 'One.\n\nTwo, with a second line\nright under it.\n\nThree.', 'A\nB\n\nC\nD', 'A\nB\nC'],
+    short: [['', 'Vanessa,\nSee the attached flyer.\nThanks']],
+    mailbox: [['', 'Nothing is available.\nJane R. Smith, SIOR'], ['Signature', 'Cushman & Wakefield\n(214) 555-0101']],
+    first: [['', 'We have 2,000 SF.\nThanks,\nJane'], ['Signature', 'Jane Smith\nSenior Vice President']],
+    long: [['', 'Nothing is available.\nThanks,\nJane Smith'], ['Signature', 'Senior Vice President\nCushman & Wakefield | 2021 McKinney Avenue, Suite 900 | Dallas, TX 75201 | T +1 214 555 0101 | jane.smith@cw.example | www.cw.example\nLicensed real estate broker in the State of Texas and a member of several professional associations in the region.']],
+    ps: [['', 'Nothing on 2.\nThanks,\nJane Smith\nP.S. the third floor comes back in March.\nCushman & Wakefield']],
+    apart: [['', 'Nothing is available.'], ['Earlier emails', 'From: Ben <ben@tsgtest.com>\nSent: Tuesday, December 1, 2026 9:00 AM\nTo: Jane Smith\nSubject: 5700 Granite Pkwy\n\nHi Jane,\n\nIs anything available?']],
     whole: [['', 'Hi,\nWe have 2,000 SF at $32.00 NNN.\nThanks,\nJane']],
-  }, 'an email is shown as its message, single spaced; the signature after the sign-off and the name, a disclaimer and the quoted emails are the parts folded; a line that says something or gives a figure is never folded as a signature', cut);
+  }, 'an email is shown as its message with no blank line between its lines, however short it is and however it arrived; the signature after the sign-off and the name, a disclaimer and the quoted emails are the parts folded (a long address line or notice with the signature); a line that gives a figure, or a sentence right under the name, is never folded as a signature', cut);
 
   // ---- Beside the page's name: Projects, Checklist, Help. The checklist needs a project. ----
   eq([await page.locator('#reviewHeadTools > *').evaluateAll(xs => xs.map(x => x.textContent.replace(/ \(\d+\)$/, ''))), await page.isDisabled('#checklistOpenBtn')], [['Projects', 'Checklist', 'Help'], true],
