@@ -161,7 +161,10 @@ const hasBroker = b => !!b && (BROKER_KEYS.some(k => b[k]) || !!b.comment);
 const ELIMINATIONS = ['Landlord Constraints', 'Physical Constraints', 'Market Mismatch', 'Availability Issues', 'Use Restrictions', 'Parking Issues', 'Broker Removed', 'N/A'];
 const eliminationOf = v => { const t = String(v == null ? '' : v).trim().toLowerCase(); return ELIMINATIONS.find(l => l.toLowerCase() === t) || ''; };
 
-const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id) : []; };
+/* A file listed as "Photo", as a building's photo was before it was listed as "Building Photo", reads as that:
+   the Market Survey tool takes a picture under that name for the photo on the property's card. */
+const asListed = f => (/^photo$/i.test(String(f.label || '').trim()) ? Object.assign({}, f, { label: 'Building Photo' }) : f);
+const fileList = text => { const v = parse(text, []); return Array.isArray(v) ? v.filter(f => f && f.id).map(asListed) : []; };
 /** Who confirmed the property's contact, and when: { by, at }, or {} when nobody has. */
 const cleanContact = raw => (raw && typeof raw === 'object' && raw.at ? { by: sanitizeText(raw.by, 254), at: sanitizeText(raw.at, 40) } : {});
 const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

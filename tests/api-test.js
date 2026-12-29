@@ -767,6 +767,15 @@ async function readDocument(file, name, token) {
       && (await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: 'x' }, { token: '' })).status === 401, 'naming a file needs a name, a file that is there, and the sign-in');
     r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: 'x'.repeat(200) });
     eq(r.data.file.label.length, 60, 'a name is kept to 60 characters');
+    // a building's photo is listed as "Building Photo", the name the Market Survey tool takes for the photo on a card;
+    // one listed as "Photo", as it was before, reads as that
+    const shot = recs[0].files.find(x => x.name === 'photo.png');
+    r = await api('PATCH', `${base}/properties/${g}/files/${shot.id}`, { label: 'Photo' });
+    eq([r.status, r.data.file.label], [200, 'Building Photo'], 'a picture listed as Photo reads as Building Photo', r.data);
+    eq((await api('GET', base + '/properties')).data.properties[0].files.find(x => x.id === shot.id).label, 'Building Photo', 'in the record too');
+    r = await api('PATCH', `${base}/properties/${g}/files/${shot.id}`, { label: 'Lobby photo' });
+    eq(r.data.file.label, 'Lobby photo', 'any other name is kept as typed');
+    await api('PATCH', `${base}/properties/${g}/files/${shot.id}`, { label: '' });
     r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: '' });
     eq([r.status, 'label' in r.data.file], [200, false], 'an empty name clears it: the file goes by its own name again');
     await api('DELETE', `${base}/properties/${m}/files/${planFile.id}`);
@@ -2251,6 +2260,12 @@ async function readDocument(file, name, token) {
     const files = JSON.parse(e.filesJson);
     eq([files.length, files[0].id, files[0].name, files[0].type, files[0].size > 0], [1, kept.id, 'flyer.pdf', 'application/pdf', true], 'filesJson lists each file with its id, name, type and size');
     eq((await (await fetch(BASE + '/mock/blobs')).json()).map(b => b.name), [`${pr}/${e.rowKey}/${kept.id}`], 'a file\'s bytes are at {projectId}/{propertyId}/{fileId}');
+    // the building's photo: the survey tool takes a picture whose label is exactly this for the photo on the property's card
+    await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}/files/${kept.id}`, { label: 'Building Photo' });
+    const named = JSON.parse(((await (await fetch(BASE + '/mock/tables')).json()).OutreachProperties || []).find(x => x.partitionKey === pr && x.rowKey === recs[0].pid).filesJson);
+    eq(named[0].label, 'Building Photo', 'filesJson gives what a file is listed as under `label`; a building\'s photo is "Building Photo"');
+    const page = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
+    ok(/const PHOTO_LABEL = 'Building Photo';/.test(page) && /<option value="Building Photo">/.test(page), 'and the page lists a photo under that name');
   }
 
   console.log('the suite, the space and its rate: one form for this tool and the Market Survey tool');
