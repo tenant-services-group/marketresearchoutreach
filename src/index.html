@@ -2457,7 +2457,7 @@
       <div class="resp-progress" id="respProgress"></div>
       <div class="review-summary" id="respSummary"></div>
     </div>
-      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Photo"></datalist>
+      <datalist id="fileLabels"><option value="Flyer"><option value="Floor Plan"><option value="Site Plan"><option value="Brochure"><option value="Fact Sheet"><option value="Building Photo"></datalist>
       <!-- The contacts: the boxes that count them by the kind of response. -->
       <div id="fuCard" style="display:none;">
     <p class="hint" id="trkEmpty" style="margin:12px 0 0;" hidden></p>
@@ -4152,9 +4152,14 @@ document.getElementById('respList').addEventListener('click', function(e){
 // the first pages of each PDF (not a logo, not a strip along the foot of the page) is taken from
 // the file as it is held there, without what the page prints over it, and offered on the property
 // cards like an attachment: "Attach photo
-// from flyer.pdf", listed as Photo, beside a small view of it. Nothing is stored until it is
+// from flyer.pdf", listed as Building Photo, beside a small view of it. Nothing is stored until it is
 // selected and saved; it is then a file of the property like any other. It is found on this page,
 // by the reader that draws the preview: nothing is sent anywhere for it.
+// "Building Photo" is the name the Market Survey tool knows the building's photo by: a picture
+// listed as that becomes the photo on the property's card there, not a link among its files.
+// One listed as "Photo", as it was before, is the same thing.
+const PHOTO_LABEL = 'Building Photo';
+const isPhotoLabel = label => /^(building )?photo/i.test(String(label || '').trim());
 const PHOTO_PAGES = 3, PHOTO_PDFS = 4, PHOTO_WIDE = 1600;
 const photoName = name => String(name || 'flyer').replace(/\.[a-z0-9]+$/i, '') + ' - Photo.jpg';
 /**
@@ -4289,12 +4294,12 @@ function addPhotoRows(r, e, rec){
   r.photos.forEach(p => {
     if (e.keep.some(k => k.name === p.name)) return;
     const have = rec && (rec.files || []).find(f => f.name === p.name);
-    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: true, label: have.label || 'Photo', photo: true }); return; }
+    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: true, label: have.label || PHOTO_LABEL, photo: true }); return; }
     const flyer = e.keep.find(k => k.name === p.from);
-    const hasPhoto = !!(rec && (rec.files || []).some(f => /^photo/i.test(f.label || '')));
+    const hasPhoto = !!(rec && (rec.files || []).some(f => isPhotoLabel(f.label)));
     const leftOut = leftBefore.indexOf(p.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
     const tick = !!flyer && (flyer.tick || flyer.saved) && !hasPhoto && !leftOut;
-    e.keep.push({ name: p.name, tick, was: tick, saved: false, label: 'Photo', photo: true });
+    e.keep.push({ name: p.name, tick, was: tick, saved: false, label: PHOTO_LABEL, photo: true });
   });
 }
 
@@ -14287,7 +14292,7 @@ function propCellHtml(rec, c){
     return (rec.files || []).length
       ? rec.files.map(f => isPhotoFile(f)
           // A photo shows small, in the line; it opens large like any file.
-          ? '<button type="button" class="pr-file thumb-btn" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml((f.label || 'Photo') + ': ' + f.name + '. Select to view it larger.') + '" aria-label="View ' + escapeHtml((f.label || 'Photo') + ' ' + f.name) + ' larger">' +
+          ? '<button type="button" class="pr-file thumb-btn" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml((f.label || PHOTO_LABEL) + ': ' + f.name + '. Select to view it larger.') + '" aria-label="View ' + escapeHtml((f.label || PHOTO_LABEL) + ' ' + f.name) + ' larger">' +
             '<img class="pr-thumb" alt="" data-pid="' + escapeHtml(rec.pid) + '" data-fid="' + escapeHtml(f.id) + '" data-label="' + escapeHtml(f.label || f.name) + '"></button>'
           : '<button type="button" class="pr-file" data-fid="' + escapeHtml(f.id) + '" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.label || f.name) + '</button>').join('')
       : PR_DASH;
@@ -14391,11 +14396,11 @@ function propCellPaint(pid, colKey, cls, text){
   if (v && cls){ v.classList.add(cls); if (text !== undefined) v.textContent = text; }
 }
 // ---- A property's photo, small, in the Files of its line ----
-// A picture listed as Photo (the one found in a flyer, or one attached) shows in the line itself.
+// A picture listed as Building Photo (the one found in a flyer, or one attached) shows in the line itself.
 // It is fetched when its line comes into view, once a visit, and opens large when selected.
 const PR_THUMB_MAX = 8 * 1024 * 1024;
 const propThumbUrl = new Map();       // project|property|file → the picture, once fetched
-const isPhotoFile = f => /^photo/i.test(f.label || '') && ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf(fileExt(f.name)) !== -1 && !(f.size > PR_THUMB_MAX);
+const isPhotoFile = f => isPhotoLabel(f.label) && ['jpg', 'jpeg', 'png', 'gif', 'webp'].indexOf(fileExt(f.name)) !== -1 && !(f.size > PR_THUMB_MAX);
 function propThumbLoad(img){
   if (!propsProject || !img.isConnected) return;
   const key = propsProject.id + '|' + img.dataset.pid + '|' + img.dataset.fid;
@@ -15428,7 +15433,7 @@ function guessFileLabel(name){
   if (/ brochure | om | offering | package /.test(n)) return 'Brochure';
   if (/ fl[yi]er /.test(n)) return 'Flyer';
   const ext = fileExt(name);
-  if (['jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif'].indexOf(ext) !== -1) return 'Photo';
+  if (['jpg','jpeg','png','gif','webp','tif','tiff','bmp','heic','heif'].indexOf(ext) !== -1) return PHOTO_LABEL;
   return ext === 'pdf' ? 'Flyer' : '';
 }
 function filesReady(){

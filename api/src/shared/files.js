@@ -51,7 +51,13 @@ function looksLike(buf, ext) {
 }
 
 /** What a file is listed as: a short name on one line ("Flyer", "Floor Plan - Suite 300"). */
-const cleanLabel = v => String(v == null ? '' : v).replace(/[\u0000-\u001F|<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+/* A building's photo goes by "Building Photo", the name the Market Survey tool takes for the photo on a property's
+   card: "Photo" alone, as it was listed before, is written as that. */
+const PHOTO_LABEL = 'Building Photo';
+const cleanLabel = v => {
+  const s = String(v == null ? '' : v).replace(/[\u0000-\u001F|<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return /^photo$/i.test(s) ? PHOTO_LABEL : s;
+};
 
 const newId = () => crypto.randomBytes(9).toString('base64url');
 const hashOf = buf => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 32);
@@ -106,4 +112,4 @@ async function removeProject(projectId) {
   return n;
 }
 
-module.exports = { TYPES, KINDS, MAX_BYTES, MAX_PER_PROPERTY, looksLike, cleanLabel, newId, hashOf, isConfigured, put, get, remove, removeProject };
+module.exports = { TYPES, KINDS, MAX_BYTES, MAX_PER_PROPERTY, PHOTO_LABEL, looksLike, cleanLabel, newId, hashOf, isConfigured, put, get, remove, removeProject };
