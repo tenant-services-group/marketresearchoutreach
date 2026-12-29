@@ -1570,7 +1570,7 @@
   }
 
   /* ---- a short message over the page, with Undo when what was done can be taken back ---- */
-  .toast{ position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:60; transform:translateX(-50%); display:flex; align-items:center; gap:12px; max-width:min(560px, calc(100vw - 32px)); padding:11px 12px 11px 18px; border-radius:12px; background:#0B2E45; color:#fff; box-shadow:var(--sh-3); font-size:14px; line-height:1.4; }
+  .toast{ position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:60; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:min(560px, calc(100vw - 32px)); padding:11px 12px 11px 18px; border-radius:12px; background:#0B2E45; color:#fff; box-shadow:var(--sh-3); font-size:14px; line-height:1.4; }
   .toast span{ min-width:0; overflow-wrap:anywhere; }
   .toast button{ flex:none; border:0; border-radius:8px; background:none; color:#fff; font:inherit; cursor:pointer; }
   .toast .toast-undo{ padding:5px 10px; background:rgba(255,255,255,.14); color:#FFC2A3; font-weight:700; }
@@ -1862,6 +1862,31 @@
   .pr-legend span{ display:inline-flex; align-items:center; gap:7px; }
   .pr-legend i{ flex:none; width:7px; height:7px; border-radius:50%; background:var(--orange); }
   .pr-legend i.team{ width:14px; height:10px; border-radius:2px; background:var(--primary-100); }
+  /* Several properties at once: a tick on each line, and a box at the foot of the window that sets the status of the ones ticked. */
+  table.pr th.pr-prop .pr-th-in{ display:flex; align-items:center; padding-left:14px; }
+  table.pr th.pr-prop .pr-th-in .pr-sort{ flex:1; min-width:0; padding-left:10px; }
+  .pr-prop-in{ display:flex; align-items:flex-start; gap:10px; }
+  .pr-prop-in > div{ flex:1; min-width:0; }
+  input.pr-pick{ flex:none; width:17px; height:17px; margin:1px 0 0; padding:0; accent-color:var(--orange); cursor:pointer; }
+  table.pr th input.pr-pick{ margin:0; }
+  table.pr tr.picked td, table.pr tr.picked td.pr-team{ background:color-mix(in srgb, var(--bg) 91%, var(--orange)); }
+  .pr-sel{ position:fixed; z-index:55; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:min(780px, calc(100vw - 24px)); padding:10px 12px; border:1px solid var(--line-strong); border-top:3px solid var(--orange); border-radius:14px; background:var(--paper); color:var(--text); box-shadow:var(--sh-3); font-size:13px; }
+  .pr-sel-row{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+  .pr-sel-row[hidden], .pr-sel-why[hidden]{ display:none; }
+  .pr-sel-n{ padding:6px 12px; border-radius:var(--r-pill); background:var(--navy); color:#fff; font-family:var(--display); font-weight:700; white-space:nowrap; }
+  .pr-sel-l{ font-family:var(--display); font-weight:700; color:var(--primary); white-space:nowrap; }
+  .pr-sel-set{ display:flex; flex-wrap:wrap; gap:6px; }
+  .pr-sel .pr-chip{ padding:6px 11px; }
+  .pr-sel .pr-chip:disabled{ opacity:.55; cursor:default; }
+  .pr-sel-why p{ margin:0 0 8px; font-weight:600; color:var(--primary); }
+  .pr-sel-why .pr-sel-set{ margin-bottom:8px; }
+  :root[data-theme="dark"] table.pr tr.picked td, :root[data-theme="dark"] table.pr tr.picked td.pr-team{ background:color-mix(in srgb, var(--bg) 84%, var(--orange)); }
+  /* The page can be scrolled clear of the box, and a message shows over it (--pr-sel-h: the box's height, kept by propSelRoom). */
+  body.pr-picking #viewReports{ padding-bottom:calc(var(--pr-sel-h, 60px) + 40px); }
+  body.pr-picking .toast{ bottom:calc(var(--pr-sel-h, 60px) + 34px + env(safe-area-inset-bottom)); }
+  @media (max-width:700px){
+    .pr-sel{ left:12px; right:12px; width:auto; transform:none; }
+  }
   .pr-elim-pop{ position:fixed; z-index:60; width:250px; max-width:calc(100vw - 16px); padding:12px; border:1px solid var(--glass-line); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-3); font-size:13px; }
   .pr-elim-pop p{ margin:0 0 8px; font-weight:600; color:var(--primary); overflow-wrap:anywhere; }
   .pr-elim-pop button{ display:block; width:100%; margin:0 0 4px; padding:7px 10px; border:1px solid var(--line-strong); border-radius:8px; background:var(--glass-3); color:var(--text); font:inherit; font-size:13px; text-align:left; cursor:pointer; }
@@ -2644,6 +2669,21 @@
 
   <!-- Why a Non-affirmative property is out: asked beside its status. -->
   <div class="pr-elim-pop" id="propsElimPop" role="dialog" aria-label="Elimination reason" hidden></div>
+
+  <!-- Several properties selected: their status is set at once, from this box at the foot of the window. -->
+  <div class="pr-sel" id="propsSel" role="region" aria-label="Selected properties" hidden>
+    <div class="pr-sel-row" id="propsSelMain">
+      <span class="pr-sel-n" id="propsSelCount" role="status"></span>
+      <span class="pr-sel-l" id="propsSelLabel">Set status</span>
+      <span class="pr-sel-set" id="propsSelSet" role="group" aria-labelledby="propsSelLabel"></span>
+      <button type="button" class="link-btn" id="propsSelClear" title="Selects no property. Nothing is changed.">Clear</button>
+    </div>
+    <div class="pr-sel-why" id="propsSelWhy" role="group" aria-labelledby="propsSelWhyQ" hidden>
+      <p id="propsSelWhyQ"></p>
+      <div class="pr-sel-set" id="propsSelReasons"></div>
+      <button type="button" class="link-btn" id="propsSelWhyBack">Back</button>
+    </div>
+  </div>
 
   <!-- One property, opened beside the table. -->
   <dialog class="pr-side" id="propsPanel" aria-labelledby="propsPanelH">
@@ -14184,6 +14224,8 @@ let propsTurn = 0;         // which read of the records is the latest
 let propsBusy = false;     // a read is under way
 const propsUnsaved = new Map();    // "pid|column" → { text, why }: what was typed into a cell and did not save
 const propsUi = { filter: 'all', sort: { key: 'status', dir: 1 }, group: 'none' };
+const propsPicked = new Set();       // pid: the properties ticked, to set their status at once (see "several properties at once")
+const propsSet = { busy: false, done: 0, of: 0, last: '' };      // such a change under way, and the line ticked last
 const SOURCE_LABELS = {
   'layout': 'PDF report (standard layout)',
   'ai-document': 'Report read with AI',
@@ -14254,8 +14296,8 @@ function setPropMark(rec, key, mark){
 // change is kept and sent again once it does (see "Changes that wait for the server"): the
 // promise is refused with `err.waits`, and `late` is called when the change is settled at last,
 // with nothing when it was saved and with the error when it was given up.
-function propPatch(rec, change, late){
-  const project = propsProject;
+function propPatch(rec, change, late, of){
+  const project = of || propsProject;      // `of`: the project the change was made on, when it is one of several still on their way
   const run = () => propSend(project, rec, change, late, false);
   const p = (rec._queue || Promise.resolve()).then(run, run);
   rec._queue = p.catch(() => {});
@@ -14554,10 +14596,12 @@ function propReadPaint(){
 function propRowHtml(rec, cols){
   const r = rec.row || {};
   const name = r.address ? (r.propertyName || '') : '';
-  return '<tr data-pid="' + escapeHtml(rec.pid) + '"><td class="pr-prop">' +
+  const picked = propsPicked.has(rec.pid);
+  return '<tr data-pid="' + escapeHtml(rec.pid) + '"' + (picked ? ' class="picked"' : '') + '><td class="pr-prop"><div class="pr-prop-in">' +
+    '<input type="checkbox" class="pr-pick"' + (picked ? ' checked' : '') + ' aria-label="' + escapeHtml('Select ' + propStreet(rec)) + '"><div>' +
     '<button type="button" class="pr-addr" title="' + escapeHtml('Open ' + propAddress(rec)) + '">' + escapeHtml(propStreet(rec)) + '</button>' +
     '<div class="pr-name">' + (name ? escapeHtml(name) : PR_DASH) + '</div>' +
-    propReadHtml(rec) + '</td>' +
+    propReadHtml(rec) + '</div></div></td>' +
     cols.map(c => '<td class="' + propCellClass(c) + '" data-col="' + escapeHtml(c.key) + '">' + propCellHtml(rec, c) + '</td>').join('') +
     '<td class="pr-open"><button type="button" class="pr-btn sm pr-open-btn" aria-label="' + escapeHtml('Open ' + propStreet(rec)) + '">Open</button></td></tr>';
 }
@@ -14569,7 +14613,7 @@ function renderPropTable(){
   document.getElementById('propsList').style.display = has ? '' : 'none';
   document.getElementById('propsLegend').style.display = has ? '' : 'none';
   countEl.style.display = has ? '' : 'none';
-  if (!has){ table.innerHTML = ''; return; }
+  if (!has){ table.innerHTML = ''; propPickSync(); return; }
   const cols = propColsShown();
   const items = propRows();
   const shown = items.filter(x => !x.group).length;
@@ -14577,7 +14621,9 @@ function renderPropTable(){
   const th = (key, label, cls) => '<th' + (cls ? ' class="' + cls + '"' : '') + ' scope="col" aria-sort="' + (sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none') + '">' +
     '<button type="button" class="pr-sort" data-sort="' + escapeHtml(key) + '" title="Sort by ' + escapeHtml(label) + '">' + escapeHtml(label) +
     (sort.key === key ? '<span class="pr-arrow" aria-hidden="true">' + (sort.dir === 1 ? '\u25B2' : '\u25BC') + '</span>' : '') + '</button></th>';
-  const head = '<thead><tr>' + th('property', 'Property', 'pr-prop') + cols.map(c => th(c.key, c.label, c.kind === 'team' ? 'pr-team' : '')).join('') + '<th scope="col"><span class="pr-sort" style="cursor:default" aria-label="Open"></span></th></tr>' +
+  // Over the Property column, the tick that selects every line showing.
+  const pickAll = '<input type="checkbox" class="pr-pick" id="propsPickAll" aria-label="Select every property showing" title="Select every property showing">';
+  const head = '<thead><tr>' + th('property', 'Property', 'pr-prop').replace('<button', '<span class="pr-th-in">' + pickAll + '<button').replace('</button></th>', '</button></span></th>') + cols.map(c => th(c.key, c.label, c.kind === 'team' ? 'pr-team' : '')).join('') + '<th scope="col"><span class="pr-sort" style="cursor:default" aria-label="Open"></span></th></tr>' +
     '<tr class="pr-subhead"><th class="pr-prop"></th>' + cols.map(c => c.kind === 'team' ? '<th class="pr-team">Team\u2019s final</th>' : '<th>' + (c.kind === 'status' ? 'You set this' : '') + '</th>').join('') + '<th></th></tr></thead>';
   const body = items.map(x => x.group
     ? '<tr class="pr-grp"><td colspan="' + (cols.length + 2) + '"><span class="pr-grp-l">' + escapeHtml(x.group) + ' <b>' + x.n + '</b></span></td></tr>'
@@ -14586,6 +14632,7 @@ function renderPropTable(){
   const total = propsRecords.length;
   countEl.innerHTML = '<b>' + shown + '</b> of ' + total + ' propert' + (total === 1 ? 'y' : 'ies');
   countEl.title = 'Sorted by ' + (sc.kind === 'status' ? 'status' : sc.kind === 'property' ? 'property' : sc.label) + (sort.dir === -1 ? ', reversed' : '') + '. Select a column name to sort, or a value to edit it.';
+  propPickSync();
 }
 function renderProps(){
   renderPropChips();
@@ -14782,13 +14829,20 @@ async function propStatusPick(sel){
     // While it waits for the server the status shows as chosen, and its reason can still be given.
     if (!propHeld(id, { text: want }, err)) propElimClose();
   }
-  const held = document.activeElement === sel;
-  propCellPaint(pid, 'status');
-  if (held){ const now = propTd(pid, 'status'); if (now) now.querySelector('select').focus({ preventScroll: true }); }
+  propStatusPaint(pid);
+  renderPropChips();
+}
+/** A property's status as it stands now, where it shows in its line; the keyboard stays where it was. */
+function propStatusPaint(pid){
+  const td = propTd(pid, 'status');
+  if (td){
+    const held = td.contains(document.activeElement) && document.activeElement.tagName === 'SELECT';
+    propCellPaint(pid, 'status');
+    if (held) td.querySelector('select').focus({ preventScroll: true });
+  }
   // An Affirmative property asks for its contact to be confirmed, where the contact shows.
   const ct = propTd(pid, '~contact');
   if (ct && !ct.querySelector('.pr-form')) propCellPaint(pid, '~contact');
-  renderPropChips();
 }
 function propElimAsk(rec, anchor){
   const pop = document.getElementById('propsElimPop');
@@ -14845,6 +14899,7 @@ document.getElementById('propsTable').addEventListener('click', async function(e
     if (again) again.focus({ preventScroll: true });
     return;
   }
+  if ((b = hit('input.pr-pick'))){ propPickClick(b, e.shiftKey); return; }
   if (!tr) return;
   const rec = propOf(tr.dataset.pid);
   if (!rec) return;
@@ -14901,6 +14956,198 @@ document.getElementById('propsColsReset').addEventListener('click', function(){
   renderPropTable();
 });
 
+// ---- several properties at once ----
+// A tick on a line selects its property; the tick over the Property column, every line showing
+// (Shift and a click selects from the line ticked last to the one clicked). While a property is
+// selected a box sits at the foot of the window: a status chosen there is given to each of them,
+// with the same PATCH a status chosen in a line makes, a property at a time. Non-affirmative asks
+// why once, for all of them. The selection is kept while the table is filtered, searched or
+// sorted; the box says how many of the selected are not showing.
+const PR_SET_AT_ONCE = 4;          // saves on their way at the same time
+function propPickShown(){
+  return Array.from(document.querySelectorAll('#propsTable tbody tr[data-pid]')).map(tr => tr.dataset.pid);
+}
+/** The ticks, the tinted lines and the box follow what is selected; a property no longer on the report is no longer selected. */
+function propPickSync(){
+  Array.from(propsPicked).forEach(pid => { if (!propOf(pid)) propsPicked.delete(pid); });
+  const rows = Array.from(document.querySelectorAll('#propsTable tbody tr[data-pid]'));
+  let on = 0;
+  rows.forEach(tr => {
+    const is = propsPicked.has(tr.dataset.pid), box = tr.querySelector('input.pr-pick');
+    if (is) on++;
+    tr.classList.toggle('picked', is);
+    if (box) box.checked = is;
+  });
+  const all = document.getElementById('propsPickAll');
+  if (all){ all.checked = on > 0 && on === rows.length; all.indeterminate = on > 0 && on < rows.length; }
+  const n = propsPicked.size, away = n - on;
+  const here = document.getElementById('viewReports').classList.contains('active') && !!propsProject;
+  const sel = document.getElementById('propsSel');
+  sel.hidden = !n || !here;
+  document.body.classList.toggle('pr-picking', !sel.hidden);
+  if (!n) propSetWhy(false);
+  document.getElementById('propsSelCount').textContent = propsSet.busy ? 'Saving ' + Math.min(propsSet.done + 1, propsSet.of) + ' of ' + propsSet.of + '\u2026'
+    : n + ' selected' + (away ? ' (' + away + ' not showing)' : '');
+  sel.querySelectorAll('button').forEach(b => { b.disabled = propsSet.busy; });
+  propSelRoom();
+}
+/** How tall the box is, for the page to leave it room at its foot and a message to show over it. */
+function propSelRoom(){
+  document.body.style.setProperty('--pr-sel-h', document.getElementById('propsSel').offsetHeight + 'px');
+}
+window.addEventListener('resize', propSelRoom);
+function propPickClick(box, shift){
+  const shown = propPickShown();
+  if (box.id === 'propsPickAll'){
+    shown.forEach(pid => { if (box.checked) propsPicked.add(pid); else propsPicked.delete(pid); });
+    propsSet.last = '';
+  } else {
+    const pid = box.closest('tr').dataset.pid;
+    const a = shift && propsSet.last ? shown.indexOf(propsSet.last) : -1, b = shown.indexOf(pid);
+    (a === -1 ? [pid] : shown.slice(Math.min(a, b), Math.max(a, b) + 1)).forEach(p => { if (box.checked) propsPicked.add(p); else propsPicked.delete(p); });
+    propsSet.last = pid;
+  }
+  propPickSync();
+}
+function propPickNone(){
+  propsPicked.clear();
+  propsSet.last = '';
+  propPickSync();
+}
+// Shift and a click on a tick selects lines, not the words between them.
+document.getElementById('propsTable').addEventListener('mousedown', function(e){ if (e.shiftKey && e.target.classList.contains('pr-pick')) e.preventDefault(); });
+const propPlural = n => n + ' propert' + (n === 1 ? 'y' : 'ies');
+document.getElementById('propsSelSet').innerHTML = Object.keys(STATUS_LABELS).map(k => [k, STATUS_LABELS[k], k]).concat([['', 'No status', 'none']]).map(x =>
+  '<button type="button" class="pr-chip" data-set="' + x[0] + '"><i class="' + x[2] + '" aria-hidden="true"></i>' + x[1] + '</button>').join('');
+/** The box asks why the selected properties are out (true), or shows the statuses again. */
+function propSetWhy(ask){
+  const main = document.getElementById('propsSelMain'), why = document.getElementById('propsSelWhy');
+  if (!ask){ main.hidden = false; why.hidden = true; propSelRoom(); return; }
+  const n = propsPicked.size;
+  document.getElementById('propsSelWhyQ').textContent = n === 1 ? 'Why is the selected property out?' : 'Why are the ' + n + ' selected properties out?';
+  document.getElementById('propsSelReasons').innerHTML = ((appConfig && appConfig.eliminations) || []).map(x =>
+    '<button type="button" class="pr-chip" data-reason="' + escapeHtml(x) + '">' + escapeHtml(x) + '</button>').join('') +
+    '<button type="button" class="pr-chip" data-reason="">No reason for now</button>';
+  main.hidden = true;
+  why.hidden = false;
+  propSelRoom();
+  why.querySelector('button').focus({ preventScroll: true });
+}
+document.getElementById('propsSelSet').addEventListener('click', function(e){
+  const b = e.target.closest('button[data-set]');
+  if (!b || propsSet.busy) return;
+  // The reason is asked once, for all of them; a property that already has one keeps it when none is given.
+  if (b.dataset.set === 'non-affirmative' && ((appConfig && appConfig.eliminations) || []).length) propSetWhy(true);
+  else propSetMany(b.dataset.set, '');
+});
+document.getElementById('propsSelReasons').addEventListener('click', function(e){
+  const b = e.target.closest('button[data-reason]');
+  if (!b || propsSet.busy) return;
+  propSetWhy(false);
+  propSetMany('non-affirmative', b.dataset.reason);
+});
+function propSetWhyBack(){
+  propSetWhy(false);
+  const b = document.querySelector('#propsSelSet [data-set="non-affirmative"]');
+  if (b) b.focus({ preventScroll: true });
+}
+document.getElementById('propsSelWhyBack').addEventListener('click', propSetWhyBack);
+document.getElementById('propsSelClear').addEventListener('click', function(){
+  propPickNone();
+  const all = document.getElementById('propsPickAll');
+  if (all) all.focus({ preventScroll: true });
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && !document.getElementById('propsSel').hidden && !document.getElementById('propsSelWhy').hidden && !propsSet.busy) propSetWhyBack();
+});
+/**
+ * Saves `change(rec)` on each of `recs`, a few at a time. A line shows its status as soon as its
+ * own save answers. → { saved: [rec], waits: [rec], failed: [{ rec, err }] }; `waits` are the ones
+ * the server did not answer for, which are kept and sent again like any other change.
+ */
+async function propSaveMany(project, recs, change){
+  const out = { saved: [], waits: [], failed: [] };
+  const queue = recs.slice();
+  propsSet.busy = true; propsSet.done = 0; propsSet.of = recs.length;
+  propPickSync();
+  const next = async () => {
+    for (let rec = queue.shift(); rec; rec = queue.shift()){
+      const c = change(rec), pid = rec.pid;
+      const ids = [pid + '|status'].concat('elimination' in c ? [pid + '|elimination'] : []);
+      ids.forEach(id => propsUnsaved.delete(id));
+      const late = err => {
+        ids.forEach(id => propsUnsaved.delete(id));
+        if (err) showToast('Not saved \u2014 ' + err.message);
+        propStatusPaint(pid);
+        renderPropChips();
+        propConflict(err);
+      };
+      try {
+        await propPatch(rec, c, late, project);
+        out.saved.push(rec);
+      } catch (err) {
+        if (err.waits){
+          propsUnsaved.set(ids[0], { text: c.status, why: SAVE_WAIT_TEXT, waits: true });
+          if (ids[1]) propsUnsaved.set(ids[1], { text: c.elimination, why: SAVE_WAIT_TEXT, waits: true });
+          out.waits.push(rec);
+        } else out.failed.push({ rec, err });
+      }
+      propsSet.done++;
+      if (propsProject === project){ propStatusPaint(pid); propPickSync(); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PR_SET_AT_ONCE, recs.length) }, next));
+  propsSet.busy = false;
+  if (propsProject === project) renderPropChips();
+  propPickSync();
+  return out;
+}
+/** What the saves came to, in a line: how many were saved, how many wait for the server, how many were refused and why. */
+function propSetSaid(first, out){
+  return [first,
+    out.waits.length ? propPlural(out.waits.length) + ' will save when the connection returns.' : '',
+    out.failed.length ? propPlural(out.failed.length) + ' not saved \u2014 ' + out.failed[0].err.message : ''].filter(Boolean).join(' ');
+}
+/** The status chosen in the box, given to every selected property that does not have it yet. */
+async function propSetMany(want, reason){
+  const project = propsProject;
+  if (!project || propsSet.busy || !propsPicked.size) return;
+  propEditFlush();
+  propElimClose();
+  const label = STATUS_LABELS[want] || 'No status';
+  const recs = Array.from(propsPicked).map(propOf).filter(Boolean);
+  const todo = recs.filter(rec => (rec.status || '') !== want || (reason && (rec.elimination || '') !== reason) || propsUnsaved.has(rec.pid + '|status'));
+  if (!todo.length){
+    showToast(recs.length === 1 ? 'The selected property is already ' + label + '.' : 'The ' + recs.length + ' selected properties are already ' + label + '.');
+    return;
+  }
+  const was = new Map(todo.map(rec => [rec.pid, { status: rec.status || '', elimination: rec.elimination || '' }]));
+  const out = await propSaveMany(project, todo, () => reason ? { status: want, elimination: reason } : { status: want });
+  if (propsProject !== project) return;
+  // What was saved is no longer selected; what was refused still is, to be tried again.
+  propsPicked.clear();
+  out.failed.forEach(f => propsPicked.add(f.rec.pid));
+  propsSet.last = '';
+  propPickSync();
+  const all = document.getElementById('propsPickAll');
+  const at = document.activeElement;
+  if (!propsPicked.size && all && (!at || at === document.body || at.closest('#propsSel'))) all.focus({ preventScroll: true });
+  const n = out.saved.length, already = recs.length - todo.length;
+  showToast(propSetSaid(n ? propPlural(n) + ' set to ' + label + (reason ? ' (' + reason + ')' : '') + '.' + (already ? ' ' + already + ' already ' + (already === 1 ? 'was.' : 'were.') : '') : '', out),
+    n ? () => propSetBack(project, out.saved.map(rec => rec.pid), was) : null);
+  if (out.failed.some(f => f.err.status === 409)) loadProps();
+}
+/** Undo: each property changed gets back the status, and the reason, it had. */
+async function propSetBack(project, pids, was){
+  if (propsProject !== project || propsSet.busy) return;
+  const recs = pids.map(propOf).filter(Boolean);
+  if (!recs.length) return;
+  const out = await propSaveMany(project, recs, rec => was.get(rec.pid));
+  if (propsProject !== project) return;
+  showToast(propSetSaid(out.saved.length ? propPlural(out.saved.length) + ' put back as ' + (out.saved.length === 1 ? 'it was.' : 'they were.') : '', out));
+  if (out.failed.some(f => f.err.status === 409)) loadProps();
+}
+
 // ---- the small menus of the page: Change project, Share, Columns ----
 function propMenuClose(){
   document.querySelectorAll('#viewReports .pr-pop').forEach(p => {
@@ -14944,6 +15191,7 @@ function propsHead(){
   document.body.classList.toggle('pr-open', here && !!propsProject);
   if (here && propsProject) document.title = propsProject.name + ' \u2014 Project Report \u2014 TSG Outreach';
   if (!here){ closePropPanel(); propElimClose(); propMenuClose(); }
+  propPickSync();
 }
 
 // ---- the table as an Excel file: the columns in view, the lines the filter leaves, in the order shown ----
@@ -16163,6 +16411,7 @@ function openProps(id, name, pid){
     propsRecords = [];
     propsMail = new Map();
     propsUnsaved.clear();
+    propsPicked.clear();
     propsUi.filter = 'all';
     document.getElementById('propsSearch').value = '';
     document.getElementById('propsSharedCard').style.display = 'none';
@@ -16184,6 +16433,7 @@ function closeProps(){
   propsRecords = [];
   propsMail = new Map();
   propsUnsaved.clear();
+  propsPicked.clear();
   propsTurn++;
   propsBusy = false;
   closePropPanel();
