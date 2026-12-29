@@ -9,6 +9,9 @@
  *                             → { ok, file, files, already }   `already`: the same file was on record
  *   GET    …/files/{fid}      the file, as a download
  *   PATCH  …/files/{fid}      body: { label } → { ok, file, files }   what the file is listed as; '' clears it
+ *   PUT    …/files/{fid}      a PDF with pages taken out: the raw bytes as the body, put in the place of the
+ *                             file's own. ?pages=&of= how many pages it now has, of how many before.
+ *                             → { ok, file, files, same }   `same`: what was sent is the file as it is
  *   DELETE …/files/{fid}      → { ok, files }
  *
  * A file's `label` is the name it goes by where the property is shown: in Property data, in the
@@ -75,7 +78,7 @@ app.http('propertyFiles', {
 
 app.http('propertyFile', {
   route: 'projects/{id}/properties/{pid}/files/{fid}',
-  methods: ['GET', 'PATCH', 'DELETE'],
+  methods: ['GET', 'PATCH', 'PUT', 'DELETE'],
   authLevel: 'anonymous',
   handler: handle(async request => {
     const user = await requireUser(request);
@@ -97,6 +100,36 @@ app.http('propertyFile', {
       });
       if (!found) throw new HttpError(404, 'That file was not found.');
       return json(200, { ok: true, file: after.find(f => f.id === fid), files: after });
+    }
+
+    // A PDF with pages taken out (the Pages box of a file): its bytes take the place of the file's. The file keeps
+    // its id, its name, what it is listed as and where it came from; `edited` says who took pages out and when.
+    // Only a PDF is taken, and only as a PDF: this is not a way to put another kind of file in a file's place.
+    if (request.method === 'PUT') {
+      const before = await records.filesOf(project.id, pid);          // 404 when the property is not there
+      const was = before.find(f => f.id === fid);
+      if (!was) throw new HttpError(404, 'That file was not found.');
+      if (fileExtension(was.name) !== 'pdf') throw new HttpError(415, 'Only a PDF has pages to take out.');
+      const buf = await readBody(request, files.MAX_BYTES);
+      if (!files.looksLike(buf, 'pdf')) throw new HttpError(415, 'What was sent is not a valid .pdf file.');
+      const hash = files.hashOf(buf);
+      if (hash === was.hash) return json(200, { ok: true, file: was, files: before, same: true });
+      const count = name => { const n = parseInt(request.query.get(name) || '', 10); return n > 0 && n < 100000 ? n : 0; };
+      const edited = { by: user.email, at: new Date().toISOString() };
+      if (count('pages') && count('of') >= count('pages')) Object.assign(edited, { pages: count('pages'), of: count('of') });
+      await files.put(project.id, pid, fid, buf, was.type);
+      const after = await records.changeFiles(project.id, pid, user, list => {
+        const f = list.find(x => x.id === fid);
+        if (!f) return null;
+        Object.assign(f, { size: buf.length, hash, edited });
+        return list;
+      });
+      const file = after.find(f => f.id === fid);
+      if (!file) {                                                    // removed by someone else meanwhile
+        await files.remove(project.id, pid, fid).catch(() => {});
+        throw new HttpError(404, 'That file was not found.');
+      }
+      return json(200, { ok: true, file, files: after });
     }
 
     if (request.method === 'DELETE') {

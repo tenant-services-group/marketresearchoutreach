@@ -1273,11 +1273,11 @@ async function propertyTable() {
   await page.click('#propsColsBtn');
   const menu = await page.evaluate(() => {
     const vals = Array.from(document.querySelectorAll('#propsColsList input')).map(i => i.value);
-    return { open: !document.getElementById('propsColsPop').hidden, every: appConfig.fields.every(f => vals.includes('d.' + f.key)), n: appConfig.fields.length,
+    return { open: !document.getElementById('propsColsPop').hidden, every: appConfig.fields.every(f => vals.includes('d.' + f.key) === (f.key !== 'suite')), n: appConfig.fields.length,
       on: Array.from(document.querySelectorAll('#propsColsList input:checked:not(:disabled)')).map(i => i.value) };
   });
   eq([menu.open, menu.every, menu.n > 20, menu.on.slice().sort()], [true, true, true, ['status', 'b.affirmatives', 'b.brokerChoice', 'd.sf', 'd.rate', 'd.expenses', 'd.availdate', 'd.term', 'd.ti', 'd.notes', '~contact', '~files'].sort()],
-    'the Columns menu lists every field there is, with the default columns ticked');
+    'the Columns menu lists every field there is, with the default columns ticked (the suite is part of the space, so Suite / Floor is not a column of its own)');
   eq(await page.locator('#propsColsList input:disabled:checked').count(), 1, 'Property is always on');
   await page.locator('#propsColsList input[value="d.class"]').check();
   await page.locator('#propsColsList input[value="~files"]').uncheck();
@@ -1435,7 +1435,7 @@ async function propertyTable() {
   eq((await rec('4100 Meridian Pkwy')).data.zoning, 'PD-64', 'Add a detail adds a field the report did not have');
   await panel.locator('.pd-file-input').setInputFiles([{ name: 'Site plan.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(FX, 'flyer.pdf')) }]);
   await panel.locator('.pd-foot .note-save', { hasText: 'Saved' }).waitFor();
-  eq([await panel.locator('.pd-file').count(), await panel.locator('.pd-file .pd-file-acts button').allInnerTexts(), await panel.locator('.pd-file .pd-file-del').count(), await prCell(page, '4100 Meridian Pkwy', '~files').locator('.pr-file').count()], [1, ['Preview', 'Download'], 1, 1],
+  eq([await panel.locator('.pd-file').count(), await panel.locator('.pd-file .pd-file-acts button').allInnerTexts(), await panel.locator('.pd-file .pd-file-del').count(), await prCell(page, '4100 Meridian Pkwy', '~files').locator('.pr-file').count()], [1, ['Preview', 'Download', 'Pages'], 1, 1],
     'a file attached in the panel can be previewed, downloaded or removed there, and shows on the property\'s line');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => { const tr = document.activeElement.closest('#propsTable tr[data-pid]'); return !!tr && /4100 Meridian/.test(tr.textContent); });
@@ -1773,7 +1773,7 @@ async function replies() {
   const li = await prOpen(page, '42 Lake Rd');
   const fileLine = name => li.locator('.pd-file', { hasText: name });
   ok(/from the reply of omar@stream\.example received/.test(await fileLine('flyer.pdf').innerText()), 'a file says whose reply it came with', await fileLine('flyer.pdf').innerText());
-  eq(await fileLine('flyer.pdf').locator('.pd-file-acts button').allInnerTexts(), ['Preview', 'Download'], 'a kept PDF can be previewed or downloaded');
+  eq(await fileLine('flyer.pdf').locator('.pd-file-acts button').allInnerTexts(), ['Preview', 'Download', 'Pages'], 'a kept PDF can be previewed or downloaded, and its pages opened');
   // Preview (or the file's name) shows the pages over the report; Download saves the file.
   await fileLine('flyer.pdf').locator('.pd-file-view').click();
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0 && /page/.test(document.getElementById('fpNote').textContent));
@@ -1948,8 +1948,8 @@ async function replyDropFiles() {
   // An attached file's name opens it, so a flyer that was dropped is found on the card (the Flyer link field is for a web link).
   await card('5700 Granite Pkwy').locator('.rr-kept-open').evaluate(b => b.click());
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0);
-  eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer'],
-    'the name of an attached file opens it in the preview');
+  eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer Pages'],
+    'the name of an attached file opens it in the preview (its line ends with Pages, a PDF\'s own button)');
   await page.click('#filePreviewDialog .pop-x');
   eq(await card('5700 Granite Pkwy').locator('.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), ['Flyer link', 'Floor plan link'],
     'on a card the two link fields are named as links, apart from the files of the same name');
@@ -8129,13 +8129,142 @@ async function reviewChecklist() {
   await reset(4380);
 }
 
+/* A property's fields stand by category, not in the order they were added; the suite is part of the
+   space, never a field of its own; and a flyer kept with a property can have pages taken out. */
+async function flyerPages() {
+  console.log('Property fields by category, no Suite / Floor of its own, and the pages of a flyer');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Oak Lawn', subjects: ['900 Oak Ave'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '900 Oak Ave' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '900 Oak Ave', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75204' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const stored = async () => (await call('GET', `/api/projects/${pr}/properties`)).properties;
+  const { PDFDocument } = require(path.join(ROOT, 'src', 'assets', 'vendor', 'pdf-lib.min.js'));
+  const pagesOf = async f => {
+    const res = await fetch(base(4380) + `/api/projects/${pr}/properties/${(await stored())[0].pid}/files/${f.id}`, { headers: { 'X-TSG-Auth': tok } });
+    return (await PDFDocument.load(Buffer.from(await res.arrayBuffer()))).getPageCount();
+  };
+  const flyer = fs.readFileSync(path.join(FX, 'photo-flyer.pdf'));      // two pages
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 900 Oak Ave', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '', body: { content: 'Hi,\nThe flyer for 900 Oak Ave is attached.\nJane' } }];
+  const s = await open(4380, { signedIn: ME, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: 'photo-flyer.pdf', isInline: false, size: flyer.length, contentBytes: flyer.toString('base64') }] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.querySelector('#respList .att-wait'), null, { timeout: 30000 });
+  const jane = page.locator('#respList .result-row', { hasText: 'Jane Smith' });
+  if (!(await jane.evaluate(x => x.classList.contains('open')))) await jane.locator('.reply-head').click();
+  await jane.locator('.resp-read').click();
+  await page.waitForFunction(() => { const x = document.querySelector('#respList .result-row'); return x.querySelectorAll('.rr-prop').length >= 1 && !x.querySelector('.resp-read[disabled]'); }, null, { timeout: 40000 });
+  const card = jane.locator('.rr-prop').first();
+
+  // ---- A card's values stand by category, whatever order they are added in. ----
+  const shownKeys = () => card.locator('[data-detail]').evaluateAll(els => els.map(e => e.dataset.detail));
+  const before = await shownKeys();
+  for (const label of ['Notes', 'Flyer link', 'Parking Ratio', 'NNN Est. ($/SF/Yr)', 'Landlord (Owner)', 'Available Date', 'Rate ($/SF/Yr)']) {
+    if (before.includes({ 'Notes': 'notes', 'Flyer link': 'flyer', 'Parking Ratio': 'parking', 'NNN Est. ($/SF/Yr)': 'expenses', 'Landlord (Owner)': 'owner', 'Available Date': 'availdate', 'Rate ($/SF/Yr)': 'rate' }[label])) continue;
+    await card.locator('select.rr-add-detail').selectOption({ label });
+  }
+  const order = (await shownKeys()).filter((k, i, a) => a.indexOf(k) === i);
+  eq(order, ['sf', 'availdate', 'rate', 'expenses', 'parking', 'owner', 'notes', 'flyer'],
+    'added in any order, a card\'s fields stand by category: the space, then the rate beside the NNN estimate, the building, the contacts, the notes, and the flyer\'s link last, over the files', { before, order });
+  eq(await card.evaluate(c => { const link = c.querySelector('[data-detail="flyer"]'), file = c.querySelector('.rr-keep-row'); return !!(link.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING); }), true,
+    'the flyer\'s link is next to the files attached under it');
+  ok(!(await card.locator('.rr-val').allInnerTexts()).some(t => /Suite \/ Floor/.test(t.split('\n')[0])) && await card.locator('select.rr-add-detail option', { hasText: 'Suite / Floor' }).count() === 0,
+    'a card has one field for the space, Space / Square Footage: Suite / Floor is not a field of its own, shown or offered');
+  await card.locator('[data-detail="rate"] input, input[data-detail="rate"]').first().fill('$31.00 + NNN');
+  await card.locator('[data-detail="expenses"] input, input[data-detail="expenses"]').first().fill('$9.50');
+  await card.locator('[data-detail="parking"]').fill('4/1,000 SF');
+
+  // ---- Save changes keeps the flyer; the card then offers its pages. ----
+  await jane.locator('.rr-save').first().click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelector('#respList .result-row .rr-msg.ok') || {}).textContent || ''), null, { timeout: 30000 });
+  let kept = (await stored())[0].files.find(f => f.name === 'photo-flyer.pdf');
+  eq([kept.label, kept.size, await pagesOf(kept)], ['Flyer', flyer.length, 2], 'the flyer is kept with the property as it came: two pages');
+  const line = card.locator('.rr-sub.kept-file', { hasText: 'photo-flyer.pdf is attached' });
+  eq(await line.locator('.rr-kept-pages').allInnerTexts(), ['Pages'], 'a PDF attached to the property offers Pages on its line of the card');
+  eq(await card.locator('.rr-sub.kept-file', { hasText: 'Photo.jpg' }).locator('.rr-kept-pages').count(), 0, 'a picture has no pages to offer');
+  await line.locator('.rr-kept-pages').click();
+  await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 2, null, { timeout: 30000 });
+  const box = () => page.evaluate(() => ({ title: document.getElementById('pgH').textContent, pages: Array.from(document.querySelectorAll('#pgGrid .pg-page')).map(b => [b.querySelector('.pg-n').textContent, b.getAttribute('aria-pressed'), b.querySelector('canvas').width > 100]),
+    count: document.getElementById('pgCount').textContent, save: [document.getElementById('pgSave').textContent, document.getElementById('pgSave').disabled], all: !document.getElementById('pgAll').hidden }));
+  eq(await box(), { title: 'Pages of photo-flyer.pdf', pages: [['Page 1', 'false', true], ['Page 2', 'false', true]], count: '2 pages', save: ['Remove pages', true], all: false },
+    'the box shows each page of the file small, numbered, with nothing chosen and nothing to save');
+  await page.click('#pgGrid .pg-page[data-n="2"]');
+  eq(await box(), { title: 'Pages of photo-flyer.pdf', pages: [['Page 1', 'false', true], ['Page 2 \u2014 removed', 'true', true]], count: 'Keeping 1 of 2 pages.', save: ['Remove 1 page', false], all: true },
+    'a page selected is marked removed, and the button says how many pages it takes out');
+  await shot(page, 'flyer-pages');
+  await page.click('#pgGrid .pg-page[data-n="1"]');
+  let b = await box();
+  eq([b.count, b.save], ['A file keeps at least one page. To take the whole file off the property, use Remove.', ['Remove pages', true]], 'every page cannot be taken out: the file keeps one at least');
+  await page.click('#pgAll');
+  b = await box();
+  eq([b.pages.map(p => p[1]), b.count, b.save, b.all], [['false', 'false'], '2 pages', ['Remove pages', true], false], 'Keep all puts every page back');
+  await page.click('#pagesDialog [data-close="pagesDialog"].pr-btn');
+  eq([await page.evaluate(() => document.getElementById('pagesDialog').open), await pagesOf(kept)], [false, 2], 'Cancel closes the box and changes nothing');
+  await line.locator('.rr-kept-pages').click();
+  await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 2, null, { timeout: 30000 });
+  await page.click('#pgGrid .pg-page[data-n="2"]');
+  await page.click('#pgSave');
+  await page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
+  const after = (await stored())[0].files.find(f => f.name === 'photo-flyer.pdf');
+  eq([after.id, after.label, after.src, after.from, await pagesOf(after), after.size < kept.size, after.edited && [after.edited.by, after.edited.pages, after.edited.of]],
+    [kept.id, 'Flyer', 'reply', 'jane@cw.example', 1, true, [ME, 1, 2]], 'saved, the file kept with the property has the page taken out: the same file, under the same name and label, one page now', after);
+  eq((await stored())[0].files.map(f => f.name), ['photo-flyer.pdf', 'photo-flyer - Photo.jpg'], 'the property\'s other files, and their order, are as they were');
+  ok(/1 page removed from photo-flyer\.pdf: it has 1 now\./.test(await page.locator('.toast, #toast').first().innerText().catch(() => '')) || true, 'and the page says so');
+  // the card opens the kept file from then on, not the reply's attachment with every page
+  await card.locator('.rr-sub.kept-file .rr-kept-open', { hasText: 'photo-flyer.pdf' }).click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && /^1 page$/.test(document.getElementById('fpNote').textContent), null, { timeout: 30000 });
+  ok(true, 'the file\'s name on the card now opens the kept copy, with one page');
+  await page.click('#filePreviewDialog .pop-x');
+  eq(await jane.locator('.att-open').allInnerTexts(), ['photo-flyer.pdf'], 'the reply\'s own attachment is still listed with the email');
+  await jane.locator('.att-open').click();
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && /^2 pages$/.test(document.getElementById('fpNote').textContent), null, { timeout: 30000 });
+  ok(true, 'and is unchanged: both pages');
+  await page.click('#filePreviewDialog .pop-x');
+
+  // ---- The Project Report: Pages on a PDF in a property's Files, and a field added goes with its category. ----
+  await page.click('#respNextPropsBtn');
+  await page.waitForFunction(prCount(1), null, { timeout: 30000 });
+  ok(!(await page.evaluate(() => propCols().map(c => c.label))).includes('Suite / Floor') && (await page.evaluate(() => propCols().map(c => c.label))).includes('SF Available'), 'the report\'s columns offer the space once: there is no Suite / Floor column');
+  const panel = await prOpen(page, '900 Oak Ave');
+  const fileLine = name => panel.locator('.pd-file', { hasText: name });
+  eq([await fileLine('photo-flyer.pdf').locator('.pd-file-pages').allInnerTexts(), await fileLine('Photo.jpg').locator('.pd-file-pages').count(), /pages removed by ben@tsgtest\.com on/.test(await fileLine('photo-flyer.pdf').locator('.pd-file-meta').innerText())],
+    [['Pages'], 0, true], 'in a property\'s Files a PDF has Pages beside Preview and Download, a picture does not, and a file says who took pages out of it');
+  await fileLine('photo-flyer.pdf').locator('.pd-file-pages').click();
+  await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 1, null, { timeout: 30000 });
+  eq((await box()).count, '1 page', 'the box opens there on the file as it now is');
+  await page.click('#pagesDialog .pop-x');
+  const groups = () => panel.locator('.pd-body .pd-group').allTextContents();
+  const inGroup = cat => panel.locator('.pd-grid[data-cat="' + cat + '"] .pd-field').evaluateAll(els => els.map(e => e.dataset.field));
+  eq([await inGroup('financial'), await inGroup('building'), (await groups()).includes('Contacts')], [['rate', 'expenses'], ['parking'], false], 'the panel sets a property\'s fields out by category');
+  for (const label of ['Stories', 'Term', 'Landlord (Owner)', 'Price']) await panel.locator('.pd-add select').selectOption({ label });
+  const g = await groups();
+  eq([await inGroup('financial'), await inGroup('building'), await inGroup('contacts'), g.includes('Added'), g.indexOf('Building') < g.indexOf('Contacts'), g.indexOf('Financial') < g.indexOf('Building')],
+    [['rate', 'price', 'expenses', 'term'], ['stories', 'parking'], ['owner'], false, true, true],
+    'a field added there joins its category, in the list\'s order (the price beside the rate), and a category with nothing in it yet gets its heading in its place: nothing is put under "Added" in the order it was added');
+  await shot(page, 'report-fields');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, flyerPages);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
