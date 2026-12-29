@@ -28,10 +28,21 @@
  *   PUT    /api/projects/{id}   → replace an existing project's name/subjects/drafts
  *                                 (used when drafts are regenerated, so a re-generate
  *                                 updates the same project instead of duplicating it).
- *                                 Opened flags are carried forward by email address. A checklist,
- *                                 survey or anonymous sent replaces the one kept; one left out is kept.
+ *                                 Opened flags and sent marks are carried forward by email address.
+ *                                 A checklist, survey or anonymous sent replaces the one kept; one left
+ *                                 out is kept. → also { drafts } (with what was sent before)
  *   PATCH  /api/projects/{id}   → incremental updates; body may combine:
- *                                 { openedEmails:["a@b.com", ...] }      mark drafts opened
+ *                                 { openedEmails:["a@b.com", ...] }      mark drafts opened (kept for pages
+ *                                     open since before setDrafts; the page now sends setDrafts)
+ *                                 { setDrafts:[{ key, email?, name?, subject?, sent?: 'tool'|'outlook'|'manual'|false, at? }] }
+ *                                     a draft of the project, found by its thread key ("email|normalized
+ *                                     subject"), as it is worked in the draft list: who it goes to and its
+ *                                     subject corrected where it shows, and the draft marked sent (from the
+ *                                     tool, opened in Outlook, or marked by hand) or not sent. A sent draft holds sentAt (the
+ *                                     server's time; `at` is taken for a mark carried over from an earlier
+ *                                     generate), sentBy and via. An address or subject another draft of the
+ *                                     project already has is refused (409).
+ *                                     → also { drafts, draftsMissing:[key] } (the keys no draft was found for)
  *                                 { addCompleted:[key], removeCompleted:[key], completedAt?: {key: time} }
  *                                     reply keys ("email|normalized subject") the user
  *                                     marked completed in the response report. completedAt
@@ -64,7 +75,7 @@
  *                                     in it yet are added and nothing in it is replaced. dropDrafts are
  *                                     the keys an earlier add returned: those never opened are taken out
  *                                     first, for when the same drafts are generated again.
- *                                     → also { draftsAdded, addedKeys, draftCount }
+ *                                     → also { draftsAdded, addedKeys, draftCount, drafts }
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
  *                                 { anonymous:{names:[..], describe?} | null }   mark the outreach anonymous, or not
@@ -141,6 +152,33 @@ const surveyHead = text => {
 };
 const parseList = text => { const v = parseJson(text, []); return Array.isArray(v) ? v : []; };
 
+// A draft that was sent: from the tool (the person's own mailbox, through Microsoft Graph),
+// opened in Outlook and sent there, or marked sent by hand. It is kept on the draft itself, as briefly as it can be, since
+// every draft of a project shares one table property: the time to the second, who sent it only
+// when that is not the project's owner, and `via` only when it did not go from the tool.
+const DRAFTS_BUDGET = 32000;       // what one table text property holds
+const TOO_MANY_DRAFTS = 'This project holds too many drafts to keep that with them.';
+const EMAIL_SHAPE = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+const wasSent = d => !!(d && (d.sentAt || d.opened));
+function markSent(d, via, at, user, owner) {
+  d.sentAt = String(at).replace(/\.\d+Z$/, 'Z');
+  if (user && user.email && user.email !== String(owner || '').toLowerCase()) d.sentBy = user.email; else delete d.sentBy;
+  if (via === 'outlook' || via === 'manual') d.via = via; else delete d.via;
+}
+function markUnsent(d) {
+  delete d.sentAt; delete d.sentBy; delete d.via;
+  d.opened = false; d.openedAt = '';
+}
+/** The drafts as they are handed out: a sent one says when, by whom and how. One only opened in Outlook, from before sends were kept, counts as sent then. */
+function outDrafts(drafts, owner) {
+  return (Array.isArray(drafts) ? drafts : []).map(d => {
+    if (!d || typeof d !== 'object') return d;
+    if (d.sentAt) return Object.assign({}, d, { sentBy: d.sentBy || owner || '', via: d.via || 'tool' });
+    if (d.opened) return Object.assign({}, d, { sentAt: d.openedAt || '', sentBy: owner || '', via: 'outlook' });
+    return d;
+  });
+}
+
 const TOO_MUCH_SUBJECT = 'The subjects of these emails are too long to keep together — clear some.';
 
 const json = (status, body) => ({
@@ -204,7 +242,7 @@ async function listProjects(request) {
     // Home's numbers are for the projects asked for: not for the unowned ones listed beside a person's own.
     if (withSummary && !e.outreachCompletedAt && !(owner && !savedBy)) active.push(e);
     let opened = 0;
-    try { opened = JSON.parse(e.draftsJson || '[]').filter(d => d.opened).length; } catch (err) {}
+    try { opened = JSON.parse(e.draftsJson || '[]').filter(wasSent).length; } catch (err) {}
     items.push({
       id: e.rowKey,
       name: e.name || '(unnamed)',
@@ -215,6 +253,7 @@ async function listProjects(request) {
       createdAt: e.createdAt || '',
       draftCount: e.draftCount || 0,
       openedCount: opened,
+      sentCount: opened,       // the drafts sent from the tool, or opened in Outlook
       propertyCount: e.propertyCount || 0,
       collected: !!e.collected,
       // What the outreach is collecting for: the survey's name and market, and how many items it asks for.
@@ -258,7 +297,7 @@ async function getProject(id) {
     return json(200, {
       ok: true,
       project: {
-        id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts, completed, completedAt, notes,
+        id: e.rowKey, name: e.name, owner: e.owner || '', createdAt: e.createdAt, subjects, drafts: outDrafts(drafts, e.owner), completed, completedAt, notes,
         collect: e.collected ? parseJson(e.collectJson, {}) : null,
         checklist: parseList(e.checklistJson),
         survey: parseJson(e.surveyJson, null),
@@ -371,12 +410,12 @@ async function createProject(request, user) {
     entity.collectJson = JSON.stringify(parsed.collect);
   }
   await getClient().createEntity(entity);
-  return json(200, { ok: true, id });
+  return json(200, { ok: true, id, drafts: outDrafts(parsed.drafts, parsed.owner) });
 }
 
 // Regenerating drafts updates the project in place instead of writing a second
-// row for the same send. Contacts that already opened a draft keep that status
-// as long as they are still on the regenerated list. createdAt is untouched.
+// row for the same send. Contacts that already opened a draft, or were sent one,
+// keep that as long as they are still on the regenerated list. createdAt is untouched.
 async function replaceProject(request, id, user) {
   if (!id) return json(400, { ok: false, error: 'Project id is required.' });
 
@@ -395,13 +434,23 @@ async function replaceProject(request, id, user) {
   let previous = [];
   try { previous = JSON.parse(entity.draftsJson || '[]'); } catch (err) {}
   const openedBefore = new Map();
-  previous.forEach(d => { if (d && d.opened) openedBefore.set(d.email, d.openedAt || ''); });
+  const sentBefore = new Map();
+  previous.forEach(d => {
+    if (d && d.opened) openedBefore.set(d.email, d.openedAt || '');
+    // (of two sends to one address, the later one is what the person is told)
+    if (d && d.sentAt && !(sentBefore.has(d.email) && sentBefore.get(d.email).sentAt > d.sentAt)) sentBefore.set(d.email, d);
+  });
 
-  const drafts = parsed.drafts.map(d =>
-    openedBefore.has(d.email)
-      ? Object.assign({}, d, { opened: true, openedAt: openedBefore.get(d.email) })
-      : d
-  );
+  const drafts = parsed.drafts.map(d => {
+    const out = openedBefore.has(d.email) ? Object.assign({}, d, { opened: true, openedAt: openedBefore.get(d.email) }) : Object.assign({}, d);
+    const was = sentBefore.get(d.email);
+    if (was) {
+      out.sentAt = was.sentAt;
+      if (was.sentBy) out.sentBy = was.sentBy;
+      if (was.via) out.via = was.via;
+    }
+    return out;
+  });
 
   // Merge update: completedJson / notesJson from the response report are untouched.
   const update = {
@@ -414,8 +463,12 @@ async function replaceProject(request, id, user) {
   };
   Object.assign(update, planColumns(parsed.plan));
   if (!entity.owner) update.owner = parsed.owner; // a project saved before sign-in was required takes the first person to update it
+  if (update.draftsJson.length > DRAFTS_BUDGET && update.draftsJson.length > String(entity.draftsJson || '').length) {
+    // (a list that fitted before still fits without the marks carried over: the save is not refused for them)
+    update.draftsJson = JSON.stringify(parsed.drafts);
+  }
   await client.updateEntity(update, 'Merge');
-  return json(200, { ok: true, id });
+  return json(200, { ok: true, id, drafts: outDrafts(JSON.parse(update.draftsJson), entity.owner || update.owner) });
 }
 
 async function deleteProject(id) {
@@ -503,6 +556,20 @@ async function patchProject(request, id, user) {
   const addSubjects = (Array.isArray(body.subjects) ? body.subjects : []).slice(0, LIMITS.maxSubjects)
     .map(s => clean(s, LIMITS.subject)).filter(Boolean);
 
+  // Drafts worked in the draft list: corrected (who it goes to, the subject), sent, or marked not sent.
+  const setDrafts = (Array.isArray(body.setDrafts) ? body.setDrafts : []).slice(0, LIMITS.maxDrafts)
+    .filter(x => x && typeof x === 'object')
+    .map(x => {
+      const item = { key: clean(x.key, LIMITS.replyKey).toLowerCase() };
+      if ('email' in x) item.email = clean(x.email, LIMITS.email).toLowerCase();
+      if ('name' in x) item.name = clean(x.name, LIMITS.contactName);
+      if ('subject' in x) item.subject = clean(x.subject, LIMITS.subject);
+      if (x.sent === 'tool' || x.sent === 'outlook' || x.sent === 'manual' || x.sent === false) item.sent = x.sent;
+      if (item.sent) item.at = isoDate(x.at);
+      return item;
+    })
+    .filter(x => x.key && ('email' in x || 'name' in x || 'subject' in x || 'sent' in x));
+
   const planOf = {};
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
@@ -515,8 +582,8 @@ async function patchProject(request, id, user) {
   // A project with no owner taken onto the signed-in person's list, or put back.
   const claiming = body.claim === true || body.claim === false;
 
-  if (!claiming && !openedEmails.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !removeReplies.length && !restoreReplies.length && !finishing) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim.' });
+  if (!claiming && !openedEmails.length && !setDrafts.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !removeReplies.length && !restoreReplies.length && !finishing) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, setDrafts, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim.' });
   }
 
   const client = getClient();
@@ -572,14 +639,58 @@ async function patchProject(request, id, user) {
     update.draftsJson = JSON.stringify(drafts);
   }
 
+  // A draft worked in the draft list. It is found by the key it was saved under; what is corrected
+  // on it (who it goes to, its subject) is what the response report then looks for replies to.
+  let draftsSet, draftsMissing;
+  if (setDrafts.length) {
+    let drafts = [];
+    try { drafts = JSON.parse(update.draftsJson || entity.draftsJson || '[]'); } catch (err) {}
+    const now = new Date().toISOString();
+    const soon = Date.now() + 5 * 60 * 1000;
+    let subjects = null;
+    draftsMissing = [];
+    for (const item of setDrafts) {
+      const d = drafts.find(x => x && threadKey(x) === item.key);
+      if (!d) { draftsMissing.push(item.key); continue; }
+      if ('email' in item || 'subject' in item) {
+        const email = 'email' in item ? item.email : d.email;
+        const subject = 'subject' in item ? item.subject : d.subject;
+        if (!EMAIL_SHAPE.test(email)) return json(400, { ok: false, error: `“${email || 'An empty To line'}” is not an email address.` });
+        const key = threadKey({ email, subject });
+        if (key !== item.key && drafts.some(x => x !== d && threadKey(x) === key)) {
+          return json(409, { ok: false, error: `Another draft of this project already goes to ${email} with that subject.` });
+        }
+        if (subject && subject !== d.subject) {
+          if (!subjects) subjects = parseList(entity.subjectsJson);
+          if (subjects.indexOf(subject) === -1) subjects.push(subject);
+        }
+        d.email = email;
+        d.subject = subject;
+      }
+      if ('name' in item) d.name = item.name;
+      if (item.sent === false) markUnsent(d);
+      else if (item.sent) {
+        // The time is the server's. A mark carried over from an earlier generate keeps the time it was sent at.
+        const at = item.at && Date.parse(item.at) <= soon ? item.at : now;
+        markSent(d, item.sent, at, user, entity.owner);
+      }
+    }
+    update.draftsJson = JSON.stringify(drafts);
+    if (update.draftsJson.length > DRAFTS_BUDGET && update.draftsJson.length > String(entity.draftsJson || '').length) {
+      return json(400, { ok: false, error: TOO_MANY_DRAFTS });
+    }
+    if (subjects) update.subjectsJson = JSON.stringify(subjects.slice(-LIMITS.maxSubjects));
+    draftsSet = true;
+  }
+
   // More outreach for a saved project: the drafts that are not in it yet are added to it.
   let draftsAdded, addedKeys;
   if (addDrafts.length) {
     let drafts = [];
     try { drafts = JSON.parse(update.draftsJson || entity.draftsJson || '[]'); } catch (err) {}
     // Generated again in the same sitting: what that sitting added before and never opened goes,
-    // and is added afresh. A draft that was opened was sent, so it stays.
-    if (dropDrafts.size) drafts = drafts.filter(d => d.opened || !dropDrafts.has(threadKey(d)));
+    // and is added afresh. A draft that was sent (or opened in Outlook) stays.
+    if (dropDrafts.size) drafts = drafts.filter(d => wasSent(d) || !dropDrafts.has(threadKey(d)));
     const have = new Set(drafts.map(threadKey));
     const fresh = addDrafts.filter(d => !have.has(threadKey(d)) && have.add(threadKey(d)));
     const most = entity.collected ? LIMITS.maxThreads : LIMITS.maxDrafts;
@@ -588,7 +699,7 @@ async function patchProject(request, id, user) {
     }
     drafts = drafts.concat(fresh);
     update.draftsJson = JSON.stringify(drafts);
-    if (update.draftsJson.length > 32000) {      // what one table text property holds
+    if (update.draftsJson.length > DRAFTS_BUDGET) {
       return json(400, { ok: false, error: 'This project cannot hold that many more drafts. Save these as a new project.' });
     }
     update.draftCount = drafts.length;
@@ -596,7 +707,7 @@ async function patchProject(request, id, user) {
     addedKeys = fresh.map(threadKey);
     if (addSubjects.length) {
       let subjects = [];
-      try { subjects = JSON.parse(entity.subjectsJson || '[]'); } catch (err) {}
+      try { subjects = JSON.parse(update.subjectsJson || entity.subjectsJson || '[]'); } catch (err) {}
       update.subjectsJson = JSON.stringify(Array.from(new Set(subjects.concat(addSubjects))).slice(0, LIMITS.maxSubjects));
     }
   }
@@ -754,6 +865,8 @@ async function patchProject(request, id, user) {
   if (removed !== undefined) Object.assign(out, { removed, threadCount: update.draftCount });
   if (added !== undefined) Object.assign(out, { added, threadCount: update.draftCount });
   if (draftsAdded !== undefined) Object.assign(out, { draftsAdded, addedKeys, draftCount: update.draftCount });
+  if (draftsSet || draftsAdded !== undefined) out.drafts = outDrafts(parseList(update.draftsJson), entity.owner);
+  if (draftsMissing) out.draftsMissing = draftsMissing;
   if (followups) out.followups = followups;
   if (offReply) out.offReply = offReply;
   if (removedReplies) out.removedReplies = removedReplies;

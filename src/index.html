@@ -441,6 +441,32 @@
     border-radius:var(--r-pill);
     margin-left:8px;
   }
+  /* A draft in the list: who it goes to, its subject and its text are changed where they show, and it is sent from here. */
+  .dr-fields{ display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:8px 12px; margin-top:10px; }
+  .dr-fields label{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:var(--primary); min-width:0; }
+  .dr-fields label.wide{ grid-column:1 / -1; }
+  .dr-fields label > span{ flex:none; width:50px; }
+  .dr-fields input{ flex:1; min-width:0; padding:6px 9px; font:inherit; font-size:13px; font-weight:400; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); }
+  .dr-fields input:focus, .dr-mail textarea:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .dr-fields input.bad{ border-color:var(--err-t); }
+  .dr-mail textarea{ display:block; width:100%; min-height:120px; margin-top:6px; padding:10px; font:inherit; font-size:13px; line-height:1.45; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--glass-3); color:var(--text); resize:vertical; box-sizing:border-box; }
+  .dr-note{ font-size:12px; color:var(--warn-t); margin-top:6px; }
+  .dr-note:empty{ display:none; }
+  .dr-said{ display:block; margin-top:6px; min-height:0; font-size:12.5px; }
+  .dr-said:empty{ display:none; }
+  .dr-sig-none{ margin:0; }
+  .draft-row .result-actions{ min-width:112px; }
+  .draft-row .dr-send{ cursor:pointer; font-family:inherit; }
+  .draft-row .dr-send:disabled{ opacity:.55; cursor:default; box-shadow:none; }
+  .draft-row .dr-send[hidden]{ display:none; }
+  .draft-row details.row-menu{ display:block; }
+  .draft-row details.row-menu > summary{ justify-content:center; width:100%; box-sizing:border-box; }
+  @media (max-width:700px){
+    .draft-row{ flex-direction:column; }
+    .dr-fields{ grid-template-columns:1fr; }
+    .draft-row .result-actions{ flex-direction:row; align-self:stretch; }
+    .draft-row .result-actions > *{ flex:1; }
+  }
   .summary-bar{
     display:flex;
     justify-content:space-between;
@@ -2392,12 +2418,12 @@
   </div>
 
   <div class="card" id="results">
-    <h2 style="margin-bottom:14px;">Draft emails</h2>
+    <h2 style="margin-bottom:4px;">Draft emails</h2>
+    <p class="hint" style="margin-bottom:14px;"><b>Send</b> sends a draft from your own mailbox, with your signature. Who it goes to, its subject and its text can be changed here first. What was sent stays marked, and is saved with the project.</p>
     <div class="summary-bar">
       <span id="resultCount"></span>
       <span>
         <button class="link-btn" id="toggleAllBtn" style="margin-right:8px;">Expand all previews</button>
-        <button class="link-btn" id="resetSentBtn" style="margin-right:8px;">Reset sent status</button>
         <button class="link-btn" id="downloadBtn">Download this list as an HTML page</button>
       </span>
     </div>
@@ -3934,6 +3960,15 @@ function updateReviewSummary(){
   note.classList.toggle('visible', !!stored);
 }
 
+/** The finalized list, kept in this browser so a reload brings it back. */
+function storeFinalized(){
+  try {
+    localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), kind: reviewKind, rows: extractedRows}));
+  } catch (err) {
+    // Too large for this browser's storage with the kept details: keep the nine columns at least.
+    try { localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), kind: reviewKind, rows: extractedRows.map(nineOnly)})); } catch (err2) {}
+  }
+}
 function finalizeContacts(silentRestore){
   const usable = extractedRows.filter(r => (r.email || '').trim());
   if (!usable.length){
@@ -3952,12 +3987,7 @@ function finalizeContacts(silentRestore){
   clearDrafts();
   const uniq = new Set(contacts.map(c => c.email.toLowerCase())).size;
   const skipped = extractedRows.length - usable.length;
-  try {
-    localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), kind: reviewKind, rows: extractedRows}));
-  } catch (err) {
-    // Too large for this browser's storage with the kept details: keep the nine columns at least.
-    try { localStorage.setItem('tsg_outreach_finalized', JSON.stringify({at: Date.now(), kind: reviewKind, rows: extractedRows.map(nineOnly)})); } catch (err2) {}
-  }
+  storeFinalized();
   if (!silentRestore){
     setStatus('finalizeStatus',
       'Finalized ' + contacts.length + ' contact' + (contacts.length === 1 ? '' : 's') + ' across ' + uniq + ' unique email address' + (uniq === 1 ? '' : 'es') + '.' +
@@ -5560,7 +5590,6 @@ document.getElementById('generateBtn').addEventListener('click', function(){
     document.getElementById(nameTyped() ? 'projectName' : 'surveyClient').focus();
     return;
   }
-  sentSet.clear();
   const templateText = currentTemplateText();
   const people = listKind === 'people';   // contacts from Pipedrive: no addresses, one subject for all
   const mode = people ? 'custom' : document.querySelector('input[name="subjMode"]:checked').value;
@@ -5610,24 +5639,17 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   });
   grouped = Array.from(map.values());
 
+  // A contact whose email was sent keeps that mark when the drafts are generated again: the mark is
+  // the person's, whatever the subject or the wording is changed to. The project is told (applyProjectDrafts).
+  const sentBefore = new Map();
+  generatedResults.forEach(r => { if (r.sent) sentBefore.set(String(r.listEmail || r.email).toLowerCase(), Object.assign({}, r.sent, { unsaved: true })); });
+  draftFill = { tpl: templateText, people };
+
   generatedResults = grouped.map(g => {
     const addrList = g.addresses.map(a=>a.address).filter(Boolean);
-    const bodyAddrBlock = addrList.map(a => '\u2022 ' + a).join('\n');
-    let body = templateText
-      .split('ADDRESS(ES)').join(bodyAddrBlock)
-      .replace(/\bADDRESS\b/g, bodyAddrBlock)
-      .replace(/\bNAME\b/g, g.name || '');
-    if (people) body = body.replace(/\bCOMPANY\b/g, g.company || '');
-
+    const body = fillDraftBody(templateText, g.name, addrList, g.company, people);
     const subject = buildSubject(mode, addrList, cityFilter, customSubject);
-
-    const mailto = 'mailto:' + encodeURIComponent(g.email) +
-      '?subject=' + encodeURIComponent(subject) +
-      '&body=' + encodeURIComponent(body);
-
-    const sentKey = 'tsg_sent_' + g.email.toLowerCase() + '|' + subject;
-
-    return {name:g.name, email:g.email, subject, body, mailto, sentKey};
+    return newDraft({ name: g.name, email: g.email, subject, body, addrs: addrList, company: g.company || '', sent: sentBefore.get(g.email.toLowerCase()) || null });
   });
 
   renderResults(true);
@@ -6256,6 +6278,7 @@ async function addToProject(id){
     addedTo = { id, keys: data.addedKeys || [] };
     currentProjectId = id;
     currentProjectName = pr.name;
+    applyProjectDrafts(data.drafts);
     persistSession();
     const had = generatedResults.length - data.draftsAdded;
     let said = data.draftsAdded + ' draft' + (data.draftsAdded === 1 ? '' : 's') + ' added to project "' + pr.name + '"' +
@@ -6350,6 +6373,7 @@ async function saveProject(){
       currentProjectId = data.id;
       currentProjectName = name;
       addedTo = null;
+      applyProjectDrafts(data.drafts);
       persistSession();   // keep the project id with the restorable drafts
       detailsChanged();   // the project saved under this name is this send's own, not another's
       const base = 'Project "' + name + '" ' + (updated ? 'updated' : 'saved') +
@@ -6414,15 +6438,6 @@ async function saveProperties(projectId, base){
   }
 }
 
-function reportOpened(email){
-  if (!currentProjectId) return;
-  apiFetch('/api/projects/' + encodeURIComponent(currentProjectId), {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ openedEmails: [email] })
-  }).catch(function(){ /* fire-and-forget */ });
-}
-
 // Saved projects: the API returns the whole list newest-first, but hundreds of
 // rows are unusable \u2014 so the card shows the 5 most recent, with a search box and
 // a "View all" toggle over the full list held in allProjects.
@@ -6473,7 +6488,7 @@ function renderProjects(){
       '<div class="email">' + escapeHtml(when) + (pr.owner ? ' \u2014 ' + escapeHtml(pr.owner) : pr.unclaimed ? ' — Unassigned' : '') + '</div>' +
       '<div class="subj">' + (pr.collected
         ? pr.draftCount + ' email thread' + (pr.draftCount === 1 ? '' : 's') + ' collected from the mailbox'
-        : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + pr.openedCount + ' opened') +
+        : pr.draftCount + ' draft' + (pr.draftCount === 1 ? '' : 's') + ' \u2014 ' + (pr.sentCount !== undefined ? pr.sentCount : pr.openedCount) + ' sent') +
         (pr.propertyCount ? ' \u2014 ' + pr.propertyCount + ' propert' + (pr.propertyCount === 1 ? 'y' : 'ies') + ' in the report' : '') +
         (pr.share ? ' <span class="share-pill ' + (pr.share.state === 'finished' ? 'done' : 'wait') + '">' +
           (pr.share.state === 'finished' ? 'Selections submitted' + (shortDate(pr.share.at) ? ' ' + escapeHtml(shortDate(pr.share.at)) : '')
@@ -6652,10 +6667,47 @@ document.getElementById('viewAllProjectsBtn').addEventListener('click', function
   renderProjects();
 });
 
-let sentSet = new Set();
+// ================= The draft list =================
+// A draft is { name, email, subject, body } as it would be sent, with:
+//   addrs, company   what the template was filled with, so the text can be filled again for another first name
+//   edited           the text was typed over: it is no longer filled from the template
+//   listEmail, listName   the contact as the contact list has it; a change here is written back to the list
+//   saved            { email, name, subject } as the saved project holds the draft (null: no project holds it)
+//   sent             { at, by, via, subject, body } once it went: via is 'tool' (sent from here), 'outlook'
+//                    (opened in Outlook) or 'manual' (marked by hand); subject and body are what went,
+//                    so a draft changed afterwards says so. `unsaved`: the project has not been told yet.
+// The sent mark is kept with the project (PATCH /api/projects/{id} { setDrafts }), so it is there
+// after the drafts are generated again, in another browser, and for a colleague.
+let draftFill = null;          // { tpl, people }: the template the drafts were filled from
+
+const draftKey = (email, subject) => String(email || '').trim().toLowerCase() + '|' + normalizeSubject(subject);
+const draftMailto = r => 'mailto:' + encodeURIComponent(r.email) + '?subject=' + encodeURIComponent(r.subject) + '&body=' + encodeURIComponent(r.body);
+/** A short mark of a text: enough to tell that it changed since it was sent. */
+const textMark = t => { const s = String(t || ''); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + ':' + h; };
+/** The template with a contact's first name and addresses put in (a company too, for a list of people). */
+function fillDraftBody(tpl, name, addrList, company, people){
+  const bodyAddrBlock = (addrList || []).map(a => '\u2022 ' + a).join('\n');
+  let body = String(tpl || '')
+    .split('ADDRESS(ES)').join(bodyAddrBlock)
+    .replace(/\bADDRESS\b/g, bodyAddrBlock)
+    .replace(/\bNAME\b/g, name || '');
+  if (people) body = body.replace(/\bCOMPANY\b/g, company || '');
+  return body;
+}
+function newDraft(o){
+  const email = String(o.email || '');
+  return {
+    name: o.name || '', email, subject: o.subject || '', body: o.body || '',
+    addrs: Array.isArray(o.addrs) ? o.addrs : [], company: o.company || '', edited: !!o.edited,
+    listEmail: o.listEmail !== undefined ? String(o.listEmail) : email,
+    listName: o.listName !== undefined ? String(o.listName) : (o.name || ''),
+    saved: o.saved && o.saved.email ? { email: String(o.saved.email), name: String(o.saved.name || ''), subject: String(o.saved.subject || '') } : null,
+    sent: o.sent && typeof o.sent === 'object' ? Object.assign({}, o.sent) : null
+  };
+}
 
 // Drafts, sent marks, and the current project id survive a reload: they're
-// written to localStorage on generate and on every "Open draft" click, and
+// written to localStorage on generate and whenever a draft is changed or sent, and
 // restored on page load — so a half-finished send session resumes where it
 // left off, and a regenerate after a reload updates the same saved project
 // instead of creating a duplicate.
@@ -6673,17 +6725,21 @@ function persistSession(){
       projectName: currentProjectName,
       details: nameTyped() || addedTo ? null : detailsRead(DETAILS),
       addedTo: addedTo,
-      sentKeys: Array.from(sentSet),
-      results: generatedResults.map(r => ({ name: r.name, email: r.email, subject: r.subject, body: r.body }))
+      fill: draftFill,
+      results: generatedResults.map(r => ({ name: r.name, email: r.email, subject: r.subject, body: r.body, addrs: r.addrs, company: r.company,
+        edited: r.edited, listEmail: r.listEmail, listName: r.listName, saved: r.saved, sent: r.sent }))
     }));
   } catch (err) { /* storage full — drafts simply won't survive a reload */ }
 }
+let persistTimer = null;
+function persistSoon(){ clearTimeout(persistTimer); persistTimer = setTimeout(persistSession, 400); }
 
 // Clears generated drafts and the results panel — called whenever the contact
 // list changes so stale drafts can never be mixed with a new upload.
 function clearDrafts(){
   generatedResults = [];
-  sentSet.clear();
+  draftFill = null;
+  clearTimeout(persistTimer);
   try { localStorage.removeItem(SESSION_KEY); } catch (err) {}
   document.getElementById('resultList').innerHTML = '';
   document.getElementById('results').style.display = 'none';
@@ -6699,70 +6755,421 @@ document.getElementById('resetPageBtn').addEventListener('click', function(){
   location.reload();
 });
 
-function isSent(sentKey){
-  return sentSet.has(sentKey);
+/** When a draft went, as its badge says it: "Dec 29, 3:14 PM"; the year too when it is not this one. */
+function sentWhen(iso){
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return '';
+  const o = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return d.toLocaleString(undefined, o);
+}
+function sentLabel(r){
+  const s = r.sent;
+  if (!s) return '';
+  const when = sentWhen(s.at);
+  const by = s.by && String(s.by).toLowerCase() !== currentUser() ? ' by ' + s.by : '';
+  return (s.via === 'outlook' ? 'Opened in Outlook' : s.via === 'manual' ? 'Marked sent' : 'Sent') + (when ? ' ' + when : '') + by;
+}
+/** What a sent draft says when it is no longer the email that went. */
+function sentChanged(r){
+  const s = r.sent;
+  if (!s) return '';
+  const subject = s.subject !== undefined && normalizeSubject(s.subject) !== normalizeSubject(r.subject);
+  const body = s.body !== undefined && s.body !== textMark(r.body);
+  if (!subject && !body) return '';
+  return 'This draft was changed after the email ' + (s.via === 'tool' ? 'was sent' : 'was marked sent') +
+    (subject && s.subject ? ' (the subject then: \u201C' + s.subject + '\u201D)' : '') + '. Send again, under More, sends it as it is now.';
+}
+
+function draftRowHtml(r, idx){
+  const who = r.name || r.email || 'this contact';
+  return '<div class="result-meta">' +
+      '<div class="name dr-head"></div>' +
+      '<div class="dr-fields">' +
+        '<label><span>To</span><input type="email" class="dr-to" spellcheck="false" autocomplete="off" maxlength="254" value="' + escapeHtml(r.email) + '" aria-label="To, for the email to ' + escapeHtml(who) + '"></label>' +
+        '<label><span>Name</span><input type="text" class="dr-name" autocomplete="off" maxlength="120" value="' + escapeHtml(r.name) + '" aria-label="First name, for the email to ' + escapeHtml(who) + '"></label>' +
+        '<label class="wide"><span>Subject</span><input type="text" class="dr-subject" autocomplete="off" maxlength="500" value="' + escapeHtml(r.subject) + '" aria-label="Subject, for the email to ' + escapeHtml(who) + '"></label>' +
+      '</div>' +
+      '<div class="dr-note"></div>' +
+      '<details class="dr-mail"' + (r.open ? ' open' : '') + '>' +
+        '<summary>Preview email</summary>' +
+        '<textarea class="dr-body" aria-label="Email to ' + escapeHtml(who) + '">' + escapeHtml(r.body) + '</textarea>' +
+        '<div class="dr-signed"></div>' +
+      '</details>' +
+      '<span class="note-save dr-said" role="status"></span>' +
+    '</div>' +
+    '<div class="result-actions">' +
+      '<button type="button" class="compose-btn dr-send">Send</button>' +
+      '<details class="row-menu dr-more"><summary class="copy-btn" aria-label="More for the email to ' + escapeHtml(who) + '">More <span class="caret" aria-hidden="true">\u25BE</span></summary><div class="row-pop" role="menu">' +
+        '<button type="button" role="menuitem" class="dr-again" title="Sends this email again, as it is now, from your mailbox.">Send again</button>' +
+        '<a role="menuitem" class="dr-outlook" target="_blank" rel="noopener" href="' + escapeHtml(draftMailto(r)) + '" title="Opens this email in Outlook to send it there, with your Outlook signature.">Open in Outlook</a>' +
+        '<button type="button" role="menuitem" class="dr-copy">Copy body</button>' +
+        '<button type="button" role="menuitem" class="dr-mark"></button>' +
+      '</div></details>' +
+    '</div>';
+}
+/** The parts of a draft's row that say where it stands, drawn again; what is being typed is left alone. */
+function paintDraft(idx){
+  const r = generatedResults[idx];
+  const row = document.querySelector('#resultList .draft-row[data-idx="' + idx + '"]');
+  if (!r || !row) return;
+  const sent = !!r.sent;
+  row.classList.toggle('sent', sent);
+  row.querySelector('.dr-head').innerHTML = escapeHtml(r.name || '(no name)') + (sent ? '<span class="sent-badge">&#10003; ' + escapeHtml(sentLabel(r)) + '</span>' : '');
+  row.querySelector('.dr-note').textContent = sentChanged(r);
+  const said = row.querySelector('.dr-said');
+  said.textContent = r.said ? r.said.text : '';
+  said.className = 'note-save dr-said' + (r.said && r.said.cls ? ' ' + r.said.cls : '');
+  const send = row.querySelector('.dr-send');
+  send.hidden = sent;
+  send.disabled = !!r.busy;
+  send.textContent = r.busy ? 'Sending\u2026' : 'Send';
+  const again = row.querySelector('.dr-again');
+  again.hidden = !sent;
+  again.disabled = !!r.busy;
+  row.querySelector('.dr-mark').textContent = sent ? 'Mark as not sent' : 'Mark as sent';
+  row.querySelector('.dr-outlook').href = draftMailto(r);
+}
+function paintDraftCount(){
+  const sentCount = generatedResults.filter(r => r.sent).length;
+  document.getElementById('resultCount').textContent = `${generatedResults.length} draft${generatedResults.length===1?'':'s'} ready — ${sentCount} sent`;
+}
+/** The signature an email sent from here closes with, shown under the text of an open draft. */
+function draftSignedHtml(){
+  if (!signedIn()) return '<span class="share-label">Signature</span><p class="hint dr-sig-none">Your signature, with the TSG logo, is added when the email is sent. Sign in to see it.</p>';
+  const me = myPerson || { name: (msalAccount && msalAccount.name) || '', email: currentUser() };
+  return '<span class="share-label">Signature</span>' +
+    '<div class="sig-box fu-sigbox">' + signatureHtml(me) + '</div>' +
+    '<button type="button" class="link-btn fu-sig-edit" aria-expanded="false">Edit signature</button>' +
+    '<div class="fu-sig-form" hidden><label>Title<input type="text" class="fu-sig-title" maxlength="120" value="' + escapeHtml(me.title || '') + '"></label>' +
+      '<label>Mobile<input type="text" class="fu-sig-phone" maxlength="40" value="' + escapeHtml(me.phone || '') + '"></label>' +
+      '<button type="button" class="copy-btn fu-sig-save">Save signature</button><span class="note-save" role="status"></span></div>';
+}
+/** The signature of every open draft, drawn as it is now (after a sign-in, or once it is saved). */
+function paintDraftSignatures(){
+  document.querySelectorAll('#resultList details.dr-mail[open] .dr-signed').forEach(box => {
+    box.className = 'dr-signed fu-signed';
+    box.innerHTML = draftSignedHtml();
+  });
+}
+/** An open draft shows its whole text and the signature it is sent with; the signature's details are read once. */
+function draftOpened(box){
+  autoGrow(box.querySelector('.dr-body'));
+  paintDraftSignatures();
+  if (signedIn() && !myPerson) loadMe().then(paintDraftSignatures, () => {});
 }
 
 function renderResults(scrollTo){
   const list = document.getElementById('resultList');
   list.innerHTML = '';
   generatedResults.forEach((r, idx) => {
-    const sent = isSent(r.sentKey);
     const row = document.createElement('div');
-    row.className = 'result-row' + (sent ? ' sent' : '');
-    row.innerHTML = `
-      <div class="result-meta">
-        <div class="name">${escapeHtml(r.name || '(no name)')}${sent ? '<span class="sent-badge">&#10003; Sent</span>' : ''}</div>
-        <div class="email">${escapeHtml(r.email)}</div>
-        <div class="subj"><b>Subject:</b> ${escapeHtml(r.subject)}</div>
-        <details>
-          <summary>Preview body</summary>
-          <pre>${escapeHtml(r.body)}</pre>
-        </details>
-      </div>
-      <div class="result-actions">
-        <a class="compose-btn" href="${r.mailto}" target="_blank" rel="noopener" data-key="${escapeHtml(r.sentKey)}">${sent ? 'Open again' : 'Open draft'}</a>
-        <button type="button" class="copy-btn" data-idx="${idx}">Copy body</button>
-      </div>
-    `;
+    row.className = 'result-row draft-row';
+    row.dataset.idx = idx;
+    row.innerHTML = draftRowHtml(r, idx);
     list.appendChild(row);
+    paintDraft(idx);
   });
-  list.querySelectorAll('.compose-btn').forEach(btn => {
-    btn.addEventListener('click', function(){
-      sentSet.add(this.dataset.key);
-      const r = generatedResults.find(x => x.sentKey === this.dataset.key);
-      if (r) reportOpened(r.email);
-      persistSession();
-      setTimeout(() => renderResults(false), 150);
-    });
-  });
-  list.querySelectorAll('.copy-btn').forEach(btn => {
-    btn.addEventListener('click', function(){
-      const r = generatedResults[Number(this.dataset.idx)];
-      navigator.clipboard.writeText(r.body).then(() => {
-        this.textContent = 'Copied!';
-        setTimeout(() => { this.textContent = 'Copy body'; }, 1500);
-      });
-    });
-  });
-  const sentCount = generatedResults.filter(r => isSent(r.sentKey)).length;
-  document.getElementById('resultCount').textContent = `${generatedResults.length} draft${generatedResults.length===1?'':'s'} ready — ${sentCount} marked sent`;
+  paintDraftCount();
   document.getElementById('results').style.display = 'block';
   document.getElementById('toggleAllBtn').textContent = 'Expand all previews';
+  list.querySelectorAll('details.dr-mail[open]').forEach(draftOpened);
   if (scrollTo) document.getElementById('results').scrollIntoView({behavior:'smooth'});
 }
 
+/**
+ * What the saved project holds for these drafts, as its answer to a save gives it: which draft is
+ * which there, and which were sent. The project is what is believed: a mark made here that it has
+ * not been told of is sent to it, and one it no longer has is taken off.
+ */
+function applyProjectDrafts(list){
+  if (!Array.isArray(list)) return;
+  const byKey = new Map(), sentTo = new Map();
+  list.forEach(d => {
+    if (!d || !d.email) return;
+    byKey.set(draftKey(d.email, d.subject), d);
+    const e = String(d.email).toLowerCase();
+    if (d.sentAt && !(sentTo.has(e) && sentTo.get(e).sentAt > d.sentAt)) sentTo.set(e, d);
+  });
+  const tell = [];
+  generatedResults.forEach(r => {
+    const d = (r.saved && byKey.get(draftKey(r.saved.email, r.saved.subject))) || byKey.get(draftKey(r.email, r.subject)) || null;
+    r.saved = d ? { email: d.email, name: d.name || '', subject: d.subject || '' } : null;
+    // Sent under this subject, or (added to a project that has an earlier email to the same person) under another.
+    const was = (d && d.sentAt ? d : null) || sentTo.get(r.email.toLowerCase()) || null;
+    if (was){
+      r.sent = { at: was.sentAt, by: was.sentBy || '', via: was.via || 'tool',
+        subject: r.sent && r.sent.subject !== undefined ? r.sent.subject : was.subject, body: r.sent ? r.sent.body : undefined };
+    } else if (r.sent && r.sent.unsaved && d){
+      tell.push(r);
+    } else if (r.sent && d){
+      r.sent = null;
+    }
+  });
+  generatedResults.forEach((r, i) => paintDraft(i));
+  paintDraftCount();
+  persistSession();
+  tell.forEach(r => queueDraft(r, () => pushDraft(r, { sent: r.sent.via || 'tool', at: r.sent.at })).catch(() => { /* told at the next save */ }));
+}
+/** After a reload, or a sign-in: the sent marks as the project has them now. */
+async function refreshDraftMarks(){
+  const id = currentProjectId;
+  if (!id || !generatedResults.length || !signedIn()) return;
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id)));
+    if (data.ok && currentProjectId === id && data.project) applyProjectDrafts(data.project.drafts);
+  } catch (err) { /* shown as they were kept in this browser */ }
+}
+
+/** One change at a time for a draft: a correction is saved before the send that follows it. */
+function queueDraft(r, run){
+  const next = (r.queue || Promise.resolve()).then(run, run);
+  r.queue = next.catch(() => {});
+  return next;
+}
+/**
+ * Tells the saved project about a draft: who it goes to and its subject as they are now, and with
+ * `mark` ({ sent: 'tool' | 'outlook' | 'manual' | false, at? }) that it was sent, or was not.
+ * Answers false when no saved project holds the draft.
+ */
+async function pushDraft(r, mark){
+  const id = currentProjectId;
+  if (!id || !r.saved) return false;
+  // (what is typed while the request is on its way is not what was saved: it goes with the next one)
+  const now = { email: r.email.trim().toLowerCase(), name: r.name, subject: r.subject.trim() };
+  const item = { key: draftKey(r.saved.email, r.saved.subject) };
+  if (draftKey(now.email, now.subject) !== item.key || now.subject !== r.saved.subject){ item.email = now.email; item.subject = now.subject; }
+  if (now.name !== r.saved.name) item.name = now.name;
+  if (mark) Object.assign(item, mark);
+  if (Object.keys(item).length === 1) return true;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setDrafts: [item] })
+  }));
+  if (!data.ok) throw new Error(data.error || 'The project could not be updated.');
+  if ((data.draftsMissing || []).length){ r.saved = null; persistSession(); return false; }
+  r.saved = now;
+  if (mark && r.sent){
+    const d = (data.drafts || []).find(x => draftKey(x.email, x.subject) === draftKey(now.email, now.subject));
+    if (d && d.sentAt){ r.sent.at = d.sentAt; r.sent.by = d.sentBy || r.sent.by; }
+    delete r.sent.unsaved;
+  }
+  persistSession();
+  return true;
+}
+
+/** The contact list is given a draft's new address or first name, so the drafts generated again go to the same person. */
+function draftToContactList(r){
+  const was = String(r.listEmail || '').toLowerCase();
+  const email = r.email.trim();
+  const other = email.toLowerCase() !== was && r.name !== r.listName;      // another person, not a corrected address
+  if (email.toLowerCase() === was && r.name === r.listName) return null;
+  contacts.forEach(c => { if (String(c.email || '').toLowerCase() === was){ c.email = email; c.name = r.name; } });
+  if (contactsFrom === 'review'){
+    let hit = false;
+    extractedRows.forEach(row => {
+      if (String(row.email || '').trim().toLowerCase() !== was) return;
+      row.email = email; row.firstName = r.name;
+      if (other) row.lastName = '';
+      hit = true;
+    });
+    if (hit){ renderReviewTable(); storeFinalized(); }
+  }
+  r.listEmail = email;
+  r.listName = r.name;
+  return { was, other };
+}
+/** The property records of the saved project whose contact was the old address are given the new one. */
+async function draftToRecords(r, change){
+  const id = currentProjectId;
+  if (!id || listKind !== 'property' || !change) return;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id) + '/properties'));
+  if (!data.ok) return;
+  const row = { email: r.email.trim(), firstName: r.name };
+  if (change.other) row.lastName = '';
+  for (const rec of (data.properties || []).filter(p => String((p.row || {}).email || '').toLowerCase() === change.was)){
+    await apiFetch('/api/projects/' + encodeURIComponent(id) + '/properties/' + encodeURIComponent(rec.pid), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ row })
+    });
+  }
+}
+
+/** A box of a draft was left with something changed in it: the change is kept, here and with the project. */
+function draftCommitted(idx, field){
+  const r = generatedResults[idx];
+  const row = document.querySelector('#resultList .draft-row[data-idx="' + idx + '"]');
+  if (!r || !row) return;
+  const to = row.querySelector('.dr-to');
+  const valid = MBX_ADDR.test(r.email.trim());
+  to.classList.toggle('bad', !valid);
+  if (field === 'name' && !r.edited && draftFill){
+    // The greeting follows the first name, as long as the text is still the template's.
+    r.body = fillDraftBody(draftFill.tpl, r.name, r.addrs, r.company, draftFill.people);
+    const box = row.querySelector('.dr-body');
+    box.value = r.body;
+    autoGrow(box);
+  }
+  r.said = valid ? null : { text: '\u201C' + (r.email.trim() || 'An empty To line') + '\u201D is not an email address.', cls: 'error' };
+  persistSession();
+  paintDraft(idx);
+  if (!valid || field === 'body') return;
+  const change = field === 'subject' ? null : draftToContactList(r);
+  queueDraft(r, async () => {
+    await pushDraft(r);
+    if (change) await draftToRecords(r, change).catch(() => { /* the record keeps the earlier contact until the drafts are generated again */ });
+  }).catch(err => {
+    r.said = { text: 'Not saved with the project: ' + (err.message || 'no response') + '.', cls: 'error' };
+    paintDraft(generatedResults.indexOf(r));
+  });
+}
+
+/** The email as it is sent: the text exactly as written, then the person's signature. */
+function outreachMailHtml(text, me, logoSrc){
+  const lines = escapeHtml(String(text || '').replace(/\r\n?/g, '\n').replace(/\s+$/, ''))
+    .replace(/\t/g, '    ').replace(/^ +/gm, m => '&nbsp;'.repeat(m.length)).replace(/ {2}/g, ' &nbsp;').replace(/\n/g, '<br>');
+  return '<div style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#1d1d1d">' + lines + signatureHtml(me || {}, logoSrc) + '</div>';
+}
+// The logo of the signature goes with the email itself, so it shows without the reader's mail
+// program fetching anything (a picture linked from a site is held back until the reader allows it).
+const SIG_LOGO_CID = 'tsg-logo';
+let sigLogoBytes = null;
+function signatureLogo(){
+  if (!sigLogoBytes){
+    sigLogoBytes = fetch('/assets/tsg-logo-color.png').then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.arrayBuffer(); }).then(buf => {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    });
+    sigLogoBytes.catch(() => { sigLogoBytes = null; });
+  }
+  return sigLogoBytes.then(contentBytes => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: 'tsg-logo.png', contentType: 'image/png', contentBytes, contentId: SIG_LOGO_CID, isInline: true }),
+    () => null);      // not read: the signature links the picture on the site instead
+}
+
+/** Sends a draft from the signed-in person's own mailbox, then marks it sent and tells the project. */
+async function sendDraft(r, say){
+  const to = r.email.trim(), subject = r.subject.trim();
+  if (!MBX_ADDR.test(to)) throw new Error('Not sent: \u201C' + (to || 'an empty To line') + '\u201D is not an email address.');
+  if (!subject) throw new Error('Not sent: the subject is empty.');
+  if (!r.body.trim()) throw new Error('Not sent: the email is empty.');
+  if (document.getElementById('anonOn').checked){
+    const named = anonFound(subject + '\n' + r.body, anonNames())[0];
+    if (named) throw new Error('Not sent: \u201C' + named.name + '\u201D is in the email, and this outreach is anonymous. Take it out, then send.');
+  }
+  if (!signedIn() && !(await ensureSignedIn())) throw new Error('Not sent: sign in to send from your mailbox.');
+  let token;
+  try { token = await mailToken(); }
+  catch (err) { throw new Error('Not sent: permission to send from your mailbox was not given. Select Send again and allow it in the Microsoft window.'); }
+  // A send that was never saved (signed out at Generate) is saved now, so the mark has a project to be kept with.
+  if (!currentProjectId || !r.saved){
+    say('Saving the project\u2026');
+    try { await saveProject(); } catch (err) { /* sent all the same; said below */ }
+  }
+  say('Sending\u2026');
+  let me = null;
+  try { me = await loadMe(); } catch (err) { me = { name: (msalAccount && msalAccount.name) || '', email: currentUser() }; }
+  const logo = await signatureLogo();
+  try { await sendMail([to], subject, outreachMailHtml(r.body, me, logo ? 'cid:' + SIG_LOGO_CID : ''), { token }, logo ? [logo] : null); }
+  catch (err) { throw new Error('Not sent: ' + (err.message || 'no response from Microsoft') + '.'); }
+  r.sent = { at: new Date().toISOString(), by: currentUser(), via: 'tool', subject: r.subject, body: textMark(r.body), unsaved: true };
+  persistSession();
+  let kept = false, why = '';
+  try { kept = await pushDraft(r, { sent: 'tool' }); } catch (err) { why = err.message || ''; }
+  return kept ? '' : 'Sent. It is marked in this browser only: ' + (why || 'the project is not saved') + '.';
+}
+/** A draft marked sent or not sent by hand, or opened in Outlook: kept here, and with the project. */
+function markDraft(r, via){
+  r.sent = via ? { at: new Date().toISOString(), by: currentUser(), via, subject: r.subject, body: textMark(r.body), unsaved: true } : null;
+  r.said = null;
+  persistSession();
+  const idx = generatedResults.indexOf(r);
+  paintDraft(idx);
+  paintDraftCount();
+  queueDraft(r, () => pushDraft(r, { sent: via })).catch(err => {
+    r.said = { text: 'Kept in this browser only: ' + (err.message || 'no response') + '.', cls: 'warn' };
+    paintDraft(generatedResults.indexOf(r));
+  });
+}
+
+(function bindDraftList(){
+  const list = document.getElementById('resultList');
+  const at = el => { const row = el.closest('.draft-row'); return row ? Number(row.dataset.idx) : -1; };
+  const fieldOf = el => el.classList.contains('dr-to') ? 'email' : el.classList.contains('dr-name') ? 'name' : el.classList.contains('dr-subject') ? 'subject' : el.classList.contains('dr-body') ? 'body' : '';
+  list.addEventListener('input', function(e){
+    const field = fieldOf(e.target), r = generatedResults[at(e.target)];
+    if (!field || !r) return;
+    r[field] = field === 'email' ? e.target.value.trim() : e.target.value;
+    if (field === 'body'){ r.edited = true; autoGrow(e.target); }
+    if (field === 'email') e.target.classList.remove('bad');
+    e.target.closest('.draft-row').querySelector('.dr-outlook').href = draftMailto(r);
+    persistSoon();
+  });
+  list.addEventListener('change', function(e){
+    const field = fieldOf(e.target);
+    if (field) draftCommitted(at(e.target), field);
+  });
+  // `toggle` does not bubble, so it is caught on its way down.
+  list.addEventListener('toggle', function(e){
+    const box = e.target;
+    if (!box.classList || !box.classList.contains('dr-mail')) return;
+    const r = generatedResults[at(box)];
+    if (r) r.open = box.open;
+    if (box.open) draftOpened(box);
+  }, true);
+  list.addEventListener('click', async function(e){
+    const b = e.target.closest('button, a.dr-outlook');
+    if (!b || !list.contains(b)) return;
+    // The signature's two details, changed where the signature shows.
+    if (b.classList.contains('fu-sig-edit')){
+      const form = b.parentNode.querySelector('.fu-sig-form');
+      form.hidden = !form.hidden;
+      b.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) form.querySelector('input').focus();
+      return;
+    }
+    if (b.classList.contains('fu-sig-save')){ fuSaveSignature(b); return; }
+    const r = generatedResults[at(b)];
+    if (!r) return;
+    const menu = b.closest('details.row-menu');
+    if (b.classList.contains('dr-outlook')){
+      // The email opens in Outlook (the link does that); it is marked, as it was before a draft could be sent from here.
+      if (menu) menu.open = false;
+      if (!r.sent) markDraft(r, 'outlook');
+      return;
+    }
+    if (menu) menu.open = false;
+    if (b.classList.contains('dr-copy')){
+      navigator.clipboard.writeText(r.body).then(() => {
+        r.said = { text: 'Body copied.', cls: 'ok' };
+        paintDraft(generatedResults.indexOf(r));
+      }, () => {});
+      return;
+    }
+    if (b.classList.contains('dr-mark')){ markDraft(r, r.sent ? false : 'manual'); return; }
+    if (b.classList.contains('dr-send') || b.classList.contains('dr-again')){
+      if (r.busy) return;
+      if (b.classList.contains('dr-again') && !window.confirm('Send this email to ' + r.email + ' again?')) return;
+      const say = (text, cls) => { r.said = text ? { text, cls: cls || '' } : null; paintDraft(generatedResults.indexOf(r)); };
+      r.busy = true;
+      say('Sending\u2026');
+      try {
+        const note = await queueDraft(r, () => sendDraft(r, say));
+        r.busy = false;
+        say(note, note ? 'warn' : '');
+      } catch (err) {
+        r.busy = false;
+        say(err.message || 'Not sent.', 'error');
+      }
+      paintDraftCount();
+    }
+  });
+})();
+
 document.getElementById('toggleAllBtn').addEventListener('click', function(){
-  const allDetails = document.querySelectorAll('#resultList details');
+  const allDetails = document.querySelectorAll('#resultList details.dr-mail');
   const anyClosed = Array.from(allDetails).some(d => !d.open);
   allDetails.forEach(d => d.open = anyClosed);
   this.textContent = anyClosed ? 'Collapse all previews' : 'Expand all previews';
-});
-
-document.getElementById('resetSentBtn').addEventListener('click', function(){
-  sentSet.clear();
-  persistSession();
-  renderResults(false);
 });
 
 function escapeHtml(str){
@@ -6776,7 +7183,7 @@ document.getElementById('downloadBtn').addEventListener('click', function(){
       <div style="font-size:12.5px;color:#6b7280;">${escapeHtml(r.email)}</div>
       <div style="font-size:13px;margin-top:6px;"><b>Subject:</b> ${escapeHtml(r.subject)}</div>
       <pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;background:#FAF8F6;padding:10px;border-radius:6px;margin-top:6px;border:1px solid #E2DFDB;">${escapeHtml(r.body)}</pre>
-      <a href="${r.mailto}" style="display:inline-block;margin-top:8px;background:#F47D48;color:#fff;text-decoration:none;padding:9px 14px;border-radius:6px;font-size:13px;font-weight:600;">Open draft</a>
+      <a href="${escapeHtml(draftMailto(r))}" style="display:inline-block;margin-top:8px;background:#F47D48;color:#fff;text-decoration:none;padding:9px 14px;border-radius:6px;font-size:13px;font-weight:600;">Open draft</a>
     </div>`).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>TSG Draft Emails</title></head>
   <body style="font-family:Arial,sans-serif;max-width:800px;margin:40px auto;color:#1B2530;">
@@ -6935,6 +7342,10 @@ function setAccount(account, quiet){
   renderSurveyTemplates();
   // Attachments of replies this person read that are not kept for the team yet.
   scheduleTeamSweep();
+  // The drafts on the page: which were sent, as their project has it now, and the signature they go with.
+  generatedResults.forEach((r, i) => paintDraft(i));      // (a mark says who sent it only when that is someone else)
+  refreshDraftMarks();
+  paintDraftSignatures();
   if (!nameTyped() && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
@@ -14405,6 +14816,7 @@ async function fuSaveSignature(b){
     document.getElementById('sigTitle').value = myPerson.title || '';
     document.getElementById('sigPhone').value = myPerson.phone || '';
     renderSignature();
+    paintDraftSignatures();
     const held = fuHeldFocus();
     trk.force = true;            // every draft on the page shows the signature as saved, the one being worked on included
     fuRender();
@@ -16790,19 +17202,15 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   const sess = pendingSession;
   pendingSession = null;
   if (!sess || !Array.isArray(sess.results) || !sess.results.length) return;
+  // (drafts kept by the page as it was before a draft could be sent from here: their marks were a list of keys, made when a draft was opened in Outlook)
+  const opened = new Set(Array.isArray(sess.sentKeys) ? sess.sentKeys : []);
   generatedResults = sess.results.map(r => {
-    const email = r.email || '';
-    const subject = r.subject || '';
-    const body = r.body || '';
-    return {
-      name: r.name || '', email, subject, body,
-      mailto: 'mailto:' + encodeURIComponent(email) +
-        '?subject=' + encodeURIComponent(subject) +
-        '&body=' + encodeURIComponent(body),
-      sentKey: 'tsg_sent_' + email.toLowerCase() + '|' + subject
-    };
+    const d = newDraft(r);
+    if (!d.sent && opened.has('tsg_sent_' + d.email.toLowerCase() + '|' + d.subject)) d.sent = { at: '', by: '', via: 'outlook', subject: d.subject, unsaved: true };
+    if (sess.sentKeys && !r.saved && sess.projectId) d.saved = { email: d.email, name: d.name, subject: d.subject };
+    return d;
   });
-  sentSet = new Set(Array.isArray(sess.sentKeys) ? sess.sentKeys : []);
+  draftFill = sess.fill && typeof sess.fill.tpl === 'string' ? { tpl: sess.fill.tpl, people: !!sess.fill.people } : null;
   currentProjectId = sess.projectId || null;
   currentProjectName = sess.projectName || '';
   addedTo = sess.addedTo && sess.addedTo.id && Array.isArray(sess.addedTo.keys) ? { id: String(sess.addedTo.id), keys: sess.addedTo.keys.map(String) } : null;
@@ -16886,14 +17294,14 @@ async function loadMe(){
 
 /* ---- the email: laid out as TSG signs its own, the logo on the left and the details in navy ---- */
 const MAIL_FONT = 'font-family:Segoe UI,Helvetica,Arial,sans-serif;';
-function signatureHtml(p){
+function signatureHtml(p, logoSrc){
   // (a long name or address goes onto a second line on a narrow screen: the room it would take is not taken from the logo)
   const line = (html, extra) => '<tr><td style="' + MAIL_FONT + 'font-size:14px;line-height:1.5;color:#074A75;' + (extra || '') + '">' + html + '</td></tr>';
   const tel = String(p.phone || '').replace(/[^0-9+]/g, '');
   return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:34px 0 0 0"><tr>' +
     // (the logo is twice as wide as it is tall. Both sizes are written, on the picture and on its cell: with the height alone, a
     // mail app on a narrow screen gave the room to the lines beside it and drew the logo squeezed)
-    '<td valign="middle" width="124" style="width:124px;min-width:124px;padding:0 12px 0 0"><img src="' + location.origin + '/assets/tsg-logo-color.png" alt="TENANT SERVICES GROUP" width="112" height="56" style="display:block;width:112px;min-width:112px;max-width:112px;height:56px;border:0"></td>' +
+    '<td valign="middle" width="124" style="width:124px;min-width:124px;padding:0 12px 0 0"><img src="' + (logoSrc || location.origin + '/assets/tsg-logo-color.png') + '" alt="TENANT SERVICES GROUP" width="112" height="56" style="display:block;width:112px;min-width:112px;max-width:112px;height:56px;border:0"></td>' +
     '<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0">' +
       (p.name ? line(escapeHtml(p.name), 'font-weight:700;font-size:15px;') : '') +
       (p.title ? line(escapeHtml(p.title)) : '') +
@@ -16943,15 +17351,16 @@ async function mailToken(){
   try { return (await msalApp.acquireTokenSilent(req)).accessToken; }
   catch (err) { return (await msalApp.acquireTokenPopup(req)).accessToken; }
 }
-/** Send from the signed-in person's own mailbox. `mail` is what mailToken() gave: { token } or { why } it was refused. */
-async function sendMail(to, subject, html, mail){
+/** Send from the signed-in person's own mailbox. `mail` is what mailToken() gave: { token } or { why } it was refused. `attachments`: files that go in the email itself (the signature's logo). */
+async function sendMail(to, subject, html, mail, attachments){
   if (!mail || !mail.token) throw new Error((mail && mail.why) || 'permission to send was not given');
   const token = mail.token;
   const res = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', {
     method: 'POST',
     headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      message: { subject, body: { contentType: 'HTML', content: html }, toRecipients: to.map(address => ({ emailAddress: { address } })) },
+      message: Object.assign({ subject, body: { contentType: 'HTML', content: html }, toRecipients: to.map(address => ({ emailAddress: { address } })) },
+        attachments && attachments.length ? { attachments } : {}),
       saveToSentItems: true
     })
   });

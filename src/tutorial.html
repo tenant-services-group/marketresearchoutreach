@@ -382,15 +382,6 @@
   .board .none{color:var(--gray);}
 
   /* an Outlook draft, simulated */
-  .olk{flex:1 1 100%;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--glass-3);box-shadow:var(--sh-2);overflow:hidden;}
-  .olk-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--navy);color:#fff;font-size:12.5px;font-weight:600;padding:8px 14px;}
-  :root[data-theme="dark"] .olk-bar{background:#123A53;}
-  .olk-bar .sim-tag{color:rgba(255,255,255,.85);border-color:rgba(255,255,255,.4);}
-  .olk-line{display:grid;grid-template-columns:70px 1fr;gap:10px;padding:8px 14px;border-bottom:1px solid var(--glass-line);font-size:13px;overflow-wrap:anywhere;}
-  .olk-line span:first-child{color:var(--text-soft);font-weight:600;}
-  .olk-body{white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0;padding:14px;overflow-wrap:anywhere;}
-  .olk-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--glass-line);}
-  .olk-foot small{color:var(--text-soft);font-size:12px;flex:1 1 220px;}
   .tpl-view .ph{background:var(--hl);color:var(--accent-text);font-weight:700;border-radius:3px;padding:0 3px;}
   .plan-box{margin:4px 0 16px;padding:14px 16px;border:1px solid var(--line-strong);border-left:3px solid var(--primary);border-radius:0 var(--r) var(--r) 0;background:var(--inset-bg);}
   .plan-title{font-size:14px;font-weight:700;color:var(--primary);margin:0 0 4px;}
@@ -1061,18 +1052,13 @@ function renderSend(stage){
       return '<div class="result-row' + (sent ? ' sent' : '') + '"><div class="result-meta">' +
         '<div class="name">' + esc(fullName(c) || c.email) + (sent ? '<span class="sent-badge">&#10003; Sent</span>' : '') + '</div>' +
         '<div class="email">' + esc(c.email) + '</div><div class="subj"><b>Subject:</b> ' + esc(subjectFor(c)) + '</div>' +
-        '<details><summary>Preview body</summary><pre>' + esc(bodyFor(c)) + '</pre></details></div>' +
-        '<div class="result-actions"><button type="button" class="compose-btn" data-open="' + i + '">Open draft</button><button type="button" class="copy-btn" data-copy="' + i + '">Copy body</button></div>' +
-        (open ? '<div class="olk" role="group" aria-label="Outlook draft, simulated"><div class="olk-bar"><span>New message</span><span class="sim-tag">Outlook · simulated</span></div>' +
-          '<div class="olk-line"><span>To</span><span>' + esc(c.email) + '</span></div><div class="olk-line"><span>Subject</span><span>' + esc(subjectFor(c)) + '</span></div>' +
-          '<pre class="olk-body">' + esc(bodyFor(c)) + '</pre>' +
-          '<div class="olk-foot"><button type="button" class="primary" id="olkSend" style="padding:8px 22px;font-size:14px;">Send</button><button type="button" class="link-btn" id="olkClose">Close</button>' +
-          '<small>In real use this window is Outlook itself. The tool fills it in; you read it and press Send.</small></div></div>' : '') +
+        '<details' + (open ? ' open' : '') + ' data-mail="' + i + '"><summary>Preview email</summary><pre>' + esc(bodyFor(c)) + '</pre></details></div>' +
+        '<div class="result-actions">' + (sent ? '' : '<button type="button" class="compose-btn" data-open="' + i + '">Send</button>') + '<button type="button" class="copy-btn" data-copy="' + i + '">Copy body</button></div>' +
         '</div>';
     }).join('');
     const m = $('#sendMailStatus');
     m.className = 'status' + (st.mailed ? ' ok' : '');
-    m.textContent = st.mailed ? 'Sent from your own Outlook. The answer comes back to your mailbox, which is where Review Emails looks for it.' : '';
+    m.textContent = st.mailed ? 'Sent from your own mailbox, with your signature (simulated here: nothing left the Tutorial). The answer comes back to your mailbox, which is where Review Emails looks for it.' : '';
   }
   preview(); list();
 
@@ -1092,15 +1078,23 @@ function renderSend(stage){
   $('#sendList').addEventListener('click', e => {
     const cs = contacts();
     const o = e.target.closest('[data-open]'), cp = e.target.closest('[data-copy]');
-    if (o){ const c = cs[Number(o.dataset.open)]; st.open = c.email; st.sent[c.email] = true; list(); refresh(); const send = $('#olkSend'); if (send) send.focus({ preventScroll: true }); return; }
+    if (o){ const c = cs[Number(o.dataset.open)]; st.sent[c.email] = true; st.mailed = true; list(); refresh(); return; }
     if (cp){
       const c = cs[Number(cp.dataset.copy)];
       try { if (navigator.clipboard) navigator.clipboard.writeText(bodyFor(c)).catch(() => {}); } catch (err) {}
       cp.textContent = 'Copied ✓'; setTimeout(() => { cp.textContent = 'Copy body'; }, 1500); return;
     }
-    if (e.target.id === 'olkSend'){ st.mailed = true; st.open = ''; list(); refresh(); return; }
-    if (e.target.id === 'olkClose'){ st.open = ''; list(); refresh(); }
   });
+  // A draft opened to read stays open when the list is drawn again (`toggle` does not bubble: caught on its way down).
+  $('#sendList').addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d.dataset || d.dataset.mail === undefined) return;
+    const c = contacts()[Number(d.dataset.mail)];
+    const now = d.open ? c.email : st.open === c.email ? '' : st.open;
+    if (now === st.open) return;
+    st.open = now;
+    refresh();
+  }, true);
 }
 
 /* ───────────────────────── chapter 4: check for replies ───────────────────────── */
@@ -1518,10 +1512,10 @@ function renderShare(stage){
 /* ───────────────────────── chapter 8: connections ───────────────────────── */
 const CONNS = [
   { id: 'outlook', name: 'Outlook', sub: 'The drafts you send', dir: '→',
-    what: 'Open draft hands one finished email to your default mail app.',
-    out: ['One draft per contact: the address it goes to, the subject, and the body with NAME and ADDRESS filled in.'],
-    inn: ['Nothing. Sending is done by you, in Outlook.'],
-    note: 'Nothing is sent automatically. When a long address list arrives cut short, Copy body puts the full text on your clipboard to paste into the draft.' },
+    what: 'Send sends one finished email from your own mailbox, with your signature.',
+    out: ['One draft per contact: the address it goes to, the subject, and the body with NAME and ADDRESS filled in, followed by your signature with the TSG logo.'],
+    inn: ['Nothing. The email is kept in your Sent Items, and the answer comes back to your mailbox.'],
+    note: 'Nothing is sent until you press Send on a draft. More, on a draft, has Open in Outlook, to send it from Outlook instead.' },
   { id: 'mailbox', name: 'Your Microsoft 365 mailbox', sub: 'Replies in, shares out', dir: '⇄',
     what: 'Check for replies and New project from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Neither uses AI. A reply, a follow-up and Share with Team are sent from it, each when you press its Send button.',
     out: ['Share with Team: one email to the TSG people you name, with your message, your signature and a button that opens the Team View. It is kept in your Sent Items.',
@@ -1693,13 +1687,13 @@ const CH = [
       'A new board is created with the standard outreach columns. On an existing board the tool matches the columns it finds and never changes the board’s structure.',
       '<b>Download Excel file</b> exports the table exactly as it stands, for your records.',
     ] },
-  { id: 'send', key: 'send', nav: 'Send from Outlook', title: 'Generate the drafts and send them from Outlook',
-    lead: 'The tool writes one email per broker and opens it in Outlook. You read it and press Send; nothing leaves on its own.',
+  { id: 'send', key: 'send', nav: 'Send the drafts', title: 'Generate the drafts and send them',
+    lead: 'The tool writes one email per broker. You read it, change it if you need to, and press Send: it goes from your own mailbox, with your signature. Nothing leaves on its own.',
     render: renderSend,
     tasks: [
       { t: 'Press <b>Generate drafts</b>.', target: '#sendGo', done: () => S.send.generated },
-      { t: 'Press <b>Open draft</b> on a contact.', target: '#sendList .compose-btn', done: () => Object.keys(S.send.sent).length > 0 },
-      { t: 'Press <b>Send</b> in the Outlook window.', target: () => ($('#olkSend') ? '#olkSend' : '#sendList .compose-btn'), done: () => S.send.mailed },
+      { t: 'Open <b>Preview email</b> on a contact and read the draft.', target: '#sendList details > summary', done: () => !!S.send.open || S.send.mailed },
+      { t: 'Press <b>Send</b> on a contact.', target: '#sendList .compose-btn', done: () => S.send.mailed },
     ],
     learn: [
       'There is <b>one draft per unique email address</b>. Jane covers two of the properties, so she gets a single email that lists both.',
@@ -1710,7 +1704,9 @@ const CH = [
       '<b>Anonymous outreach</b>, at the top of step 5, is for a client that does not want its name given. Select it, list the names to keep out and, if you like, how to describe the client when a contact asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
       'The project’s name is what saves the send. Generating again with the same client, market and type updates that project; it does not add a second one, and a name another saved project already has is refused.',
       'To add more properties to a project that is already saved, choose <b>Add to existing project</b> in Project Details and pick it from the list, instead of filling in details. The new drafts and properties are added to that project, so its replies, Project Report and Team View stay in one place. Nothing already in it is changed.',
-      'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
+      'In the tool, who a draft goes to, its first name, its subject and its text can be changed in the draft’s own row before it is sent. The change is saved with the project and the contact list, and the other drafts are left as they are.',
+      'A draft that was sent is marked <b>Sent</b>, with the time, in the list and on the project: the mark is still there after a reload, in another browser, and when the drafts are generated again. <b>More</b>, on a draft, has Send again, Open in Outlook, Copy body and Mark as sent or not sent.',
+      'The email closes with your signature: the TSG logo, your name, title, mobile number and address. <b>Edit signature</b>, under an open draft, saves the title and the number.',
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
     ] },
   { id: 'replies', key: 'rep', nav: 'Check for replies', title: 'Follow up: check for replies',
