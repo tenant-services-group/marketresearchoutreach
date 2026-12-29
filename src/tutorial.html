@@ -1109,16 +1109,16 @@ function renderReplies(stage){
   const cs = contacts();
   const opened = S.send.generated ? Object.keys(S.send.sent).length : cs.length;
   stage.innerHTML = '<div class="card" id="repProjects"><h2 style="margin-bottom:4px;">Saved projects</h2>' +
-    '<p class="hint">On Review Emails, <b>Saved projects</b> opens a box with every project, whether its emails were sent from this tool or from Outlook. Each one has <b>Open</b>, <b>Project Report</b> and <b>Share</b>. Opening a project shows the replies its last check found; <b>Check for replies</b> looks for new ones. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>, which opens a box of its own.</p>' +
+    '<p class="hint">On Review Emails, <b>Projects</b>, beside the page&rsquo;s name, opens this box: every project, whether its emails were sent from this tool or from Outlook. Each one has <b>Open</b>, <b>Project Report</b> and <b>Share</b>. Opening a project shows the replies its last check found; <b>Check for replies</b> looks for new ones. <b>Checklist</b>, beside Projects, shows what the project asks each contact for. Outreach that was not sent from this tool becomes a project with <b>New project from my mailbox</b>: in the tool it opens from <b>Start Outreach</b> &rarr; <b>From Outlook mailbox</b>, or from Home.</p>' +
     '<div class="result-row"><div class="result-meta"><div class="name">' + esc(PROJECT) + '</div><div class="email">Saved ' + SAVED_ON + ' · ' + plural(cs.length, 'draft', 'drafts') + ', ' + opened + ' opened · ' + plural(S.rows.length, 'property', 'properties') + '</div></div>' +
     '<div class="result-actions"><button type="button" class="copy-btn" id="repCollect" aria-expanded="' + st.collect + '">New project from my mailbox</button></div></div>' +
     '<div class="explain" id="repCollectBox" hidden><b>New project from my mailbox</b> is for outreach written in Outlook, not sent from this tool. Nothing is read with AI here: the emails are found by the addresses on your property list, in your browser.' +
     '<ol><li>Give the property list: paste the addresses straight from a spreadsheet, type one per line, or upload an Excel or CSV file. No dates are needed. A folder, dates and words are there to narrow the search.</li>' +
     '<li><b>Search my mailbox</b> lists the emails that mention an address on the list, whenever they were received, grouped into threads by sender and subject.</li>' +
-    '<li>Tick the emails that belong and save them as a project. Only the sender and the subject of each ticked email are kept; the emails themselves are not stored.</li></ol>' +
+    '<li>Select the emails that belong and save them as a project. Only the sender and the subject of each selected email are kept; the emails themselves are not stored.</li></ol>' +
     'From then on the project works like any other: replies, notes, Read with AI, the Project Report, Share with Team and, if the project has a board, Monday.</div></div>' +
-    '<div class="card" id="repCard"><h2 style="margin-bottom:4px;">Response report</h2>' +
-    '<p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project’s contacts are pulled from your mailbox. In the tool each reply is a folded line, listed by subject beside the report; opening one shows the whole email, its buttons and your note.</p>' +
+    '<div class="card" id="repCard"><h2 style="margin-bottom:4px;">Review Emails</h2>' +
+    '<p class="hint">Pick a saved project, sign in with your work Microsoft account, and the replies from that project’s contacts are pulled from your mailbox. In the tool each reply is a folded line, listed by subject beside the report; opening one shows its message, its buttons and your note. The message is shown single spaced, with the signature, a disclaimer and the earlier emails each folded behind a small &#8943; button.</p>' +
     '<div class="fields-grid"><div class="field-item"><label for="repProject">Project</label><select id="repProject"><option>' + esc(PROJECT) + '</option></select></div>' +
     '<div class="field-item"><label>&nbsp;</label><span class="hint" style="display:block;padding-top:9px;margin:0;">Signed in (simulated). In real use the sign-in is your own Microsoft account.</span></div></div>' +
     '<button type="button" class="primary" id="repGo">Check for replies</button><div class="status" id="repStatus"></div>' +
@@ -1179,7 +1179,7 @@ function renderReplies(stage){
 /* ───────────────────────── chapter 5: read a reply with AI ───────────────────────── */
 function renderRead(stage){
   const st = S.read;
-  stage.innerHTML = '<div class="card" id="readCard"><h2 style="margin-bottom:4px;">Response report — Read with AI</h2>' +
+  stage.innerHTML = '<div class="card" id="readCard"><h2 style="margin-bottom:4px;">Review Emails — Read with AI</h2>' +
     '<p class="hint">Read with AI reads a reply and its attached flyers, sorts what it finds by property, and shows it for you to confirm before anything is kept.</p>' +
     '<div class="tabs" role="tablist" aria-label="Reply">' + REPLIES.map(r => '<button type="button" class="seg-btn" role="tab" data-sel="' + r.key + '" aria-selected="' + (st.sel === r.key) + '">Reply from ' + esc(r.fromName) + '</button>').join('') + '</div>' +
     '<div class="split"><div><div class="pane-h"><span>The reply, as it sits in your mailbox</span></div><div id="readMail"></div></div>' +
@@ -1208,7 +1208,7 @@ function renderRead(stage){
       html += '<div class="rr-prop"><div class="rr-head"><span class="rr-addr">' + esc(e.line) + '</span><select class="rr-status" data-e="' + ei + '" aria-label="Status of ' + esc(e.line) + '"><option value="">No status</option>' +
         Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '"' + (e.pick === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>').join('') + '</select></div>' +
         '<div class="rr-sub quote flush" data-q="' + e.sq + '" tabindex="0">Suggested: ' + STATUS_LABELS[e.status] + ' “' + esc(e.statusQuote) + '”' + (e.pick === e.status ? '' : ' <button type="button" class="link-btn rr-use" data-use="' + ei + '" aria-label="Apply ' + STATUS_LABELS[e.status] + '">Apply</button>') + '</div>';
-      if (e.isNew) html += '<label class="rr-new"><input type="checkbox" data-inc="' + ei + '"' + (e.include ? ' checked' : '') + '>Not on this project’s list. Tick to add it to the Project Report</label>';
+      if (e.isNew) html += '<label class="rr-new"><input type="checkbox" data-inc="' + ei + '"' + (e.include ? ' checked' : '') + '>Not on the project list. Select to add to the report</label>';
       let last = e.statusQuote;
       e.values.forEach((v, vi) => {
         const multi = v.value.indexOf('\n') !== -1;
@@ -1221,13 +1221,13 @@ function renderRead(stage){
         html += '<label class="rr-val" data-q="' + v.q + '"><input type="checkbox" data-e="' + ei + '" data-v="' + vi + '"' + (v.tick ? ' checked' : '') + '><span class="rr-label">' + esc(v.label) + '</span>' +
           (multi ? '<textarea data-e="' + ei + '" data-edit="' + vi + '" aria-label="' + esc(v.label) + '">' + esc(v.value) + '</textarea>'
                  : '<input type="text" data-e="' + ei + '" data-edit="' + vi + '" value="' + esc(v.value) + '" aria-label="' + esc(v.label) + '">') + '</label>';
-        if (v.stored) html += '<div class="rr-sub">On file: ' + esc(v.stored) + (v.protectedBy ? ' — corrected by hand by ' + esc(v.protectedBy) + '; tick to replace it' : '') + '</div>';
+        if (v.stored) html += '<div class="rr-sub">On file: ' + esc(v.stored) + (v.protectedBy ? ' — corrected by hand by ' + esc(v.protectedBy) + '; select to replace it' : '') + '</div>';
         if (v.quote !== last) html += '<div class="rr-sub quote">“' + esc(v.quote) + '”</div>';
         last = v.quote;
       });
       (e.keep || []).forEach((k, ki) => {
         html += k.saved ? '<div class="rr-sub flush">' + esc(k.name) + ' is kept with this property ✓</div>'
-          : '<label class="rr-keep"><input type="checkbox" data-e="' + ei + '" data-keep="' + ki + '"' + (k.tick ? ' checked' : '') + '>Keep ' + esc(k.name) + ' with this property</label>';
+          : '<label class="rr-keep"><input type="checkbox" data-e="' + ei + '" data-keep="' + ki + '"' + (k.tick ? ' checked' : '') + '>Attach ' + esc(k.name) + '</label>';
       });
       if (e.same) html += '<div class="rr-sub flush">' + e.same + ' values in this reply are already on file.</div>';
       html += '</div>';
@@ -1270,10 +1270,7 @@ function renderRead(stage){
       ai.state = 'saved'; ai.editing = false;
       ai.msg = 'Saved to the Project Report: ' + plural(values, 'value', 'values') + ' on ' + plural(props, 'property', 'properties') + '.' +
         (kept ? ' ' + plural(kept, 'hand-corrected value was', 'hand-corrected values were') + ' kept.' : '');
-      // The minute notes are copied to the reply's note for Monday, but only when that note is empty.
-      if (minuted.length && !(S.rep.notes[st.sel] || '').trim()){
-        S.rep.notes[st.sel] = minuted.length === 1 ? minuted[0].text : minuted.map(m => m.where + ': ' + m.text).join('\n');
-      }
+      // (a property's notes stay with the property: they are not copied into the note of the reply)
       draw(); refresh();
     }
   });
@@ -1329,7 +1326,7 @@ function renderUpdate(stage){
 
   stage.innerHTML = '<div class="card" id="updRecord"><h2 style="margin-bottom:4px;">Project Report <span style="font-weight:400;text-transform:none;letter-spacing:0;">' + esc(PROJECT) + '</span></h2>' +
     '<p class="hint">The Project Reports page: what is on file for each property of this project. The outreach columns, plus the details kept from the report and from the replies. The records are shared with the team.' +
-    (saved ? '' : ' <b>Shown as if the reply in chapter 5 was saved with its ticks as offered.</b>') + '</p>' +
+    (saved ? '' : ' <b>Shown as if the reply in chapter 5 was saved with its selections as offered.</b>') + '</p>' +
     '<div class="tabs" role="group" aria-label="Compare"><button type="button" class="seg-btn" data-view="before" aria-pressed="false">Before the reply</button><button type="button" class="seg-btn" data-view="after" aria-pressed="true">After the reply</button></div>' +
     '<div id="updItem"></div></div>' +
     '<div class="card" id="updMonday"><h2 style="margin-bottom:4px;">Share — Update Monday.com</h2>' +
@@ -1475,8 +1472,8 @@ function renderShare(stage){
       '</tbody></table></div></div>' +
       '<div class="shr-mail" id="shrMail" hidden></div>' +
       '<div class="shr-bar"><button type="button" class="link-btn" id="shrExcel">Export to Excel</button>' +
-      (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen to make changes</button>' : '<button type="button" class="link-btn" id="shrDraft">Save draft</button><button type="button" class="primary finish" id="shrFinish">Submit selections</button>') + '</div>' +
-      '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'The selections are saved and marked finished. You are emailed from their mailbox with the counts and their note, and the project shows “Team finished making selections” under Saved projects. The choices are locked until they are reopened.' : '') + '</div>' +
+      (st.finished ? '<button type="button" class="link-btn" id="shrReopen">Reopen</button>' : '<button type="button" class="link-btn" id="shrDraft">Save draft</button><button type="button" class="primary finish" id="shrFinish">Submit selections</button>') + '</div>' +
+      '<div class="status' + (st.finished ? ' ok' : '') + '" id="shrViewStatus">' + (st.finished ? 'The selections are saved and marked finished. You are emailed from their mailbox with the counts and their note, and the project shows “Selections submitted” under Saved projects. The choices are locked until they are reopened.' : '') + '</div>' +
       boardHtml([['Item', r => esc(r.address)]].concat(SHR_CHOICES.map(c => [c[0] === 'brokerChoice' ? 'Broker Choice' : c[1], r => { const v = (st.picks[S.rows.indexOf(r)] || {})[c[0]]; return v ? '<span class="pill" style="background:' + colorOf(c[0], v) + '">' + esc(v) + '</span>' : ''; }, 'from the Team View'])), S.rows, st.flash);
     st.flash = null;
   }
@@ -1513,7 +1510,7 @@ function renderShare(stage){
     }
     if (e.target.id === 'shrFinish'){ st.finished = true; view(); refresh(); }
     else if (e.target.id === 'shrReopen'){ st.finished = false; view(); refresh(); }
-    else if (e.target.id === 'shrDraft'){ const s = $('#shrViewStatus'); s.className = 'status ok'; s.textContent = 'Draft saved. The choices were already saved as they were made; the same link opens it again to carry on, and the project shows “Team saved a draft” under Saved projects until they finish.'; }
+    else if (e.target.id === 'shrDraft'){ const s = $('#shrViewStatus'); s.className = 'status ok'; s.textContent = 'Draft saved. The choices were already saved as they were made; the same link opens it again to carry on, and the project shows “Selections in progress” under Saved projects until they finish.'; }
     else if (e.target.id === 'shrExcel'){ const s = $('#shrViewStatus'); s.className = 'status'; s.textContent = 'In the tool this downloads a formatted workbook: the address, the three choices, the Team Comments and the shared columns, one row a property. Nothing is downloaded in the Tutorial.'; }
   });
 }
@@ -1526,7 +1523,7 @@ const CONNS = [
     inn: ['Nothing. Sending is done by you, in Outlook.'],
     note: 'Nothing is sent automatically. When a long address list arrives cut short, Copy body puts the full text on your clipboard to paste into the draft.' },
   { id: 'mailbox', name: 'Your Microsoft 365 mailbox', sub: 'Replies in, shares out', dir: '⇄',
-    what: 'Check for replies and New project from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Neither uses AI. Share with Team sends from it.',
+    what: 'Check for replies and New project from my mailbox search your own mailbox, in your browser, with your own Microsoft sign-in. Neither uses AI. A reply, a follow-up and Share with Team are sent from it, each when you press its Send button.',
     out: ['Share with Team: one email to the TSG people you name, with your message, your signature and a button that opens the Team View. It is kept in your Sent Items.',
           'Submit selections: one email from the mailbox of whoever finished, to whoever shared the project.',
           'Nothing else. The outreach itself is sent by you, in Outlook, and the tool never moves or deletes an email.'],
@@ -1628,15 +1625,16 @@ function renderFields(stage){
       '<p>Those are the usual ones. A reply can fill any detail field a record holds:</p>' + all +
       '<h3>Rules</h3><ul><li><b>One entry per property.</b> A reply about three buildings gives three cards; one building’s rate is never put on the others.</li>' +
       '<li><b>Nothing is guessed.</b> A value the reply does not tie to a property is listed apart as <i>Not assigned to a property</i>.</li>' +
-      '<li>Every value shows the words it was taken from. When those words are not found in the email, the value is marked to check and left unticked.</li>' +
+      '<li>Every value shows the words it was taken from. When those words are not found in the email, the value is marked to check and left cleared.</li>' +
       '<li><b>The whole thread is read</b>: the latest email and the earlier ones quoted under it. An answer that a colleague forwarded, or that a broker and a landlord gave in two parts, is found; when two emails disagree, the newer one stands. What your own side wrote (the inquiry) is not read as an answer.</li>' +
       '<li><b>Monthly figures.</b> “$29.50 NNN” is a rate with its lease type. “NNN is about $1,700 per month” is a monthly total: with one size in the reply or on file it is worked out per SF per year (× 12 ÷ SF), the sum is shown, and the monthly figure is kept in the notes. Without one size it is kept as written.</li>' +
       '<li><b>The status is yours.</b> The reader suggests Affirmative, Possible or Non-affirmative; it stays No status until you choose.</li>' +
-      '<li>A building the broker adds is flagged and only created when you tick it.</li>' +
-      '<li>You confirm before anything is kept. A value corrected by hand is not replaced unless you tick it.</li>' +
+      '<li>A building the broker adds is flagged and only created when you select it.</li>' +
+      '<li>You confirm before anything is kept. A value corrected by hand is not replaced unless you select it.</li>' +
       '<li>Without Read with AI, processing still finds two things in the reply text: the square footage and a flyer link.</li></ul>'],
     ['flyer', 'Attached flyer', '<h3>Read</h3><p>Attached PDFs and images are read as text together with the reply, into the same fields as the email. Other kinds of attachment are named as not read.</p>' +
-      '<h3>Kept</h3><ul><li>Each attachment is offered under each property as “Keep <i>name</i> with this property”. A flyer is ticked for the property its text names.</li>' +
+      '<h3>Kept</h3><ul><li>Each attachment is offered under each property as “Attach <i>name</i>”. A flyer is selected for the property its text or its name gives, and for the one property a reply says something about.</li>' +
+      '<li>The photographs on the first pages of a PDF flyer are found when the reply is read, and the largest is offered as “Attach photo from <i>flyer</i>”, listed as Building Photo: the picture on its own, without the words printed over it. <b>Other picture</b> shows the next one. A picture that is drawn (a map, a site plan) is not offered.</li>' +
       '<li>A reply that is processed without being read keeps its attachments with the properties it is about, so nothing is left behind in the mailbox.</li>' +
       '<li>Each file has a name it is <b>listed as</b>: Flyer, Floor Plan, Site Plan or anything you type. The Team View and the Market Survey tool show the file under that name.</li>' +
       '<li>Kept files appear in the Project Report, under Files, with whose reply they came from. A file can also be attached there by hand.</li>' +
@@ -1679,7 +1677,7 @@ const CH = [
       '<b>Read any report with AI</b> reads the same nine columns from any layout, and keeps everything else the report says about a property (size, rate, building facts, other contacts) with its record.',
       '<b>Connect to Pipedrive</b> loads the people you own in your own account: first name, last name, company and email. They are people, not properties, so the review table shows four columns, there is no Monday.com sync, and the email uses NAME and COMPANY with one subject line for every draft. The rest of this tutorial follows the property report.',
       'The standard PDF and Excel options run in your browser. Read with AI sends the file to TSG’s own reader, which reads it and does not keep it.',
-      'Outreach already sent from Outlook? <b>New project from my mailbox</b> turns those emails into a project. It is in chapter 4.',
+      'Outreach already sent from Outlook? <b>New project from my mailbox</b> turns those emails into a project. In the tool it opens from <b>Start Outreach</b> &rarr; <b>From Outlook mailbox</b>, or from Home; chapter 4 says what it does.',
     ] },
   { id: 'review', key: 'rev', nav: 'Review & Monday', title: 'Review the list and sync it to Monday.com',
     lead: 'The review table is where the list is corrected before anything is sent. From here the properties can also be copied onto a Monday.com board.',
@@ -1708,7 +1706,7 @@ const CH = [
       'All five steps are on one page. In the tool, <b>Generate drafts</b> stays off until the contacts, the template and the project name are there, and what is still missing is listed right above it, each a link to where it is filled in.',
       'The choice you make in step 4 shows the subject your first contact’s draft will have, as you type.',
       'Step 5 lists <b>what to collect from each contact</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
-      '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Tick it, list the names to keep out and, if you like, how to describe the client when a contact asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
+      '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Select it, list the names to keep out and, if you like, how to describe the client when a contact asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
       'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
       'To add more properties to a project that is already saved, choose <b>Add to existing project</b> in step 5 and pick it from the list, instead of typing a name. The new drafts and properties are added to that project, so its replies, Project Report and Team View stay in one place. Nothing already in it is changed.',
       'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
@@ -1724,10 +1722,12 @@ const CH = [
     ],
     learn: [
       'Only contacts who have answered are listed here. In the tool itself Review Emails is one list of every contact, answered or not, one line each: who is due a follow-up today, what is still missing, and who to call, with boxes that filter by the kind of response. A line opens to the contact&rsquo;s email and its property cards, with a <b>Respond</b> menu to answer from the same place.',
-      '<b>Draft due follow-ups</b>, over the list, reads the new replies with AI and drafts a short follow-up for each contact who is due: the same day when a reply left something out, and the next business day after your last email when there is no reply. A draft asks for what the email asked and is still missing, the rate, size, expenses and flyer or floor plan first; once a contact has replied, the second asks only for those. After two, the landlord shows as <b>Call</b>, with their number. A question or a request to call pauses the follow-ups, with their words shown for you to answer. When they ask who the client is and you can’t say, <b>Confidential-client reply</b> drafts the team’s usual answer. No email is ever sent automatically: “due” means a follow-up is ready to be drafted, and nothing goes out until you press <b>Send</b>, from your mailbox, in the same thread. <b>Stop follow-ups</b> ends them for one contact (and <b>Resume follow-ups</b> brings them back); a contact whose properties are all Non-affirmative, or who has given everything, stops by itself and says so. <b>Reply rates</b> shows how often landlords replied to each kind of email.',
-      'Your note is saved on the project, so it is still there on another day or another computer. If a Monday.com board is updated, it is what goes to the board’s Notes column; with no note, the broker’s message goes there.',
-      '<b>Mark completed</b> says you are done with a reply: it folds away and is left out of the next upload to Monday. It adds nothing to the Project Report and removes nothing. Replies that are processed are marked completed for you. When the same broker answers again in that thread, the reply is pending again and marked <b>New reply since completed</b>. Searching the mailbox uses no AI; only <b>Read with AI</b> does, once for each reply you read.',
-      '<b>Read with AI</b>, on each reply, is the next chapter.',
+      '<b>Draft due follow-ups</b>, over the list, reads the new replies with AI and drafts a short follow-up for each contact who is due: the same day when a reply left something out, and the next business day after your last email when there is no reply. A draft asks for what the email asked and is still missing, the rate, size, expenses and flyer or floor plan first; once a contact has replied, the second asks only for those. After two, the contact shows as <b>Call</b>, with their number. A question or a request to call pauses the follow-ups, with their words shown for you to answer. When they ask who the client is and you can’t say, <b>Confidential-client reply</b> drafts the team’s usual answer. No email is ever sent automatically: “due” means a follow-up is ready to be drafted, and nothing goes out until you press <b>Send</b>, from your mailbox, in the same thread. <b>Stop follow-ups</b> ends them for one contact (and <b>Resume follow-ups</b> brings them back); a contact whose properties are all Non-affirmative, or who has given everything, stops by itself and says so. <b>Reply rates</b> shows how often landlords replied to each kind of email.',
+      'Your note is saved on the project, so it is still there on another day or another computer. If a Monday.com board is updated, it is what goes to the board’s Notes column; with no note typed, the notes on file for the reply’s properties go there, and with none of those the broker’s message.',
+      '<b>Mark completed</b> says you are done with a reply: it folds away and is left out of the next upload to Monday. It adds nothing to the Project Report and removes nothing. Replies that are processed are marked completed for you. When the same broker answers again in that thread, the reply is open again and marked <b>New reply since completed</b>. Searching the mailbox uses no AI; only <b>Read with AI</b> does, once for each reply you read.',
+      'Beside the page&rsquo;s name in the tool are <b>Projects</b>, <b>Checklist</b> and <b>Help</b>. <b>Checklist</b> is the list the project asks each contact for, saved in step 5: follow-ups ask for what is still missing from it, and the two boxes outlined in orange over the list, <b>Items missing</b> and <b>All items received</b>, are counted from it. It can be changed there. The project list offers the active projects; one marked complete on Home is left out.',
+      'An open reply shows its <b>Subject</b> and its <b>Message</b>. The message is shown single spaced, down to the sign-off and the name; the signature, a disclaimer and the earlier emails quoted under it are each folded behind a small <b>&#8943;</b> button. Read with AI still reads all of it.',
+      '<b>Read with AI</b>, on each reply, is the next chapter. <b>Read all with AI</b>, beside Check for replies, reads every reply that has not been read.',
     ] },
   { id: 'read', key: 'read', nav: 'Read a reply', title: 'Read a reply with AI',
     lead: 'This is how an email becomes data: the reader sorts what the broker wrote by property, and shows the exact words behind every value.',
@@ -1736,27 +1736,28 @@ const CH = [
       { t: 'Press <b>Read with AI</b>.', target: '#readGo', done: () => Object.keys(S.read.by).some(k => S.read.by[k].state === 'read' || S.read.by[k].state === 'saved') },
       { t: 'Point at a value to see its words light up in the email.', target: '#readOut .rr-val', done: () => S.read.linked },
       { t: 'Set a status: press <b>Apply</b> on the first card, or choose one from the list.', target: '#readOut .rr-use', done: () => Object.keys(S.read.by).some(k => S.read.by[k].entries.some(en => en.pick)) },
-      { t: 'Tick or untick what you want, then press <b>Save changes</b>.', target: '#readSave', done: () => Object.keys(S.read.by).some(k => S.read.by[k].state === 'saved') },
+      { t: 'Select or clear what you want, then press <b>Save changes</b>.', target: '#readSave', done: () => Object.keys(S.read.by).some(k => S.read.by[k].state === 'saved') },
     ],
     learn: [
       'In the tool itself, click a value on a card and its words are highlighted in the email, or the card names the flyer it was read from.',
-      'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you tick it.',
+      'Jane’s reply covers three buildings, so it gives three cards. 88 Harbor Point Dr was not on the list: it is flagged, and only becomes a property if you select it.',
       'In the tool, <b>Space / Square Footage</b> is a row a suite: one box for the suite or floor and one for its size. With two or more suites, <b>Rate</b> and <b>NNN Est.</b> have a box for each. A reply or flyer that lists several suites fills them in, and no special wording is needed. <b>+ Add suite</b> adds one by hand, and where the property has suites on file each row says whether it is <b>On file</b> or <b>New — not saved yet</b>. A size is saved as “1,200 SF” however it was written.',
       'A later reply that gives another suite adds it under the suites on file; nothing on file is replaced. The card says which suites are <b>Already on file</b> and which are <b>New in this reply</b>.',
-      'What you leave unticked, or reword before saving, is remembered with the property when you press <b>Save changes</b>. Read the reply again and it is not offered again: it is named in one line, <b>Reviewed before, not offered again</b>, and <b>Show</b> brings it back.',
+      'What you leave cleared, or reword before saving, is remembered with the property when you press <b>Save changes</b>. Read the reply again and it is not offered again: it is named in one line, <b>Reviewed before, not offered again</b>, and <b>Show</b> brings it back.',
       'A <b>status</b> is saved as you choose it, and it alone: the values on the card still wait for <b>Save changes</b>. On a property that is not on file yet (added by hand, or named by the reply), choosing a status adds it to the Project Report with that status.',
       'When the reader finds nothing to add (a broker who refers you to a colleague), the reply still gets a card for each property it is about, so its status can be set.',
       'A property with no city, state or zip gets them where the reply or its flyer writes them after the street. Nothing is guessed: what is not written stays empty.',
       'Only facts are taken. <b>Parking Ratio</b> holds a ratio (4/1,000 SF) and nothing else: “ample parking” is left out, and a count of spaces goes to Parking Spaces. <b>Signage</b> holds the type of sign (monument, building, pylon). Praise such as “good signage” or “great visibility” is not put in any field or note.',
       '“Parking runs $75 per space” does not say which building it is for, so it is not put on any of them. It is listed as <b>Not assigned to a property</b> for you to place by hand.',
-      'The flyer says 4.00/1,000 SF parking, but a colleague corrected that value by hand. It is left unticked: a hand correction is only replaced when you tick it.',
-      'The status starts at <b>No status</b>. The reader suggests one, with the words behind it, and it is only set when you press <b>Use</b> or choose it yourself. The share of replies with a status is the completion rate shown over the report.',
+      'The flyer says 4.00/1,000 SF parking, but a colleague corrected that value by hand. It is left cleared: a hand correction is only replaced when you select it.',
+      'The status starts at <b>No status</b>. The reader suggests one, with the words behind it, and it is only set when you press <b>Apply</b> or choose it yourself. The share of replies with a status is the completion rate shown over the report.',
       'In the tool, a property you mark <b>Non-affirmative</b> is asked for an <b>elimination reason</b>. When the reply says why it is out (fully leased, the landlord will not do the use), the reader suggests the reason with the words behind it, and it is only set when you choose it. The Project Report shows it beside the status, and the Team View under Elimination Reason.',
       'In the tool the button shows a turning circle while it reads, and the reading opens to the right of the email. The reading is kept with the project, so a colleague who opens the project sees the email, its attachments and its cards, and can finish the reply, even though the email is not in their mailbox.',
       'Rate is kept as the dollar amount and the lease type (“$34.50 + NNN”); NNN, TI and the other dollar fields as the amount alone. A figure quoted per month is worked out per SF per year when the reply or the record gives one size (“NNN is about $1,700 per month” on 2,366 SF is $8.62), with the sum shown for you to check. The notes hold only what no field does, so a rate is never repeated in them.',
       'To check what the reader found, or missed, click an attachment’s name on the reply: a flyer opens in a preview over the page, and <b>Download</b> beside the name saves it. Files kept with a property preview the same way from the Project Report. Links in the email, and a flyer link on a card, open in a new tab, and <b>Open in Outlook</b> shows the original.',
-      'Where the reader finds nothing, or misses something, <b>Add property</b> and <b>Add field</b> take it by hand, and it is kept under the same reply.',
-      'Values are stored only at <b>Save changes</b>, the orange button: nothing on a card is on the Project Report, in the Team View or in the Market Survey tool until it is pressed. In the tool it is at the top of the reply and again under the last card, each card says how many ticked items are not saved yet, and the reply is marked <b>Not saved</b> until they are and <b>Saved</b> after. Once saved, the button reads <b>Edit</b>, which opens the saved values again. On save, the minute notes are also copied into the reply’s note, but only when that note is empty. Saving does not mark the reply completed.',
+      'Where the reader finds nothing, or misses something, <b>Add property</b> and <b>Add field</b> take it by hand, and it is kept under the same reply. In the tool you can also <b>select words</b> in the subject, the message or a PDF flyer open in the preview: a small menu offers <b>Add to field</b>, <b>Add to notes</b> and <b>Add as property</b>, and the words go onto the card of the property you choose.',
+      'A PDF flyer&rsquo;s photograph is offered on the card as <b>Attach photo from&hellip;</b>, listed as Building Photo, beside a small view that opens it large; <b>Other picture</b> shows the next one. Saved, it shows small in the Files column of the Project Report.',
+      'Values are stored only at <b>Save changes</b>, the orange button: nothing on a card is on the Project Report, in the Team View or in the Market Survey tool until it is pressed. In the tool it is at the top of the reply and again under the last card, each card says how many selected items are not saved yet, and the reply is marked <b>Not saved</b> until they are and <b>Saved</b> after. Once saved, the button reads <b>Edit</b>, which opens the saved values again. A property’s notes stay with that property: they are not copied into the note of the reply. Saving does not mark the reply completed.',
     ] },
   { id: 'update', key: 'upd', nav: 'Records & Monday', title: 'See the records and the board update',
     lead: 'A confirmed reply changes the Project Report the team shares and, from the Share page, the Monday.com board the outreach is tracked on, where the project has one.',
@@ -1784,7 +1785,7 @@ const CH = [
     ],
     learn: [
       'The email goes from <b>your own mailbox</b>, closes with your name, title and phone beside the TSG logo, and is kept in your Sent Items. A share goes to TSG addresses only, and whoever receives it signs in with their TSG Microsoft account to open it.',
-      'The team sees the address and the columns you ticked, the same for everyone: the ones chosen the last time the report was shared. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Team Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
+      'The team sees the address and the columns you selected, the same for everyone: the ones chosen the last time the report was shared. With <b>Include all columns</b> on, that is every column holding something for the project, including what is collected later. The table is laid out for reading: <b>Team Comments</b> and the property’s own <b>Property Comments</b> side by side, then what was collected, with the contact and the city and state at the end.',
       '<b>View email</b> opens the reply a property came with. The team cannot open your mailbox, so sharing keeps a copy of the latest email of each thread with the properties it is about; <b>Refresh reply emails</b> on the Share page replaces the copies when more replies have come in. Attachments are not copied.',
       '<b>Affirmatives</b> starts from what the reply said about each property, marked “From the reply”. It becomes the team’s own, and goes to the board, once they change it.',
       'Each choice saves as it is made, with the property record. When the share names a Monday.com board, Affirmatives, Team Choice and Elimination Reason are also written to the item of that address (Team Choice to the board’s Broker Choice column), and the choices offered are that board’s own labels. Comments stay in Outreach.',
@@ -1792,9 +1793,9 @@ const CH = [
       'A Project Report has <b>one shared link</b>: the same link, and the same view, for everyone it is shared with. Sharing it again does not make another, and the link always shows what is on file now. <b>Copy link</b> on the Share page, or <b>Share</b> then <b>Copy link</b> on the Project Report, copies it. A project with nothing on file has no report to share, and can only be updated in Monday.com.',
       '<b>Shared Details</b>, on the Share page and under the Project Report, is the share history: who the report went to, who shared it, the date and time, and whether it was an email or a Monday.com update.',
       'Sharing is not needed to see the Team View yourself. On the Share page, and on the Project Report, <b>Open Team View</b> opens it for a project without emailing anyone, and adds nothing to the share history.',
-      'No message is suggested. One goes with the share, and shows at the top of the Team View, only when you type it.',
+      'No message is suggested. One goes with the share, and shows at the top of the Team View, only when you type it. It is sent exactly as written, so start it with your own greeting. The button in the email is the link.',
       'Every change in the Team View saves automatically, and the page says so beside the buttons. <b>Save draft</b> only records that the review was left part-way, so Saved projects shows it; the same link opens it again to carry on.',
-      'The orange <b>Submit selections</b> button asks once, then says at the top of the page that the selections are saved and finished. They are locked, and whoever shared the project is told by email. <b>Reopen to make changes</b> unlocks them.',
+      'The orange <b>Submit selections</b> button asks once, then says at the top of the page that the selections are saved and finished. They are locked, and whoever shared the project is told by email. <b>Reopen</b> unlocks them.',
     ] },
   { id: 'connections', key: 'conn', nav: 'Connections', title: 'What the tool is connected to',
     lead: 'Outlook, your mailbox, Monday.com, Pipedrive, the AI reader and TSG’s storage each do their own job.',
@@ -1805,7 +1806,7 @@ const CH = [
     ],
     learn: [
       'The mailbox stays with the person: replies are read in your browser with your own Microsoft sign-in, with two exceptions, both kept as text in TSG’s storage for the team: a reply you read with AI is kept with the project, and Share with Team keeps the latest reply of each property for <b>View email</b>. Attachments stay in your mailbox unless you keep one with a property.',
-      'The tool only ever <b>writes</b> to two places: the Monday.com board, and TSG’s own storage. Pipedrive is read, never changed. From your mailbox it sends only the two Share with Team emails, and never moves or deletes one.',
+      'The tool only ever <b>writes</b> to two places: the Monday.com board, and TSG’s own storage. Pipedrive is read, never changed. From your mailbox it sends only what you press Send on (a reply, a follow-up, and the two Share with Team emails), and never moves or deletes one.',
       'Everything else works without a connection: if the service behind a step cannot be reached, the drafts still generate and the page says what is missing.',
     ] },
   { id: 'fields', key: 'flds', nav: 'What is read', title: 'What is read from each source',

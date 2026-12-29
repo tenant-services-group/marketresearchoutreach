@@ -129,6 +129,28 @@ function tidySize(text) {
   return s.replace(SIZE_WITHIN, '$1 SF');
 }
 
+/**
+ * A web address as it is kept: the address itself, or '' when it is not one.
+ *   - A PDF opened in the browser's PDF viewer shows the viewer's own address in front of the
+ *     file's ("extension://<viewer>/https://…", "chrome-extension://…"): copied from the address
+ *     bar, it opens for nobody else. The file's own address is what is kept.
+ *   - The marks a site adds to follow a click (_gl, _ga, utm_…, fbclid, gclid) are left off: they
+ *     are not part of where the file is, and make the address long.
+ */
+const TRACKING_PARAM = /^(?:_gl|_ga(?:_.*)?|_gcl_.*|utm_.*|fbclid|gclid|msclkid|mc_cid|mc_eid)$/i;
+function cleanUrl(value) {
+  let u = String(value == null ? '' : value).trim();
+  const inner = /^[a-z-]*extension:\/\/[^/\s]+\/(https?:\/\/\S+)$/i.exec(u);
+  if (inner) u = inner[1];
+  if (!/^https?:\/\/[^\s"'<>]+$/i.test(u)) return '';
+  const q = u.indexOf('?');
+  if (q === -1) return u;
+  const hashAt = u.indexOf('#', q);
+  const hash = hashAt === -1 ? '' : u.slice(hashAt);
+  const kept = u.slice(q + 1, hashAt === -1 ? u.length : hashAt).split('&').filter(p => p && !TRACKING_PARAM.test(p.split('=')[0]));
+  return u.slice(0, q) + (kept.length ? '?' + kept.join('&') : '') + hash;
+}
+
 function normalizeValue(field, raw) {
   if (raw == null) return '';
   if (raw instanceof Date) {
@@ -172,7 +194,7 @@ function normalizeValue(field, raw) {
     case 'date':
       return toIsoDate(s);
     case 'url':
-      return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : '';
+      return cleanUrl(s);
     case 'select':
       return toOption(s, field.options);
     case 'number': {
@@ -511,5 +533,4 @@ module.exports = {
   factValue, parkingRatio, parkingCount, signageTypes, opinionOnly, FACT_RULES,
   normalizeValue, normalizeRate, normalizeAmount, tidySize, toIsoDate, toOption,
   propertySchema, documentPrompt, cleanProperties,
-  matchColumnsByRule, columnSchema, columnPrompt, cleanColumnMapping, rowsToProperties,
-};
+  matchColumnsByRule, columnSchema, columnPrompt, cleanColumnMapping, rowsToProperties, cleanUrl };

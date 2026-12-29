@@ -1080,7 +1080,8 @@
   .rr-suite-tag.file{ color:var(--ok-t); }
   .rr-suite-tag.new, .rr-suite-tag.changed{ color:var(--accent-text); }
   .rr-sub.onfile{ color:var(--ok-t); font-weight:600; }
-  .rr-sub.reviewed .link-btn{ font-size:12px; padding:0; }
+  .rr-sub.reviewed .link-btn, .rr-sub.away .link-btn{ font-size:12px; padding:0; }
+  .rr-sub.kept-file .rr-kept-open{ padding:0; border:0; background:none; box-shadow:none; font:inherit; font-weight:600; color:var(--primary); text-decoration:underline; cursor:pointer; }
   .rr-sub.fresh{ color:var(--accent-text); font-weight:600; }
   select.rr-add-detail{ width:auto; max-width:100%; margin-top:10px; padding:5px 9px; font-size:12.5px; font-weight:600; color:var(--primary); border-style:dashed; cursor:pointer; }
   .rr-foot .rr-add-prop{ padding:6px 12px; font-size:12.5px; }
@@ -1202,6 +1203,7 @@
   .thumb-btn img{ display:block; width:100%; height:100%; object-fit:cover; }
   .thumb-btn:hover, .thumb-btn:focus-visible{ border-color:var(--navy); }
   .pr-file.thumb-btn{ margin:0 0 5px; max-width:none; text-decoration:none; }
+  .rr-photo-next{ margin-top:6px; padding:3px 10px; font-size:12px; }
   .rr-keep-as{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft); margin-top:6px; }
   .replace-box{ margin-top:14px; padding:12px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13.5px; }
   .replace-box h4{ margin:0 0 6px; font-size:14px; color:var(--primary); }
@@ -4222,35 +4224,64 @@ function pictureCanvas(img){
   return c;
 }
 /**
- * The building photo of a PDF, as a JPEG in base64; '' when it has none. It is the picture as it
- * is held in the file, on its own: what the flyer prints over it (a title, a banner, a logo) is
- * not part of it.
+ * Whether a picture is drawn, not photographed: a page of a brochure saved as one picture, a
+ * map, a chart, a logo on a plain ground. Such a picture is mostly one flat colour (the paper,
+ * a panel) or has only a few colours; a photograph has neither. Told from a small copy of it,
+ * its colours counted in coarse steps.
  */
-async function flyerPhoto(bytes){
-  if (!window.pdfjsLib) return '';
+function pictureIsDrawn(src){
+  const n = 48, small = document.createElement('canvas');
+  small.width = n; small.height = n;
+  const g = small.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, n, n);
+  g.drawImage(src, 0, 0, n, n);
+  const px = g.getImageData(0, 0, n, n).data, seen = new Map();
+  for (let i = 0; i < px.length; i += 4){
+    const k = (px[i] >> 4) << 8 | (px[i + 1] >> 4) << 4 | (px[i + 2] >> 4);
+    seen.set(k, (seen.get(k) || 0) + 1);
+  }
+  let most = 0;
+  seen.forEach(c => { if (c > most) most = c; });
+  return most / (n * n) >= 0.5 || seen.size < 16;
+}
+/**
+ * The pictures of a PDF that can be its building photo, the likeliest first: up to PHOTO_CHOICES
+ * JPEGs in base64, none when it has none. Each is the picture as it is held in the file, on its
+ * own: what the flyer prints over it (a title, a banner, a logo) is not part of it. A picture
+ * that is drawn (pictureIsDrawn) is left out: a brochure page saved as one picture has its words
+ * in the picture, and nothing can take them out.
+ */
+const PHOTO_CHOICES = 4;
+async function flyerPhotos(bytes){
+  if (!window.pdfjsLib) return [];
   const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+  const own = [], covers = [];
   try {
-    let whole = null;
-    for (let n = 1; n <= Math.min(doc.numPages, PHOTO_PAGES); n++){
+    for (let n = 1; n <= Math.min(doc.numPages, PHOTO_PAGES) && own.length < PHOTO_CHOICES; n++){
       const page = await doc.getPage(n), view = page.getViewport({ scale: 1 });
       // As the reader picks one from a report: wide and tall enough to be a photo, and not along the foot of the page.
       const fit = (await pagePictures(page, view)).filter(b => b.w >= view.width * 0.2 && b.h >= view.height * 0.12 && (b.y + b.h / 2) <= view.height * 0.85);
       const size = b => b.w * b.h, full = view.width * view.height * 0.9;
-      for (const pic of fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a)).slice(0, 3)){
+      for (const pic of fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a)).slice(0, PHOTO_CHOICES)){
         const cut = await photoOf(page, pic);
-        if (cut) return cut;
+        if (cut && own.indexOf(cut) === -1) own.push(cut);
       }
       // A picture over the whole page is a cover photo when the page has words of its own over it. With none, the page is
       // a scan, and its words are in the picture: that is not a photo.
-      if (!whole && fit.length && (await page.getTextContent()).items.some(t => String(t.str || '').trim())) whole = { page, pic: fit[0] };
+      const over = fit.filter(b => size(b) >= full)[0];
+      if (over && !covers.length && (await page.getTextContent()).items.some(t => String(t.str || '').trim())){
+        const cut = await photoOf(page, over);
+        if (cut) covers.push(cut);
+      }
     }
-    return whole ? await photoOf(whole.page, whole.pic) : '';
   } finally { doc.destroy(); }
+  return own.concat(covers).slice(0, PHOTO_CHOICES);
 }
-/** One picture of a page as a JPEG in base64, the right way up as the page shows it; '' when the file does not give it. */
+/** One picture of a page as a JPEG in base64, the right way up as the page shows it; '' when the file does not give it, or it is drawn and not a photograph. */
 async function photoOf(page, pic){
   const src = pictureCanvas(await pagePicture(page, pic));
-  if (!src) return '';
+  if (!src || pictureIsDrawn(src)) return '';
   // As many dots as the picture has, up to PHOTO_WIDE across; `at` turns or flips it as the page does.
   const across = Math.hypot(pic.at[0], pic.at[1]) || 1;
   const k = Math.min(src.width / across, PHOTO_WIDE / pic.w);
@@ -4264,7 +4295,7 @@ async function photoOf(page, pic){
   const url = cut.toDataURL('image/jpeg', 0.88);
   return url.slice(url.indexOf(',') + 1);
 }
-/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added }]. */
+/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added, choices, at }], `choices` the pictures it can be and `at` the one chosen. */
 async function replyPhotos(r){
   r.photos = r.photos || [];
   r.photoSeen = r.photoSeen || {};
@@ -4273,8 +4304,8 @@ async function replyPhotos(r){
     if (r.photoSeen[mark]) continue;
     r.photoSeen[mark] = true;
     try {
-      const b64 = await flyerPhoto(base64Bytes(a.contentBytes));
-      if (b64 && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: b64, from: a.name, added: !!a.added });
+      const found = await flyerPhotos(base64Bytes(a.contentBytes));
+      if (found.length && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: found[0], from: a.name, added: !!a.added, choices: found, at: 0 });
     } catch (err) { /* a flyer that cannot be drawn has no photo to offer */ }
   }
 }
@@ -4282,6 +4313,14 @@ function photoUrl(p){
   if (!p.url) p.url = URL.createObjectURL(new Blob([base64Bytes(p.contentBytes)], { type: 'image/jpeg' }));
   return p.url;
 }
+/** The next of the pictures a flyer's photo can be: the one offered, shown and kept from here on. */
+function photoNext(p){
+  if (!p.choices || p.choices.length < 2) return;
+  p.at = (p.at + 1) % p.choices.length;
+  p.contentBytes = p.choices[p.at];
+  if (p.url){ URL.revokeObjectURL(p.url); p.url = ''; }
+}
+const photoBytes = p => Math.floor(p.contentBytes.length * 3 / 4);
 /**
  * The photos of a reply's flyers, offered on a card under its files. Selected from the start
  * where the flyer itself is (selected, or attached before), unless the property already has a
@@ -4294,7 +4333,10 @@ function addPhotoRows(r, e, rec){
   r.photos.forEach(p => {
     if (e.keep.some(k => k.name === p.name)) return;
     const have = rec && (rec.files || []).find(f => f.name === p.name);
-    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: true, label: have.label || PHOTO_LABEL, photo: true }); return; }
+    // Kept before. A picture that is not the one kept (it is found another way now, or another was chosen) can take its
+    // place: that is offered, and never done unasked.
+    const other = !!(have && have.size > 0 && Math.abs(photoBytes(p) - have.size) / have.size > 0.1);
+    if (have){ e.keep.push({ name: p.name, tick: false, was: false, saved: !other, label: have.label || PHOTO_LABEL, photo: true, replaces: other ? have.id : '' }); return; }
     const flyer = e.keep.find(k => k.name === p.from);
     const hasPhoto = !!(rec && (rec.files || []).some(f => isPhotoLabel(f.label)));
     const leftOut = leftBefore.indexOf(p.name.toLowerCase().replace(/\s+/g, ' ').trim()) !== -1;
@@ -4347,7 +4389,7 @@ function pickFill(){
   const cats = (appConfig && appConfig.categories) || [];
   field.innerHTML = '<option value="">Add to field\u2026</option>' + cats.map(c => {
     const here = fields.filter(f => f.cat === c[0]);
-    return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.label) + '</option>').join('') + '</optgroup>' : '';
+    return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(cardLabel(f.key, f.label)) + '</option>').join('') + '</optgroup>' : '';
   }).join('');
   field.disabled = m.querySelector('#pmNotes').disabled = !entries.length;
   m.querySelector('#pmProperty').disabled = !!r.attLoading || !!(ai && ai.state === 'reading');
@@ -4405,7 +4447,7 @@ function pickApply(key){
   const e = entries[Number(pickMenu().querySelector('#pmProp').value)] || entries[0];
   const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
   if (idx === -1 || !e || !f || !pick.text) return;
-  const label = key === 'notes' ? 'Notes' : f.label;
+  const label = key === 'notes' ? 'Notes' : cardLabel(key, f.label);
   const oneLine = pick.text.replace(/\s+/g, ' ').trim();
   let v = e.values.find(x => x.key === key && (x.state !== 'same' || x.byHand) && !setAside(x));
   // A rate for each suite is typed in that suite's box: one selected figure cannot say whose it is.
@@ -4414,6 +4456,9 @@ function pickApply(key){
   if (!v) v = addHandDetail(e, key);
   if (!v) return;
   const had = String(v.edited || '').replace(/\s+$/, '');
+  // Words that are already in the notes are not added a second time.
+  const flat = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').replace(/[.!;]+$/, '').trim();
+  if (key === 'notes' && flat(oneLine).length >= 4 && flat(had).indexOf(flat(oneLine)) !== -1){ renderReplyAi(idx); return pickSay('Those words are already in the notes of this property.', ''); }
   if (key === 'notes' || key === 'sf') v.edited = (had ? had + '\n' : '') + oneLine;        // a line more: a note, or a space
   else v.edited = (f.type === 'textarea' ? pick.text : oneLine).slice(0, PICK_MAX);
   v.tick = true;
@@ -10106,6 +10151,10 @@ function fieldsToAdd(e){
   // The suite or floor is typed with its size, in Space / Square Footage: it is not a detail of its own.
   return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key) && f.key !== 'suite');
 }
+// "Flyer" and "Floor Plan" are two things on a card: a web link (a field), and a file attached to the
+// property. On the cards the field says it is the link, so a flyer that was dropped is not looked for there.
+const LINK_LABEL = { flyer: 'Flyer link', floorplan: 'Floor plan link' };
+const cardLabel = (key, label) => LINK_LABEL[key] || label;
 function addHandDetail(e, key){
   const f = ((appConfig && appConfig.fields) || []).find(x => x.key === key);
   if (!f) return null;
@@ -10852,7 +10901,7 @@ function drawReplyAi(idx){
       cb.addEventListener('change', function(){ v.tick = this.checked; });
       const lab = document.createElement('span');
       lab.className = 'rr-label';
-      lab.textContent = v.label;
+      lab.textContent = cardLabel(v.key, v.label);
       line.appendChild(cb);
       line.appendChild(lab);
       if (v.key === 'sf'){
@@ -10924,8 +10973,35 @@ function drawReplyAi(idx){
       if (!v.verified) sub('These words were not found in the email as quoted — check the value before ticking it.', 'check');
     });
     if (e.notesLeftOut) sub(e.notesLeftOut + ' note' + (e.notesLeftOut === 1 ? ' was' : 's were') + ' left out: the wording ' + (e.notesLeftOut === 1 ? 'it rests' : 'they rest') + ' on was not found in the email.').style.marginLeft = '0';
+    // A file attached to another property of this reply belongs to that property: it is not offered here again.
+    // (It is still named, in one line, and Show offers it: one brochure can cover two buildings.)
+    const onFileHere = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+    const heldBy = (x, name) => (x.keep || []).some(y => y.name === name && y.saved) ||
+      !!(x.pid && ((onFileHere.find(p => p.pid === x.pid) || {}).files || []).some(f => f.name === name && (f.src !== 'reply' || !f.from || f.from === r.fromEmail)));
+    const away = (e.keep || []).filter(k => !k.saved && !k.tick && entries.some(x => x !== e && heldBy(x, k.name)));
     (e.keep || []).forEach(k => {
-      if (k.saved){ sub(k.name + ' is attached to this property' + (k.label ? ', labeled ' + k.label : '')).style.marginLeft = '0'; return; }
+      if (k.saved){
+        // An attached file is named, and its name opens it: a flyer dropped on the reply is here, not in the Flyer link field.
+        const d = sub('', 'kept-file');
+        d.style.marginLeft = '0';
+        const held = r.attachments.find(x => x.name === k.name) || (r.photos || []).find(x => x.name === k.name);
+        const kept = ((onFileHere.find(p => p.pid === e.pid) || {}).files || []).find(f => f.name === k.name);
+        if (held || kept){
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'link-btn rr-kept-open';
+          open.textContent = k.name;
+          open.title = 'Preview ' + k.name;
+          open.addEventListener('click', async function(){
+            if (held) return previewAttachment(held, r);
+            try { await downloadFile(respProjectDetail.id, e.pid, kept); } catch (err) { showToast(err.message); }
+          });
+          d.appendChild(open);
+        } else d.appendChild(document.createTextNode(k.name));
+        d.appendChild(document.createTextNode(' is attached to this property' + (k.label ? ', labeled ' + k.label : '')));
+        return;
+      }
+      if (!e.showAway && away.indexOf(k) !== -1) return;
       const line = document.createElement('div');
       line.className = 'rr-keep-row';
       const lab = document.createElement('label');
@@ -10936,7 +11012,7 @@ function drawReplyAi(idx){
       cb.addEventListener('change', function(){ k.tick = this.checked; });
       lab.appendChild(cb);
       const photo = k.photo ? (r.photos || []).find(p => p.name === k.name) : null;
-      lab.appendChild(document.createTextNode(photo ? 'Attach photo from ' + photo.from : 'Attach ' + k.name));
+      lab.appendChild(document.createTextNode(photo ? (k.replaces ? 'Replace the photo kept from ' : 'Attach photo from ') + photo.from : 'Attach ' + k.name));
       if (photo){
         // The photo itself, small: it opens large, to check it is the building before it is kept.
         const view = document.createElement('button');
@@ -10949,6 +11025,16 @@ function drawReplyAi(idx){
         view.appendChild(img);
         view.addEventListener('click', () => previewAttachment(photo));
         line.appendChild(view);
+        // A flyer has more than one picture: when this is not the building, the next one is tried.
+        if ((photo.choices || []).length > 1){
+          const next = document.createElement('button');
+          next.type = 'button';
+          next.className = 'link-btn rr-photo-next';
+          next.textContent = 'Other picture';
+          next.title = 'Picture ' + (photo.at + 1) + ' of ' + photo.choices.length + ' found in ' + photo.from + '. Shows the next one.';
+          next.addEventListener('click', () => { photoNext(photo); redraw(); });
+          line.appendChild(next);
+        }
       }
       // What the file is listed as, in Property data, the Team View and the market survey.
       const as = document.createElement('label');
@@ -10967,6 +11053,17 @@ function drawReplyAi(idx){
       line.appendChild(as);
       card.appendChild(line);
     });
+    if (away.length){
+      const d = sub(away.length + ' file' + (away.length === 1 ? '' : 's') + ' of this reply ' + (away.length === 1 ? 'is' : 'are') + ' attached to another property. ', 'away');
+      d.style.marginLeft = '0';
+      const show = document.createElement('button');
+      show.type = 'button';
+      show.className = 'link-btn rr-show-away';
+      show.textContent = e.showAway ? 'Hide' : 'Show';
+      show.title = e.showAway ? 'Leaves them off this property\u2019s card again.' : 'Offers them on this property too: ' + away.map(k => k.name).join(', ') + '.';
+      show.addEventListener('click', () => { e.showAway = !e.showAway; redraw(); });
+      d.appendChild(show);
+    }
     // What was dealt with before is not offered again: it is named in one line, and comes back with Show.
     {
       const past = e.values.filter(setAside), heldNotes = e.notesReviewed || [];
@@ -11007,7 +11104,7 @@ function drawReplyAi(idx){
       list.className = 'rr-onfile';
       e.values.filter(v => v.state === 'same').forEach(v => {
         const dt = document.createElement('dt');
-        dt.textContent = v.label;
+        dt.textContent = cardLabel(v.key, v.label);
         const dd = document.createElement('dd');
         dd.textContent = v.stored || v.edited || '';
         list.appendChild(dt);
@@ -11047,7 +11144,7 @@ function drawReplyAi(idx){
       const cats = (appConfig && appConfig.categories) || [];
       add.innerHTML = '<option value="">Add field…</option>' + cats.map(c => {
         const here = more.filter(f => f.cat === c[0]);
-        return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.key === 'notes' ? 'Notes' : f.label) + '</option>').join('') + '</optgroup>' : '';
+        return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.key === 'notes' ? 'Notes' : cardLabel(f.key, f.label)) + '</option>').join('') + '</optgroup>' : '';
       }).join('');
       add.addEventListener('change', function(){
         const v = addHandDetail(e, this.value);
@@ -11323,18 +11420,11 @@ async function saveReplyAi(idx, btn, ind){
     });
     let values = 0, added = 0, kept = 0, leftOut = 0, changes = 0;
     const problems = [];
-    const minuted = [];     // this reply's notes as saved, by property
     (data.results || []).forEach((res, i) => {
       const e = sent[i];
       if (!e) return;
       if (res.error){ problems.push(rowLine(e.row) + ': ' + res.error); return; }
       if (res.created) added++;
-      const nv = e.values.find(v => v.key === 'notes');
-      if (nv && res.applied.indexOf('notes') !== -1){
-        const had = (nv.stored || '').split('\n').map(x => x.trim().toLowerCase());
-        const lines = nv.edited.split('\n').map(x => x.trim()).filter(x => x && had.indexOf(x.toLowerCase()) === -1);
-        if (lines.length) minuted.push({ where: e.row.address || e.row.propertyName || '', lines });
-      }
       values += res.applied.filter(k => k !== 'status' && k !== 'elimination').length;
       changes += res.applied.length + (res.created ? 1 : 0);
       kept += res.kept.length;
@@ -11366,6 +11456,12 @@ async function saveReplyAi(idx, btn, ind){
         if (!a) continue;
         ind.textContent = 'Saving ' + k.name + '…';
         try {
+          // (a photo that takes the place of the one kept: the one kept goes first, so the property holds one of that name)
+          if (k.replaces){
+            const gone = await readApiJson(await apiFetch(fileUrl(respProjectDetail.id, e.pid, k.replaces), { method: 'DELETE' }));
+            if (!gone.ok) throw new Error(gone.error || 'the photo kept before could not be replaced');
+            k.replaces = '';
+          }
           await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, a.added ? { label: k.label || '' } : { from: r.fromEmail, date: r.receivedAt, label: k.label || '' });
           k.saved = true;
           filesKept++;
@@ -11384,15 +11480,10 @@ async function saveReplyAi(idx, btn, ind){
       fields[name.trim().toLowerCase()] = { squareFootage: onFile('sf').replace(/\n/g, '; '), flyerLink: onFile('flyer'), eliminationReason: e.storedStatus === 'non-affirmative' ? e.storedElimination || '' : '' };
       addAddresses.push(name);
     });
-    // The note that goes to the Monday Notes column: filled from the saved notes when nothing
-    // was typed there. A note the person typed is never replaced.
-    let noteFilled = false;
-    if (minuted.length && !(r.note || '').trim()){
-      r.note = (minuted.length === 1
-        ? minuted[0].lines.join('\n')
-        : minuted.map(m => (m.where ? m.where + ': ' : '') + m.lines.join(' ')).join('\n')).slice(0, 1000);
-      noteFilled = true;
-    }
+    // A property's notes stay with that property. They are not copied into the note of the reply:
+    // that note is one box under every card of the reply, so the notes of one property read there
+    // as if they were the next property's too. What goes to the Monday Notes column with nothing
+    // typed is worked out when the board is updated (boardNote).
     ai.fields = fields;
     ai.addAddresses = addAddresses;
     r.fields = fields;
@@ -11407,7 +11498,6 @@ async function saveReplyAi(idx, btn, ind){
       (kept ? '. ' + kept + ' manually corrected value' + (kept === 1 ? ' was' : 's were') + ' saved' : '') + '.' +
       (leftOut ? ' Cleared or reworded values will not be offered again.' : '') +
       (notAdded.length ? ' ' + notAddedText(notAdded) : '') +
-      (noteFilled ? ' The notes were copied to your note below.' : '') +
       (problems.length ? ' Not saved: ' + problems.join(' ') : '');
     // An added property shows in the saved-projects count and the Project Report.
     if (data.propertyCount !== undefined){
@@ -11417,7 +11507,6 @@ async function saveReplyAi(idx, btn, ind){
     if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
     renderRespList();
     fuStatusChanged();
-    if (noteFilled) flushNoteSave(respReplies.indexOf(r));
   } catch (err) {
     ind.textContent = 'Not saved — ' + err.message;
     ind.className = 'note-save error';
@@ -12135,15 +12224,35 @@ function respMondayUnavailable(why){
   document.getElementById('respMondayHint').textContent = 'Monday.com is not available here (' + why + '), and it is not needed: your notes, and what you add to the Project Report, are saved with the project.';
 }
 
+/**
+ * The note a reply sends to the board, and to the Excel report: the one typed on it. With none
+ * typed, the notes on file for its properties (`onFile`: the project's records), each under its
+ * address when there are several. The note on the page is not changed.
+ */
+function boardNote(r, onFile){
+  if ((r.note || '').trim()) return r.note;
+  const mine = (r.addresses || []).map(a => (onFile || []).find(p => looseAddr(p.row.address) === looseAddr(a)))
+    .filter((p, i, all) => p && String((p.data || {}).notes || '').trim() && all.indexOf(p) === i);
+  if (!mine.length) return '';
+  return (mine.length === 1 ? mine[0].data.notes.trim()
+    : mine.map(p => p.row.address + ': ' + p.data.notes.trim().replace(/\s*\n\s*/g, ' ')).join('\n')).slice(0, 1000);
+}
+/** The project's records as they are on file now, for boardNote; none when they cannot be read. */
+async function recordsNow(){
+  try {
+    const d = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(respProjectDetail.id) + '/properties'));
+    return d.ok ? d.properties || [] : [];
+  } catch (err) { return []; }
+}
 // The rows of the Excel report when no board is updated: what the page holds for each reply.
-function localRespResults(replies){
+function localRespResults(replies, onFile){
   const out = [];
   replies.forEach(r => {
     const names = r.addresses.length ? r.addresses : [''];
     names.forEach(address => {
       const own = (r.fields || {})[address.trim().toLowerCase()] || {};
       out.push({
-        address, squareFootage: own.squareFootage || '', notes: r.note || '', flyerLink: own.flyerLink || '',
+        address, squareFootage: own.squareFootage || '', notes: boardNote(r, onFile), flyerLink: own.flyerLink || '',
         attachments: r.attachments.map(a => a.name).join(', '), fromEmail: r.fromEmail, receivedAt: (r.receivedAt || '').slice(0, 10)
       });
     });
@@ -12335,7 +12444,7 @@ async function runRespond(existing){
     btn.disabled = true;
     try {
       Object.keys(noteSaveTimers).forEach(k => flushNoteSave(Number(k)));
-      respResults = localRespResults(pendingReplies);
+      respResults = localRespResults(pendingReplies, await recordsNow());
       const files = await keepReplyFiles(pendingReplies);
       const body = completedBody(pendingReplies);
       pendingReplies.forEach(r => { r.completed = true; r.newSince = false; });
@@ -12373,6 +12482,8 @@ async function runRespond(existing){
   const boardPick = document.getElementById('respBoard');
   const boardLabel = target.type === 'new' ? target.name : ((boardPick.options[boardPick.selectedIndex] || {}).textContent || '').trim();
   btn.disabled = true;
+  // With no note typed on a reply, the notes on file for its properties are what the board is given.
+  const onFile = await recordsNow();
   // An existing board is asked first what it already holds. When the answer cannot be had, the
   // replies go on as before; the board itself then says what is wrong.
   if (!isNew && !existing){
@@ -12384,7 +12495,7 @@ async function runRespond(existing){
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ target: { boardId: target.boardId }, replies: pendingReplies.filter(r => r.addresses.length).map(r => ({
           fromEmail: r.fromEmail, fromName: r.fromName, receivedAt: r.receivedAt, subject: r.subject, bodyText: r.bodyText,
-          note: r.note || '', addresses: r.addresses, fields: r.fields, hasFiles: !!(forBoard(r).attachments.length || (r.skippedAttachments || []).length)
+          note: boardNote(r, onFile), addresses: r.addresses, fields: r.fields, hasFiles: !!(forBoard(r).attachments.length || (r.skippedAttachments || []).length)
         })) })
       });
       check = await readApiJson(res);
@@ -12412,7 +12523,7 @@ async function runRespond(existing){
       setStatus('respGoStatus', 'Reading ' + pendingReplies.length + ' repl' + (pendingReplies.length === 1 ? 'y' : 'ies') +
         ' and updating Monday.com… this can take a minute' +
         (batches.length > 1 ? ' (batch ' + (b + 1) + ' of ' + batches.length + ')' : '') + '.', '');
-      const sent = { target: curTarget, replies: batch.map(forBoard) };
+      const sent = { target: curTarget, replies: batch.map(x => Object.assign({}, forBoard(x), { note: boardNote(x, onFile) })) };
       sent.replies.forEach(x => { if (x.notOnBoard) files.notOnBoard = files.notOnBoard.concat(x.notOnBoard); });
       if (existing === 'keep' || existing === 'add') sent.existing = existing;
       const res = await apiFetch('/api/respond', {
@@ -13063,7 +13174,7 @@ function fuStatusChanged(){
   if (!fuThreads.length || !respProjectDetail || fuFor !== respProjectDetail.id) return;
   clearTimeout(fuStatusTimer);
   fuStatusTimer = setTimeout(async () => {
-    if (fuBusy) return;
+    if (fuBusy){ fuStatusChanged(); return; }       // a check or a draft is running: once it is done
     try {
       // The records as they are now, then what is still missing for each landlord.
       const onFile = (respProps.id === respProjectDetail.id && respProps.list) || [];
@@ -13497,11 +13608,25 @@ function trkAnswer(t){
   if (t.reply) return { text: 'Automatic reply ' + fuDay(Date.parse(t.reply.receivedAt)), cls: 'auto' };
   return { text: 'No reply', cls: 'no' };
 }
-const trkStatusOf = p => (p.pick !== undefined ? p.pick : (p.rec && p.rec.status) || '');
+/**
+ * The status one property of a contact stands at. Where the contact's reply has a card for the
+ * property, it is the status that card shows: the line, the Any status filter and the reply's own
+ * chip then say the same thing. (The line's own copy of the record can be behind: a status set on
+ * the card by a colleague, or while a check was running, did not always reach it, so a property
+ * marked Non-affirmative was still listed under Possible.) Without a card: what was chosen on the
+ * line, or else what is on file.
+ */
+function trkStatusOf(p, t){
+  const ai = t && t.reply && respAi[t.reply.key];
+  const same = e => (!!p.pid && e.pid === p.pid) || (!!looseAddr(cardName(e)) && looseAddr(cardName(e)) === looseAddr(p.address));
+  const card = ai && ai.entries ? ai.entries.find(e => (!e.isNew || e.include) && same(e)) : null;
+  if (card) return card.pick || '';
+  return p.pick !== undefined ? p.pick : (p.rec && p.rec.status) || '';
+}
 /** A landlord's line: their properties, whether they replied, the emails sent and where they stand. */
 function trkCells(t){
   const s = t.state, ans = trkAnswer(t);
-  const props = t.props.length ? t.props.map(x => '<span class="trk-prop"><span class="trk-dot ' + escapeHtml(trkStatusOf(x) || 'none') + '" title="' + escapeHtml(STATUS_LABELS[trkStatusOf(x)] || 'No status') + '"></span>' + escapeHtml(x.address) + '</span>').join('')
+  const props = t.props.length ? t.props.map(x => '<span class="trk-prop"><span class="trk-dot ' + escapeHtml(trkStatusOf(x, t) || 'none') + '" title="' + escapeHtml(STATUS_LABELS[trkStatusOf(x, t)] || 'No status') + '"></span>' + escapeHtml(x.address) + '</span>').join('')
     : '<span class="trk-prop">' + escapeHtml(stripReplyPrefix(t.subject) || '(no subject)') + '</span>';
   const ours = (s.first ? 'First ' + fuDay(s.first) : '\u2014') + (s.n ? ' \u00b7 ' + s.n + ' follow-up' + (s.n === 1 ? '' : 's') : '');
   return '<span class="trk-props">' + props + '</span>' +
@@ -13598,7 +13723,7 @@ function trkRender(){
   const isOpen = x => x.r ? !!x.r.open : trk.open.has(x.t.key);
   const hay = t => [fuWho(t), t.email, t.subject, t.state.label].concat(t.props.map(x => x.address)).join(' ').toLowerCase();
   const fits = t => f.is(t) && !(hide && (t.state.quiet || t.state.code === 'wait') && !t.draft && !t.sentNow) &&
-    (!trk.status || t.props.some(x => (trkStatusOf(x) || 'none') === trk.status)) && (!q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1));
+    (!trk.status || t.props.some(x => (trkStatusOf(x, t) || 'none') === trk.status)) && (!q || q.split(/\s+/).every(w => hay(t).indexOf(w) !== -1));
   // The order: worked out after a check and when the sort is changed; in between, a line keeps its place and a new one goes last.
   if (ready){
     const lastOf = t => Math.max(t.state.theirAt || 0, t.reply ? Date.parse(t.reply.receivedAt) || 0 : 0);

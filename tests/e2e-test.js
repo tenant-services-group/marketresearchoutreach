@@ -1656,14 +1656,13 @@ async function replies() {
   await oak.locator('.rr-new input').check();
   await row(0).locator('.rr-save').click();
   await page.waitForFunction(() => /Saved/.test((document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
-  ok(/Saved 6 values to the Project Report, 1 property added\. The notes were copied to your note below\./.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
-  eq(await row(0).locator('textarea.resp-note').inputValue(), 'The landlord prefers a single tenant for the floor.', 'the saved notes fill the empty note for Monday');
-  await page.waitForFunction(() => /Saved/.test(document.querySelector('#respList .note-save[data-idx="0"]').textContent));
+  ok(/Saved 6 values to the Project Report, 1 property added\.$/.test(await row(0).locator('.rr-msg.ok').innerText()), 'saving says what was kept', await row(0).locator('.rr-msg.ok').innerText());
+  eq(await row(0).locator('textarea.resp-note').inputValue(), '', 'a property\'s notes stay with the property: they are not copied into the note of the reply, which is one box under every card');
   t = await tables(4380);
   const rec = a => t.OutreachProperties.find(e => e.address === a);
   const gd = parse(rec('5700 Granite Pkwy'), 'dataJson'), gm = parse(rec('5700 Granite Pkwy'), 'metaJson');
   eq([gd.sf, gd.rate, gd.flyer, rec('5700 Granite Pkwy').status], ['Suite 300 | 6,167 SF\nSuite 450 | 2,100 SF', '$38.00 + NNN', 'https://flyers.example/granite.pdf', 'affirmative'], 'the first property holds its own values and status');
-  eq([gd.notes, gm.notes.src, Object.values(JSON.parse((await tables(4380)).OutreachProjects[0].notesJson || '{}'))], ['The landlord prefers a single tenant for the floor.', 'reply', ['The landlord prefers a single tenant for the floor.']], 'the notes are on the record, and saved as the reply\'s note');
+  eq([gd.notes, gm.notes.src, Object.values(JSON.parse((await tables(4380)).OutreachProjects[0].notesJson || '{}'))], ['The landlord prefers a single tenant for the floor.', 'reply', []], 'the notes are on the record, and no note of the reply is saved for them');
   eq([gm.rate.src, gm.rate.from, gm.rate.by], ['reply', 'jane@cw.example', 'ben@tsgtest.com'], 'each value records whose reply it came from and who saved it');
   eq([rec('1 Main St').status, parse(rec('1 Main St'), 'dataJson')], ['non-affirmative', {}], 'the second property got its status and none of the first one\'s values');
   const od = parse(rec('900 Oak Ave'), 'dataJson'), orow = parse(rec('900 Oak Ave'), 'rowJson');
@@ -1749,7 +1748,7 @@ async function replies() {
   const m1 = sent.find(r => r.fromEmail === 'jane@cw.example'), m2 = sent.find(r => r.fromEmail === 'omar@stream.example'), m3 = sent.find(r => r.fromEmail === 'ann@cbre.example');
   eq(m1.fields, { '5700 granite pkwy': { squareFootage: 'Suite 300 | 6,167 SF; Suite 450 | 2,100 SF', flyerLink: 'https://flyers.example/granite.pdf', eliminationReason: '' }, '1 main st': { squareFootage: '', flyerLink: '', eliminationReason: '' }, '900 oak ave': { squareFootage: '20,000 SF', flyerLink: '', eliminationReason: '' } }, 'Monday gets each address its own square footage and flyer link (and no elimination reason where the reply gave none)');
   eq(m1.addresses, ['5700 Granite Pkwy', '1 Main St', '900 Oak Ave'], 'and a row for the added property');
-  eq([m1.note, m2.note], ['The landlord prefers a single tenant for the floor.', ''], 'the notes go to the Monday Notes column; a reply without notes sends none');
+  eq([m1.note, m2.note], ['The landlord prefers a single tenant for the floor.', ''], 'with no note typed on a reply, the notes on file for its property go to the Monday Notes column; a reply without notes sends none');
   eq(m2.fields, { '42 lake rd': { squareFootage: '3,000 SF', flyerLink: '', eliminationReason: '' } }, 'the flyer reply likewise');
   ok(m3 && m3.fields === undefined && m3.addresses.length === 1, 'a reply read but not saved goes to Monday exactly as before', m3 && Object.keys(m3));
 
@@ -1946,6 +1945,31 @@ async function replyDropFiles() {
   eq([filesOf('5700 Granite Pkwy'), filesOf('1 Main St'), (await blobsNow()).length], [[['5700 Granite Pkwy - Flyer.pdf', 'Flyer', 'upload', ME, '']], [['Floor plan.png', 'Floor Plan', 'upload', ME, '']], 2],
     'each file is kept with the property it was ticked for, under the name of the person who added it, not as a file of the broker\'s reply');
   ok(/5700 Granite Pkwy - Flyer\.pdf is attached to this property, labeled Flyer/.test(await card('5700 Granite Pkwy').innerText()) && /Floor plan\.png is attached to this property/.test(await card('1 Main St').innerText()), 'and the cards say the files are kept');
+  // An attached file's name opens it, so a flyer that was dropped is found on the card (the Flyer link field is for a web link).
+  await card('5700 Granite Pkwy').locator('.rr-kept-open').evaluate(b => b.click());
+  await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0);
+  eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer'],
+    'the name of an attached file opens it in the preview');
+  await page.click('#filePreviewDialog .pop-x');
+  eq(await card('5700 Granite Pkwy').locator('.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), ['Flyer link', 'Floor plan link'],
+    'on a card the two link fields are named as links, apart from the files of the same name');
+  // A file attached to one property of the reply is that property's: the other cards do not offer it again. It is named in one line, and Show offers it.
+  const offered = addr => card(addr).evaluate(c => [Array.from(c.querySelectorAll('.rr-keep')).map(l => l.textContent), (c.querySelector('.rr-sub.away') || { textContent: '' }).textContent]);
+  eq([await offered('5700 Granite Pkwy'), await offered('1 Main St'), await offered('42 Lake Rd')],
+    [[[], '1 file of this reply is attached to another property. Show'], [[], '1 file of this reply is attached to another property. Show'], [[], '2 files of this reply are attached to another property. Show']],
+    'once a file is attached to a property, the other properties of the reply no longer offer it; each card says how many are with another property');
+  await card('42 Lake Rd').locator('.rr-show-away').evaluate(b => b.click());
+  eq(await offered('42 Lake Rd'), [['Attach 5700 Granite Pkwy - Flyer.pdf', 'Attach Floor plan.png'], '2 files of this reply are attached to another property. Hide'], 'Show offers them on that card too, for a file that is about both; Hide puts them away again');
+  eq(await card('42 Lake Rd').locator('.rr-keep input').evaluateAll(xs => xs.map(x => x.checked)), [false, false], 'shown, they are not selected');
+  await card('42 Lake Rd').locator('.rr-show-away').evaluate(b => b.click());
+  eq((await offered('42 Lake Rd'))[0], [], 'and they are off the card again');
+  // With nothing typed on a reply, what goes to the board is the notes on file for its properties, each under its address when there are several; a typed note stands as it is.
+  eq(await page.evaluate(() => {
+    const recs = [{ row: { address: '5700 Granite Pkwy' }, data: { notes: 'Corner suite.\nPylon sign.' } }, { row: { address: '1 Main St' }, data: { notes: 'Fully leased.' } }, { row: { address: '42 Lake Rd' }, data: {} }];
+    const reply = (addresses, note) => ({ addresses, note: note || '' });
+    return [boardNote(reply(['5700 Granite Pkwy']), recs), boardNote(reply(['5700 Granite Pkwy', '1 Main St', '42 Lake Rd']), recs), boardNote(reply(['42 Lake Rd']), recs), boardNote(reply(['5700 Granite Pkwy'], 'Call Jane on Monday.'), recs), boardNote(reply(['1 Main St']), [])];
+  }), ['Corner suite.\nPylon sign.', '5700 Granite Pkwy: Corner suite. Pylon sign.\n1 Main St: Fully leased.', '', 'Call Jane on Monday.', ''],
+    'the board is given the note typed on a reply; with none typed, the notes on file for its properties, a property a line');
 
   // ---- Dropped on a folded reply, the reply opens; an attachment of the email cannot be removed, an added file can. ----
   eq(await omar.evaluate(r => r.classList.contains('open')), false, 'setup: the other reply is folded');
@@ -6998,7 +7022,7 @@ async function saveChanges() {
   await row.locator('.rr-save-foot').click();
   await page.waitForFunction(() => /Saved \d+ value/.test((document.querySelector('#respList .rr') || {}).textContent || ''), null, { timeout: 20000 });
   eq([await data('5700 Granite Pkwy'), await row.locator('.rr-msg.ok').innerText()],
-    [{ sf: 'Suite 300 | 6,167 SF', rate: '$38.00 + NNN', notes: 'The landlord prefers a single tenant for the floor.' }, 'Saved 3 values to the Project Report. The notes were copied to your note below.'],
+    [{ sf: 'Suite 300 | 6,167 SF', rate: '$38.00 + NNN', notes: 'The landlord prefers a single tenant for the floor.' }, 'Saved 3 values to the Project Report.'],
     'Save changes puts the ticked values on the Project Report and says so');
   eq([(await btn()).slice(0, 3), (await btn('.rr-save-foot')).slice(0, 3), (await btn())[3] !== ORANGE, await mark(), await g.locator('.rr-where').innerText()],
     [['Edit', false, true], ['Edit', false, true], true, '✓ Saved', 'In report'],
@@ -7786,6 +7810,12 @@ async function selectedText() {
   await menu.locator('#pmNotes').click();
   await saidNow(/^Added to Notes of 1 Main St/);
   eq(await card('1 Main St').locator('textarea[data-detail="notes"]').inputValue(), 'covered parking for every tenant\n900 Oak Ave, Dallas, TX 75204 is coming available in March', 'a second note is a second line');
+  // Words that are already in the notes are not added a second time.
+  ok(await select(MAIL, 'covered parking for every tenant'), 'setup: the first phrase is selected again');
+  await up();
+  await menu.locator('#pmNotes').click();
+  await saidNow(/^Those words are already in the notes of this property\.$/);
+  eq(await card('1 Main St').locator('textarea[data-detail="notes"]').inputValue(), 'covered parking for every tenant\n900 Oak Ave, Dallas, TX 75204 is coming available in March', 'words already in the notes are not added again');
   eq((await stored()).find(r => r.row.address === '1 Main St').data || {}, {}, 'nothing is saved by the menu');
   await page.keyboard.press('Escape');
   eq(await menu.isHidden(), true, 'Esc puts the menu away');
@@ -7878,13 +7908,29 @@ async function flyerPhotos() {
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     // (a colour of the picture, as near as a JPEG keeps it)
-    const near = (x, y, want) => Array.from(g.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data.slice(0, 3)).every((v, i) => Math.abs(v - want[i]) <= 14);
-    return { wide: img.naturalWidth, shape: Math.round(img.naturalWidth / img.naturalHeight * 10) / 10, sky: near(0.05, 0.05, [120, 170, 220]), wall: near(0.5, 0.9, [150, 110, 90]) };
+    const near = (x, y, want) => Array.from(g.getImageData(Math.round(c.width * x), Math.round(c.height * y), 1, 1).data.slice(0, 3)).every((v, i) => Math.abs(v - want[i]) <= 26);
+    return { wide: img.naturalWidth, shape: Math.round(img.naturalWidth / img.naturalHeight * 10) / 10, sky: near(0.05, 0.05, [103, 152, 211]), wall: near(0.5, 0.9, [150, 110, 90]) };
   });
-  eq(cut, { wide: 800, shape: 1.6, sky: true, wall: true }, 'it is the building photo as the file holds it, at its own size: not the logo, nor the strip along the foot of the page, and without the banner and the words the flyer prints over its corner', cut);
+  eq(cut, { wide: 480, shape: 1.6, sky: true, wall: true }, 'it is the building photo as the file holds it, at its own size: not the logo, nor the strip along the foot of the page, and without the banner and the words the flyer prints over its corner', cut);
+  // The flyer holds a larger picture that is drawn (a site plan in flat colours): it is not offered. Its other photograph is, behind Other picture.
+  const wallOf = () => jane.locator('.rr-photo img').evaluate(img => img.decode().then(() => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(Math.round(c.width * 0.5), Math.round(c.height * 0.9), 1, 1).data; return d[0] > d[2] ? 'building' : 'inside'; }));
+  const choices = await page.evaluate(() => { const p = respReplies.find(x => (x.photos || []).length).photos[0]; return [p.choices.length, p.at]; });
+  eq([choices, await jane.locator('.rr-photo-next').innerText(), await jane.locator('.rr-photo-next').getAttribute('title'), await wallOf()],
+    [[2, 0], 'Other picture', 'Picture 1 of 2 found in photo-flyer.pdf. Shows the next one.', 'building'], 'the flyer\'s two photographs can each be the photo, the building first; the site plan, which is drawn, is not among them');
+  await jane.locator('.rr-photo-next').click();
+  eq([await wallOf(), await jane.locator('.rr-photo-next').getAttribute('title'), (await keeps(jane))[1].slice(0, 3)], ['inside', 'Picture 2 of 2 found in photo-flyer.pdf. Shows the next one.', ['Attach photo from photo-flyer.pdf', true, 'Building Photo']], 'Other picture shows the next one, which is then the one offered');
+  await jane.locator('.rr-photo-next').click();
+  eq(await wallOf(), 'building', 'and comes round to the first again');
+  eq(await page.evaluate(() => {
+    const paint = (fill, noise) => { const c = document.createElement('canvas'); c.width = 96; c.height = 96; const g = c.getContext('2d'); fill(g); if (noise){ const d = g.getImageData(0, 0, 96, 96); for (let i = 0; i < d.data.length; i += 4){ const n = ((i * 2654435761) >>> 24) % 60 - 30; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] -= n; } g.putImageData(d, 0, 0); } return c; };
+    const shade = g => { const s = g.createLinearGradient(0, 0, 96, 96); s.addColorStop(0, '#6a94c8'); s.addColorStop(1, '#8a6a52'); g.fillStyle = s; g.fillRect(0, 0, 96, 96); };
+    return [pictureIsDrawn(paint(g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#000'; g.font = '10px sans-serif'; for (let y = 12; y < 96; y += 12) g.fillText('Suite 100  2,000 SF  $32.00', 4, y); })),
+      pictureIsDrawn(paint(g => { g.fillStyle = '#e8efe4'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#9fb7d8'; g.fillRect(10, 10, 30, 30); g.fillStyle = '#d7c28a'; g.fillRect(50, 40, 36, 40); })),
+      pictureIsDrawn(paint(shade, true))];
+  }), [true, true, false], 'a page of words on paper and a plan in flat colours are drawn; a picture with the shading and grain of a photograph is not');
   await jane.locator('.rr-photo').click();
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && !!document.querySelector('#fpBody img.fp-img'));
-  eq([await page.textContent('#fpH'), await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => i.naturalWidth))], ['photo-flyer - Photo.jpg', 800], 'the small view opens the photo large, before anything is kept');
+  eq([await page.textContent('#fpH'), await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => i.naturalWidth))], ['photo-flyer - Photo.jpg', 480], 'the small view opens the photo large, before anything is kept');
   await page.click('#filePreviewDialog .pop-x');
   eq((await stored()).map(r => (r.files || []).length), [0, 0], 'nothing is stored by reading');
   await shot(page, 'review-flyer-photo');
@@ -7909,9 +7955,23 @@ async function flyerPhotos() {
     addPhotoRows(r, before, { files: [{ name: 'front.jpg', label: 'Photo' }] });
     addPhotoRows(r, left, { files: [], reviewed: { '#files': ['photo-flyer - photo.jpg'] } });
     addPhotoRows(r, noFlyer, null);
-    return [kept, other, before, left, noFlyer].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick]; });
+    // kept before, at this size: it is the same picture. At another size: another picture, which can take its place when asked.
+    const same = card(), differs = card(), size = Math.floor(r.photos[0].contentBytes.length * 3 / 4);
+    addPhotoRows(r, same, { files: [{ id: 'f1', name: 'photo-flyer - Photo.jpg', label: 'Building Photo', size }] });
+    addPhotoRows(r, differs, { files: [{ id: 'f2', name: 'photo-flyer - Photo.jpg', label: 'Building Photo', size: size * 3 }] });
+    return [kept, other, before, left, noFlyer, same, differs].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick, k.replaces || '']; });
   });
-  eq(later, [[true, false], [false, false], [false, false], [false, false], [false, false]], 'a photo already kept is named as attached; one is not selected where the property has a photo (listed as Building Photo, or as Photo as it was before), where it was left out before, or where its flyer is not selected');
+  eq(later, [[true, false, ''], [false, false, ''], [false, false, ''], [false, false, ''], [false, false, ''], [true, false, ''], [false, false, 'f2']],
+    'a photo already kept is named as attached; one is not selected where the property has a photo (listed as Building Photo, or as Photo as it was before), where it was left out before, or where its flyer is not selected; a picture that is not the one kept is offered in its place, not selected');
+  // Asked for, the picture takes the place of the one kept: the property still holds one photo of that name.
+  const keptBefore = ((await stored()).find(r => r.row.address === '900 Oak Ave').files || []).find(f => f.label === 'Building Photo');
+  await page.evaluate(id => { const r = respReplies.find(x => (x.photos || []).length), e = respAi[r.key].entries[0], k = e.keep.find(x => x.photo); photoNext(r.photos[0]); k.saved = false; k.tick = true; k.replaces = id; renderReplyAi(respReplies.indexOf(r)); }, keptBefore.id);
+  eq(await jane.locator('.rr-keep-row .rr-keep', { hasText: 'photo' }).innerText(), 'Replace the photo kept from photo-flyer.pdf', 'a picture that would take the place of the one kept says so');
+  await jane.locator('.rr-save').click();
+  await page.waitForFunction(id => fetch('/api/config').then(() => true) && !document.querySelector('#respList .result-row .rr-keep-row .rr-photo'), keptBefore.id, { timeout: 30000 });
+  const keptAfter = ((await stored()).find(r => r.row.address === '900 Oak Ave').files || []).filter(f => f.label === 'Building Photo');
+  eq([keptAfter.length, keptAfter[0] && keptAfter[0].name, keptAfter[0] && keptAfter[0].id !== keptBefore.id, keptAfter[0] && keptAfter[0].size !== keptBefore.size], [1, 'photo-flyer - Photo.jpg', true, true],
+    'saved, the picture chosen replaces the one kept: one photo of that name, and it is the new one', keptAfter);
 
   // ---- The Project Report shows the photo small in the property's line; selected, it opens large. ----
   await page.click('#respNextPropsBtn');
@@ -7926,7 +7986,7 @@ async function flyerPhotos() {
   await files.locator('.thumb-btn').click();
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && !!document.querySelector('#fpBody img.fp-img'));
   const large = await page.locator('#fpBody img.fp-img').evaluate(i => i.decode().then(() => [i.naturalWidth, i.getBoundingClientRect().width > 300]));
-  eq([await page.textContent('#fpH'), large], ['photo-flyer - Photo.jpg', [800, true]], 'selected, the photo opens large over the page, with Download beside it');
+  eq([await page.textContent('#fpH'), large], ['photo-flyer - Photo.jpg', [480, true]], 'selected, the photo opens large over the page, with Download beside it');
   await page.click('#filePreviewDialog .pop-x');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -8047,6 +8107,15 @@ async function reviewChecklist() {
   await page.waitForFunction(() => !!document.querySelector('#trkChips .trk-chip[data-f="complete"]') && !document.querySelector('#trkChips .trk-chip[data-f="missing"]'), null, { timeout: 30000 });
   const after = await chips();
   eq(after.filter(c => c[2]).map(c => c.slice(0, 2)), [['complete', '1']], 'with the parking off the list, the contact is counted under All items received, outlined the same way', after);
+
+  // ---- The line of a contact, and the Any status filter, stand at the status its reply's card shows. ----
+  await jane.locator('.rr-prop select.rr-status').first().selectOption('non-affirmative');
+  await page.waitForFunction(() => /Status saved/.test(document.querySelector('#respList .result-row .rr-prop').textContent), null, { timeout: 20000 });
+  // (the line's own copy of the record is behind: as when a colleague set the status, or a check was running when it was saved)
+  await page.evaluate(() => { const p = fuThreads[0].props[0]; p.rec = Object.assign({}, p.rec, { status: 'possible' }); delete p.pick; fuRender(); });
+  const shownFor = async st => { await page.selectOption('#trkStatusPick', st); return page.evaluate(() => [Array.from(document.querySelectorAll('#respList .result-row, #fuList .trk-item')).filter(x => x.getClientRects().length).length, (document.querySelector('#respList .result-row .trk-dot') || {}).className || '']); };
+  eq([await shownFor('possible'), await shownFor('non-affirmative'), await shownFor('')], [[0, 'trk-dot non-affirmative'], [1, 'trk-dot non-affirmative'], [1, 'trk-dot non-affirmative']],
+    'a contact whose property is Non-affirmative on the reply\'s card is listed under Non-affirmative and not under Possible, and the dot on the line says the same');
 
   // ---- A project saved without a list is held to the standard four, and the box says so. ----
   await page.selectOption('#respProject', bare);

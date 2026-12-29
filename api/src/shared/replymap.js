@@ -852,8 +852,13 @@ function cleanReply(raw, { records, known, text, sides, thread, reply }) {
     delete entry.worked;
     const stored = rec ? rec.data.notes || '' : '';
     const have = new Set(stored.split('\n').map(squash).filter(Boolean));
+    // A note already on file is not added a second time: one that is a line of the notes, or one
+    // whose words stand inside a line of them (notes are often kept as one paragraph, a sentence
+    // after another, and a reading gives the same sentence back on its own).
+    const all = squash(stored);
+    const onFile = line => { const q = squash(line).replace(/[.!;]+$/, ''); return have.has(squash(line)) || (q.length >= 12 && all.includes(q)); };
     // A note a person left out before is not offered again.
-    const { fresh: added, held } = splitNotes(fresh.filter(line => !have.has(squash(line))), rec);
+    const { fresh: added, held } = splitNotes(fresh.filter(line => !onFile(line)), rec);
     if (!fresh.length || (!stored && !added.length)) { if (held.length) entry.notesReviewed = held; continue; }
     if (held.length) entry.notesReviewed = held;
     const meta = rec && rec.meta ? rec.meta.notes : null;

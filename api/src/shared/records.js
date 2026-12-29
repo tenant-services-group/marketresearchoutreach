@@ -213,9 +213,16 @@ function earlierAddresses(rec, next) {
   const all = kept.concat(rec.row.address || '').map(a => sanitizeText(a, ROW_LIMITS.address)).filter(a => a && key(a) !== key(next));
   return all.filter((a, i) => all.findIndex(b => key(b) === key(a)) === i).slice(-5);
 }
+const URL_FIELDS = FIELDS.filter(f => f.type === 'url');
 function toRecord(e) {
   const row = cleanRow(parse(e.rowJson, {}));
   const data = parse(e.dataJson, {});
+  // A link kept before links were tidied (a PDF viewer's address in front of the file's, a site's
+  // click marks after it) is read as the file's own address, and is saved that way from then on.
+  for (const f of URL_FIELDS) {
+    const tidy = data[f.key] ? mapping.cleanUrl(data[f.key]) : '';
+    if (tidy && tidy !== data[f.key]) data[f.key] = tidy;
+  }
   return {
     pid: e.rowKey,
     row,
