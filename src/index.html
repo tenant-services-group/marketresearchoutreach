@@ -1223,6 +1223,8 @@
   .thumb-btn:hover, .thumb-btn:focus-visible{ border-color:var(--navy); }
   .pr-file.thumb-btn{ margin:0 0 5px; max-width:none; text-decoration:none; }
   .rr-photo-next{ margin-top:6px; padding:3px 10px; font-size:12px; }
+  .rr-photo-size{ flex-basis:100%; font-size:12px; color:var(--text-soft); }
+  .rr-photo-size.small{ color:var(--accent-text); font-weight:600; }
   .rr-keep-as{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-soft); margin-top:6px; }
   .replace-box{ margin-top:14px; padding:12px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--orange); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:13.5px; }
   .replace-box h4{ margin:0 0 6px; font-size:14px; color:var(--primary); }
@@ -4242,6 +4244,9 @@ document.getElementById('respList').addEventListener('click', function(e){
 const PHOTO_LABEL = 'Building Photo';
 const isPhotoLabel = label => /^(building )?photo/i.test(String(label || '').trim());
 const PHOTO_PAGES = 3, PHOTO_PDFS = 4, PHOTO_WIDE = 1600;
+// A flyer often holds its pictures small, to keep the file small: one under this many dots across looks soft
+// once it is the photo on a survey's card and pages (the Market Survey tool keeps a photo 1,200 across).
+const PHOTO_SHARP = 1000;
 const photoName = name => String(name || 'flyer').replace(/\.[a-z0-9]+$/i, '') + ' - Photo.jpg';
 /**
  * The pictures placed on a page: [{ x, y, w, h, at, id, inline }]. x, y, w, h are where the picture
@@ -4330,6 +4335,9 @@ function pictureIsDrawn(src){
  * own: what the flyer prints over it (a title, a banner, a logo) is not part of it. A picture
  * that is drawn (pictureIsDrawn) is left out: a brochure page saved as one picture has its words
  * in the picture, and nothing can take them out.
+ * The likeliest is the largest on the page, among the pictures the file holds sharp enough for a
+ * survey (PHOTO_SHARP): a small picture the flyer stretches over half a page comes after them.
+ * `sizes` on the list gives each picture's dots, across and down, in the same order.
  */
 const PHOTO_CHOICES = 4;
 async function flyerPhotos(bytes){
@@ -4344,7 +4352,7 @@ async function flyerPhotos(bytes){
       const size = b => b.w * b.h, full = view.width * view.height * 0.9;
       for (const pic of fit.filter(b => size(b) < full).sort((a, b) => size(b) - size(a)).slice(0, PHOTO_CHOICES)){
         const cut = await photoOf(page, pic);
-        if (cut && own.indexOf(cut) === -1) own.push(cut);
+        if (cut && !own.some(o => o.data === cut.data)) own.push(cut);
       }
       // A picture over the whole page is a cover photo when the page has words of its own over it. With none, the page is
       // a scan, and its words are in the picture: that is not a photo.
@@ -4355,12 +4363,16 @@ async function flyerPhotos(bytes){
       }
     }
   } finally { doc.destroy(); }
-  return own.concat(covers).slice(0, PHOTO_CHOICES);
+  const soft = o => (o.w < PHOTO_SHARP ? 1 : 0);
+  const found = own.sort((a, b) => soft(a) - soft(b)).concat(covers).slice(0, PHOTO_CHOICES);     // (a sort keeps the order of equals)
+  const out = found.map(o => o.data);
+  out.sizes = found.map(o => [o.w, o.h]);
+  return out;
 }
-/** One picture of a page as a JPEG in base64, the right way up as the page shows it; '' when the file does not give it, or it is drawn and not a photograph. */
+/** One picture of a page: { data: a JPEG in base64, w, h }, the right way up as the page shows it; null when the file does not give it, or it is drawn and not a photograph. */
 async function photoOf(page, pic){
   const src = pictureCanvas(await pagePicture(page, pic));
-  if (!src || pictureIsDrawn(src)) return '';
+  if (!src || pictureIsDrawn(src)) return null;
   // As many dots as the picture has, up to PHOTO_WIDE across; `at` turns or flips it as the page does.
   const across = Math.hypot(pic.at[0], pic.at[1]) || 1;
   const k = Math.min(src.width / across, PHOTO_WIDE / pic.w);
@@ -4369,12 +4381,14 @@ async function photoOf(page, pic){
   const g = cut.getContext('2d');
   g.fillStyle = '#fff';
   g.fillRect(0, 0, cut.width, cut.height);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';     // a picture larger than PHOTO_WIDE is made smaller smoothly, not with jagged edges
   g.setTransform(k * pic.at[0], k * pic.at[1], k * pic.at[2], k * pic.at[3], k * (pic.at[4] - pic.x), k * (pic.at[5] - pic.y));
   g.drawImage(src, 0, 0, 1, 1);
-  const url = cut.toDataURL('image/jpeg', 0.88);
-  return url.slice(url.indexOf(',') + 1);
+  const url = cut.toDataURL('image/jpeg', 0.9);
+  return { data: url.slice(url.indexOf(',') + 1), w: cut.width, h: cut.height };
 }
-/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added, choices, at }], `choices` the pictures it can be and `at` the one chosen. */
+/** Finds the photo of each PDF of a reply, once a file: r.photos = [{ name, contentBytes, from, added, choices, sizes, at }], `choices` the pictures it can be (`sizes` their dots, across and down) and `at` the one chosen. */
 async function replyPhotos(r){
   r.photos = r.photos || [];
   r.photoSeen = r.photoSeen || {};
@@ -4384,7 +4398,7 @@ async function replyPhotos(r){
     r.photoSeen[mark] = true;
     try {
       const found = await flyerPhotos(base64Bytes(a.contentBytes));
-      if (found.length && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: found[0], from: a.name, added: !!a.added, choices: found, at: 0 });
+      if (found.length && !r.photos.some(p => p.from === a.name)) r.photos.push({ name: photoName(a.name), contentBytes: found[0], from: a.name, added: !!a.added, choices: found, sizes: found.sizes || [], at: 0 });
     } catch (err) { /* a flyer that cannot be drawn has no photo to offer */ }
   }
 }
@@ -4400,6 +4414,13 @@ function photoNext(p){
   if (p.url){ URL.revokeObjectURL(p.url); p.url = ''; }
 }
 const photoBytes = p => Math.floor(p.contentBytes.length * 3 / 4);
+/** What to say of the picture offered: its size, and that it is small when it is. { text, small } or null. */
+function photoSizeNote(p){
+  const d = (p.sizes || [])[p.at || 0];
+  if (!d || !(d[0] > 0)) return null;
+  const small = d[0] < PHOTO_SHARP, size = d[0].toLocaleString('en-US') + ' × ' + d[1].toLocaleString('en-US') + ' px';
+  return { small, text: small ? 'Small picture (' + size + '): it may look soft in a survey. A larger photo can be added to the property under Files.' : size };
+}
 /**
  * The photos of a reply's flyers, offered on a card under its files. Selected from the start
  * where the flyer itself is (selected, or attached before), unless the property already has a
@@ -11191,6 +11212,14 @@ function drawReplyAi(idx){
           next.addEventListener('click', () => { photoNext(photo); redraw(); });
           line.appendChild(next);
         }
+        // How large the picture is in the flyer: a small one is said before it is kept, not found out in the survey.
+        const note = photoSizeNote(photo);
+        if (note){
+          const say = document.createElement('span');
+          say.className = 'rr-photo-size' + (note.small ? ' small' : '');
+          say.textContent = note.text;
+          line.appendChild(say);
+        }
       }
       // What the file is listed as, in Property data, the Team View and the market survey.
       const as = document.createElement('label');
@@ -15740,7 +15769,7 @@ function buildPropBody(rec, item){
   const data = rec.data || {};
   const shown = { notes: true };       // under Notes, above
   // The suite or floor is part of Space / Square Footage, typed with its size: it is not a field of its own.
-  // (One kept apart that could not be written with a size is still shown, so that nothing on file is hidden.)
+  // (One kept apart that could not be written with a size, the sizes on file being other suites', is still shown, so that nothing on file is hidden.)
   if (!String(data.suite || '').trim()) shown.suite = true;
   const catGrid = {};                  // category → the grid of its fields, for a field added later
   cats.forEach(c => {

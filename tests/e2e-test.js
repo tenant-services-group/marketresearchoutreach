@@ -8051,6 +8051,17 @@ async function flyerPhotos() {
   eq([await wallOf(), await jane.locator('.rr-photo-next').getAttribute('title'), (await keeps(jane))[1].slice(0, 3)], ['inside', 'Picture 2 of 2 found in photo-flyer.pdf. Shows the next one.', ['Attach photo from photo-flyer.pdf', true, 'Building Photo']], 'Other picture shows the next one, which is then the one offered');
   await jane.locator('.rr-photo-next').click();
   eq(await wallOf(), 'building', 'and comes round to the first again');
+  // A flyer often holds its pictures small. That is said where the photo is offered, before it is kept and pulled into a survey.
+  eq([await jane.locator('.rr-photo-size').innerText(), await jane.locator('.rr-photo-size').evaluate(x => x.classList.contains('small'))],
+    ['Small picture (480 × 300 px): it may look soft in a survey. A larger photo can be added to the property under Files.', true], 'the photo\'s size is said under it, and that it is small when the flyer holds it small');
+  const soft = fs.readFileSync(path.join(FX, 'soft-flyer.pdf')).toString('base64');
+  const ranked = await page.evaluate(async b64 => {
+    const found = await flyerPhotos(base64Bytes(b64));
+    const note = n => photoSizeNote({ sizes: found.sizes, at: n });
+    return { sizes: found.sizes, notes: [note(0), note(1)], same: found.length === found.sizes.length };
+  }, soft);
+  eq(ranked, { sizes: [[1100, 698], [300, 190]], notes: [{ small: false, text: '1,100 × 698 px' }, { small: true, text: 'Small picture (300 × 190 px): it may look soft in a survey. A larger photo can be added to the property under Files.' }], same: true },
+    'a flyer that stretches a small picture over half its page and places a sharper photograph smaller: the sharper one is offered first, the small one after it, each with its size');
   eq(await page.evaluate(() => {
     const paint = (fill, noise) => { const c = document.createElement('canvas'); c.width = 96; c.height = 96; const g = c.getContext('2d'); fill(g); if (noise){ const d = g.getImageData(0, 0, 96, 96); for (let i = 0; i < d.data.length; i += 4){ const n = ((i * 2654435761) >>> 24) % 60 - 30; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] -= n; } g.putImageData(d, 0, 0); } return c; };
     const shade = g => { const s = g.createLinearGradient(0, 0, 96, 96); s.addColorStop(0, '#6a94c8'); s.addColorStop(1, '#8a6a52'); g.fillStyle = s; g.fillRect(0, 0, 96, 96); };

@@ -442,7 +442,8 @@ async function patch(projectId, pid, change, user) {
     const text = sanitizeText(dataIn[key], 2000);
     // A date or a rate typed by hand is tidied the same way as an imported one; text that does
     // not fit the field's type is still kept as typed, since it was typed on purpose.
-    const v = text ? (mapping.normalizeValue(f, text) || text) : '';
+    let v = text ? (mapping.normalizeValue(f, text) || text) : '';
+    if (key === 'sf' && v) v = suites.sizeForSuite(rec.data.sf, v);     // the size of the suite on file that had none
     if (v === (rec.data[key] || '')) continue;
     if (v) rec.data[key] = v; else delete rec.data[key];
     rec.meta[key] = mark; changed++;
@@ -565,7 +566,8 @@ async function applyReply(projectId, items, source, user) {
         const f = BY_KEY.get(key);
         if (!f) continue;
         const text = sanitizeText(dataIn[key], 2000);
-        const v = text ? (mapping.normalizeValue(f, text) || text) : '';
+        let v = text ? (mapping.normalizeValue(f, text) || text) : '';
+        if (key === 'sf' && v) v = suites.sizeForSuite(rec.data.sf, v);     // the size of the suite on file that had none
         if (!v || v === (rec.data[key] || '')) continue;
         if (rec.meta[key] && rec.meta[key].src === 'edit' && !force.has(key)) { kept.push(key); continue; }
         rec.data[key] = v; rec.meta[key] = mark; applied.push(key);

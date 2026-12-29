@@ -5,7 +5,9 @@
  *
  *   sf    one size ("4,200 SF"), or a line per suite: "Suite 100 | 2,000 SF". The suite or floor
  *         is part of this value: the survey fills its Suite / Floor box from it and from nowhere
- *         else, so a suite kept apart (the "Suite / Floor" detail) is written into it (`foldSuite`)
+ *         else, so a suite kept apart (the "Suite / Floor" detail) is written into it (`foldSuite`):
+ *         with its size, or as "Suite 100 |" while the size is still to come. A suite written where
+ *         a size goes, with no size, is put in that form too (`nameAlone`)
  *   rate  one figure for the property ("$32.00 + NNN"), or a line per suite IN THE SAME ORDER as
  *         sf: "Suite 100 | $32.00 + NNN", with "—" where a suite has no rate
  *
@@ -132,23 +134,40 @@ function alignSuites({ sf, rate }) {
 }
 
 /** "200" → "Suite 200"; "Suite 200", "2nd Floor", "Bldg B" stay as written (as replymap.js names a suite). */
+const LABEL_WORD = /^(?:suites?|ste|units?|floors?|levels?|bldg|building|bay|pad|lot)\b/;
+/** "suite 500" → "Suite 500": the word a reader wrote in small letters, as it is written everywhere else. */
+const capName = s => s.replace(LABEL_WORD, w => w[0].toUpperCase() + w.slice(1));
 function asSuite(raw) {
   const s = String(raw || '').replace(/\s+/g, ' ').trim();
-  return /^(?:#\s*)?[\w-]{1,6}$/.test(s) && !/^(?:suite|ste|unit|floor|bldg)$/i.test(s) ? 'Suite ' + s.replace(/^#\s*/, '') : s;
+  return /^(?:#\s*)?[\w-]{1,6}$/.test(s) && !/^(?:suite|ste|unit|floor|bldg)$/i.test(s) ? 'Suite ' + s.replace(/^#\s*/, '') : capName(s);
 }
 /**
  * A suite or floor kept apart from the size it belongs to → { sf, suite }, the suite written with
  * the size ("Suite 502 | 940 SF") and no longer kept apart. Only where it is clear which size it
- * is the suite of: one size, with no suite of its own (or with this same suite). With no size, or
- * with several, both come back as they were.
+ * is the suite of: one size, with no suite of its own (or with this same suite), or no size yet
+ * ("Suite 502 |"). With another suite's size, or with several sizes, both come back as they were.
  */
 function foldSuite({ sf, suite }) {
   const name = asSuite(suite);
   const sizes = lines(sf);
+  // With no size at all, the suite is a space whose size is still to come ("Suite 502 |", as the page
+  // writes a suite typed without one): kept apart, it would never reach a survey.
+  if (name && !sizes.length && !/^(?:suites?|ste|units?|floors?|bldg)\.?$/i.test(name)) return { sf: `${name} |`, suite: '' };
   if (!name || sizes.length !== 1) return { sf: sf || '', suite: suite || '' };
   const k = sizes[0].indexOf('|');
   if (k < 0) return { sf: `${name} | ${sizes[0]}`, suite: '' };
   return suiteKey(sizes[0].slice(0, k)) === suiteKey(name) ? { sf: sizes[0], suite: '' } : { sf: sizes[0], suite: suite || '' };
+}
+/**
+ * A space value that is a suite or floor and nothing else ("Suite 500", "ste 500", "#500",
+ * "5th Floor"), written where a size goes: the suite, its size still to come ("Suite 500 |").
+ * Left as it stood, the survey reads the words as the size and its Suite / Floor box stays empty.
+ * A figure alone ("500") is a size, and any other line is left as it is.
+ */
+// A suite, unit or floor with its number or letter, and nothing after it. ("Space available" and "Floor plan" are not names.)
+const NAME_ALONE = /^(?:(?:suites?|ste|units?|spaces?|floors?|fl|levels?|bldg|building|bay|pad|lot)\b\.?\s*#?\s*(?=[\w-]*\d|[a-z]\b)[\w-]+(?:\s*(?:&|and|\/)\s*[\w-]+)*|#\s*[\w-]*\d[\w-]*|\d+(?:st|nd|rd|th)\s+(?:floor|fl|level)\b\.?|(?:first|second|third|fourth|fifth|sixth|ground|lower|upper|main|top|mezzanine|basement)\s+(?:floor|level))$/i;
+function nameAlone(sf) {
+  return lines(sf).map(line => (line.indexOf('|') < 0 && NAME_ALONE.test(line) ? `${capName(line)} |` : line)).join('\n');
 }
 
 /* ── a size as a reply words it ─────────────────────────────────────────────────
@@ -228,10 +247,23 @@ function tidySizes(sf) {
   return { sf: rows.map(r => r.out || r.line).join('\n'), notes };
 }
 
+/**
+ * A size given for a property that holds one suite whose size was still to come ("Suite 502 |"):
+ * the size of that suite ("Suite 502 | 940 SF"), so the suite is not lost when its size arrives.
+ * Anything else given (a suite of its own, several lines, nothing) comes back as it was.
+ */
+function sizeForSuite(stored, given) {
+  const had = lines(stored), now = lines(given);
+  if (had.length !== 1 || now.length !== 1 || now[0].indexOf('|') >= 0) return given;
+  const k = had[0].indexOf('|');
+  if (k <= 0 || had[0].slice(k + 1).trim() || NAME_ALONE.test(now[0])) return given;
+  return `${had[0].slice(0, k).trim()} | ${now[0]}`;
+}
+
 /** `data` (a record's values, changed in place) with its suite, space and rate put in that form. → the keys changed */
 function alignData(data) {
   if (!data || (data.sf === undefined && data.rate === undefined && data.suite === undefined)) return [];
-  const folded = foldSuite({ sf: data.sf, suite: data.suite });
+  const folded = foldSuite({ sf: nameAlone(data.sf), suite: data.suite });
   const out = Object.assign({ suite: folded.suite }, alignSuites({ sf: folded.sf, rate: data.rate }));
   const changed = [];
   for (const key of ['suite', 'sf', 'rate']) {
@@ -242,4 +274,4 @@ function alignData(data) {
   return changed;
 }
 
-module.exports = { suiteRows, suiteLabel, suiteKey, rateLines, ratesBySuite, composeRates, splitSizeLine, asSuite, foldSuite, alignSuites, alignData, tidySizes };
+module.exports = { suiteRows, suiteLabel, suiteKey, rateLines, ratesBySuite, composeRates, splitSizeLine, asSuite, foldSuite, nameAlone, sizeForSuite, alignSuites, alignData, tidySizes };
