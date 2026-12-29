@@ -951,6 +951,18 @@
   .plan-title{ font-size:14px; font-weight:700; color:var(--primary); margin:0 0 4px; }
   .plan-opt{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-soft); margin-left:6px; }
   .plan-note{ font-size:12.5px; color:var(--text-soft); margin:0 0 10px; line-height:1.5; }
+  /* Project Details: what a new project is named from, and the name they make */
+  .details-box .field-item{ margin-bottom:12px; }
+  .details-box .fields-grid .field-item{ margin-bottom:0; }
+  .details-box .fields-grid{ margin-bottom:12px; }
+  .project-named{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin:2px 0 0; padding:10px 14px; border:1px solid var(--line-strong); border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg); font-size:14px; }
+  .project-named .pn-l{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-soft); }
+  .project-named b{ overflow-wrap:anywhere; }
+  .project-named b.none{ font-weight:500; color:var(--text-soft); }
+  .project-named .pn-note{ flex-basis:100%; font-size:12.5px; color:var(--text-soft); }
+  #collectNameField{ margin-bottom:14px; }
+  .project-named.dup{ border-left-color:var(--orange); }
+  .project-named.dup .pn-note{ color:var(--accent-text); font-weight:600; }
   .anon-box.on{ border-left-color:var(--orange); }
   .anon-pick{ display:flex; align-items:center; gap:8px; font-size:14px; color:var(--primary); cursor:pointer; }
   .anon-pick input{ width:auto; margin:0; }
@@ -2047,6 +2059,56 @@
 
 <div class="view" id="viewGenerate">
 
+  <!-- Whose outreach this is, asked first: a new project is named from these details, not typed. -->
+  <div class="card" id="projectCard">
+    <h2>Project Details</h2>
+    <p class="hint" id="projectHint">Who this outreach is for. A new project is named from its client, market and type, the way the Market Survey tool names its survey.</p>
+    <div class="save-to" id="saveTo" role="radiogroup" aria-label="Where to save this send">
+      <label class="save-pick"><input type="radio" name="saveMode" value="new" checked> New project</label>
+      <label class="save-pick"><input type="radio" name="saveMode" value="existing"> Add to existing project <span class="lock" role="img" aria-label="Sign-in required" title="Sign-in required"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></label>
+    </div>
+    <div class="field-item" id="projectTargetField" style="margin-bottom:12px;display:none;">
+      <label for="projectTarget">Project <span class="req" aria-hidden="true">*</span></label>
+      <select id="projectTarget" aria-required="true" aria-describedby="projectTargetNote"><option value="">Choose a project&hellip;</option></select>
+      <p class="fields-note" id="projectTargetNote" style="margin:6px 0 0;"></p>
+    </div>
+    <div class="field-item" id="projectNameField" style="margin-bottom:12px;">
+      <label for="projectName">Project name <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120" aria-required="true" aria-describedby="projectNameNote">
+      <p class="fields-note" id="projectNameNote" style="margin:6px 0 0;">A contact list from Pipedrive is named by hand. It saves this send so you can find it in Review Emails.</p>
+    </div>
+    <div class="details-box" id="surveyBox">
+      <p class="plan-note" id="surveyNote">Saved with the project, so the Market Survey tool can start its survey from the same details.</p>
+      <div class="fields-grid">
+        <div class="field-item"><label for="surveyClient">Client <span class="req" aria-hidden="true">*</span></label><input type="text" id="surveyClient" maxlength="160" placeholder="e.g. Kelly Services" list="detClients" autocomplete="off" aria-required="true"></div>
+        <div class="field-item"><label for="surveyMarket">Market <span class="req" aria-hidden="true">*</span></label><input type="text" id="surveyMarket" maxlength="160" placeholder="e.g. Dallas, TX" list="detMarkets" autocomplete="off" aria-required="true"></div>
+        <div class="field-item"><label for="surveyTitle">Type <span class="req" aria-hidden="true">*</span></label><input type="text" id="surveyTitle" maxlength="160" placeholder="Select or enter a type" list="detTypes" autocomplete="off" aria-required="true"></div>
+        <div class="field-item"><label for="surveySize">Size requirement <span class="req" aria-hidden="true">*</span></label><input type="text" id="surveySize" maxlength="120" placeholder="e.g. 5,000 - 8,000 SF" aria-required="true"></div>
+      </div>
+      <div class="field-item">
+        <label for="surveyBrokerText" id="surveyBrokersLabel">Broker <span class="req" aria-hidden="true">*</span></label>
+        <div class="broker-picks" id="surveyBrokers" role="group" aria-labelledby="surveyBrokersLabel"></div>
+        <input type="text" id="surveyBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
+      </div>
+      <div class="field-item"><label for="surveyCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="surveyCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
+      <div class="fields-grid" id="surveyTplRow">
+        <div class="field-item">
+          <label for="surveyTplFilter">Search client templates <span class="plan-opt">Optional</span></label>
+          <input type="text" id="surveyTplFilter" placeholder="Client or survey name&hellip;" maxlength="80">
+        </div>
+        <div class="field-item">
+          <label for="surveyTpl">Client template</label>
+          <select id="surveyTpl"><option value="">Choose it later in the Market Survey tool</option></select>
+        </div>
+      </div>
+      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
+      <div class="project-named" id="projectNamed" aria-live="polite"><span class="pn-l">Project name</span><b id="projectNamedText"></b><span class="pn-note" id="projectNamedNote"></span></div>
+      <div class="status" id="surveyStatus"></div>
+    </div>
+    <datalist id="detClients"></datalist><datalist id="detMarkets"></datalist>
+    <datalist id="detTypes"><option value="Market Survey"></option><option value="Abbreviated Market Survey"></option><option value="Fair Market Value"></option></datalist>
+  </div>
+
   <div class="card" id="contactCard">
     <h2><span class="step-num">1</span> Get your contact list</h2>
     <p class="hint">Extract contacts straight from a property PDF report, have AI read a report in any other layout, upload an Excel file you already have, or load your contacts from Pipedrive.</p>
@@ -2306,20 +2368,6 @@
   <div class="card" id="generateCard">
     <h2><span class="step-num">5</span> Generate</h2>
     <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
-    <div class="save-to" id="saveTo" role="radiogroup" aria-label="Where to save this send">
-      <label class="save-pick"><input type="radio" name="saveMode" value="new" checked> New project</label>
-      <label class="save-pick"><input type="radio" name="saveMode" value="existing"> Add to existing project <span class="lock" role="img" aria-label="Sign-in required" title="Sign-in required"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></label>
-    </div>
-    <div class="field-item" id="projectNameField" style="margin-bottom:12px;">
-      <label for="projectName">Project name <span class="req" aria-hidden="true">*</span></label>
-      <input type="text" id="projectName" placeholder="e.g. Dallas Retail &mdash; Jul 2026" maxlength="120" aria-required="true" aria-describedby="projectNameNote">
-      <p class="fields-note" id="projectNameNote" style="margin:6px 0 0;">Saves this send so you can find it in Review Emails.</p>
-    </div>
-    <div class="field-item" id="projectTargetField" style="margin-bottom:12px;display:none;">
-      <label for="projectTarget">Project <span class="req" aria-hidden="true">*</span></label>
-      <select id="projectTarget" aria-required="true" aria-describedby="projectTargetNote"><option value="">Choose a project&hellip;</option></select>
-      <p class="fields-note" id="projectTargetNote" style="margin:6px 0 0;"></p>
-    </div>
     <div class="plan-box anon-box" id="anonBox">
       <label class="anon-pick"><input type="checkbox" id="anonOn"> <span><b>Anonymous outreach</b> &mdash; the client is not named in any email</span></label>
       <div id="anonMore" hidden>
@@ -2337,33 +2385,6 @@
         <button type="button" class="link-btn" id="checklistResetBtn">Read the list from the email again</button>
       </div>
       <div class="status" id="checklistStatus"></div>
-    </div>
-    <div class="plan-box" id="surveyBox">
-      <div class="plan-title">Survey for this outreach <span class="plan-opt">Optional</span></div>
-      <p class="plan-note" id="surveyNote">The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.</p>
-      <div class="fields-grid" id="surveyTplRow">
-        <div class="field-item">
-          <label for="surveyTplFilter">Search client templates</label>
-          <input type="text" id="surveyTplFilter" placeholder="Client or survey name&hellip;" maxlength="80">
-        </div>
-        <div class="field-item">
-          <label for="surveyTpl">Client template</label>
-          <select id="surveyTpl"><option value="">Choose it later in the Market Survey tool</option></select>
-        </div>
-      </div>
-      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
-      <div class="fields-grid">
-        <div class="field-item"><label for="surveyTitle">Survey title</label><input type="text" id="surveyTitle" maxlength="160" placeholder="e.g. Market Survey"></div>
-        <div class="field-item"><label for="surveyClient">Client</label><input type="text" id="surveyClient" maxlength="160" placeholder="e.g. Kelly Services"></div>
-        <div class="field-item"><label for="surveyMarket">Market</label><input type="text" id="surveyMarket" maxlength="160" placeholder="e.g. Dallas, TX"></div>
-        <div class="field-item"><label for="surveySize">Size requirement</label><input type="text" id="surveySize" maxlength="120" placeholder="e.g. 5,000 - 8,000 SF"></div>
-      </div>
-      <div class="field-item">
-        <label for="surveyBrokerText" id="surveyBrokersLabel">Broker</label>
-        <div class="broker-picks" id="surveyBrokers" role="group" aria-labelledby="surveyBrokersLabel"></div>
-        <input type="text" id="surveyBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
-      </div>
-      <div class="status" id="surveyStatus"></div>
     </div>
     <div class="gen-missing" id="genMissing" role="status" aria-live="polite" hidden></div>
     <button class="primary" id="generateBtn" disabled>Generate drafts</button>
@@ -2444,10 +2465,21 @@
         <label for="collectTarget">Save to</label>
         <select id="collectTarget"><option value="">New project</option></select>
       </div>
-      <div class="field-item" id="collectNameField">
-        <label for="collectName">Project name</label>
-        <input type="text" id="collectName" placeholder="e.g. Plano Office &mdash; Dec 2026" maxlength="120">
+    </div>
+    <div class="details-box" id="collectNameField">
+      <div class="fields-grid">
+        <div class="field-item"><label for="collectClient">Client <span class="req" aria-hidden="true">*</span></label><input type="text" id="collectClient" maxlength="160" placeholder="e.g. Kelly Services" list="detClients" autocomplete="off" aria-required="true"></div>
+        <div class="field-item"><label for="collectMarket">Market <span class="req" aria-hidden="true">*</span></label><input type="text" id="collectMarket" maxlength="160" placeholder="e.g. Dallas, TX" list="detMarkets" autocomplete="off" aria-required="true"></div>
+        <div class="field-item"><label for="collectType">Type <span class="req" aria-hidden="true">*</span></label><input type="text" id="collectType" maxlength="160" placeholder="Select or enter a type" list="detTypes" autocomplete="off" aria-required="true"></div>
+        <div class="field-item"><label for="collectSize">Size requirement <span class="req" aria-hidden="true">*</span></label><input type="text" id="collectSize" maxlength="120" placeholder="e.g. 5,000 - 8,000 SF" aria-required="true"></div>
       </div>
+      <div class="field-item">
+        <label for="collectBrokerText" id="collectBrokersLabel">Broker <span class="req" aria-hidden="true">*</span></label>
+        <div class="broker-picks" id="collectBrokers" role="group" aria-labelledby="collectBrokersLabel"></div>
+        <input type="text" id="collectBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
+      </div>
+      <div class="field-item"><label for="collectCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="collectCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
+      <div class="project-named" id="collectNamed" aria-live="polite"><span class="pn-l">Project name</span><b id="collectName"></b><span class="pn-note" id="collectNamedNote"></span></div>
     </div>
     <div class="field-item" style="margin-bottom:12px;">
       <label for="collectProps">Property addresses (one per line)</label>
@@ -3037,6 +3069,15 @@ let contactsFrom = '';     // 'review' (the step 2 table) or 'excel' (the Excel 
 // about addresses. reviewKind is what the step 2 table holds; listKind is what steps 3 to 5 are set for.
 let reviewKind = 'property';
 let listKind = 'property';
+// Project Details (see "Project Details: what a new project is named from", further down)
+const DETAILS = { client: 'surveyClient', market: 'surveyMarket', title: 'surveyTitle', size: 'surveySize', current: 'surveyCurrent', picks: 'surveyBrokers', typed: 'surveyBrokerText' };
+const COLLECT_DETAILS = { client: 'collectClient', market: 'collectMarket', title: 'collectType', size: 'collectSize', current: 'collectCurrent', picks: 'collectBrokers', typed: 'collectBrokerText' };
+const DETAIL_TYPES = ['Market Survey', 'Abbreviated Market Survey', 'Fair Market Value'];     // the Market Survey tool's own survey types
+const DETAIL_TYPE = DETAIL_TYPES[0];     // the type a project starts with
+let knownDetails = { client: [], market: [] };
+let keptName = '';            // the name a project brought back by a reload was saved under, from before its details were asked for
+const brokerKept = {};        // the brokers to select once the Team Directory is listed, by the form's box
+let detailsReady = false;     // the rest of the page's script has run: the project's part of "what is missing" can be worked out
 
 // ================= Phase 1: PDF extraction =================
 // Parser functions below are verbatim from the PDF-to-Excel extractor, with ONE
@@ -3831,6 +3872,7 @@ function setListKind(kind){
     document.getElementById('mondayPanel').classList.remove('open');
   }
   growTemplates();
+  if (detailsReady) projectTargetChanged();
   checkReady();
 }
 
@@ -5063,7 +5105,8 @@ function checkReady(){
   syncReviewPending();
   renderSubjectPreview();
   syncChecklist();
-  if (contacts.length && listKind === 'property' && msalAccount && !surveyOptions) loadSurveyOptions(false);
+  // The Team Directory and the client templates are part of the project's details, asked for first: listed as soon as someone is signed in.
+  if (detailsReady && !nameTyped() && msalAccount && !surveyOptions) loadSurveyOptions(false);
 }
 
 // Option group behavior (scoped so template options and subject options don't fight)
@@ -5082,7 +5125,7 @@ function initOptionGroup(cardId, onChange){
 }
 initOptionGroup('subjectCard', () => { renderSubjectPreview(); updateGenerateReady(); });
 initOptionGroup('templateCard', () => { growTemplates(); checkReady(); });
-initOptionGroup('contactCard', opt => { checkReady(); if (opt.dataset.smode === 'pipedrive') pdRefreshStatus(); });
+initOptionGroup('contactCard', opt => { if (detailsReady) projectTargetChanged(); checkReady(); if (opt.dataset.smode === 'pipedrive') pdRefreshStatus(); });
 document.querySelector('#contactCard .option[data-smode="pdf"]').classList.add('active');
 document.querySelector('#subjectCard .option[data-mode="addresses"]').classList.add('active');
 document.querySelector('#templateCard .option[data-tmode="generic"]').classList.add('active');
@@ -5458,14 +5501,24 @@ function renderSubjectPreview(){
 /** What is still needed before Generate can run, each with the step or field it is in. */
 function generateMissing(){
   const need = [];
+  // The project, asked for first: the one to add to, a typed name (a Pipedrive list), or the details a new one is named from.
+  if (detailsReady){
+    if (saveMode() === 'existing'){
+      if (!document.getElementById('projectTarget').value) need.push({ text: 'Choose a project', go: 'projectTarget' });
+    } else if (nameTyped()){
+      if (!document.getElementById('projectName').value.trim()) need.push({ text: 'Enter a project name', go: 'projectName' });
+    } else {
+      const d = detailsRead(DETAILS);
+      // (drafts brought back from before the details were asked for keep their project's name until the details are filled in)
+      if (!keptName || detailsName(d)) detailsMissing(DETAILS, d).forEach(n => need.push(n));
+      if (projectNamed(projectNameNow())) need.push({ text: 'A project with this name is already saved: add to it, or change the details', go: 'saveTo' });
+    }
+  }
   if (!contacts.length) need.push({ text: 'Load contacts', go: 'contactCard' });
   if (!currentTemplateText().trim()) need.push({ text: 'Choose a template', go: 'templateCard' });
   const mode = listKind === 'people' ? 'custom' : document.querySelector('input[name="subjMode"]:checked').value;
   if (mode === 'city' && !document.getElementById('cityInput').value.trim()) need.push({ text: 'Enter the label for the subject line', go: 'cityInput' });
   if (mode === 'custom' && !document.getElementById('customSubjectInput').value.trim()) need.push({ text: 'Enter a subject line', go: 'customSubjectInput' });
-  if (saveMode() === 'existing'){
-    if (!document.getElementById('projectTarget').value) need.push({ text: 'Choose a project', go: 'projectTarget' });
-  } else if (!document.getElementById('projectName').value.trim()) need.push({ text: 'Enter a project name', go: 'projectName' });
   return need;
 }
 // Generate is off until nothing is missing, and what is missing is listed right above it.
@@ -5489,7 +5542,7 @@ document.getElementById('genMissing').addEventListener('click', function(e){
   el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: field ? 'center' : 'start' });
   if (field) el.focus({ preventScroll: true });
 });
-document.getElementById('projectName').addEventListener('input', updateGenerateReady);
+document.getElementById('projectName').addEventListener('input', () => { if (nameTyped()) updateGenerateReady(); });
 updateGenerateReady();
 syncReviewPending();
 renderSubjectPreview();
@@ -5502,9 +5555,9 @@ document.getElementById('generateBtn').addEventListener('click', function(){
     document.getElementById('projectTarget').focus();
     return;
   }
-  if (!projectTargetId() && !document.getElementById('projectName').value.trim()){
-    setStatus('genStatus', 'Enter a project name — it saves this send so you can find it later in Review Emails.', 'error');
-    document.getElementById('projectName').focus();
+  if (!projectTargetId() && !projectNameNow()){
+    setStatus('genStatus', nameTyped() ? 'Enter a project name — it saves this send so you can find it later in Review Emails.' : 'Fill in the project details — the project is named from them.', 'error');
+    document.getElementById(nameTyped() ? 'projectName' : 'surveyClient').focus();
     return;
   }
   sentSet.clear();
@@ -5849,18 +5902,27 @@ function renderSurveyOptions(){
   document.getElementById('surveyTplRow').style.display = notConnected ? 'none' : '';
   document.getElementById('surveyLoadRow').style.display = o ? 'none' : '';
   document.getElementById('surveyNote').textContent = notConnected
-    ? 'The survey the answers go into, saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
-    : 'The survey the answers go into. Saved with the project, so the Market Survey tool can build it from the client template and fill it in as replies are confirmed.';
+    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    : 'Saved with the project, so the Market Survey tool can start its survey from the same details.';
   renderSurveyTemplates();
-  // The Team Directory, when there is one; otherwise the names are typed.
+  renderBrokerPicks(DETAILS);
+  renderBrokerPicks(COLLECT_DETAILS);
+  detailsChanged();
+}
+// The Team Directory, when there is one; otherwise the names are typed.
+function renderBrokerPicks(ids){
+  const o = surveyOptions;
   const people = o && o.people ? o.people : [];
-  const picks = document.getElementById('surveyBrokers');
-  const typed = document.getElementById('surveyBrokerText');
+  const picks = document.getElementById(ids.picks);
+  const typed = document.getElementById(ids.typed);
   if (people.length){
     const had = Array.from(picks.querySelectorAll('input:checked')).map(i => i.value);
+    // names typed before the directory was listed (signed out) stay chosen where the directory has them
+    const kept = (brokerKept[ids.picks] || []).concat(typed.value.split(',').map(n => n.trim().toLowerCase()).filter(Boolean));
+    delete brokerKept[ids.picks];
     const me = msalAccount ? String(msalAccount.username || '').toLowerCase() : '';
     picks.innerHTML = people.map((p, i) => {
-      const on = had.length ? had.indexOf(String(i)) !== -1 : !!me && p.email === me;
+      const on = had.length ? had.indexOf(String(i)) !== -1 : kept.length ? kept.indexOf(String(p.name || '').toLowerCase()) !== -1 : !!me && p.email === me;
       return '<label class="broker-pick' + (on ? ' on' : '') + '" title="' + escapeHtml([p.title, p.phone, p.email].filter(Boolean).join(' · ')) + '">' +
         '<input type="checkbox" value="' + i + '"' + (on ? ' checked' : '') + '> ' + escapeHtml(p.name) + '</label>';
     }).join('');
@@ -5939,23 +6001,124 @@ function anonFound(text, names){
   });
 })();
 
-function surveyForSave(){
-  const val = id => document.getElementById(id).value.trim();
-  const t = chosenSurveyTemplate();
-  let brokers = [];
+// ---- Project Details: what a new project is named from ----
+// A project is not named by hand: its name is its client, market and type ("Kelly Services | Dallas, TX |
+// Market Survey"), the order the Market Survey tool names a survey in, so the two read the same and one
+// outreach is not started twice under two spellings. The details are asked for where a project starts:
+// the first card of Start Outreach, and New project from my mailbox. Client, market, type, size
+// requirement and broker are needed; the current location is not. A contact list from Pipedrive has no
+// survey behind it and is still named by hand.
+/** One part of a name as it is kept: its spaces single, and no bar (the bar parts the name). */
+const detailText = v => String(v || '').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+/** The details as they stand in a form: { client, market, title, size, current, brokers }. */
+function detailsRead(ids){
+  const val = k => detailText(document.getElementById(ids[k]).value);
   const people = surveyOptions && surveyOptions.people ? surveyOptions.people : [];
-  if (people.length){
-    brokers = Array.from(document.querySelectorAll('#surveyBrokers input:checked')).map(i => people[+i.value]).filter(Boolean)
-      .map(p => ({ name: p.name, title: p.title || '', phone: p.phone || '', email: p.email || '' }));
-  } else {
-    brokers = val('surveyBrokerText').split(',').map(n => n.trim()).filter(Boolean).map(name => ({ name }));
-  }
+  const brokers = people.length
+    ? Array.from(document.querySelectorAll('#' + ids.picks + ' input:checked')).map(i => people[+i.value]).filter(Boolean)
+        .map(p => ({ name: p.name, title: p.title || '', phone: p.phone || '', email: p.email || '' }))
+    : document.getElementById(ids.typed).value.split(',').map(n => n.trim()).filter(Boolean).map(name => ({ name }));
+  return { client: val('client'), market: val('market'), title: val('title'), size: val('size'), current: val('current'), brokers };
+}
+/** The name those details make, or '' until the three that make it are there. */
+const detailsName = d => (d.client && d.market && d.title ? [d.client, d.market, d.title].join(' | ').slice(0, 120) : '');
+/** What is still needed: [{ text, go }], `go` the id of the box to fill. */
+function detailsMissing(ids, d){
+  const need = [];
+  if (!d.client) need.push({ text: 'Enter the client', go: ids.client });
+  if (!d.market) need.push({ text: 'Enter the market', go: ids.market });
+  if (!d.title) need.push({ text: 'Enter the type', go: ids.title });
+  if (!d.size) need.push({ text: 'Enter the size requirement', go: ids.size });
+  if (!d.brokers.length) need.push({ text: 'Choose the broker', go: document.getElementById(ids.typed).style.display === 'none' ? ids.picks : ids.typed });
+  return need;
+}
+/** A saved project that already has this name (not the one these drafts are saved as), or null. */
+function projectNamed(name){
+  const key = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!key) return null;
+  return allProjects.find(pr => pr.id !== currentProjectId && String(pr.name || '').toLowerCase().replace(/\s+/g, ' ').trim() === key) || null;
+}
+// The clients and markets already in use, offered as they are spelled: the Market Survey tool's
+// client templates, and the projects already saved.
+function syncDetailLists(){
+  const uniq = list => { const seen = new Set(); return list.map(detailText).filter(v => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase())).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })); };
+  const tpls = surveyOptions && surveyOptions.templates ? surveyOptions.templates : [];
+  const saved = allProjects.map(pr => pr.survey).filter(Boolean);
+  knownDetails = { client: uniq(tpls.map(t => t.client).concat(saved.map(v => v.client))), market: uniq(saved.map(v => v.market)) };
+  const fill = (id, list) => { const el = document.getElementById(id); if (el) el.innerHTML = list.map(v => '<option value="' + escapeHtml(v) + '"></option>').join(''); };
+  fill('detClients', knownDetails.client);
+  fill('detMarkets', knownDetails.market);
+}
+/** What was typed, as it is already spelled where it is the same but for capitals, spaces and punctuation ("kelly services" → "Kelly Services"). */
+function knownSpelling(value, list){
+  const key = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const k = key(value);
+  return (k && list.find(v => key(v) === k)) || detailText(value);
+}
+/** A form's boxes, kept to one spelling as each is left, with `changed` called after any change. */
+function bindDetails(ids, changed){
+  const tidy = (k, list) => document.getElementById(ids[k]).addEventListener('change', function(){
+    const v = list ? knownSpelling(this.value, list()) : detailText(this.value);
+    if (v !== this.value) this.value = v;
+    changed();
+  });
+  tidy('client', () => knownDetails.client);
+  tidy('market', () => knownDetails.market);
+  tidy('title', () => DETAIL_TYPES);
+  tidy('size'); tidy('current');
+  ['client', 'market', 'title', 'size', 'current', 'typed'].forEach(k => document.getElementById(ids[k]).addEventListener('input', changed));
+  document.getElementById(ids.picks).addEventListener('change', e => {
+    const pick = e.target.closest('.broker-pick');
+    if (pick) pick.classList.toggle('on', e.target.checked);
+    changed();
+  });
+  const type = document.getElementById(ids.title);
+  if (!type.value){ type.value = DETAIL_TYPE; type.dataset.suggested = DETAIL_TYPE; }
+}
+/** A form's boxes filled from details kept earlier (a reload, a project being added to). */
+function detailsFill(ids, d){
+  if (!d) return;
+  ['client', 'market', 'title', 'size', 'current'].forEach(k => { if (d[k]) document.getElementById(ids[k]).value = d[k]; });
+  const names = (d.brokers || []).map(b => String(b.name || '')).filter(Boolean);
+  const people = surveyOptions && surveyOptions.people ? surveyOptions.people : [];
+  if (people.length) document.querySelectorAll('#' + ids.picks + ' input').forEach(i => { const on = names.some(n => n.toLowerCase() === String((people[+i.value] || {}).name || '').toLowerCase()); i.checked = on; i.closest('.broker-pick').classList.toggle('on', on); });
+  else document.getElementById(ids.typed).value = names.join(', ');
+  brokerKept[ids.picks] = names.map(n => n.toLowerCase());     // selected once the Team Directory is listed, if it is not yet
+}
+/** After the details change, or what they are checked against does: the lists of known spellings, the name, and what is missing. */
+function detailsChanged(){
+  if (!detailsReady) return;
+  syncDetailLists();
+  projectTargetChanged();
+}
+
+/** Whether this send is named by hand: a contact list from Pipedrive (loaded, or about to be). */
+function nameTyped(){
+  if (listKind === 'people') return true;
+  const src = document.querySelector('input[name="srcMode"]:checked');
+  return !contacts.length && !!src && src.value === 'pipedrive';
+}
+/** The details of this send's project, as they are saved with it; null for a list named by hand. */
+function surveyForSave(){
+  if (nameTyped()) return null;
+  const d = detailsRead(DETAILS);
+  const t = chosenSurveyTemplate();
   const survey = {
     template: t ? { owner: t.owner, id: t.id, name: t.name, client: t.client, title: t.title, industry: t.industry } : null,
-    title: val('surveyTitle'), market: val('surveyMarket'), client: val('surveyClient'), size: val('surveySize'), brokers,
+    title: d.title, market: d.market, client: d.client, size: d.size, brokers: d.brokers,
   };
-  const empty = !survey.template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length;
+  if (d.current) survey.current = d.current;
+  const empty = !survey.template && !survey.market && !survey.client && !survey.size && !d.brokers.length && !d.current && (!survey.title || survey.title === DETAIL_TYPE);
   return empty ? null : survey;
+}
+/**
+ * The name of the project this send is saved as: typed for a Pipedrive list, otherwise what the
+ * details make. Drafts brought back by a reload from before the details were asked for keep the
+ * name their project was saved under, until the details are filled in.
+ */
+function projectNameNow(){
+  if (nameTyped()) return document.getElementById('projectName').value.trim();
+  return detailsName(detailsRead(DETAILS)) || keptName;
 }
 
 (function initSurveyBox(){
@@ -5969,14 +6132,12 @@ function surveyForSave(){
   document.getElementById('surveyTplFilter').addEventListener('input', renderSurveyTemplates);
   document.getElementById('surveyTpl').addEventListener('change', () => {
     const t = chosenSurveyTemplate();
-    setSuggested('surveyTitle', t ? t.title : '');
+    setSuggested('surveyTitle', (t && t.title) || DETAIL_TYPE);
     setSuggested('surveyClient', t ? t.client : '');
-  });
-  document.getElementById('surveyBrokers').addEventListener('change', e => {
-    const pick = e.target.closest('.broker-pick');
-    if (pick) pick.classList.toggle('on', e.target.checked);
+    detailsChanged();
   });
   ['surveySize', 'surveyTitle', 'surveyClient'].forEach(id => document.getElementById(id).addEventListener('input', function(){ this.dataset.suggested = ''; }));
+  bindDetails(DETAILS, detailsChanged);
   renderSurveyOptions();
 })();
 
@@ -6009,8 +6170,27 @@ function projectTargetChanged(){
   const existing = saveMode() === 'existing';
   const id = projectTargetId();
   const pr = allProjects.find(p => p.id === id);
-  document.getElementById('projectNameField').style.display = existing ? 'none' : '';
+  const typed = nameTyped();
+  document.getElementById('projectNameField').style.display = existing || !typed ? 'none' : '';
+  document.getElementById('surveyBox').style.display = existing || typed ? 'none' : '';
   document.getElementById('projectTargetField').style.display = existing ? '' : 'none';
+  document.getElementById('projectHint').textContent = existing ? 'The drafts and properties of this send are added to a project that is already saved.'
+    : typed ? 'A contact list from Pipedrive is saved under the name you give it.'
+    : 'Who this outreach is for. A new project is named from its client, market and type, the way the Market Survey tool names its survey.';
+  // The name the details make, said as it is typed; a project that already has it is named.
+  const box = document.getElementById('projectName');
+  if (typed && box.dataset.made){ box.value = ''; delete box.dataset.made; }
+  if (!typed){
+    const name = projectNameNow(), same = existing ? null : projectNamed(name);
+    box.value = name;
+    box.dataset.made = '1';
+    const said = document.getElementById('projectNamedText');
+    said.textContent = name || 'Client | Market | Type';
+    said.classList.toggle('none', !name);
+    document.getElementById('projectNamed').classList.toggle('dup', !!same);
+    document.getElementById('projectNamedNote').textContent = same
+      ? 'A project with this name is already saved. Choose Add to existing project, or change the details.' : '';
+  }
   document.getElementById('projectTargetNote').textContent = id
     ? 'The new drafts and properties are added to this project. Nothing already in it is changed, and it keeps its own checklist and survey.' +
       (pr && pr.anonymous ? ' This project is anonymous: its names to keep out are checked below.' : '')
@@ -6112,7 +6292,7 @@ async function addToProject(id){
 async function saveProject(){
   const target = projectTargetId();
   if (target && generatedResults.length) return addToProject(target);
-  const name = document.getElementById('projectName').value.trim();
+  const name = projectNameNow();
   if (!name || !generatedResults.length){
     currentProjectId = null;
     currentProjectName = '';
@@ -6171,6 +6351,7 @@ async function saveProject(){
       currentProjectName = name;
       addedTo = null;
       persistSession();   // keep the project id with the restorable drafts
+      detailsChanged();   // the project saved under this name is this send's own, not another's
       const base = 'Project "' + name + '" ' + (updated ? 'updated' : 'saved') +
         ' with ' + generatedResults.length + ' drafts';
       setStatus('genStatus', base + '.', 'ok');
@@ -6249,6 +6430,7 @@ const PROJECT_PREVIEW = 5;
 let allProjects = [];
 let projectsExpanded = false;
 let projectsLoaded = false;
+detailsReady = true;
 
 function projectSearchText(pr){
   const when = pr.createdAt ? new Date(pr.createdAt).toLocaleString() : '';
@@ -6434,6 +6616,7 @@ async function loadProjects(){
     }
     projectsLoaded = true;
     allProjects = data.projects;
+    detailsChanged();
     // The project pickers (Review Emails, Project Reports, Share) always offer every project, search or not.
     const keep = document.getElementById('respProject').value;
     document.querySelectorAll('select.proj-pick').forEach(sel => {
@@ -6488,6 +6671,7 @@ function persistSession(){
       at: Date.now(),
       projectId: currentProjectId,
       projectName: currentProjectName,
+      details: nameTyped() || addedTo ? null : detailsRead(DETAILS),
       addedTo: addedTo,
       sentKeys: Array.from(sentSet),
       results: generatedResults.map(r => ({ name: r.name, email: r.email, subject: r.subject, body: r.body }))
@@ -6751,10 +6935,10 @@ function setAccount(account, quiet){
   renderSurveyTemplates();
   // Attachments of replies this person read that are not kept for the team yet.
   scheduleTeamSweep();
-  if (contacts.length && listKind === 'property' && !surveyOptions) loadSurveyOptions(false);
+  if (!nameTyped() && !surveyOptions) loadSurveyOptions(false);
   if (quiet) return;
   // Signing in is what makes the saved projects readable, so (re)load what's shown.
-  if (projectsLoaded || saveMode() === 'existing' || ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) projectsWait = loadProjects();
+  if (projectsLoaded || saveMode() === 'existing' || ['viewGenerate', 'viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'))) projectsWait = loadProjects();
   // A share link opened before signing in.
   if (brokerAt && !brokerView && document.getElementById('viewShare').classList.contains('active')) loadBrokerView(brokerAt.pid);
 }
@@ -7818,8 +8002,18 @@ function fillCollectTargets(){
   if (keep && mine.some(pr => pr.id === keep)) sel.value = keep;
   collectTargetChanged();
 }
+/** The name the box's details make, said as they are typed; a project that already has it is named. */
+function collectNameSync(){
+  const name = detailsName(detailsRead(COLLECT_DETAILS)), same = projectNamed(name), said = document.getElementById('collectName');
+  said.textContent = name || 'Client | Market | Type';
+  said.classList.toggle('none', !name);
+  document.getElementById('collectNamed').classList.toggle('dup', !!same);
+  document.getElementById('collectNamedNote').textContent = same ? 'A project with this name is already saved. Choose it under Save to, or change the details.' : '';
+}
+bindDetails(COLLECT_DETAILS, collectNameSync);
 function collectTargetChanged(){
   const adding = !!document.getElementById('collectTarget').value;
+  collectNameSync();
   document.getElementById('collectNameField').style.display = adding ? 'none' : '';
   document.getElementById('collectSaveBtn').textContent = adding ? 'Add to project' : 'Save project';
 }
@@ -7882,6 +8076,8 @@ function openCollect(){
   fillCollectTargets();
   loadCollectFolders();
   collectFilterSync(true);
+  // The brokers to choose from are the Market Survey tool's Team Directory, listed for someone signed in.
+  if (!surveyOptions && msalAccount && !signInExpired) loadSurveyOptions(false);
   openPop('collectDialog');
 }
 function closeCollect(){
@@ -8110,10 +8306,20 @@ document.getElementById('collectSearchBtn').addEventListener('click', async func
 document.getElementById('collectSaveBtn').addEventListener('click', async function(){
   const picked = collectState.rows.filter(x => x.tick);
   const target = document.getElementById('collectTarget').value;
-  const name = document.getElementById('collectName').value.trim();
+  // A new project is named from its details, as one started from a report is.
+  const details = detailsRead(COLLECT_DETAILS), name = detailsName(details);
   if (!picked.length){ setStatus('collectSaveStatus', 'Select at least one email.', 'error'); return; }
   if (picked.length > COLLECT_MAX){ setStatus('collectSaveStatus', 'A project holds up to ' + COLLECT_MAX + ' email threads — ' + picked.length + ' are selected.', 'error'); return; }
-  if (!target && !name){ setStatus('collectSaveStatus', 'Enter a project name.', 'error'); return; }
+  if (!target){
+    const need = detailsMissing(COLLECT_DETAILS, details);
+    if (need.length){
+      setStatus('collectSaveStatus', 'Fill in the project details: ' + need.map(n => n.text.charAt(0).toLowerCase() + n.text.slice(1)).join(', ') + '.', 'error');
+      const el = document.getElementById(need[0].go);
+      if (el && el.focus) (el.querySelector && el.querySelector('input') || el).focus();
+      return;
+    }
+    if (projectNamed(name)){ setStatus('collectSaveStatus', 'A project named “' + name + '” is already saved. Choose it under Save to, or change the details.', 'error'); return; }
+  }
   if (!(await ensureSignedIn())){ setStatus('collectSaveStatus', 'Sign in to save the project.', 'warn'); return; }
   const btn = this;
   btn.disabled = true;
@@ -8138,6 +8344,7 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
     } else {
       const data = await send('/api/projects', 'POST', {
         name, subjects: [], drafts: threads,
+        survey: Object.assign({ template: null, title: details.title, market: details.market, client: details.client, size: details.size, brokers: details.brokers }, details.current ? { current: details.current } : {}),
         collect: { since, until: collectState.until, folder: collectState.folderName, words: collectState.words }
       });
       id = data.id;
@@ -8157,7 +8364,8 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
     }
     collectState.rows = [];
     document.getElementById('collectFound').style.display = 'none';
-    document.getElementById('collectName').value = '';
+    ['client', 'market', 'size', 'current'].forEach(k => { document.getElementById(COLLECT_DETAILS[k]).value = ''; });
+    collectNameSync();
     setStatus('collectSaveStatus', said + '. Its emails are listed in the response report.' + warn, warn ? 'warn' : 'ok');
     // Straight on to the same report every project uses. The box closes so the report is in
     // view; it stays open when something still has to be read here.
@@ -16599,6 +16807,9 @@ try { pendingSession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); 
   currentProjectName = sess.projectName || '';
   addedTo = sess.addedTo && sess.addedTo.id && Array.isArray(sess.addedTo.keys) ? { id: String(sess.addedTo.id), keys: sess.addedTo.keys.map(String) } : null;
   document.getElementById('projectName').value = addedTo ? '' : currentProjectName;
+  // The details the project was named from come back with it. Drafts kept from before details were asked for have none: their project keeps its name.
+  if (sess.details && typeof sess.details === 'object') detailsFill(DETAILS, sess.details);
+  keptName = !addedTo && !sess.details && !nameTyped() ? currentProjectName : '';
   if (addedTo) document.querySelector('input[name="saveMode"][value="existing"]').checked = true;
   projectTargetChanged();
   renderResults(false);
@@ -17942,6 +18153,8 @@ function showPage(){
   if (['followup', 'reports', 'sharing'].indexOf(name) !== -1){
     if (!projectsLoaded) projectsWait = loadProjects(); else syncProjectPages();
   }
+  // Start Outreach names a new project from its details: the saved projects are read (for someone signed in) so a name already in use is said at once.
+  if (name === 'generate' && !projectsLoaded && typeof signedIn === 'function' && signedIn()) projectsWait = loadProjects();
   if (name === 'followup') (projectsWait || Promise.resolve()).then(reviewArrive, reviewArrive);
   if (name === 'errors') loadErrors();
   if (name === 'home') homeShow();

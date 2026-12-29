@@ -2306,6 +2306,28 @@ async function readDocument(file, name, token) {
     ok(/const PHOTO_LABEL = 'Building Photo';/.test(page) && /<option value="Building Photo">/.test(page), 'and the page lists a photo under that name');
   }
 
+  console.log('a project is named from its details: one project to a name, and the details kept with it');
+  {
+    await fetch(BASE + '/mock/reset');
+    const draft = [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }];
+    const details = { template: null, title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF', brokers: [{ name: 'Alex Lead' }], current: '100 Main St, Dallas, TX' };
+    const first = await api('POST', '/api/projects', { name: 'Kelly Services | Dallas, TX | Market Survey', subjects: ['s'], drafts: draft, survey: details });
+    eq([first.status, !!first.data.id], [200, true], 'a project named from its details is saved');
+    const kept = (await api('GET', `/api/projects/${first.data.id}`)).data.project.survey;
+    eq([kept.client, kept.market, kept.title, kept.size, kept.brokers.map(b => b.name), kept.current], ['Kelly Services', 'Dallas, TX', 'Market Survey', '5,000 - 8,000 SF', ['Alex Lead'], '100 Main St, Dallas, TX'],
+      'its details are kept with it, the client\'s current location among them');
+    const again = await api('POST', '/api/projects', { name: 'kelly services |  dallas, tx | market survey', subjects: ['s'], drafts: draft });
+    eq([again.status, again.data.ok, /already saved/.test(again.data.error || ''), again.data.duplicate && again.data.duplicate.id], [409, false, true, first.data.id],
+      'a second project under the same name is refused, capitals and spacing aside, and the answer names the one saved');
+    eq(((await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects || []).length, 1, 'and nothing is saved for it');
+    const other = await api('POST', '/api/projects', { name: 'Kelly Services | Plano, TX | Market Survey', subjects: ['s'], drafts: draft });
+    eq(other.status, 200, 'another market is another project');
+    const put = await api('PUT', `/api/projects/${first.data.id}`, { name: 'Kelly Services | Dallas, TX | Market Survey', subjects: ['s'], drafts: draft });
+    eq(put.status, 200, 'saving a project again under its own name is not a second project');
+    const none = (await api('POST', '/api/projects', { name: 'No current', subjects: ['s'], drafts: draft, survey: Object.assign({}, details, { current: '' }) })).data.id;
+    ok(!('current' in (await api('GET', `/api/projects/${none}`)).data.project.survey), 'a project with no current location given keeps none');
+  }
+
   console.log('the suite, the space and its rate: one form for this tool and the Market Survey tool');
   {
     const { alignSuites, foldSuite, nameAlone, sizeForSuite, alignData } = require('../api/src/shared/suites');

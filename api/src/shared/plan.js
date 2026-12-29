@@ -85,7 +85,10 @@ function cleanSurvey(input) {
     size: clean(input.size, LIMITS.size),
     brokers,
   };
-  const empty = !template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length;
+  // The client's current location (its address), when it was given: a survey places it on its map.
+  const current = clean(input.current, LIMITS.text);
+  if (current) survey.current = current;
+  const empty = !template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length && !current;
   return empty ? null : survey;
 }
 

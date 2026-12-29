@@ -624,7 +624,9 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
 /* ───────────────────────── sample data (all invented) ───────────────────────── */
-const PROJECT = 'Plano Office — Dec 2026';
+// A project is named from its details, as the tool names it: client, market and type.
+const DETAILS = [['Client', 'Acme Staffing'], ['Market', 'Plano, TX'], ['Type', 'Market Survey'], ['Size requirement', '8,000 - 12,000 SF'], ['Broker', 'Dana Broker']];
+const PROJECT = DETAILS.slice(0, 3).map(d => d[1]).join(' | ');
 const BOARD = 'Outreach — Plano Office — Dec 2026';
 const REPORT = 'Plano Office Availability.pdf';
 const SAVED_ON = '2026-12-07';
@@ -1012,7 +1014,12 @@ function renderSend(stage){
     ['city', 'Add a label before the addresses', 'Example: “Dallas - 123 Elm St. | 456 Lake Rd.”'],
     ['custom', 'Use the same subject for every email', 'Type one subject line for all drafts.'],
   ];
-  stage.innerHTML = '<div class="card"><h2><span class="step-num">3</span> Choose your email template</h2>' +
+  stage.innerHTML = '<div class="card" id="sendSurvey"><h2>Project Details</h2><p class="hint">Asked for first, at the top of Start Outreach: whose outreach this is. A new project is named from its client, market and type; there is no name to type.</p>' +
+    '<div class="save-to" role="radiogroup" aria-label="Where to save this send"><label class="save-pick"><input type="radio" name="sendSave" checked> New project</label>' +
+    '<label class="save-pick off" title="In the tool, this lists your saved projects to add to"><input type="radio" name="sendSave" disabled> Add to existing project</label></div>' +
+    '<dl class="plan-facts">' + DETAILS.map(d => '<div><dt>' + esc(d[0]) + ' <span class="req" aria-hidden="true">*</span></dt><dd>' + esc(d[1]) + '</dd></div>').join('') + '</dl>' +
+    '<p class="field-note" id="sendProject">Project name: <b>' + esc(PROJECT) + '</b></p></div>' +
+    '<div class="card"><h2><span class="step-num">3</span> Choose your email template</h2>' +
     '<p class="hint">Use <b>NAME</b> where the contact’s first name goes and <b>ADDRESS</b> where the address list goes. Both are replaced for each contact; everything else is kept exactly as written.</p>' +
     '<div class="field-item" style="margin-bottom:12px;"><label for="sendTplPick">Template</label><select id="sendTplPick" disabled><optgroup label="By industry"><option selected>Office</option></optgroup><optgroup label="By client"></optgroup></select>' +
     '<p class="field-note">In the tool this one dropdown lists the saved templates in two groups, <b>By industry</b> and <b>By client</b>. The practice copy uses Office.</p></div>' +
@@ -1025,18 +1032,11 @@ function renderSend(stage){
       '<div class="subj-preview" aria-live="polite"></div></div></label>').join('') +
     '</div>' +
     '<div class="card"><h2><span class="step-num">5</span> Generate</h2><p class="hint">This builds one draft per unique email address, combining every property address tied to that contact.</p>' +
-    '<div class="save-to" role="radiogroup" aria-label="Where to save this send"><label class="save-pick"><input type="radio" name="sendSave" checked> New project</label>' +
-    '<label class="save-pick off" title="In the tool, this lists your saved projects to add to"><input type="radio" name="sendSave" disabled> Add to existing project</label></div>' +
-    '<div class="field-item" style="margin-bottom:12px;"><label for="sendProject">Project name <span class="req" aria-hidden="true">*</span></label><input type="text" id="sendProject" value="' + esc(PROJECT) + '" readonly aria-required="true">' +
-    '<p class="field-note">Saves this send so you can find it in Review Emails.</p></div>' +
     '<div class="plan-box" id="sendPlan"><div class="plan-title">What to collect from each contact</div>' +
     '<p class="plan-note">Read from the list in your email and saved with the project. <b>Priority</b> items are always confirmed, however little a contact says; the two the email does not ask for are added.</p>' +
     CHECK.map(c => '<div class="ck-row' + (c[2] ? ' high' : '') + '"><span class="ck-text">' + esc(c[0]) + '</span><span class="ck-pri">' + (c[2] ? 'Priority' : '') + '</span>' +
       '<div class="ck-keys">' + (c[1].length ? c[1].map(k => '<span class="ck-key">' + esc(k) + '</span>').join('') : '<span class="ck-key none">Kept in Comments</span>') +
       (c[3] ? '<span class="ck-auto">Added: always confirmed</span>' : '') + '</div></div>').join('') + '</div>' +
-    '<div class="plan-box" id="sendSurvey"><div class="plan-title">Survey for this outreach<span class="plan-opt">Optional</span></div>' +
-    '<p class="plan-note">The client template from the Market Survey tool, and the survey’s details. Saved with the project.</p>' +
-    '<dl class="plan-facts"><div><dt>Client template</dt><dd>Choose it later in the Market Survey tool</dd></div><div><dt>Market</dt><dd>Plano, TX</dd></div><div><dt>Size requirement</dt><dd>8,000 - 12,000 SF</dd></div></dl></div>' +
     '<button type="button" class="primary" id="sendGo">Generate drafts</button><div class="status" id="sendStatus"></div></div>' +
     '<div class="card" id="sendResults" hidden><h2 style="margin-bottom:14px;">Draft emails</h2><div class="review-summary" id="sendCount"></div><div id="sendList"></div><div class="status" id="sendMailStatus"></div></div>';
 
@@ -1703,12 +1703,13 @@ const CH = [
     ],
     learn: [
       'There is <b>one draft per unique email address</b>. Jane covers two of the properties, so she gets a single email that lists both.',
-      'All five steps are on one page. In the tool, <b>Generate drafts</b> stays off until the contacts, the template and the project name are there, and what is still missing is listed right above it, each a link to where it is filled in.',
+      '<b>Project Details</b> come first, above the five steps: the client, market, type, size requirement and broker (the current location is optional). The project is named from the first three, <i>Client | Market | Type</i>, the way the Market Survey tool names its survey, so nobody types a name and one outreach is not saved twice under two spellings.',
+      'All five steps are on one page. In the tool, <b>Generate drafts</b> stays off until the project’s details, the contacts and the template are there, and what is still missing is listed right above it, each a link to where it is filled in.',
       'The choice you make in step 4 shows the subject your first contact’s draft will have, as you type.',
-      'Step 5 lists <b>what to collect from each contact</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and the client’s survey can be chosen there too; both are saved with the project.',
-      '<b>Anonymous outreach</b>, under the project name, is for a client that does not want its name given. Select it, list the names to keep out and, if you like, how to describe the client when a contact asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
-      'The project name is what saves the send. Generating again under the same name updates that project; it does not add a second one.',
-      'To add more properties to a project that is already saved, choose <b>Add to existing project</b> in step 5 and pick it from the list, instead of typing a name. The new drafts and properties are added to that project, so its replies, Project Report and Team View stay in one place. Nothing already in it is changed.',
+      'Step 5 lists <b>what to collect from each contact</b>, read from the email. The rate, the size of the space, the expenses and a flyer or floor plan are <b>Priority</b>: always confirmed, and added when the email does not ask for them. The list can be changed before generating, and is saved with the project, as its details are.',
+      '<b>Anonymous outreach</b>, at the top of step 5, is for a client that does not want its name given. Select it, list the names to keep out and, if you like, how to describe the client when a contact asks. Generate stops if a name is in the email or the subject, and every follow-up is checked for them before it is sent.',
+      'The project’s name is what saves the send. Generating again with the same client, market and type updates that project; it does not add a second one, and a name another saved project already has is refused.',
+      'To add more properties to a project that is already saved, choose <b>Add to existing project</b> in Project Details and pick it from the list, instead of filling in details. The new drafts and properties are added to that project, so its replies, Project Report and Team View stay in one place. Nothing already in it is changed.',
       'Opening a draft marks it Sent in the list and on the project. The list survives a reload, so a long send can be worked through in sittings.',
       'Keep the addresses in the subject line when you can: they are how a reply is matched back to its properties.',
     ] },

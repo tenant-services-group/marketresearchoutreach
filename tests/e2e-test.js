@@ -218,9 +218,31 @@ async function ensureTemplate(page) {
   await page.click('#templateCard .option[data-tmode="paste"] .option-title');
   await page.fill('#pasteText', 'Hi NAME,\n\nIs space available at:\nADDRESS(ES)\n\nThanks');
 }
+// A new project is named from its details, Client | Market | Type; a contact list from Pipedrive is still named by hand.
+// The checks name a project by its client: `named('Kelly')` is the name that makes.
+const MARKET = 'Dallas, TX', TYPE = 'Market Survey';
+const named = client => client + ' | ' + MARKET + ' | ' + TYPE;
+/** Fills the project's details (or its typed name, for a Pipedrive list) and gives the project's name. */
+async function nameProject(page, client) {
+  if (await page.locator('#projectNameField').isVisible()) { await page.fill('#projectName', client); return client; }
+  await page.fill('#surveyClient', client);
+  if (!(await page.inputValue('#surveyMarket'))) await page.fill('#surveyMarket', MARKET);
+  if (!(await page.inputValue('#surveySize'))) await page.fill('#surveySize', '5,000 SF');
+  if (await page.locator('#surveyBrokerText').isVisible()) { if (!(await page.inputValue('#surveyBrokerText'))) await page.fill('#surveyBrokerText', 'Ana Broker'); }
+  else if (!(await page.locator('#surveyBrokers input:checked').count())) await page.locator('#surveyBrokers input').first().check();
+  return page.inputValue('#projectName');
+}
+/** The same in New project from my mailbox. */
+async function nameCollect(page, client) {
+  await page.fill('#collectClient', client);
+  if (!(await page.inputValue('#collectMarket'))) await page.fill('#collectMarket', MARKET);
+  if (!(await page.inputValue('#collectSize'))) await page.fill('#collectSize', '5,000 SF');
+  if (await page.locator('#collectBrokerText').isVisible()) { if (!(await page.inputValue('#collectBrokerText'))) await page.fill('#collectBrokerText', 'Ana Broker'); }
+  else if (!(await page.locator('#collectBrokers input:checked').count())) await page.locator('#collectBrokers input').first().check();
+}
 async function generate(page, name) {
   await ensureTemplate(page);
-  await page.fill('#projectName', name);
+  await nameProject(page, name);
   await ensureTemplate(page);
   await page.click('#generateBtn');
   await page.waitForFunction(() => /saved|updated|didn|isn/.test(document.getElementById('genStatus').textContent) && !/drafts\.$/.test(document.getElementById('genStatus').textContent.trim()) || /with \d+ drafts\.$/.test(document.getElementById('genStatus').textContent.trim()), null, { timeout: 15000 });
@@ -362,21 +384,28 @@ async function collectPlan() {
   await page.waitForFunction(() => /changed since this list was edited/.test(document.getElementById('checklistStatus').textContent));
   eq((await rows(page)).length, 9, 'after the email changes, the edited list is kept and a note says so');
   // Generate saves both with the project (the email as it is: not the stand-in template generate() puts in).
-  await page.fill('#projectName', 'Kelly Dallas');
+  // The project is named from the details above, not typed: client, market and type. The size requirement is still needed.
+  const kelly = 'Kelly Services Inc. | Dallas, TX | Market Survey';
+  eq([await text(page, '#projectNamedText'), await page.locator('#projectNameField').isVisible(), await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts()],
+    [kelly, false, true, ['Enter the size requirement']], 'the project\'s name is made from its client, market and type as they are typed; there is no name to type, and Generate waits for the size requirement');
+  await page.fill('#surveySize', '5,000 SF');
+  await page.fill('#surveyCurrent', '100 Main St, Dallas, TX');
+  eq([await page.isDisabled('#generateBtn'), await page.locator('#genMissing').isHidden()], [false, true], 'with client, market, type, size requirement and broker there, nothing is missing: the current location is optional');
   await page.click('#generateBtn');
   await page.waitForFunction(() => /saved with/.test(document.getElementById('genStatus').textContent));
   await page.waitForTimeout(400);
-  ok(/Project "Kelly Dallas" saved/.test(await text(page, '#genStatus')), 'generate saves the project', await text(page, '#genStatus'));
+  ok((await text(page, '#genStatus')).indexOf('Project "' + kelly + '" saved') === 0, 'generate saves the project under that name', await text(page, '#genStatus'));
   let t = await tables(4380);
   const pr = t.OutreachProjects[0];
   const savedList = parse(pr, 'checklistJson');
   eq([savedList.length, savedList[2], savedList[8]], [9, { text: 'Floor plan and photos', keys: ['floorplan'], high: true }, { text: 'Year built', keys: ['yearbuilt'], high: false }], 'the list is saved with the project, each item with its fields', savedList);
   eq(parse(pr, 'surveyJson'), {
     template: { owner: 'a1b2c3', id: 'tpl-office', name: 'Kelly Services | Market Survey', client: 'Kelly Services', title: 'Market Survey', industry: 'office' },
-    title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services Inc.', size: '', brokers: [
+    title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services Inc.', size: '5,000 SF', brokers: [
       { name: 'Alex Lead', title: '', phone: '214-555-0102', email: 'alex.lead@tsgnational.com' },
       { name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }],
-  }, 'the survey is saved with the project: the client template, its details and the brokers');
+    current: '100 Main St, Dallas, TX',
+  }, 'the details are saved with the project: the client template, the client, market, type and size requirement, the brokers and the current location');
   // Read the list from the email again.
   await page.click('#checklistResetBtn');
   list = await rows(page);
@@ -433,8 +462,10 @@ async function collectPlan() {
   eq(await page.$$eval('#surveyBrokers input:checked', l => l.length), 0, 'nobody is ticked for someone not in the Team Directory');
   await generate(page, 'Plain project');
   t = await tables(4380);
-  const plain = t.OutreachProjects.find(e => e.name === 'Plain project');
-  eq([parse(plain, 'checklistJson').length, plain.surveyJson || ''], [4, ''], 'a project with no survey details saves the list and no survey');
+  const plain = t.OutreachProjects.find(e => e.name === named('Plain project'));
+  const plainSurvey = parse(plain, 'surveyJson');
+  eq([parse(plain, 'checklistJson').length, plainSurvey.template, plainSurvey.client, plainSurvey.market, plainSurvey.title, plainSurvey.brokers.map(b => b.name)], [4, null, 'Plain project', MARKET, TYPE, ['Alex Lead']],
+    'every project started from a report has its details saved with it, with or without a client template');
   eq(parse(plain, 'checklistJson')[3], { text: 'Flyer or floor plan', keys: ['flyer', 'floorplan'], high: true }, 'the flyer-or-floor-plan item is answered by either field');
   eq(s.errors, [], 'sentence email: no script errors');
   await s.close();
@@ -511,7 +542,7 @@ async function signInAndSave() {
   await page.click('#finalizeBtn');
   await generate(page, 'Dallas Office');
   gen = await statusOf(page, 'genStatus');
-  ok(/Project "Dallas Office" saved with 2 drafts and 3 properties\./.test(gen.text) && /ok/.test(gen.cls), 'generate signs in, saves the project and 3 properties', gen);
+  ok(gen.text === 'Project "' + named('Dallas Office') + '" saved with 2 drafts and 3 properties.' && /ok/.test(gen.cls), 'generate signs in, saves the project (named from its details) and 3 properties', gen);
   eq([await text(page, '#signedAs'), await page.isHidden('#signInBtn'), await page.isVisible('#acctChip'), await page.isHidden('#signOutBtn')], ['Signed in as ana@tsgtest.com', true, true, true], 'the page says who is signed in, with Sign out under their name and no Sign in button');
   eq(await page.evaluate(() => window.__msal.cfg.cache.cacheLocation), 'localStorage', 'sign-in is kept on this computer');
   t = await tables(4380);
@@ -525,6 +556,10 @@ async function signInAndSave() {
   ok(src.kind === 'layout' && src.file === 'layout.pdf' && src.by === 'ana@tsgtest.com', 'record says where it came from', src);
   const firstIds = props.map(e => e.rowKey).sort();
 
+  // Signed in, the brokers are the Market Survey tool's Team Directory: the name typed before is not in it, so one is chosen.
+  await page.waitForSelector('#surveyBrokers .broker-pick');
+  eq([await page.locator('#surveyBrokerText').isVisible(), await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts()], [false, true, ['Choose the broker']], 'once the Team Directory is listed the broker is chosen from it, and Generate waits for one');
+  await nameProject(page, 'Dallas Office');
   // Generating again updates in place.
   await ensureTemplate(page);
   await page.click('#generateBtn');
@@ -538,6 +573,9 @@ async function signInAndSave() {
   await page.waitForFunction(() => document.getElementById('signedAs').textContent.startsWith('Signed in as ana@'));
   ok(true, 'after a reload the sign-in is picked up without asking');
   eq((await reviewRows(page)).length, 3, 'after a reload the finalized list is restored');
+  await page.waitForSelector('#surveyBrokers .broker-pick');
+  eq([await page.inputValue('#surveyClient'), await page.inputValue('#surveyMarket'), await page.inputValue('#surveySize'), await page.$$eval('#surveyBrokers input:checked', l => l.length), await text(page, '#projectNamedText')],
+    ['Dallas Office', MARKET, '5,000 SF', 1, named('Dallas Office')], 'the project\'s details come back with its drafts: the client, market and size requirement, the broker chosen, and so the same name');
   await ensureTemplate(page);
   await page.click('#generateBtn');
   await page.waitForFunction(() => /updated with 2 drafts and 3 properties/.test(document.getElementById('genStatus').textContent));
@@ -761,6 +799,7 @@ async function errorTracking() {
   const before = (await kept()).length;
   await fetch(base(4380) + '/mock/break?table=OutreachProjects');
   await page.goto(base(4380) + '/#/followup');
+  await page.reload();     // (the saved projects were read on Start Outreach already: opened afresh, they are read again)
   await page.waitForFunction(() => /Something went wrong/.test(document.getElementById('projectsStatus').textContent));
   await fetch(base(4380) + '/mock/break');
   await settle();
@@ -2654,16 +2693,18 @@ async function collectFromMailbox() {
   await crow(2).locator('input[type=checkbox]').uncheck();
   eq(await text(page, '#collectTicked'), '2 selected', 'an email can be left out');
   await page.click('#collectSaveBtn');
-  eq((await statusOf(page, 'collectSaveStatus')).text, 'Enter a project name.', 'a new project needs a name');
-  await page.fill('#collectName', 'Plano search');
+  eq((await statusOf(page, 'collectSaveStatus')).text, 'Fill in the project details: enter the client, enter the market, enter the size requirement, choose the broker.', 'a new project needs its details: it is named from them, not typed');
+  eq([await text(page, '#collectName'), await page.inputValue('#collectType'), await page.locator('#collectName').evaluate(el => el.tagName)], ['Client | Market | Type', 'Market Survey', 'B'], 'the name is not a box to type in: it shows what the details will make, and the type starts as Market Survey');
+  await nameCollect(page, 'Plano search');
+  eq(await text(page, '#collectName'), named('Plano search'), 'the name is the client, the market and the type, said as they are typed');
   await page.click('#collectSaveBtn');
   await saved(2);
-  ok(/Project “Plano search” saved with 2 email threads and 1 property\. Its emails are listed in the response report\./.test((await statusOf(page, 'collectSaveStatus')).text), 'saving says what was kept', (await statusOf(page, 'collectSaveStatus')).text);
+  ok((await statusOf(page, 'collectSaveStatus')).text === 'Project “' + named('Plano search') + '” saved with 2 email threads and 1 property. Its emails are listed in the response report.', 'saving says what was kept, under the name the details made', (await statusOf(page, 'collectSaveStatus')).text);
   ok(!(await page.raw.locator('#collectDialog').isVisible()) && await page.raw.locator('#respList .result-row[data-idx="0"]').isVisible(), 'the box closes on the saved project\'s replies');
   t = await tables(4380);
   const pe = t.OutreachProjects[0];
   eq([pe.name, pe.owner, pe.collected, pe.draftCount, JSON.parse(pe.draftsJson).map(d => [d.email, d.name, d.subject])],
-    ['Plano search', 'ben@tsgtest.com', true, 2, [['omar@stream.example', 'Omar Reyes', 'Options near Legacy'], ['jane@cw.example', 'Jane Smith', 'Tenant requirement']]], 'the project holds one thread per sender and subject');
+    [named('Plano search'), 'ben@tsgtest.com', true, 2, [['omar@stream.example', 'Omar Reyes', 'Options near Legacy'], ['jane@cw.example', 'Jane Smith', 'Tenant requirement']]], 'the project holds one thread per sender and subject');
   ok(!/available|Thanks/.test(JSON.stringify(pe)), 'the emails themselves are not stored');
   eq(parse(pe, 'collectJson').words, 'Plano, legacy', 'with where and when it was looked for');
   eq([t.OutreachProperties.length, parse(t.OutreachProperties[0], 'rowJson'), parse(t.OutreachProperties[0], 'sourceJson').kind],
@@ -2700,7 +2741,7 @@ async function collectFromMailbox() {
   // More emails for the same project, later.
   await page.selectOption('#collectTarget', pe.rowKey);
   ok(!(await page.locator('#collectNameField').isVisible()) && /^Add to project/.test(await text(page, '#collectSaveBtn')), 'a collected project can be added to; no name is asked for');
-  eq(await page.$$eval('#collectTarget option', os => os.map(o => o.textContent)), ['New project', 'Add to: Plano search (2 threads)'], 'only collected projects are offered');
+  eq(await page.$$eval('#collectTarget option', os => os.map(o => o.textContent)), ['New project', 'Add to: ' + named('Plano search') + ' (2 threads)'], 'only collected projects are offered');
   await page.fill('#collectFrom', '2026-09-15');
   await page.fill('#collectWords', 'newsletter, legacy, last quarter');
   await page.fill('#collectProps', '5700 Granite Pkwy\n1 Main St, Dallas');
@@ -2722,13 +2763,13 @@ async function collectFromMailbox() {
   await p3.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
   await p3.evaluate(() => openCollect());
   await p3.fill('#collectProps', '5700 Granite Pkwy\n42 Lake Rd');
-  await p3.fill('#collectName', 'Any time');
+  await nameCollect(p3, 'Any time');
   await p3.click('#collectSearchBtn');
   await p3.waitForFunction(() => document.querySelectorAll('#collectList .result-row').length === 2);
   await p3.click('#collectSaveBtn');
   await p3.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && document.getElementById('respFound').style.display === 'block', null, { timeout: 15000 });
   t = await tables(4380);
-  const anyTime = t.OutreachProjects.find(e => e.name === 'Any time');
+  const anyTime = t.OutreachProjects.find(e => e.name === named('Any time'));
   ok(/^2026-11-2[78]T/.test(parse(anyTime, 'collectJson').since) && !parse(anyTime, 'collectJson').until, 'with no dates given, a later check starts on the day of the earliest email kept (28 November)', parse(anyTime, 'collectJson'));
   ok(asked.filter(u => /\/me\/messages\?/.test(u) && /receivedDateTime ge 2026-11-2[78]T/.test(u)).length >= 1, 'and the response report looks from there');
   eq(s3.errors, [], 'no script errors (a list and no dates)');
@@ -2744,7 +2785,7 @@ async function collectFromMailbox() {
   await p2.selectOption('#collectFolder', 'plano-id');
   await p2.fill('#collectFrom', '2026-11-15');
   await p2.fill('#collectTo', '2026-12-05');
-  await p2.fill('#collectName', 'Folder only');
+  await nameCollect(p2, 'Folder only');
   await p2.click('#collectSearchBtn');
   await p2.waitForFunction(() => document.querySelectorAll('#collectList .result-row').length === 2);
   ok(asked.some(u => /\/me\/mailFolders\/plano-id\/messages\?/.test(u)), 'a chosen folder is the only one searched');
@@ -2757,7 +2798,7 @@ async function collectFromMailbox() {
   await r2(0).locator('.rr-save').click();
   await p2.waitForFunction(() => /Saved/.test((document.querySelector('#respList .result-row[data-idx="0"]').querySelector('.rr-msg.ok') || {}).textContent || ''));
   t = await tables(4380);
-  const fo = t.OutreachProjects.find(e => e.name === 'Folder only');
+  const fo = t.OutreachProjects.find(e => e.name === named('Folder only'));
   eq([parse(fo, 'collectJson').folder, t.OutreachProperties.filter(e => e.partitionKey === fo.rowKey).map(e => e.address)], ['Inbox / Plano search', ['42 Lake Rd']], 'the property is created from the reply alone');
   // Coming back later: the stored threads are found again, matched to what is now on file.
   await p2.reload();
@@ -2842,13 +2883,15 @@ async function tutorial() {
   await page.click('#coachNext');
   eq(await page.$$eval('#sendPlan .ck-row', rs => rs.map(r => [r.querySelector('.ck-text').textContent, !!r.querySelector('.ck-auto')])),
     [['Current availability', false], ['Asking rates', false], ['Flyer', false], ['Square footage of the space', true], ['Expenses (NNN or other)', true]], 'step 5 shows what to collect from each landlord, with the two the email does not ask for added');
-  ok(/Survey for this outreach/.test(await text(page, '#sendSurvey')), 'and the survey it is for');
+  eq([await page.locator('#stage > .card').first().getAttribute('id'), await page.locator('#sendSurvey h2').textContent(), await page.$$eval('#sendSurvey .plan-facts dt', ds => ds.map(d => d.textContent.replace(/\s+/g, ' ').trim())), await text(page, '#sendProject')],
+    ['sendSurvey', 'Project Details', ['Client *', 'Market *', 'Type *', 'Size requirement *', 'Broker *'], 'Project name: Acme Staffing | Plano, TX | Market Survey'],
+    'Project Details come first, as on the form: the client, market, type, size requirement and broker, and the name the first three make');
   // The practice form is worded as the five-step form is: one template dropdown, the subject under the choice made, New project or an existing one.
   eq(await page.$$eval('#sendTplPick optgroup', gs => gs.map(g => g.label)), ['By industry', 'By client'], 'step 3 shows the one template dropdown and its two groups');
   eq(await page.$$eval('#sendSubj .option-title', ts => ts.map(t => t.textContent)), ['Use the property address(es) for that email', 'Add a label before the addresses', 'Use the same subject for every email'], 'step 4 names its three choices as the form does');
   eq(await page.$$eval('#sendSubj .subj-preview', bs => bs.filter(b => b.offsetParent).map(b => b.textContent)), ['Subject for your first contact (Jane Alvarez): 4100 Meridian Pkwy, 220 Lakeshore Blvd'], 'the choice made shows the first contact’s subject, and only that choice');
-  eq(await page.$$eval('#stage .save-pick', ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['New project', true], ['Add to existing project', false]], 'step 5 starts with New project or Add to existing project');
-  ok(/Project name \*/.test(await page.locator('label[for="sendProject"]').innerText()), 'and marks the project name as required');
+  eq(await page.$$eval('#stage .save-pick', ls => ls.map(l => [l.textContent.trim(), l.querySelector('input').checked])), [['New project', true], ['Add to existing project', false]], 'Project Details starts with New project or Add to existing project');
+  ok(!(await page.locator('#stage input#sendProject').count()), 'and there is no project name to type');
   await page.click('#sendGo');
   eq(await page.locator('#sendList .result-row').count(), 3, 'one draft per unique email address');
   await page.click('#sendSubj [data-subj="city"] .option-title');
@@ -2981,8 +3024,8 @@ async function tutorial() {
   // Its pictures are all there, and the Generate Emails ones are of the five steps.
   await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; }); } });
   eq(await page.$$eval('img[src^="/assets/tutorial/"]', is => is.filter(i => !(i.naturalWidth > 0)).map(i => i.getAttribute('src'))), [], 'every picture in the guide loads');
-  eq(await page.$$eval('#contacts img, #review img, #template img, #subject img, #generate img', is => is.map(i => i.getAttribute('src').replace('/assets/tutorial/', ''))),
-    ['step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
+  eq(await page.$$eval('#project img, #contacts img, #review img, #template img, #subject img, #generate img', is => is.map(i => i.getAttribute('src').replace('/assets/tutorial/', ''))),
+    ['step0-project.png', 'step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
   ok(await page.evaluate(() => { const h = document.querySelector('.page-head'), c = getComputedStyle(h); return parseFloat(getComputedStyle(h.querySelector('h1')).fontSize) < 24 && c.borderBottomWidth === '1px'; }), 'and its title row is slim, as in the tool');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -3116,7 +3159,9 @@ async function pipedrive() {
   await page.click('#startOverBtn');
   eq([await page.locator('#viewGenerate').evaluate(el => el.classList.contains('people-list')), await shown(page, '#subjectCard .option[data-mode="addresses"]'), await shown(page, '#templateCard .option[data-tmode="generic"]'), await shown(page, '#reviewCard'), /ADDRESS/.test(await page.locator('#pasteHint').textContent())],
     [false, true, true, false, true], 'Start over puts steps 3 to 5 back as they are for properties');
-  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox')], [true, true], 'Start over shows what to collect and the survey again');
+  eq([await shown(page, '#planBox'), await shown(page, '#surveyBox'), await shown(page, '#projectNameField')], [true, false, true], 'Start over shows what to collect again; with Pipedrive still the source, the project is still named by hand');
+  await page.click('#contactCard .option[data-smode="pdf"] .option-title');
+  eq([await shown(page, '#surveyBox'), await shown(page, '#projectNameField'), await page.inputValue('#projectName')], [true, false, ''], 'a report as the source asks for the project\'s details in place of a typed name');
   await page.click('#contactCard .option[data-smode="pdf"] .option-title');
   await layoutExtract(page, 'layout.pdf', 3);
   eq([await page.locator('#reviewHead th').count(), await text(page, '#addRowBtn'), await shown(page, '#mondayOpenBtn')], [9, 'Add a property', true], 'a property report after a Pipedrive list shows the nine property columns again');
@@ -3201,7 +3246,7 @@ async function shareWithBroker() {
     'with Share with Team chosen, a note in orange says which projects the list offers');
   eq(await page.raw.locator('#sharingPicked .pick-one .share-copy').evaluateAll(bs => bs.map(b => [b.textContent, b.dataset.url])), [['Copy link', link0]], 'the project chosen has a Copy link button beside it: the one link of its Project Report');
   eq(await page.raw.locator('#shareLinks input').evaluateAll(els => els.map(e => [e.value, e.readOnly])), [[link0, true]], 'and the same link is in the form before anything is sent');
-  eq(await page.inputValue('#shareSubject'), 'North Dallas: Properties For Your Review', 'a subject is suggested, each word with a capital');
+  eq(await page.inputValue('#shareSubject'), 'North Dallas | Dallas, TX | Market Survey: Properties For Your Review', 'a subject is suggested, each word with a capital');
   eq([await page.inputValue('#shareMessage'), (await page.locator('label[for="shareMessage"]').textContent()).trim()], ['', 'Message (optional)'], 'no message is suggested: one goes with the share only when it is typed');
   eq(await page.raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-view-btn').textContent, g.querySelector('.share-view-status').textContent])),
     [['Open Team View', 'Not shared. Opening it emails no one.']], 'a project that has not been shared offers its Team View all the same');
@@ -3238,7 +3283,7 @@ async function shareWithBroker() {
   ok(/No replies were found in your mailbox for this project, so the Team View has no reply emails to open\./.test(warn) && !((await tables(4380)).OutreachReplyEmails || []).length, 'with no reply in the mailbox, sharing says there are no reply emails to open, and keeps none', warn);
   ok(/share is saved, but the email could not be sent from your mailbox/.test(warn) && /Access is denied/.test(warn) && (await page.locator('#shareResult').getAttribute('class')).includes('warn'), 'when the mailbox refuses, it says so and why', warn);
   const draft = decodeURIComponent(await page.locator('#shareDraftLink').getAttribute('href'));
-  ok(/^mailto:ben\.cho@tsgtest\.com\?subject=North Dallas: Properties For Your Review&body=Hi Benjamin,/.test(draft) && draft.includes('Open the Project Report:\n' + link0 + '\n') && /Ana Lopez\nMarket Research Analyst\nM: \(214\) 555-0100\nE: ana\.lopez@tsgtest\.com$/.test(draft), 'the draft carries the message, the link and the signature', draft);
+  ok(/^mailto:ben\.cho@tsgtest\.com\?subject=North Dallas \| Dallas, TX \| Market Survey: Properties For Your Review&body=Hi Benjamin,/.test(draft) && draft.includes('Open the Project Report:\n' + link0 + '\n') && /Ana Lopez\nMarket Research Analyst\nM: \(214\) 555-0100\nE: ana\.lopez@tsgtest\.com$/.test(draft), 'the draft carries the message, the link and the signature', draft);
   await page.waitForFunction(() => document.querySelectorAll('#shareList .result-row').length === 1 && /Email \(could not be sent\)/.test(document.getElementById('shareList').textContent));
   ok(true, 'the share is listed in the history, as an email not sent yet');
   await page.evaluate(() => { const a = document.getElementById('shareDraftLink'); a.addEventListener('click', e => e.preventDefault()); a.click(); });
@@ -3316,7 +3361,7 @@ async function shareWithBroker() {
       return [list.querySelector('h2').textContent.trim(), /^Share with Team/.test(form.querySelector('h2').textContent.trim()), list.contains(form) || form.contains(list), !!(list.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING),
         !!form.querySelector('#shareTo') && !!form.querySelector('#shareSendBtn') && !list.querySelector('#shareTo'), /Views shared so far/i.test(list.textContent + form.textContent),
         Array.from(list.querySelectorAll('.share-group .share-h')).map(h => h.textContent)]; }),
-    ['Shared Details', true, false, true, true, false, ['North Dallas']], 'the Team View of each project is a card of its own, listing the project; the email is a second card under it, and the old subtitle is gone');
+    ['Shared Details', true, false, true, true, false, ['North Dallas | Dallas, TX | Market Survey']], 'the Team View of each project is a card of its own, listing the project; the email is a second card under it, and the old subtitle is gone');
   // A later email in the thread: "Update the reply emails" replaces the copies, and emails nobody.
   inbox.unshift(replyMail('r2', '2026-12-06T09:00:00Z', replyText));
   await page.click('#shareList .share-mail-btn');
@@ -3343,7 +3388,7 @@ async function shareWithBroker() {
   await page.click('#bvSignInBtn');
   await page.waitForFunction(() => document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4);
   ok(await page.evaluate(() => document.body.classList.contains('wide')), 'the Team View uses the width of the screen');
-  eq(await text(page, '#bvProject'), 'North Dallas', 'it names the project');
+  eq(await text(page, '#bvProject'), 'North Dallas | Dallas, TX | Market Survey', 'it names the project');
   ok(/Shared by Ana Lopez, Market Research Analyst on /.test(await text(page, '#bvMeta')) && /\(214\) 555-0100 — ana\.lopez@tsgtest\.com/.test(await text(page, '#bvMeta')), 'and who shared it, with how to reach them', await text(page, '#bvMeta'));
   ok(/Please pick your top two\./.test(await text(page, '#bvMessage')), 'the message is shown');
   ok(/also written to the Monday\.com board “Outreach board”/.test(await text(page, '#bvBoard')), 'it says the choices also go to the board');
@@ -3442,7 +3487,7 @@ async function shareWithBroker() {
 
   // The Excel report.
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bvExcelBtn')]);
-  eq(dl.suggestedFilename(), 'North Dallas - Team selections.xlsx', 'the Excel report downloads under the project’s name');
+  eq(dl.suggestedFilename(), 'North Dallas Dallas TX Market Survey - Team selections.xlsx', 'the Excel report downloads under the project’s name');
   const file = path.join(TMP, 'selections.xlsx');
   await dl.saveAs(file);
   const grid = XLSX.utils.sheet_to_json(XLSX.readFile(file).Sheets[XLSX.readFile(file).SheetNames[0]], { header: 1, defval: '' });
@@ -3470,8 +3515,8 @@ async function shareWithBroker() {
   ok(await pick('1 Main St', 'brokerChoice').isDisabled() && await row('1 Main St').locator('textarea').isDisabled() && !(await page.locator('#bvFinishBtn').isVisible()), 'finished selections are locked');
   eq(sent.length, 2, 'one notice went out');
   const note = sent[1].body.message, noteText = bodyText(note.body.content);
-  eq([note.toRecipients.map(r => r.emailAddress.address), note.subject], [[ANA], 'Ben Submitted Selections: North Dallas'], 'the notice goes to whoever shared the project, its subject in capitals like the first email');
-  ok(/Hi Ana, I have submitted my selections for North Dallas\. Granite is the one\. Lakeside is too small\. 4 properties reviewed Team Choice: 1 Yes, 1 No 1 with a comment Open the selections/.test(noteText), 'it carries the note and the counts', noteText);
+  eq([note.toRecipients.map(r => r.emailAddress.address), note.subject], [[ANA], 'Ben Submitted Selections: North Dallas | Dallas, TX | Market Survey'], 'the notice goes to whoever shared the project, its subject in capitals like the first email');
+  ok(/Hi Ana, I have submitted my selections for North Dallas \| Dallas, TX \| Market Survey\. Granite is the one\. Lakeside is too small\. 4 properties reviewed Team Choice: 1 Yes, 1 No 1 with a comment Open the selections/.test(noteText), 'it carries the note and the counts', noteText);
   ok(/Ben Cho E: ben\.cho@tsgtest\.com Built for the Tenant\.\s*$/.test(noteText) && note.body.content.includes(link), 'signed by the broker, with the link back', noteText);
 
   await page.click('#bvReopenBtn');
@@ -3496,7 +3541,7 @@ async function shareWithBroker() {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(base(4380) + '/' + oldLink);
   await page.waitForFunction(h => location.hash === h && document.querySelectorAll('#bvTable tbody tr[data-pid]').length === 4, '#/share/' + pid0);
-  eq([(await page.$$eval('#bvTable thead th', ths => ths.length)), await page.locator('#bvBanner').evaluate(b => b.classList.contains('visible')), await page.title()], [8, true, 'North Dallas — Project Report — TSG Outreach'],
+  eq([(await page.$$eval('#bvTable thead th', ths => ths.length)), await page.locator('#bvBanner').evaluate(b => b.classList.contains('visible')), await page.title()], [8, true, 'North Dallas | Dallas, TX | Market Survey — Project Report — TSG Outreach'],
     'a link sent for the first share opens the report\'s one link: the same view everyone has, with the columns shared last, finished as the team left it');
   // Shared again with every column: the same link now shows them. On a wide screen it is laid out to be read without scrolling sideways.
   const again = await (await fetch(`${base(4380)}/api/projects/${pid0}/shares`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': anaTok }, body: JSON.stringify({ to: [BEN], subject: 's', message: '', columns: 'all' }) })).json();
@@ -3578,7 +3623,7 @@ async function shareWithBroker() {
   const sharedCard = await page.evaluate(() => { const c = document.getElementById('propsSharedCard');
     return [c.getClientRects().length > 0, c.querySelector('h2').textContent.replace(/\s+/g, ' ').trim(), c.querySelectorAll('.result-row a, .result-row button, .share-copy, .share-pill').length,
       !!(c.compareDocumentPosition(document.getElementById('propsCard')) & Node.DOCUMENT_POSITION_PRECEDING)]; });
-  eq(sharedCard, [true, 'Shared Details — North Dallas', 0, true], 'Project Reports shows the share history of the project chosen under its report, as Shared Details, with no link or button on a line');
+  eq(sharedCard, [true, 'Shared Details — North Dallas | Dallas, TX | Market Survey', 0, true], 'Project Reports shows the share history of the project chosen under its report, as Shared Details, with no link or button on a line');
   const lastLine = (await text(page, '#propsSharedList .result-row >> nth=2')).trim();
   ok(/^ben\.cho@tsgtest\.com\s+Shared by Ana Lopez · .+ · Email \(sent as a draft from Outlook\)$/.test(lastLine) && !/Selections submitted/.test(await text(page, '#propsSharedList')), 'each line says who it went to, who shared it, when and how', lastLine);
   eq(s.errors, [], 'no page errors afterwards');
@@ -3597,10 +3642,10 @@ async function shareWithBroker() {
   await raw.waitForFunction(id => Array.from(document.getElementById('sharingProject').options).some(o => o.value === id), second);
   eq([await raw.locator('#sharingPicked .pick-chip').count(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText()], [0, false, false, 'Choose Update Monday.com or Share with Team, then the project.'], 'the Share page starts with no project chosen');
   await raw.selectOption('#sharingProject', firstId);
-  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker')], [['North Dallas'], false, false], 'a project chosen from the list becomes a chip; both options are offered');
+  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker')], [['North Dallas | Dallas, TX | Market Survey'], false, false], 'a project chosen from the list becomes a chip; both options are offered');
   await raw.selectOption('#sharingProject', second);
-  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText(), await raw.locator('#sharingProject option').evaluateAll(os => os.some(o => o.textContent === 'North Dallas' || o.textContent === 'Plano Office'))],
-    [['North Dallas', 'Plano Office'], true, false, 'Choose Share with Team to share these projects. Monday.com is updated one project at a time: keep one project chosen to use it.', false],
+  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.isDisabled('#shareOptBroker'), await raw.locator('#sharingStatus').innerText(), await raw.locator('#sharingProject option').evaluateAll(os => os.some(o => o.textContent === 'North Dallas | Dallas, TX | Market Survey' || o.textContent === 'Plano Office'))],
+    [['North Dallas | Dallas, TX | Market Survey', 'Plano Office'], true, false, 'Choose Share with Team to share these projects. Monday.com is updated one project at a time: keep one project chosen to use it.', false],
     'a second project is added to the first: Share with Team takes both, and Monday.com waits for one project');
   const tiles = await raw.evaluate(() => { const probe = document.createElement('i'); probe.style.background = 'var(--accent-50)'; document.body.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove();
     const row = document.getElementById('shareOptions').getBoundingClientRect(), main = document.querySelector('main').getBoundingClientRect();
@@ -3632,17 +3677,17 @@ async function shareWithBroker() {
   await raw.click(`#sharingPicked .pick-chip[data-id="${empty}"] button`);
   await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 2 && document.querySelectorAll('#shareList .result-row').length === 3 && document.querySelector('#shareList .share-none') && !/Loading/.test(document.getElementById('shareList').textContent));
   eq(await raw.locator('#shareList .share-group').evaluateAll(gs => gs.map(g => [g.querySelector('.share-h').textContent, g.querySelectorAll('.result-row').length, g.querySelector('.share-view-btn') ? g.querySelector('.share-view-btn').textContent : ''])),
-    [['North Dallas', 3, 'Open Team View'], ['Plano Office', 0, 'Open Team View']], 'the card lists each project chosen: the history of one, and the other, which has not been shared; each has its Open Team View');
-  eq([await raw.locator('#shareProjectName').innerText(), await raw.inputValue('#shareSubject'), await raw.inputValue('#shareMessage')], ['— 2 projects', 'North Dallas, Plano Office: Properties For Your Review', ''], 'the subject is written for both projects, and no message is suggested');
+    [['North Dallas | Dallas, TX | Market Survey', 3, 'Open Team View'], ['Plano Office', 0, 'Open Team View']], 'the card lists each project chosen: the history of one, and the other, which has not been shared; each has its Open Team View');
+  eq([await raw.locator('#shareProjectName').innerText(), await raw.inputValue('#shareSubject'), await raw.inputValue('#shareMessage')], ['— 2 projects', 'North Dallas | Dallas, TX | Market Survey, Plano Office: Properties For Your Review', ''], 'the subject is written for both projects, and no message is suggested');
   const sentBefore = sent.length, sharesBefore = (await tables(4380)).OutreachShares.map(e => e.rowKey);
   await raw.fill('#shareTo', BEN);
   await raw.click('#shareSendBtn');
   await raw.waitForFunction(() => document.getElementById('shareResult').classList.contains('visible'));
   const both = sent[sent.length - 1].body.message;
   const buttons = Array.from(both.body.content.matchAll(/<a href="([^"]*#\/share\/[^"]+)"[^>]*>\s*<span[^>]*>([^<]+)<\/span>/g)).map(m => [m[2], m[1].split('/share/')[1].split('/')[0]]);
-  eq([sent.length - sentBefore, both.subject, both.toRecipients.map(r => r.emailAddress.address), buttons], [1, 'North Dallas, Plano Office: Properties For Your Review', [BEN], [['Open North Dallas', firstId], ['Open Plano Office', second]]],
+  eq([sent.length - sentBefore, both.subject, both.toRecipients.map(r => r.emailAddress.address), buttons], [1, 'North Dallas | Dallas, TX | Market Survey, Plano Office: Properties For Your Review', [BEN], [['Open North Dallas | Dallas, TX | Market Survey', firstId], ['Open Plano Office', second]]],
     'one email goes out for the two projects, with a button for each that opens that project’s Team View', buttons);
-  ok(/Hi Benjamin, The properties for North Dallas and Plano Office are ready for your review\. /.test(bodyText(both.body.content)) && !/I will take it from there/.test(bodyText(both.body.content)), 'with no message typed, the email says in one line what the buttons open, under a greeting', bodyText(both.body.content).slice(0, 200));
+  ok(/Hi Benjamin, The properties for North Dallas \| Dallas, TX \| Market Survey and Plano Office are ready for your review\. /.test(bodyText(both.body.content)) && !/I will take it from there/.test(bodyText(both.body.content)), 'with no message typed, the email says in one line what the buttons open, under a greeting', bodyText(both.body.content).slice(0, 200));
   ok(nameAsked.some(u => u.includes("from/emailAddress/address eq 'ben.cho@tsgtest.com'")) && !/Hi Ben\.cho|Hi Ben Cho/i.test(bodyText(both.body.content)) && !/does not open/.test(bodyText(both.body.content)),
     'there the broker is greeted by the first name Microsoft shows for them ("Cho, Benjamin"), found in the sender’s mailbox, not by a name made from their address; no link is written out under the buttons');
   eq((await tables(4380)).OutreachShares.filter(e => !sharesBefore.includes(e.rowKey) && e.rowKey !== 'report').map(e => e.message), ['', ''], 'and no note is kept with the share for the Team View to show');
@@ -3653,7 +3698,7 @@ async function shareWithBroker() {
   ok(true, 'both projects now list the share');
   await raw.click(`#sharingPicked .pick-chip[data-id="${second}"] button`);
   await raw.waitForFunction(() => document.querySelectorAll('#shareList .share-group').length === 1);
-  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.locator('#shareList .share-h').evaluateAll(hs => hs.map(h => h.textContent)), await raw.locator('#shareProjectName').innerText()], [['North Dallas'], false, ['North Dallas'], '— North Dallas'],
+  eq([await raw.locator('#sharingPicked .pick-chip span').allInnerTexts(), await raw.isDisabled('#shareOptMonday'), await raw.locator('#shareList .share-h').evaluateAll(hs => hs.map(h => h.textContent)), await raw.locator('#shareProjectName').innerText()], [['North Dallas | Dallas, TX | Market Survey'], false, ['North Dallas | Dallas, TX | Market Survey'], '— North Dallas | Dallas, TX | Market Survey'],
     'the cross on a chip takes the project off again, and with one project left Monday.com is offered again');
   eq(s.errors, [], 'no page errors while sharing several projects');
 
@@ -5637,14 +5682,14 @@ async function suitesAndTeamView() {
   ]));
   await s.page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
   await ensureTemplate(s.page);
-  eq([(await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible()], [['New project', 'Add to existing project'], true, false],
-    'step 5 offers a new project (its name is asked for) or one that is already saved');
+  eq([(await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#surveyBox').isVisible(), await page.locator('#projectTargetField').isVisible(), await page.locator('#saveTo').evaluate(el => !!el.closest('#projectCard'))], [['New project', 'Add to existing project'], true, false, true],
+    'Project Details, the first card, offers a new project (its details are asked for) or one that is already saved');
   await page.check('input[name="saveMode"][value="existing"]');
   await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
   eq([await page.locator('#projectTarget option').allInnerTexts(), await page.locator('#projectTargetField').isVisible(), await page.isDisabled('#generateBtn'), await page.locator('#genMissing li').allInnerTexts()],
     [['Choose a project\u2026', 'Suites (1 draft)'], true, true, ['Choose a project']], 'Add to existing project shows the saved projects to pick from, and Generate waits for one');
   await page.selectOption('#projectTarget', pr);
-  eq([await page.locator('#projectNameField').isVisible(), /added to this project\. Nothing already in it is changed/.test(await page.locator('#projectTargetNote').innerText())], [false, true], 'with a saved project chosen no name is asked for, and it says nothing in it is changed');
+  eq([await page.locator('#surveyBox').isVisible(), await page.locator('#projectNameField').isVisible(), /added to this project\. Nothing already in it is changed/.test(await page.locator('#projectTargetNote').innerText())], [false, false, true], 'with a saved project chosen no details and no name are asked for, and it says nothing in it is changed');
   await page.click('#generateBtn');
   await page.waitForFunction(() => /propert/.test(document.getElementById('genStatus').textContent) || /warn|error/.test(document.getElementById('genStatus').className), null, { timeout: 20000 });
   eq(await page.locator('#genStatus').innerText(), '2 drafts added to project "Suites" and 1 property (1 was already on file).', 'the drafts and their properties are added to the project');
@@ -6940,24 +6985,45 @@ async function generateClarity() {
 
   // ---- Start over asks first. ----
   await page.click('#finalizeBtn');
-  await page.fill('#projectName', 'Keep me');
+  await nameProject(page, 'Keep me');
   let asked = '';
   page.once('dialog', d => { asked = d.message(); d.dismiss(); });
   await page.click('#resetPageBtn');
   eq([/^Start over\?/.test(asked) && /clears the contact list, the drafts and everything typed/.test(asked), await page.inputValue('#projectName'), (await reviewRows(page)).length, await page.evaluate(() => !!localStorage.getItem('tsg_outreach_finalized'))],
-    [true, 'Keep me', 3, true], 'Start over asks first, and Cancel clears nothing');
+    [true, named('Keep me'), 3, true], 'Start over asks first, and Cancel clears nothing');
   page.once('dialog', d => d.accept());
   await Promise.all([page.waitForEvent('load'), page.click('#resetPageBtn')]);
   await page.waitForFunction(() => document.querySelector('.view.active'));
   eq([await page.inputValue('#projectName'), await page.locator('#reviewCard').isVisible(), await page.evaluate(() => localStorage.getItem('tsg_outreach_finalized'))], ['', false, null], 'confirmed, it clears the list and what was typed');
 
   // ---- Step 5: what is missing is listed above Generate, which is off until nothing is. ----
-  eq([await page.isDisabled('#generateBtn'), await missing(page)], [true, ['Load contacts', 'Choose a template', 'Enter a project name']], 'Generate is off, and lists what is missing right above it');
+  eq([await page.isDisabled('#generateBtn'), await missing(page)], [true, ['Enter the client', 'Enter the market', 'Enter the size requirement', 'Choose the broker', 'Load contacts', 'Choose a template']], 'Generate is off, and lists what is missing right above it, in the page\'s order: the project\'s details first');
+  // ---- Project Details: the first card. A new project is named from its details, not typed. ----
+  eq([await page.locator('#viewGenerate > .card').first().getAttribute('id'), await page.locator('#projectCard h2').textContent(), await page.locator('#projectNameField').isVisible(), await page.locator('#viewGenerate .step-num:visible').count(),
+    (await page.locator('#surveyBox .field-item > label').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), await page.inputValue('#surveyTitle'), await text(page, '#projectNamedText')],
+    ['projectCard', 'Project Details', false, 5, ['Client *', 'Market *', 'Type *', 'Size requirement *', 'Broker *', 'Current location Optional', 'Search client templates Optional', 'Client template'], 'Market Survey', 'Client | Market | Type'],
+    'Project Details is the first card, above the five steps: client, market, type, size requirement and broker are required, the current location is not; there is no name to type, and the type starts as Market Survey');
+  await page.fill('#surveyClient', '  acme   robotics | west ');
+  await page.locator('#surveyClient').blur();
+  await page.fill('#surveyMarket', 'Plano, TX');
+  eq([await page.inputValue('#surveyClient'), await text(page, '#projectNamedText'), await page.inputValue('#projectName')], ['acme robotics west', 'acme robotics west | Plano, TX | Market Survey', 'acme robotics west | Plano, TX | Market Survey'],
+    'the name is the client, the market and the type, said as they are typed; spaces are made single and a bar typed in a detail is taken out, since the bar parts the name');
+  eq(await page.$$eval('#detTypes option', os => os.map(o => o.value)), ['Market Survey', 'Abbreviated Market Survey', 'Fair Market Value'], 'the type offers the Market Survey tool\'s survey types');
+  await page.fill('#surveyTitle', 'fair market value');
+  await page.locator('#surveyTitle').blur();
+  eq(await page.inputValue('#surveyTitle'), 'Fair Market Value', 'a type typed in small letters is written as the type is spelled');
+  await page.click('#contactCard .option[data-smode="pipedrive"] .option-title');
+  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#surveyBox').isVisible(), await page.inputValue('#projectName'), (await missing(page))[0]], [true, false, '', 'Enter a project name'],
+    'a contact list from Pipedrive has no survey behind it: its project is named by hand, and the name the details made is not left in the box');
+  await page.click('#contactCard .option[data-smode="pdf"] .option-title');
+  eq([await page.locator('#surveyBox').isVisible(), await text(page, '#projectNamedText')], [true, 'acme robotics west | Plano, TX | Fair Market Value'], 'back to a report, the details are asked for again, as they were left');
+  for (const id of ['surveyClient', 'surveyMarket']) await page.fill('#' + id, '');
+  await page.fill('#surveyTitle', 'Market Survey');
   ok(await page.evaluate(() => { const m = document.getElementById('genMissing').getBoundingClientRect(), b = document.getElementById('generateBtn').getBoundingClientRect(); return m.height > 0 && m.bottom <= b.top && b.top - m.bottom < 30; }), 'the list sits right above the button');
   await page.click('#contactCard .option[data-smode="xlsx"] .option-title');
   await page.setInputFiles('#excelInput', xl);
   await page.waitForFunction(() => /Loaded|Error/.test(document.getElementById('excelStatus').textContent));
-  eq([await missing(page), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim()], [['Choose a template', 'Enter a project name'], '2 Review contacts — not needed: your Excel list is used as uploaded.'],
+  eq([await missing(page), (await page.locator('#reviewPending').textContent()).replace(/\s+/g, ' ').trim()], [['Enter the client', 'Enter the market', 'Enter the size requirement', 'Choose the broker', 'Choose a template'], '2 Review contacts — not needed: your Excel list is used as uploaded.'],
     'a loaded list comes off it; for an Excel list step 2 says there is nothing to review');
 
   // ---- Step 3: one list of saved templates in two groups, and a preview that grows. ----
@@ -6974,7 +7040,7 @@ async function generateClarity() {
   ok(short.fits && long.fits && long.h > short.h + 400 && long.flow === 'hidden', 'the template preview grows to fit its text: nothing scrolls inside it', { short, long });
   await page.click('#resetTplBtn');
   eq((await fits()).h, short.h, 'and shrinks back with it');
-  eq(await missing(page), ['Enter a project name'], 'a chosen template comes off the list');
+  eq(await missing(page), ['Enter the client', 'Enter the market', 'Enter the size requirement', 'Choose the broker'], 'a chosen template comes off the list');
   // The placeholders: only under Upload and Paste, as chips.
   eq([await page.locator('#tplHint').count(), await page.locator('#templateCard .option[data-tmode="generic"] .ph-hint').count(), await page.locator('#templateCard .ph-hint').evaluateAll(hs => hs.map(h => h.closest('.option').dataset.tmode))],
     [0, 0, ['docx', 'paste']], 'the placeholder hint is under Upload and Paste only');
@@ -7000,10 +7066,10 @@ async function generateClarity() {
   const preview = () => page.locator('#subjectCard .option.active .subj-preview').innerText();
   eq([await preview(), await page.locator('#subjectCard .subj-preview:visible').count()], ['Subject for your first contact (Amy): 10 Elm St, 12 Elm St', 1], 'the selected choice shows the subject the first contact will get');
   await page.click('#subjectCard .option[data-mode="city"] .option-title');
-  eq([await preview(), await missing(page), await page.isDisabled('#generateBtn')], ['Type a label above to see the subject.', ['Enter the label for the subject line', 'Enter a project name'], true], 'the label choice waits for its label');
+  eq([await preview(), await missing(page), await page.isDisabled('#generateBtn')], ['Type a label above to see the subject.', ['Enter the client', 'Enter the market', 'Enter the size requirement', 'Choose the broker', 'Enter the label for the subject line'], true], 'the label choice waits for its label');
   await page.fill('#cityInput', 'Frisco');
   eq(await preview(), 'Subject for your first contact (Amy): Frisco - 10 Elm St | 12 Elm St', 'the preview follows the label as it is typed');
-  await page.fill('#projectName', 'Clarity');
+  await nameProject(page, 'Clarity');
   eq([await missing(page), await page.locator('#genMissing').isVisible(), await page.isDisabled('#generateBtn')], [[], false, false], 'with nothing missing the list goes and Generate is on');
   const first = (await preview()).replace(/^.*?\): /, '');
   await generate(page, 'Clarity');
@@ -7015,15 +7081,27 @@ async function generateClarity() {
   await page.click('#subjectCard .option[data-mode="addresses"] .option-title');
 
   // ---- Step 5: New project, or Add to existing project. ----
-  eq([await page.locator('#saveTo input[type=radio]').count(), (await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectTarget option').allInnerTexts().then(o => o.includes('New project')), (await text(page, 'label[for="projectName"]')).replace(/\s+/g, ' ')],
-    [2, ['New project', 'Add to existing project'], false, 'Project name *'], 'Save to is two radio buttons, and a required field is marked with an asterisk');
-  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible()], [true, false], 'New project shows the name field');
+  eq([await page.locator('#saveTo input[type=radio]').count(), (await page.locator('#saveTo .save-pick').allInnerTexts()).map(t => t.trim()), await page.locator('#projectTarget option').allInnerTexts().then(o => o.includes('New project')), (await text(page, 'label[for="surveyClient"]')).replace(/\s+/g, ' ')],
+    [2, ['New project', 'Add to existing project'], false, 'Client *'], 'Save to is two radio buttons, and a required field is marked with an asterisk');
+  eq([await page.locator('#surveyBox').isVisible(), await page.locator('#projectTargetField').isVisible()], [true, false], 'New project shows the project\'s details');
   await page.check('input[name="saveMode"][value="existing"]');
   await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
-  eq([await page.locator('#projectNameField').isVisible(), await page.locator('#projectTargetField').isVisible(), await page.locator('#projectTarget option').allInnerTexts(), await missing(page)],
-    [false, true, ['Choose a project…', 'Clarity (2 drafts)'], ['Choose a project']], 'Add to existing project shows the project picker');
+  eq([await page.locator('#surveyBox').isVisible(), await page.locator('#projectTargetField').isVisible(), await page.locator('#projectTarget option').allInnerTexts(), await missing(page)],
+    [false, true, ['Choose a project…', named('Clarity') + ' (2 drafts)'], ['Choose a project']], 'Add to existing project shows the project picker in place of the details');
   await page.check('input[name="saveMode"][value="new"]');
-  eq([await page.locator('#projectNameField').isVisible(), await missing(page)], [true, []], 'and back to New project shows the name again');
+  eq([await page.locator('#surveyBox').isVisible(), await missing(page)], [true, []], 'and back to New project shows the details again');
+  // ---- One project to a name: a client and market typed another way are put in the spelling in use, and a name already saved is said. ----
+  await page.evaluate(() => { allProjects.push({ id: 'other-1', name: 'Globex | Austin, TX | Market Survey', draftCount: 1, survey: { client: 'Globex', market: 'Austin, TX', title: 'Market Survey' } }); detailsChanged(); });
+  eq([await page.$$eval('#detClients option', os => os.map(o => o.value).includes('Globex')), await page.$$eval('#detMarkets option', os => os.map(o => o.value).includes('Austin, TX'))], [true, true], 'the clients and markets of the saved projects are offered as they are spelled');
+  await page.fill('#surveyClient', 'globex');
+  await page.locator('#surveyClient').blur();
+  await page.fill('#surveyMarket', 'austin tx');
+  await page.locator('#surveyMarket').blur();
+  eq([await page.inputValue('#surveyClient'), await page.inputValue('#surveyMarket'), await text(page, '#projectNamedText'), await page.locator('#projectNamed').evaluate(el => el.classList.contains('dup')), await text(page, '#projectNamedNote'), await page.isDisabled('#generateBtn'), await missing(page)],
+    ['Globex', 'Austin, TX', 'Globex | Austin, TX | Market Survey', true, 'A project with this name is already saved. Choose Add to existing project, or change the details.', true, ['A project with this name is already saved: add to it, or change the details']],
+    'a client and a market typed in small letters or without their punctuation are put in the spelling already in use; the name they make is already a saved project\'s, which is said, and Generate waits');
+  await page.fill('#surveyMarket', 'Houston, TX');
+  eq([await page.locator('#projectNamed').evaluate(el => el.classList.contains('dup')), await missing(page)], [false, []], 'other details make another name, and Generate is on again');
   ok(await page.locator('#viewGenerate .field-item label:visible, #viewGenerate .tpl-toolbar .label:visible').evaluateAll(ls => ls.length > 8 && ls.every(l => getComputedStyle(l).textTransform === 'none')), 'field labels are in sentence case, not capitals');
   eq(s.errors, [], 'no script errors');
   await s.close();
