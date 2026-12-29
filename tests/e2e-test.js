@@ -8196,19 +8196,21 @@ async function flyerPages() {
   await line.locator('.rr-kept-pages').click();
   await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 2, null, { timeout: 30000 });
   const box = () => page.evaluate(() => ({ title: document.getElementById('pgH').textContent, pages: Array.from(document.querySelectorAll('#pgGrid .pg-page')).map(b => [b.querySelector('.pg-n').textContent, b.getAttribute('aria-pressed'), b.querySelector('canvas').width > 100]),
-    count: document.getElementById('pgCount').textContent, save: [document.getElementById('pgSave').textContent, document.getElementById('pgSave').disabled], all: !document.getElementById('pgAll').hidden }));
-  eq(await box(), { title: 'Pages of photo-flyer.pdf', pages: [['Page 1', 'false', true], ['Page 2', 'false', true]], count: '2 pages', save: ['Remove pages', true], all: false },
+    count: document.getElementById('pgCount').textContent, save: [document.getElementById('pgSave').textContent, document.getElementById('pgSave').disabled], all: !document.getElementById('pgAll').hidden,
+    split: document.getElementById('pgSplitRow').hidden ? null : [document.getElementById('pgSplit').textContent, document.getElementById('pgMove').checked, document.getElementById('pgMove').disabled] }));
+  eq(await box(), { title: 'Pages of photo-flyer.pdf', pages: [['Page 1', 'false', true], ['Page 2', 'false', true]], count: '2 pages', save: ['Remove pages', true], all: false, split: null },
     'the box shows each page of the file small, numbered, with nothing chosen and nothing to save');
   await page.click('#pgGrid .pg-page[data-n="2"]');
-  eq(await box(), { title: 'Pages of photo-flyer.pdf', pages: [['Page 1', 'false', true], ['Page 2 \u2014 removed', 'true', true]], count: 'Keeping 1 of 2 pages.', save: ['Remove 1 page', false], all: true },
-    'a page selected is marked removed, and the button says how many pages it takes out');
+  eq(await box(), { title: 'Pages of photo-flyer.pdf', pages: [['Page 1', 'false', true], ['Page 2 \u2014 selected', 'true', true]], count: '1 of 2 pages selected.', save: ['Remove 1 page', false], all: true, split: ['Save 1 page as a new file', true, false] },
+    'a page selected is marked, and the two buttons say what they would do with it: remove it, or save it as a new file (taking it out of this one, unless that is cleared)');
   await shot(page, 'flyer-pages');
   await page.click('#pgGrid .pg-page[data-n="1"]');
   let b = await box();
-  eq([b.count, b.save], ['A file keeps at least one page. To take the whole file off the property, use Remove.', ['Remove pages', true]], 'every page cannot be taken out: the file keeps one at least');
+  eq([b.count, b.save, b.split], ['Every page is selected. A file keeps at least one page, so they cannot all be removed: they can be saved as a new file.', ['Remove pages', true], ['Save 2 pages as a new file', false, true]],
+    'every page cannot be taken out: the file keeps one at least. They can still be saved as a new file, which then leaves this one as it is');
   await page.click('#pgAll');
   b = await box();
-  eq([b.pages.map(p => p[1]), b.count, b.save, b.all], [['false', 'false'], '2 pages', ['Remove pages', true], false], 'Keep all puts every page back');
+  eq([b.pages.map(p => p[1]), b.count, b.save, b.all, b.split], [['false', 'false'], '2 pages', ['Remove pages', true], false, null], 'Clear selection leaves every page as it was');
   await page.click('#pagesDialog [data-close="pagesDialog"].pr-btn');
   eq([await page.evaluate(() => document.getElementById('pagesDialog').open), await pagesOf(kept)], [false, 2], 'Cancel closes the box and changes nothing');
   await line.locator('.rr-kept-pages').click();
@@ -8231,6 +8233,17 @@ async function flyerPages() {
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && /^2 pages$/.test(document.getElementById('fpNote').textContent), null, { timeout: 30000 });
   ok(true, 'and is unchanged: both pages');
   await page.click('#filePreviewDialog .pop-x');
+  // pages saved as a file of their own, from the card: the new file is named on the card with the others
+  await line.locator('.rr-kept-pages').click();
+  await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 1, null, { timeout: 30000 });
+  await page.click('#pgGrid .pg-page[data-n="1"]');
+  await page.fill('#pgAs', 'Brochure');
+  await page.click('#pgSplit');
+  await page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
+  const made = (await stored())[0].files.find(f => f.name === 'photo-flyer - Brochure.pdf') || {};
+  eq([made.label, made.src, made.from, await card.locator('.rr-sub.kept-file', { hasText: 'photo-flyer - Brochure.pdf' }).evaluate(d => d.textContent)],
+    ['Brochure', 'reply', 'jane@cw.example', 'photo-flyer - Brochure.pdf is attached to this property, labeled Brochure Pages'],
+    'from the card, the selected page is saved as a file of the property listed as Brochure, kept as that reply\'s, and the card names it with the property\'s other files');
 
   // ---- The Project Report: Pages on a PDF in a property's Files, and a field added goes with its category. ----
   await page.click('#respNextPropsBtn');
@@ -8244,6 +8257,50 @@ async function flyerPages() {
   await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 1, null, { timeout: 30000 });
   eq((await box()).count, '1 page', 'the box opens there on the file as it now is');
   await page.click('#pagesDialog .pop-x');
+
+  // ---- Pages saved as a file of their own: one floor plan out of a file that holds several. ----
+  await panel.locator('.pd-file-input').setInputFiles([{ name: 'Plans (all floors).pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(FX, 'layout.pdf')) }]);      // three pages
+  await fileLine('Plans (all floors).pdf').waitFor();
+  const openBox = async (name, n) => {
+    await fileLine(name).first().locator('.pd-file-pages').click();
+    await page.waitForFunction(k => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === k, n, { timeout: 30000 });
+  };
+  const filesNow = async () => (await stored())[0].files;
+  const about = async name => { const f = (await filesNow()).find(x => x.name === name); return f ? [f.label || '', await pagesOf(f), f.src, !!f.edited] : null; };
+  const plans = (await filesNow()).find(f => f.name === 'Plans (all floors).pdf');
+  await openBox('Plans (all floors).pdf', 3);
+  await page.click('#pgGrid .pg-page[data-n="3"]');
+  await page.fill('#pgAs', 'Floor Plan');
+  eq((await box()).split, ['Save 1 page as a new file', true, false], 'a page of three is selected, to be saved as a new file and taken out of this one');
+  await shot(page, 'flyer-pages-split');
+  await page.click('#pgSplit');
+  await page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
+  eq([await about('Plans (all floors) - Floor Plan.pdf'), await about('Plans (all floors).pdf'), (await filesNow()).find(f => f.name === 'Plans (all floors).pdf').id],
+    [['Floor Plan', 1, 'upload', false], ['', 2, 'upload', true], plans.id],
+    'the page is a file of the property in its own right, named after the file it came from and listed as Floor Plan; the file it came from has the two pages left, and is the same file');
+  ok(/Page 3 of Plans \(all floors\)\.pdf saved as Plans \(all floors\) - Floor Plan\.pdf, listed as Floor Plan, and taken out of Plans \(all floors\)\.pdf\./.test(await panel.locator('.pd-foot .note-save').innerText()), 'the panel says what was done', await panel.locator('.pd-foot .note-save').innerText());
+  eq([await fileLine('Plans (all floors) - Floor Plan.pdf').locator('.pd-file-label').inputValue(), await prCell(page, '900 Oak Ave', '~files').locator('.pr-file').allInnerTexts().then(t => t.includes('Floor Plan'))], ['Floor Plan', true],
+    'it is listed in the panel and on the property\'s line under that name');
+  // …and without taking the pages out: the file they came from is left as it is
+  await openBox('Plans (all floors).pdf', 2);
+  await page.click('#pgGrid .pg-page[data-n="1"]');
+  await page.click('#pgGrid .pg-page[data-n="2"]');
+  b = await box();
+  eq([b.split, b.save], [['Save 2 pages as a new file', false, true], ['Remove pages', true]], 'with every page selected the pages are copied: there is nothing the file could be left with');
+  await page.click('#pgGrid .pg-page[data-n="2"]');
+  await page.uncheck('#pgMove');
+  await page.click('#pgSplit');
+  await page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
+  eq([await about('Plans (all floors) - page 1.pdf'), await about('Plans (all floors).pdf')], [['', 1, 'upload', false], ['', 2, 'upload', true]],
+    'with "Take them out of this file" cleared the page is copied: the new file is named by its page when it is given no name, and the file it came from keeps its pages');
+  // a page of the flyer that came with a reply keeps whose reply it came with
+  await openBox('photo-flyer.pdf', 1);
+  await page.click('#pgGrid .pg-page[data-n="1"]');
+  await page.fill('#pgAs', 'Site Plan');
+  await page.click('#pgSplit');
+  await page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
+  const site = (await filesNow()).find(f => f.name === 'photo-flyer - Site Plan.pdf') || {};
+  eq([site.label, site.src, site.from, await about('photo-flyer.pdf')], ['Site Plan', 'reply', 'jane@cw.example', ['Flyer', 1, 'reply', true]], 'pages saved out of a reply\'s flyer are kept as that reply\'s too; the flyer is as it was');
   const groups = () => panel.locator('.pd-body .pd-group').allTextContents();
   const inGroup = cat => panel.locator('.pd-grid[data-cat="' + cat + '"] .pd-field').evaluateAll(els => els.map(e => e.dataset.field));
   eq([await inGroup('financial'), await inGroup('building'), (await groups()).includes('Contacts')], [['rate', 'expenses'], ['parking'], false], 'the panel sets a property\'s fields out by category');

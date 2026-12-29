@@ -1126,9 +1126,15 @@
   .pg-page:hover{ border-color:rgba(244,125,72,.55); }
   .pg-page canvas{ display:block; max-width:100%; height:auto; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
   .pg-page .pg-n{ font-size:12px; font-weight:600; color:var(--primary); }
-  .pg-page[aria-pressed="true"]{ border-color:var(--err-t); background:var(--err-bg); }
-  .pg-page[aria-pressed="true"] canvas{ opacity:.25; }
-  .pg-page[aria-pressed="true"] .pg-n{ color:var(--err-t); }
+  .pg-page[aria-pressed="true"]{ border-color:var(--accent); background:var(--err-bg); }
+  .pg-page[aria-pressed="true"] canvas{ opacity:.6; }
+  .pg-page[aria-pressed="true"] .pg-n{ color:var(--accent-text); }
+  .pg-split{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin-top:12px; padding-top:12px; border-top:1px solid var(--glass-line); font-size:13px; }
+  .pg-split[hidden]{ display:none; }
+  .pg-split .pg-as{ display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .pg-split .pg-as input{ width:190px; max-width:100%; padding:6px 9px; font:inherit; font-size:13px; border:1px solid var(--line-strong); border-radius:8px; background:var(--field-bg, #fff); color:inherit; }
+  .pg-split .pg-move{ display:inline-flex; gap:6px; align-items:center; }
+  .pg-split .pr-btn{ margin-left:auto; }
   .pg-foot{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:12px; }
   .pg-acts{ display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center; margin-left:auto; }
   .rr-sub.kept-file .rr-kept-pages{ margin-left:8px; }
@@ -1983,13 +1989,19 @@
 <dialog class="pop file" id="pagesDialog" aria-labelledby="pgH">
 <div class="card">
   <div class="pop-head"><h2 id="pgH">Pages</h2><button type="button" class="pop-x" data-close="pagesDialog" aria-label="Close">&times;</button></div>
-  <p class="hint" style="margin:0 0 10px;">Select a page to take it out of the file. Select it again to keep it. Nothing changes until you save.</p>
+  <p class="hint" style="margin:0 0 10px;">Select the pages to work with, then remove them from the file or save them as a file of their own. Nothing changes until you choose one.</p>
   <div class="pg-grid" id="pgGrid"></div>
   <div class="pg-foot">
     <span class="hint" id="pgCount" role="status" style="margin:0;"></span>
-    <span class="pg-acts"><button type="button" class="link-btn" id="pgAll" hidden>Keep all</button><button type="button" class="pr-btn" data-close="pagesDialog">Cancel</button><button type="button" class="pr-btn solid" id="pgSave" disabled>Remove pages</button></span>
+    <span class="pg-acts"><button type="button" class="link-btn" id="pgAll" hidden>Clear selection</button><button type="button" class="pr-btn" data-close="pagesDialog">Cancel</button><button type="button" class="pr-btn solid" id="pgSave" disabled>Remove pages</button></span>
   </div>
-  <p class="hint" style="margin:8px 0 0;">The pages are taken out of the copy kept with the property, for good. The email&rsquo;s own attachment is not changed.</p>
+  <!-- The selected pages as a file of their own: a floor plan out of a flyer that holds several, listed as what it is. -->
+  <div class="pg-split" id="pgSplitRow" hidden>
+    <label class="pg-as">Save as a new file, listed as <input type="text" id="pgAs" maxlength="60" list="fileLabels" placeholder="Floor Plan, Site Plan&hellip;" aria-label="What the new file is listed as"></label>
+    <label class="pg-move"><input type="checkbox" id="pgMove" checked> Take them out of this file</label>
+    <button type="button" class="pr-btn line" id="pgSplit">Save as a new file</button>
+  </div>
+  <p class="hint" style="margin:8px 0 0;">Pages removed are taken out of the copy kept with the property, for good. The email&rsquo;s own attachment is not changed.</p>
   <div class="status" id="pgStatus"></div>
 </div>
 </dialog>
@@ -11048,20 +11060,23 @@ function drawReplyAi(idx){
         } else d.appendChild(document.createTextNode(k.name));
         d.appendChild(document.createTextNode(' is attached to this property' + (k.label ? ', labeled ' + k.label : '')));
         if (kept && fileExt(kept.name) === 'pdf' && respProjectDetail){
-          // Pages: the kept file's pages small, to take out the ones that are not wanted.
+          // Pages: the kept file's pages small, to take out the ones that are not wanted or save some as a file of their own.
           const pages = document.createElement('button');
           pages.type = 'button';
           pages.className = 'link-btn rr-kept-pages';
           pages.textContent = 'Pages';
-          pages.title = 'Shows the pages of ' + kept.name + ', to take out the ones that are not wanted';
+          pages.title = 'Shows the pages of ' + kept.name + ': take out the ones that are not wanted, or save some as a file of their own';
           pages.setAttribute('aria-label', 'Pages of ' + kept.name);
           const projectId = respProjectDetail.id;
-          pages.addEventListener('click', () => openPages(projectId, e.pid, kept, (data, said) => {
+          pages.addEventListener('click', () => openPages(projectId, e.pid, kept, (onFileHere.find(p => p.pid === e.pid) || {}).files, (data, said) => {
             const rec = respProps.id === projectId && respProps.list ? respProps.list.find(p => p.pid === e.pid) : null;
+            const had = new Set(((rec && rec.files) || []).map(f => f.id));
             if (rec) rec.files = data.files;
+            // (pages saved as a file of their own are a new file of this property: the card names it with the others)
+            if (rec) (data.files || []).filter(f => !had.has(f.id)).forEach(f => { if (!(e.keep || []).some(k => k.name === f.name)) (e.keep = e.keep || []).push({ name: f.name, tick: false, was: false, saved: true, label: f.label || '' }); });
             if (propsProject && propsProject.id === projectId) loadProps();
             redraw();
-            showToast(said);
+            if (said) showToast(said);
           }));
           d.appendChild(document.createTextNode(' '));
           d.appendChild(pages);
@@ -15698,17 +15713,22 @@ function saveBlob(blob, name){
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-// ---- the pages of a PDF kept with a property: any of them can be taken out ----
+// ---- the pages of a PDF kept with a property: taken out of it, or saved as a file of their own ----
 // Pages, on a PDF in a property's Files (and on a file a property card says is attached), shows the
-// file's pages small. A page selected there is taken out when the box is saved: the file kept with
-// the property is written again with the pages left in (pdf-lib, in the browser) and put in its own
-// place, under the same name and label (PUT …/files/{fid}). It is the kept copy that changes, and it
-// is the kept copy the Team View and the Market Survey tool are given. The attachment in the
-// mailbox, and the copy of the email kept for the team, stay as they came.
+// file's pages small. The pages selected there can go two ways:
+//   Remove            they are taken out of the file. The file kept with the property is written again
+//                     with the pages left in (pdf-lib, in the browser) and put in its own place, under
+//                     the same name and label (PUT …/files/{fid}).
+//   Save as a new     they become a file of the property in their own right, listed as what they are
+//   file              ("Floor Plan": the one floor plan wanted out of a flyer that holds several), kept
+//                     like any file (POST …/files). With "Take them out of this file" they leave the
+//                     file they came from as well; without it that file is left as it is.
+// It is the kept copy that changes, and it is the kept copy the Team View and the Market Survey tool
+// are given. The attachment in the mailbox, and the copy of the email kept for the team, stay as they came.
 const PG_MAX = 200;           // pages shown to choose among; a longer file keeps the rest
 let pgLibLoad = null;
 let pgTurn = 0;               // which file the box is on: a slow one does not draw into the next
-let pg = null;                // { projectId, pid, f, onSaved, bytes, total, shown, out: Set of page numbers }
+let pg = null;                // { projectId, pid, f, files, onSaved, bytes, total, shown, out: Set of the page numbers selected }
 function pdfLib(){
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (!pgLibLoad) pgLibLoad = new Promise((ok, fail) => {
@@ -15731,37 +15751,72 @@ async function pdfKeepPages(bytes, keep){
   (await out.copyPages(src, keep)).forEach(p => out.addPage(p));
   return out.save();
 }
+const pgWord = n => n + ' page' + (n === 1 ? '' : 's');
+/** "2", "2-4", "1, 3-4": the page numbers as they are said. */
+function pgRanges(list){
+  const out = [];
+  list.slice().sort((a, b) => a - b).forEach(n => { const last = out[out.length - 1]; if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]); });
+  return out.map(r => (r[0] === r[1] ? String(r[0]) : r[0] + '-' + r[1])).join(', ');
+}
+/**
+ * The name of a file made of some pages of another: the file's own name, then what the pages are listed as
+ * ("Granite flyer - Floor Plan.pdf"), or which pages they are ("Granite flyer - page 3.pdf"). One the property
+ * does not hold already: a file is known by its name on a card.
+ */
+function pgNewName(from, label, pages, held){
+  const stem = String(from || 'file').replace(/\.[a-z0-9]+$/i, '').slice(0, 120);
+  const what = String(label || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || (pages.length === 1 ? 'page ' : 'pages ') + pgRanges(pages);
+  const taken = new Set((held || []).map(f => String(f.name || '').toLowerCase()));
+  for (let n = 1; n < 50; n++){
+    const name = stem + ' - ' + what + (n > 1 ? ' ' + n : '') + '.pdf';
+    if (!taken.has(name.toLowerCase())) return name;
+  }
+  return stem + ' - ' + what + ' ' + Date.now().toString(36) + '.pdf';
+}
 function pgSync(){
   if (!pg) return;
-  const save = document.getElementById('pgSave'), count = document.getElementById('pgCount');
-  const gone = pg.out.size, kept = pg.total - gone;
-  count.textContent = !pg.total ? '' : !gone ? pg.total + ' page' + (pg.total === 1 ? '' : 's') + (pg.total > pg.shown ? ', the first ' + pg.shown + ' shown: the rest are kept' : '')
-    : !kept ? 'A file keeps at least one page. To take the whole file off the property, use Remove.'
-    : 'Keeping ' + kept + ' of ' + pg.total + ' pages.';
-  save.textContent = gone && kept ? 'Remove ' + gone + ' page' + (gone === 1 ? '' : 's') : 'Remove pages';
-  save.disabled = !gone || !kept;
-  document.getElementById('pgAll').hidden = !gone;
+  const save = document.getElementById('pgSave'), count = document.getElementById('pgCount'), move = document.getElementById('pgMove');
+  const picked = pg.out.size, left = pg.total - picked;
+  count.textContent = !pg.total ? '' : !picked ? pgWord(pg.total) + (pg.total > pg.shown ? ', the first ' + pg.shown + ' shown: the rest are kept' : '')
+    : !left ? 'Every page is selected. A file keeps at least one page, so they cannot all be removed: they can be saved as a new file.'
+    : picked + ' of ' + pgWord(pg.total) + ' selected.';
+  save.textContent = picked && left ? 'Remove ' + pgWord(picked) : 'Remove pages';
+  save.disabled = !picked || !left;
+  document.getElementById('pgAll').hidden = !picked;
+  document.getElementById('pgSplitRow').hidden = !picked;
+  document.getElementById('pgSplit').textContent = picked ? 'Save ' + pgWord(picked) + ' as a new file' : 'Save as a new file';
+  document.getElementById('pgSplit').disabled = !picked;
+  // (with every page selected there is nothing the file could be left with: the pages are copied)
+  move.disabled = !left;
+  if (!left) move.checked = false;
+  move.parentElement.title = left ? 'Selected, the pages leave ' + pg.f.name + ' as well. Cleared, that file is left as it is.' : 'Every page is selected: ' + pg.f.name + ' is left as it is.';
 }
 function pgToggle(btn){
   if (!pg || btn.disabled) return;
-  const n = Number(btn.dataset.n), out = !pg.out.has(n);
-  if (out) pg.out.add(n); else pg.out.delete(n);
-  btn.setAttribute('aria-pressed', out ? 'true' : 'false');
-  btn.querySelector('.pg-n').textContent = 'Page ' + n + (out ? ' \u2014 removed' : '');
-  btn.title = out ? 'Select to keep page ' + n : 'Select to take page ' + n + ' out of the file';
+  const n = Number(btn.dataset.n), on = !pg.out.has(n);
+  if (on) pg.out.add(n); else pg.out.delete(n);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.querySelector('.pg-n').textContent = 'Page ' + n + (on ? ' \u2014 selected' : '');
+  btn.title = on ? 'Select to leave page ' + n + ' as it is' : 'Select page ' + n;
   pgSync();
 }
-/** Opens the Pages box on a PDF kept with a property. `onSaved(data)` is given the API's answer ({ file, files }). */
-async function openPages(projectId, pid, f, onSaved){
+/**
+ * Opens the Pages box on a PDF kept with a property. `files` is what the property holds (for the name of a new
+ * file); `onSaved(data, said)` is given the API's last answer ({ files }) and what was done, in words.
+ */
+async function openPages(projectId, pid, f, files, onSaved){
   const turn = ++pgTurn;
   const grid = document.getElementById('pgGrid');
-  pg = { projectId, pid, f, onSaved, bytes: null, total: 0, shown: 0, out: new Set() };
+  pg = { projectId, pid, f, files: files || [], onSaved, bytes: null, total: 0, shown: 0, out: new Set() };
   document.getElementById('pgH').textContent = 'Pages of ' + f.name;
   grid.innerHTML = '';
   setStatus('pgStatus', '', '');
   document.getElementById('pgCount').textContent = 'Opening the PDF\u2026';
   document.getElementById('pgSave').disabled = true;
   document.getElementById('pgAll').hidden = true;
+  document.getElementById('pgSplitRow').hidden = true;
+  document.getElementById('pgAs').value = '';
+  document.getElementById('pgMove').checked = true;
   openPop('pagesDialog');
   try {
     if (!window.pdfjsLib) throw new Error('The PDF reader did not load. Reload the page and try again.');
@@ -15782,7 +15837,7 @@ async function openPages(projectId, pid, f, onSaved){
       b.dataset.n = String(n);
       b.setAttribute('aria-pressed', 'false');
       b.setAttribute('aria-label', 'Page ' + n + ' of ' + pg.total);
-      b.title = 'Select to take page ' + n + ' out of the file';
+      b.title = 'Select page ' + n;
       b.innerHTML = '<canvas width="170" height="220" aria-hidden="true"></canvas><span class="pg-n">Page ' + n + '</span>';
       b.addEventListener('click', function(){ pgToggle(this); });
       grid.appendChild(b);
@@ -15807,31 +15862,73 @@ async function openPages(projectId, pid, f, onSaved){
       ? 'This PDF is protected, so its pages cannot be shown or changed here.' : (err.message || 'This PDF could not be opened.'), 'error');
   }
 }
-document.getElementById('pgAll').addEventListener('click', function(){
-  if (!pg) return;
-  document.querySelectorAll('#pgGrid .pg-page[aria-pressed="true"]').forEach(pgToggle);
-});
-document.getElementById('pgSave').addEventListener('click', async function(){
-  const st = pg;
-  if (!st || !st.bytes || !st.out.size || st.out.size >= st.total) return;
+/** The file as it would be with the selected pages taken out, put in its own place. → the API's answer */
+async function pgTakeOut(st, picked){
   const keep = [];
-  for (let n = 1; n <= st.total; n++) if (!st.out.has(n)) keep.push(n - 1);
-  const gone = st.out.size;
-  setBusy(this, true, 'Saving\u2026');
+  for (let n = 1; n <= st.total; n++) if (picked.indexOf(n) === -1) keep.push(n - 1);
+  const bytes = await pdfKeepPages(st.bytes, keep);
+  const data = await readApiJson(await apiFetch(fileUrl(st.projectId, st.pid, st.f.id) + '?pages=' + keep.length + '&of=' + st.total, {
+    method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: new Blob([bytes], { type: 'application/pdf' })
+  }));
+  if (!data.ok) throw new Error(data.error || 'the file could not be saved');
+  return data;
+}
+/** One of the box's two buttons was pressed: `work(st, picked)` does it and gives what the page is told. */
+async function pgDo(btn, work){
+  const st = pg;
+  if (!st || !st.bytes || !st.out.size) return;
+  const picked = Array.from(st.out).sort((a, b) => a - b);
+  const other = btn.id === 'pgSave' ? document.getElementById('pgSplit') : document.getElementById('pgSave');
+  setBusy(btn, true, 'Saving\u2026');
+  other.disabled = true;
   setStatus('pgStatus', '', '');
   try {
-    const bytes = await pdfKeepPages(st.bytes, keep);
-    const data = await readApiJson(await apiFetch(fileUrl(st.projectId, st.pid, st.f.id) + '?pages=' + keep.length + '&of=' + st.total, {
-      method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: new Blob([bytes], { type: 'application/pdf' })
-    }));
-    if (!data.ok) throw new Error(data.error || 'the file could not be saved');
-    setBusy(this, false);
+    const done = await work(st, picked);
+    setBusy(btn, false);
+    other.disabled = false;
     if (pg === st){ pg = null; pgTurn++; document.getElementById('pagesDialog').close(); }
-    st.onSaved(data, gone + ' page' + (gone === 1 ? '' : 's') + ' removed from ' + st.f.name + ': it has ' + keep.length + ' now.');
+    st.onSaved(done.data, done.said);
   } catch (err) {
-    setBusy(this, false);
+    setBusy(btn, false);
+    other.disabled = false;
     if (pg === st){ pgSync(); setStatus('pgStatus', 'Not saved \u2014 ' + err.message, 'error'); }
   }
+}
+document.getElementById('pgAll').addEventListener('click', function(){
+  if (!pg) return;
+  document.querySelectorAll('#pgGrid .pg-page[aria-pressed="true"]').forEach(b => pgToggle(b));
+});
+document.getElementById('pgSave').addEventListener('click', function(){
+  if (!pg || pg.out.size >= pg.total) return;
+  pgDo(this, async (st, picked) => {
+    const data = await pgTakeOut(st, picked);
+    return { data, said: pgWord(picked.length) + ' removed from ' + st.f.name + ': it has ' + (st.total - picked.length) + ' now.' };
+  });
+});
+document.getElementById('pgSplit').addEventListener('click', function(){
+  if (!pg) return;
+  const label = document.getElementById('pgAs').value.replace(/\s+/g, ' ').trim();
+  const move = document.getElementById('pgMove').checked && pg.out.size < pg.total;
+  pgDo(this, async (st, picked) => {
+    // The new file first: should it not be kept (the property holds as many files as it can), nothing has changed.
+    const bytes = await pdfKeepPages(st.bytes, picked.map(n => n - 1));
+    const name = pgNewName(st.f.name, label, picked, st.files);
+    // (it came with the same reply, or was attached by the same hand, as the file it is taken from)
+    const made = await keepFile(st.projectId, st.pid, new Blob([bytes], { type: 'application/pdf' }), name,
+      st.f.src === 'reply' && st.f.from ? { from: st.f.from, date: st.f.date || '', label } : { label });
+    const which = (picked.length === 1 ? 'Page ' : 'Pages ') + pgRanges(picked) + ' of ' + st.f.name;
+    const as = made.already ? ' ' + (picked.length === 1 ? 'is' : 'are') + ' already a file of this property: ' + made.file.name
+      : ' saved as ' + name + (made.file && made.file.label ? ', listed as ' + made.file.label : '');
+    if (!move) return { data: made, said: which + as + '.' };
+    let data;
+    try { data = await pgTakeOut(st, picked); }
+    catch (err) {
+      // The new file is kept; the pages are still in the one they came from. Said plainly, and the page shown as it stands.
+      st.onSaved(made, '');
+      throw new Error(name + ' was saved, but the pages could not be taken out of ' + st.f.name + ': ' + err.message);
+    }
+    return { data, said: which + as + ', and taken out of ' + st.f.name + '.' };
+  });
 });
 document.getElementById('pagesDialog').addEventListener('close', function(){ pgTurn++; pg = null; document.getElementById('pgGrid').innerHTML = ''; });
 function buildPropFiles(rec, item, box){
@@ -15873,14 +15970,15 @@ function buildPropFiles(rec, item, box){
     if (FP_TYPES[fileExt(f.name)]) act('pd-file-view', 'Preview', false);
     act('pd-file-save', 'Download', true);
     if (fileExt(f.name) === 'pdf'){
-      // Pages: the file's pages small, to take out the ones that are not wanted (a brochure's back pages, a blank one).
+      // Pages: the file's pages small, to take out the ones that are not wanted (a brochure's back pages, a blank one)
+      // or to save some as a file of their own (the one floor plan wanted, listed as Floor Plan).
       const pages = document.createElement('button');
       pages.type = 'button';
       pages.className = 'copy-btn pd-file-pages';
       pages.textContent = 'Pages';
-      pages.title = 'Shows the pages of ' + f.name + ', to take out the ones that are not wanted';
+      pages.title = 'Shows the pages of ' + f.name + ': take out the ones that are not wanted, or save some as a file of their own';
       pages.setAttribute('aria-label', 'Pages of ' + f.name);
-      pages.addEventListener('click', () => openPages(propsProject.id, rec.pid, f, (data, said) => { rec.files = data.files; refresh(); say(said, 'ok'); }));
+      pages.addEventListener('click', () => openPages(propsProject.id, rec.pid, f, rec.files, (data, said) => { rec.files = data.files; refresh(); say(said, said ? 'ok' : ''); }));
       acts.appendChild(pages);
     }
     const meta = document.createElement('span');
