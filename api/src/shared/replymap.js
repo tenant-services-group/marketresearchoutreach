@@ -627,6 +627,19 @@ function withStoredSuites(stored, value, storedSpace, space) {
 }
 
 /**
+ * A suite a reply names with no size, as the space value it gives: the one size on file takes the
+ * name where it has none; a suite the record already holds adds nothing (''); any other is a line
+ * of its own under those on file, its size still to come. The sizes on file are never touched.
+ */
+function suiteAlone(stored, name) {
+  const had = suiteLines(stored);
+  if (!had.length) return `${name} |`;
+  if (had.some(h => suites.suiteKey(h.name) === suites.suiteKey(name))) return '';
+  if (had.length === 1 && !had[0].name) return `${name} | ${had[0].value}`;
+  return had.map(h => (h.name ? `${h.name} | ${h.value}` : h.value)).concat(`${name} |`).join('\n');
+}
+
+/**
  * What the model returned → entries the page can show:
  *   [{ pid, isNew, row, address, status, statusQuote,
  *      values: [{ key, label, value, quote, verified, stored, state: 'new'|'same'|'changed', protected, storedBy }] }]
@@ -779,6 +792,19 @@ function cleanReply(raw, { records, known, text, sides, thread, reply }) {
       const sizeV = found.find(v => v.key === 'sf'), suiteV = found.find(v => v.key === 'suite');
       const put = sizeV && suiteV ? suites.foldSuite({ sf: sizeV.value, suite: suiteV.value }) : null;
       if (put && !put.suite) { sizeV.value = put.sf; found.splice(found.indexOf(suiteV), 1); }
+      // A suite that could not be written with a size is still not a detail of its own: the space is the one
+      // place a suite is kept. Named with no size, it is a space whose size is still to come ("Suite 200 |",
+      // as the page writes a suite typed without one), put with what is on file. Named beside a size it does
+      // not belong to (another suite's, or several), it is a line of the notes.
+      else if (suiteV) {
+        found.splice(found.indexOf(suiteV), 1);
+        const name = suites.asSuite(suiteV.value);
+        if (sizeV) { const line = `Suite / Floor: ${name}.`; if (!entry.worked.includes(line)) entry.worked.push(line); }
+        else if (!entry.values.some(v => v.key === 'sf')) {
+          const value = suiteAlone(rec ? rec.data.sf : '', name), f = BY_KEY.get('sf');
+          if (value) found.unshift({ key: f.key, label: f.label, value, said: suiteV.said, quote: suiteV.quote, verified: suiteV.verified, space: '', whole: true });
+        }
+      }
     }
     for (const line of perSfYear(found, rec)) if (!entry.worked.includes(line)) entry.worked.push(line);
     withLeaseType(found);
@@ -804,7 +830,7 @@ function cleanReply(raw, { records, known, text, sides, thread, reply }) {
       const meta = rec && rec.meta ? rec.meta[v.key] : null;
       // A suite value is put with the suites on file; `read` is what this reading gave on its own.
       const read = v.value;
-      if (PER_SUITE.has(v.key)) v.value = withStoredSuites(stored, read, storedSuite(rec), v.space || '');
+      if (PER_SUITE.has(v.key) && !v.whole) v.value = withStoredSuites(stored, read, storedSuite(rec), v.space || '');
       entry.values.push({
         key: v.key, label: v.label, value: v.value, read,
         space: v.space || '',

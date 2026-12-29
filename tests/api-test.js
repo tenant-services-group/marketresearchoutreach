@@ -619,6 +619,20 @@ async function readDocument(file, name, token) {
           ['notes', 'Three separately metered tenant suites.\nTotal: 28,093 SF.\nFloor 1: two suites.\nFloor 2: one suite.']],
         'a total given with the floors that make it up, each floor with a remark: the floors are the spaces, each under its name with its size alone; the total and the remarks are notes');
       eq(read([d('sf', 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF')])[0], ['sf', 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF'], 'a size already in that form is left as it is');
+      // A suite is never a value of its own on a card: the space is the one place it is kept.
+      {
+        const words = 'Suite 200 is available. Suite 300 is 8,450 SF and Suite 400 is 2,100 SF.';
+        const lone = (data, onFile) => { const r = { pid: 'p1', row: { address: '7700 Torino Dr' }, data: onFile || {}, meta: {} };
+          return cleanReply({ properties: [{ known: 1, status: 'affirmative', status_quote: null, notes: [], data }], unassigned: [] }, { records: [r], known: [r], text: words }).entries[0].values.map(v => [v.key, v.value, v.state]); };
+        const suite = d('suite', '200', 'Suite 200 is available');
+        eq(lone([suite]), [['sf', 'Suite 200 |', 'new']], 'a suite named with no size is a space whose size is still to come, not a Suite / Floor value');
+        eq(lone([suite], { sf: '940 SF' }), [['sf', 'Suite 200 | 940 SF', 'changed']], 'the one size on file takes the name: the size is not lost');
+        eq(lone([suite], { sf: 'Suite 200 | 940 SF' }), [], 'a suite the record already holds adds nothing');
+        eq(lone([suite], { sf: 'Suite 100 | 2,000 SF\nSuite 300 | 8,450 SF' }), [['sf', 'Suite 100 | 2,000 SF\nSuite 300 | 8,450 SF\nSuite 200 |', 'changed']], 'another suite is a line under those on file, which are left as they are');
+        eq(lone([suite, d('sf', 'Suite 300 | 8,450 SF\nSuite 400 | 2,100 SF', 'Suite 300 is 8,450 SF and Suite 400 is 2,100 SF')]), [['sf', 'Suite 300 | 8,450 SF\nSuite 400 | 2,100 SF', 'new'], ['notes', 'Suite / Floor: Suite 200.', 'new']],
+          'a suite named beside sizes it does not belong to is a line of the notes');
+        eq(lone([suite, d('sf', '940 SF', 'Suite 200 is available')]), [['sf', 'Suite 200 | 940 SF', 'new']], 'and one named beside its own size is written with it, as before');
+      }
       eq([['28,093 SF\nFloor 1 – 19,319 SF (two suites)\nFloor 2 – 8,774 SF (one suite)'], ['Suite 300: 8,450 SF - end cap\n2nd Floor 12,100 RSF'], ['Suite 100 - 2,000-4,000 SF'], ['Building total: 28,093 SF\nFloor 1: 19,319 SF\nFloor 2: 8,774 SF']].map(x => tidySizes(x[0])),
         [{ sf: 'Floor 1 | 19,319 SF\nFloor 2 | 8,774 SF', notes: ['Total: 28,093 SF.', 'Floor 1: two suites.', 'Floor 2: one suite.'] },
           { sf: 'Suite 300 | 8,450 SF\n2nd Floor | 12,100 RSF', notes: ['Suite 300: end cap.'] },
@@ -776,6 +790,30 @@ async function readDocument(file, name, token) {
     r = await api('PATCH', `${base}/properties/${g}/files/${shot.id}`, { label: 'Lobby photo' });
     eq(r.data.file.label, 'Lobby photo', 'any other name is kept as typed');
     await api('PATCH', `${base}/properties/${g}/files/${shot.id}`, { label: '' });
+
+    // a PDF with pages taken out is put in the file's own place: the same file, with fewer pages
+    {
+      const put = (fid, bytes, q = '', opts = {}) => api('PUT', `${base}/properties/${g}/files/${fid}${q}`, bytes, Object.assign({ headers: { 'Content-Type': 'application/pdf' } }, opts));
+      const whole = Buffer.concat([flyer, Buffer.from('\n% a brochure of four pages\n')]), shorter = Buffer.concat([flyer, Buffer.from('\n% two pages fewer\n')]);
+      const listed = (await api('GET', base + '/properties')).data.properties[0].files.map(x => x.id);
+      r = await up(g, whole, 'Brochure.pdf', '?from=Jane%40CW.example&date=2026-12-02T15:00:00Z&label=Brochure');
+      const was = r.data.file;
+      r = await put(was.id, shorter, '?pages=2&of=4');
+      const now = r.data.file || {};
+      eq([r.status, now.id, now.name, now.label, now.src, now.from, now.size, now.hash !== was.hash, now.edited && [now.edited.by, now.edited.pages, now.edited.of, /^\d{4}-/.test(now.edited.at)]],
+        [200, was.id, 'Brochure.pdf', 'Brochure', 'reply', 'jane@cw.example', shorter.length, true, ['dev.user@tsgnational.com', 2, 4, true]],
+        'the file keeps its id, name, label and where it came from; its size is the new one, and it says who took pages out', r.data);
+      eq((await blobsNow()).filter(x => x.name === `${pr}/${g}/${was.id}`).map(x => x.size), [shorter.length], 'the bytes are put in the file\'s own place in storage: nothing is added beside it');
+      const got = await fetch(BASE + `${base}/properties/${g}/files/${was.id}`, { headers: { 'X-TSG-Auth': ME } });
+      eq([got.status, Buffer.from(await got.arrayBuffer()).equals(shorter)], [200, true], 'and that is the file handed out from then on');
+      eq((await api('GET', base + '/properties')).data.properties[0].files.map(x => x.id), listed.concat(was.id), 'the record lists the same files in the same order');
+      r = await put(was.id, shorter);
+      eq([r.status, r.data.same, r.data.file.edited.at], [200, true, now.edited.at], 'the same bytes again change nothing');
+      eq([(await put(shot.id, shorter)).status, (await put(was.id, png)).status, (await put('nosuchfile', shorter)).status, (await put(was.id, whole, '', { token: '' })).status], [415, 415, 404, 401],
+        'only a PDF has pages to take out, only a PDF is taken in its place, the file has to be there, and the sign-in is needed');
+      r = await api('DELETE', `${base}/properties/${g}/files/${was.id}`);
+      eq(r.data.files.map(x => x.id), listed, 'the file is removed like any other');
+    }
     r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: '' });
     eq([r.status, 'label' in r.data.file], [200, false], 'an empty name clears it: the file goes by its own name again');
     await api('DELETE', `${base}/properties/${m}/files/${planFile.id}`);
