@@ -8266,11 +8266,12 @@ function ourSide(address){
 /** The line an email's quoted emails start at (its length when it quotes none). */
 function mailQuoteStart(lines){
   const bare = i => String(lines[i] || '').replace(/^(?:>\s?)+/, '').trim();
-  const headAt = i => /^(sent|date|to|cc|subject):/i.test(bare(i));
+  // (the line under "From:" that says when, to whom or about what: the next line with anything on it, however many blank lines a mail program put between)
+  const headAt = i => { for (let j = i, n = 0; j < lines.length && j < i + 8 && n < 2; j++){ const t = bare(j); if (mailBlank(t)) continue; n++; if (/^(sent|date|to|cc|subject):/i.test(t)) return true; } return false; };
   let cut = lines.length;
   for (let i = 0; i < lines.length; i++){
     const line = bare(i);
-    if ((/^from:\s*\S/i.test(line) && (headAt(i + 1) || headAt(i + 2))) ||
+    if ((/^from:\s*\S/i.test(line) && headAt(i + 1)) ||
         /^on\b.{6,300}\bwrote:$/i.test(line) || (/^on\b.{6,300}$/i.test(line) && /^wrote:$/i.test(bare(i + 1))) ||
         /^-{2,}\s*(original|forwarded) message\s*-{2,}$/i.test(line) ||
         (i > 0 && /^>/.test(lines[i].trim()))){ cut = i; break; }
@@ -8294,19 +8295,36 @@ function mailOwnText(text){
 // of it is still in the page (a value's source is found, and shown, inside a fold too).
 const MAIL_SIGNOFF = /^(?:thanks(?: so much| again| a lot)?|thank you(?: so much| again| in advance)?|many thanks|best|all the best|best regards|kind regards|warm regards|regards|sincerely|cheers|respectfully|cordially|take care|talk soon|have a (?:great|good|nice|wonderful) (?:day|weekend|evening|week))\s*[,.!]*$/i;
 const MAIL_DISCLAIMER = /confidentiality notice|(?:this|the) (?:e-?mail|message|communication|transmission)[^.]{0,80}(?:confidential|privileged|intended)|intended (?:only |solely )?for the (?:use of the )?(?:individual|addressee|person|recipient|named)|(?:not|are) the intended recipient|information about brokerage services|texas law requires all license holders|consumer protection notice|\bunsubscribe\b|please consider the environment|^sent from my \w+|^get outlook for /i;
-/** A line that is part of what was written to be read, or that gives a figure: never folded as a signature. */
-const mailSaysSomething = line => line.length > 110 || (line.trim().split(/\s+/).length >= 8 && /[.?!]$/.test(line.trim())) || /\$\s?\d/.test(line) || /\b\d[\d,.]*\s*(?:r?sf|sq\.? ?ft)\b/i.test(line);
-/** Lines with their spacing closed up: no blank line where every line had one after it; otherwise one where there were several. */
-function mailSingleSpaced(lines){
-  const at = lines.map((l, i) => (l.trim() ? i : -1)).filter(i => i !== -1);
-  let apart = 0;
-  for (let k = 1; k < at.length; k++) if (at[k] - at[k - 1] >= 2) apart++;
-  const doubled = at.length >= 4 && apart / (at.length - 1) >= 0.7;
+/** A line that gives a rate or a size: never folded as a signature, wherever it stands. */
+const mailGivesFigure = line => /\$\s?\d/.test(line) || /\b\d[\d,.]*\s*(?:r?sf|sq\.? ?ft)\b/i.test(line);
+/** A line of a signature block: an address, a phone number, a web or email address, parts set apart by bars. */
+const mailContactLine = line => /[|@\u2022]|https?:|www\.|\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4}/i.test(line);
+/** A line that is part of what was written to be read, or that gives a figure. */
+const mailSaysSomething = line => {
+  const t = line.trim(), words = t.split(/\s+/).length;
+  return mailGivesFigure(t) || (!mailContactLine(t) && ((words >= 8 && /[.?!]$/.test(t)) || words >= 14));
+};
+/** A line with nothing to read on it: empty, or only spaces and characters that do not show. */
+const mailBlank = line => !String(line || '').replace(/[\s\u200B-\u200D\u2060\uFEFF\u00AD]/g, '');
+/**
+ * Lines with their spacing closed up. The message and a signature are shown with no blank line at
+ * all, however the email arrived: that is the one rule, so it holds for a reply of two lines as
+ * for a long one. `breaks`: the emails quoted under it keep one blank line where their writer
+ * left a break. Where a mail program put a blank line after every line, the smallest gap between
+ * two lines is the line break itself, whatever its size, and only a wider one is a break.
+ */
+function mailSingleSpaced(lines, breaks){
+  const at = lines.map((l, i) => (mailBlank(l) ? -1 : i)).filter(i => i !== -1);
+  const gaps = at.map((i, k) => (k ? i - at[k - 1] - 1 : 0));
+  let base = 0;
+  if (breaks){
+    const apart = gaps.slice(1).filter(g => g > 0);
+    if (apart.length && apart.length / (at.length - 1) >= 0.7) base = apart.reduce((m, g) => Math.min(m, g), apart[0]);
+  }
   const out = [];
   at.forEach((i, k) => {
-    const gap = k ? i - at[k - 1] - 1 : 0;
-    if (k && gap >= (doubled ? 2 : 1)) out.push('');
-    out.push(lines[i].replace(/\s+$/, ''));
+    if (breaks && k && gaps[k] > base) out.push('');
+    out.push(lines[i].replace(/[\s\u200B-\u200D\u2060\uFEFF]+$/, ''));
   });
   return out.join('\n');
 }
@@ -8319,33 +8337,49 @@ function mailParts(text, fromName, quoted){
   const lines = String(text || '').replace(/\r/g, '').split('\n');
   const cut = quoted === false ? lines.length : mailQuoteStart(lines);
   const own = lines.slice(0, cut);
-  const full = i => own[i].trim();
+  const full = i => own[i].replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '').trim();
   const next = i => { for (let j = i + 1; j < own.length; j++) if (full(j)) return j; return -1; };
+  const afterSignoff = i => { const name = next(i); return name !== -1 && full(name).length <= 60 && !MAIL_DISCLAIMER.test(full(name)) ? name + 1 : i + 1; };
+  // The writer's name as a mailbox gives it ("Jane Smith", "Smith, Jane @ Dallas") and as a signature writes it ("Jane R. Smith, SIOR"): two of its words on a short line.
+  const names = String(fromName || '').toLowerCase().split(/[^a-z\u00C0-\u024F'\-]+/).filter(w => w.length > 1);
+  const isName = line => { const words = line.toLowerCase().split(/[^a-z\u00C0-\u024F'\-]+/).filter(Boolean); return names.length > 1 && words.length <= 6 && words.filter(w => names.indexOf(w) !== -1).length >= 2; };
   // The signature: what follows the sign-off and the name under it; without a sign-off, what follows the writer's own name.
   let sig = own.length;
-  const who = String(fromName || '').trim().toLowerCase();
   for (let i = own.length - 1; i >= 0 && sig === own.length; i--){
     const line = full(i);
     if (!line || line.length > 60) continue;
-    if (MAIL_SIGNOFF.test(line)){ const name = next(i); sig = name !== -1 && full(name).length <= 60 && !MAIL_DISCLAIMER.test(full(name)) ? name + 1 : i + 1; }
-    else if (who && who.indexOf(' ') !== -1 && i >= own.length - 25 && line.toLowerCase().replace(/[,|].*$/, '').trim() === who) sig = i + 1;
+    if (MAIL_SIGNOFF.test(line)) sig = afterSignoff(i);
+    else if (i >= own.length - 40 && isName(line)){
+      sig = i + 1;
+      // (a sign-off just over it, with a first name between: "Thanks, / Jane / Jane Smith / Senior Vice President". The message ends at the first name.)
+      for (let j = i - 1, n = 0; j >= 0 && n < 2; j--){
+        if (!full(j)) continue;
+        n++;
+        if (MAIL_SIGNOFF.test(full(j))){ sig = Math.min(sig, afterSignoff(j)); break; }
+        if (full(j).split(/\s+/).length > 3 || mailSaysSomething(full(j))) break;      // not a first name: the message itself
+      }
+    }
   }
   let note = own.length;
   for (let i = 0; i < own.length; i++) if (MAIL_DISCLAIMER.test(full(i))){ note = i; break; }
-  // What follows the sign-off is a signature only while it reads like one: a line that says something, or gives a figure, is the message.
-  if (sig < own.length && own.slice(sig, Math.max(sig, note)).some(l => l.trim() && mailSaysSomething(l))) sig = own.length;
+  // What follows the sign-off is a signature only while it reads like one. A line there that gives a rate or a size is the message, wherever
+  // it stands; so is a sentence right under the name (a P.S.). A long line further down is an address or a notice, and is folded with the rest.
+  if (sig < own.length){
+    const after = own.slice(sig, Math.max(sig, note)).filter(l => !mailBlank(l));
+    if (after.some(mailGivesFigure) || after.slice(0, 2).some(mailSaysSomething)) sig = own.length;
+  }
   const tail = Math.min(sig, note);
   const parts = [{ label: '', text: mailSingleSpaced(own.slice(0, tail)) }];
   const rest = mailSingleSpaced(own.slice(tail));
   if (rest) parts.push({ label: sig < own.length && note < own.length ? 'Signature and disclaimer' : sig < own.length ? 'Signature' : 'Disclaimer', text: rest });
-  const under = mailSingleSpaced(lines.slice(cut));
+  const under = mailSingleSpaced(lines.slice(cut), true);
   if (under) parts.push({ label: 'Earlier emails', text: under });
   return parts;
 }
-/** That email for the page: the message, then a button for each part folded under it. Its web addresses are links. */
+/** That email for the page: the message, then a button for each part folded under it. Its web addresses are links (with no `r`, a kept copy, they stay as text). */
 function mailViewHtml(text, r, fromName, quoted){
   const parts = mailParts(text, fromName, quoted);
-  const html = t => linkedText(t, r);
+  const html = t => r ? linkedText(t, r) : escapeHtml(t);
   return (parts[0].text ? html(parts[0].text) : parts.length > 1 ? '<i>Nothing typed above the earlier emails.</i>' : '') +
     parts.slice(1).map(p => '\n<button type="button" class="mail-more" aria-expanded="false" data-label="' + escapeHtml(p.label) + '" title="Show: ' + escapeHtml(p.label.toLowerCase()) + '" aria-label="Show: ' + escapeHtml(p.label.toLowerCase()) + '">\u22EF </button>' +
       '<span class="mail-fold" hidden>\n' + html(p.text) + '</span>').join('');
@@ -15382,10 +15416,11 @@ async function openPropMail(rec){
     head.innerHTML = '<span><b>From</b> ' + escapeHtml(m.fromName || m.fromEmail) + (m.fromName && m.fromEmail ? ' &lt;' + escapeHtml(m.fromEmail) + '&gt;' : '') + '</span> ' +
       (m.receivedAt ? '<span><b>Received</b> ' + escapeHtml(shortDate(m.receivedAt)) + '</span>' : '') +
       (m.subject ? '<br><b>Subject</b> ' + escapeHtml(m.subject) : '');
-    text.textContent = m.text;
+    // The message, single spaced; its signature and the earlier emails quoted under it are folded, as on Review Emails.
+    text.innerHTML = mailViewHtml(m.text, null, m.fromName);
     text.style.display = '';
-    note.textContent = 'The latest email of the thread, with the earlier ones quoted under it, as it was in ' + (m.keptByName ? m.keptByName + '\u2019s' : 'the sender\u2019s') + ' mailbox' +
-      (m.keptAt ? ' on ' + shortDate(m.keptAt) : '') + '.' + (m.cut ? ' Truncated: the email is longer than the saved copy.' : '') + ' Attachments are not shown here. Saved files are listed under Files.';
+    note.textContent = 'The latest email of the thread, as it was in ' + (m.keptByName ? m.keptByName + '\u2019s' : 'the sender\u2019s') + ' mailbox' +
+      (m.keptAt ? ' on ' + shortDate(m.keptAt) : '') + '. Its signature and the earlier emails quoted under it are folded: select \u22EF to show them.' + (m.cut ? ' Truncated: the email is longer than the saved copy.' : '') + ' Attachments are not shown here. Saved files are listed under Files.';
   } catch (err) {
     head.textContent = err.message;
   }
@@ -17632,10 +17667,11 @@ async function openBrokerMail(pid){
     head.innerHTML = '<span><b>From</b> ' + escapeHtml(m.fromName || m.fromEmail) + (m.fromName && m.fromEmail ? ' &lt;' + escapeHtml(m.fromEmail) + '&gt;' : '') + '</span> ' +
       (m.receivedAt ? '<span><b>Received</b> ' + escapeHtml(shortDate(m.receivedAt)) + '</span>' : '') +
       (m.subject ? '<br><b>Subject</b> ' + escapeHtml(m.subject) : '');
-    text.textContent = m.text;
+    // The message, single spaced; its signature and the earlier emails quoted under it are folded, as on Review Emails.
+    text.innerHTML = mailViewHtml(m.text, null, m.fromName);
     text.style.display = '';
-    note.textContent = 'The latest email of the thread, with the earlier ones quoted under it, as it was in ' + (m.keptByName ? m.keptByName + '\u2019s' : 'the sender\u2019s') + ' mailbox' +
-      (m.keptAt ? ' on ' + shortDate(m.keptAt) : '') + '.' + (m.cut ? ' Truncated: the email is longer than the saved copy.' : '') + ' Attachments are not shown here. Saved files are listed in the table.';
+    note.textContent = 'The latest email of the thread, as it was in ' + (m.keptByName ? m.keptByName + '\u2019s' : 'the sender\u2019s') + ' mailbox' +
+      (m.keptAt ? ' on ' + shortDate(m.keptAt) : '') + '. Its signature and the earlier emails quoted under it are folded: select \u22EF to show them.' + (m.cut ? ' Truncated: the email is longer than the saved copy.' : '') + ' Attachments are not shown here. Saved files are listed in the table.';
   } catch (err) {
     head.textContent = err.message;
   }

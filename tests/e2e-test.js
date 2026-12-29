@@ -3356,7 +3356,15 @@ async function shareWithBroker() {
   eq(await page.locator(`#bvTable .bv-mail-btn[data-pid="${about[0]}"]`).evaluate(b => [b.textContent.trim(), getComputedStyle(b).backgroundColor]), ['View email', 'rgb(7, 74, 117)'], 'the button reads View Email, and stands out: a filled navy button');
   await page.click(`#bvTable .bv-mail-btn[data-pid="${about[0]}"]`);
   await page.waitForFunction(() => document.getElementById('bvMailDialog').open && document.getElementById('bvMailText').textContent.length > 0);
-  eq(await page.locator('#bvMailText').evaluate(e => e.textContent), replyText, 'it shows the latest email of the thread as it was written, with the earlier email quoted under it');
+  // The message, single spaced; the earlier email is folded under it, as on Review Emails. Every word of the email is still there.
+  const seen = () => page.locator('#bvMailText').evaluate(e => ({ shown: e.innerText.replace(/\u22EF\s*/g, '').trim(), folds: Array.from(e.querySelectorAll('.mail-more')).map(b => [b.dataset.label, b.getAttribute('aria-expanded')]),
+    words: e.textContent.replace(/\u22EF /g, '').split('\n').map(l => l.trim()).filter(Boolean) }));
+  let mailSeen = await seen();
+  eq([mailSeen.shown, mailSeen.folds, mailSeen.words], ['Hello Ana,\nYes, the space is available: 4,200 SF at $31.00 NNN.\nCorrection: the rate is $30.00 NNN.\nLee', [['Earlier emails', 'false']], replyText.split('\n').map(l => l.trim()).filter(Boolean)],
+    'it shows the latest email of the thread: the message with no blank line between its lines, and the earlier email folded under it, with nothing of the email left out');
+  await page.click('#bvMailText .mail-more');
+  mailSeen = await seen();
+  ok(/Lee\s+On Dec 1, 2026, Ana Lopez wrote:\n> We have a client looking in North Dallas\.$/.test(mailSeen.shown) && mailSeen.folds[0][1] === 'true', 'the button under the message opens the earlier email', mailSeen.shown);
   const mailHead = (await text(page, '#bvMailHead')).replace(/\s+/g, ' '), mailNote = await text(page, '#bvMailNote');
   ok(mailHead.includes('From Lee Landlord <' + drafts[0].email.toLowerCase() + '>') && /Received /.test(mailHead) && mailHead.includes('Subject RE: ' + drafts[0].subject) && /^Reply email — /.test(await page.locator('#bvMailH').evaluate(e => e.textContent)),
     'with the property it is for, who sent it, when, and its subject', { mailHead, title: await text(page, '#bvMailH') });
@@ -3554,6 +3562,8 @@ async function shareWithBroker() {
   await page.waitForFunction(() => document.getElementById('propsMailDialog').open && document.getElementById('propsMailText').textContent.length > 0);
   eq([await page.locator('#propsMailH').textContent(), /From .+Received /.test((await text(page, '#propsMailHead')).replace(/\s+/g, ' ')), await page.evaluate(() => document.getElementById('propsPanel').open)], ['Reply email — ' + mailed, true, false],
     'Read Email opens the reply over the table: the panel stays closed', await text(page, '#propsMailHead'));
+  eq(await page.locator('#propsMailText').evaluate(e => [/\n\s*\n/.test(e.innerText.replace(/\u22EF\s*/g, '').trim()), e.querySelectorAll('.mail-more').length, e.querySelectorAll('.mail-fold:not([hidden])').length]), [false, 1, 0],
+    'the reply reads the same way there: single spaced, with the earlier email folded under it');
   await page.click('#propsMailDialog .pop-x');
   const mp = await prOpen(page, mailed);
   eq((await mp.locator('.pr-mail').innerText()).trim(), 'View email', 'the panel has the same button, under Where the values came from');
@@ -8154,7 +8164,22 @@ async function reviewChecklist() {
       // a disclaimer with no signature before it
       note: parts('We have 2,000 SF.\n\nThis message is confidential and intended only for the named recipient.', 'Al B'),
       // several blank lines become one; a blank line after every line becomes none
-      spaced: [mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.']), mailSingleSpaced(['A', '', 'B', '', 'C', '', 'D'])],
+      // the message has no blank line at all, however it arrived (lines that hold only a character that does not show are blank too);
+      // the emails quoted under it keep one where their writer left a break, and none where every line only has one after it
+      spaced: [mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.']), mailSingleSpaced(['A', '', 'B', '', 'C']), mailSingleSpaced(['A', '\u200B', 'B', ' \u00A0', 'C']),
+        mailSingleSpaced(['One.', '', '', '', 'Two, with a second line', 'right under it.', '', 'Three.'], true), mailSingleSpaced(['A', '', 'B', '', '', '', 'C', '', 'D'], true), mailSingleSpaced(['A', '', '', '', 'B', '', '', '', 'C'], true)],
+      // a reply of three lines is single spaced like any other
+      short: parts('Vanessa,\r\n\r\nSee the attached flyer.\r\n\r\nThanks\r\n', 'Jane Smith'),
+      // the writer's name as a mailbox gives it ("Smith, Jane @ Dallas") and as the signature writes it
+      mailbox: parts('Nothing is available.\n\nJane R. Smith, SIOR\n\nCushman & Wakefield\n\n(214) 555-0101', 'Smith, Jane @ Dallas'),
+      // a first name under the sign-off, then the block: the message ends at the first name
+      first: parts('We have 2,000 SF.\n\nThanks,\nJane\n\nJane Smith\nSenior Vice President', 'Jane Smith'),
+      // a long line in the signature (an address, a licence notice) is folded with it
+      long: parts('Nothing is available.\n\nThanks,\nJane Smith\nSenior Vice President\nCushman & Wakefield | 2021 McKinney Avenue, Suite 900 | Dallas, TX 75201 | T +1 214 555 0101 | jane.smith@cw.example | www.cw.example\nLicensed real estate broker in the State of Texas and a member of several professional associations in the region.', 'Jane Smith'),
+      // a sentence right under the name is the message
+      ps: parts('Nothing on 2.\n\nThanks,\nJane Smith\nP.S. the third floor comes back in March.\nCushman & Wakefield', 'Jane Smith'),
+      // the lines over a quoted email may stand several blank lines apart
+      apart: parts('Nothing is available.\n\n\n\nFrom: Ben <ben@tsgtest.com>\n\n\n\nSent: Tuesday, December 1, 2026 9:00 AM\n\n\n\nTo: Jane Smith\n\n\n\nSubject: 5700 Granite Pkwy\n\n\n\n\n\n\n\nHi Jane,\n\n\n\n\n\n\n\nIs anything available?', 'Jane Smith'),
       // nothing to fold: the email is shown whole
       whole: parts('Hi,\nWe have 2,000 SF at $32.00 NNN.\nThanks,\nJane', 'Jane Smith'),
     };
@@ -8162,11 +8187,17 @@ async function reviewChecklist() {
   eq(cut, {
     plain: [['', 'Hi,\nNothing is available.\nThanks,\nJane Smith'], ['Signature', 'Senior Vice President\nCushman & Wakefield\n(214) 555-0101']],
     named: [['', 'Nothing available.\nJane Smith'], ['Signature', 'Cushman & Wakefield\n(214) 555-0101']],
-    early: [['', 'Thanks!\n\nWe have 2,000 SF available at $32 NNN.\n\nJohn Smith'], ['Signature', 'CBRE\n214-555-0100']],
+    early: [['', 'Thanks!\nWe have 2,000 SF available at $32 NNN.\nJohn Smith'], ['Signature', 'CBRE\n214-555-0100']],
     note: [['', 'We have 2,000 SF.'], ['Disclaimer', 'This message is confidential and intended only for the named recipient.']],
-    spaced: ['One.\n\nTwo, with a second line\nright under it.\n\nThree.', 'A\nB\nC\nD'],
+    spaced: ['One.\nTwo, with a second line\nright under it.\nThree.', 'A\nB\nC', 'A\nB\nC', 'One.\n\nTwo, with a second line\nright under it.\n\nThree.', 'A\nB\n\nC\nD', 'A\nB\nC'],
+    short: [['', 'Vanessa,\nSee the attached flyer.\nThanks']],
+    mailbox: [['', 'Nothing is available.\nJane R. Smith, SIOR'], ['Signature', 'Cushman & Wakefield\n(214) 555-0101']],
+    first: [['', 'We have 2,000 SF.\nThanks,\nJane'], ['Signature', 'Jane Smith\nSenior Vice President']],
+    long: [['', 'Nothing is available.\nThanks,\nJane Smith'], ['Signature', 'Senior Vice President\nCushman & Wakefield | 2021 McKinney Avenue, Suite 900 | Dallas, TX 75201 | T +1 214 555 0101 | jane.smith@cw.example | www.cw.example\nLicensed real estate broker in the State of Texas and a member of several professional associations in the region.']],
+    ps: [['', 'Nothing on 2.\nThanks,\nJane Smith\nP.S. the third floor comes back in March.\nCushman & Wakefield']],
+    apart: [['', 'Nothing is available.'], ['Earlier emails', 'From: Ben <ben@tsgtest.com>\nSent: Tuesday, December 1, 2026 9:00 AM\nTo: Jane Smith\nSubject: 5700 Granite Pkwy\n\nHi Jane,\n\nIs anything available?']],
     whole: [['', 'Hi,\nWe have 2,000 SF at $32.00 NNN.\nThanks,\nJane']],
-  }, 'an email is shown as its message, single spaced; the signature after the sign-off and the name, a disclaimer and the quoted emails are the parts folded; a line that says something or gives a figure is never folded as a signature', cut);
+  }, 'an email is shown as its message with no blank line between its lines, however short it is and however it arrived; the signature after the sign-off and the name, a disclaimer and the quoted emails are the parts folded (a long address line or notice with the signature); a line that gives a figure, or a sentence right under the name, is never folded as a signature', cut);
 
   // ---- Beside the page's name: Projects, Checklist, Help. The checklist needs a project. ----
   eq([await page.locator('#reviewHeadTools > *').evaluateAll(xs => xs.map(x => x.textContent.replace(/ \(\d+\)$/, ''))), await page.isDisabled('#checklistOpenBtn')], [['Projects', 'Checklist', 'Help'], true],
