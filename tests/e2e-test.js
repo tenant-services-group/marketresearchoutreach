@@ -1720,7 +1720,7 @@ async function replies() {
   eq((await keeps(pine)).map(k => k[1]), [false, false, false], 'and not for another property in the same reply');
   eq(await row(0).locator('.rr-keep').count(), 0, 'a reply with no attachments offers none');
   // each is kept under the name it will be listed as, guessed from the file and the person's to change
-  eq(await lake.locator('.rr-keep-as input').evaluateAll(ins => ins.map(i => i.value)), ['Flyer', '', 'Photo'], 'each attachment is offered with the name it will be listed as');
+  eq(await lake.locator('.rr-keep-as input').evaluateAll(ins => ins.map(i => i.value)), ['Flyer', '', 'Building Photo'], 'each attachment is offered with the name it will be listed as');
   await lake.locator('.rr-keep-row', { hasText: 'terms.docx' }).locator('.rr-keep-as input').fill('Lease Terms');
   await lake.locator('.rr-keep', { hasText: 'terms.docx' }).locator('input').check();
   await lake.locator('.rr-keep', { hasText: 'broken.png' }).locator('input').check();
@@ -7827,7 +7827,7 @@ async function selectedText() {
 }
 
 /* The building photo of a PDF flyer is offered on the property card when its reply is read, is
-   kept with the property as a file listed as Photo, and shows small in the Project Report. */
+   kept with the property as a file listed as Building Photo, and shows small in the Project Report. */
 async function flyerPhotos() {
   console.log('Review Emails and Project Reports: the photo on a flyer');
   await reset(4380);
@@ -7871,8 +7871,8 @@ async function flyerPhotos() {
 
   // ---- Read with AI finds the photo on the flyer and offers it with the flyer, selected where the flyer is. ----
   const jane = await read('Jane Smith');
-  eq(await keeps(jane), [['Attach photo-flyer.pdf', true, 'Flyer', false], ['Attach photo from photo-flyer.pdf', true, 'Photo', true]],
-    'a flyer with a photo on it: the photo is offered under the flyer, listed as Photo, selected like the flyer, with a small view of it');
+  eq(await keeps(jane), [['Attach photo-flyer.pdf', true, 'Flyer', false], ['Attach photo from photo-flyer.pdf', true, 'Building Photo', true]],
+    'a flyer with a photo on it: the photo is offered under the flyer, listed as Building Photo, selected like the flyer, with a small view of it');
   await jane.locator('.rr-photo img').evaluate(img => img.decode());
   const cut = await jane.locator('.rr-photo img').evaluate(img => {
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
@@ -7893,24 +7893,25 @@ async function flyerPhotos() {
   const omar = await read('Omar Reyes');
   eq(await keeps(omar), [['Attach flyer.pdf', true, 'Flyer', false]], 'a flyer with no photo offers only itself');
 
-  // ---- Save changes keeps the photo with the property, as a file of the reply listed as Photo. ----
+  // ---- Save changes keeps the photo with the property, as a file of the reply listed as Building Photo. ----
   await jane.locator('.rr-save').click();
   await page.waitForFunction(() => { const r = Array.from(document.querySelectorAll('#respList .result-row')).find(y => y.textContent.includes('Jane Smith')); return /Saved/.test((r.querySelector('.rr-msg.ok') || {}).textContent || ''); }, null, { timeout: 30000 });
   const oakFiles = ((await stored()).find(r => r.row.address === '900 Oak Ave').files || []).map(f => [f.name, f.label || '', f.type, f.src, f.from || '']);
-  eq(oakFiles, [['photo-flyer.pdf', 'Flyer', 'application/pdf', 'reply', 'jane@cw.example'], ['photo-flyer - Photo.jpg', 'Photo', 'image/jpeg', 'reply', 'jane@cw.example']], 'the flyer and its photo are kept with the property, the photo as a picture listed as Photo');
-  ok(/photo-flyer - Photo\.jpg is attached to this property, labeled Photo/.test(await jane.innerText()), 'and the card says so');
+  eq(oakFiles, [['photo-flyer.pdf', 'Flyer', 'application/pdf', 'reply', 'jane@cw.example'], ['photo-flyer - Photo.jpg', 'Building Photo', 'image/jpeg', 'reply', 'jane@cw.example']], 'the flyer and its photo are kept with the property, the photo as a picture listed as Building Photo');
+  ok(/photo-flyer - Photo\.jpg is attached to this property, labeled Building Photo/.test(await jane.innerText()), 'and the card says so');
   // On a later visit a photo already kept is named as attached; a property that has a photo is not given a second one by default.
   const later = await page.evaluate(() => {
     const r = respReplies.find(x => (x.photos || []).length);
     const card = () => ({ keep: [{ name: 'photo-flyer.pdf', tick: true, was: true, saved: false }] });
-    const kept = card(), other = card(), left = card(), noFlyer = { keep: [{ name: 'photo-flyer.pdf', tick: false, was: false, saved: false }] };
+    const kept = card(), other = card(), before = card(), left = card(), noFlyer = { keep: [{ name: 'photo-flyer.pdf', tick: false, was: false, saved: false }] };
     addPhotoRows(r, kept, { files: [{ name: 'photo-flyer - Photo.jpg', label: 'Photo' }] });
-    addPhotoRows(r, other, { files: [{ name: 'front.jpg', label: 'Photo' }] });
+    addPhotoRows(r, other, { files: [{ name: 'front.jpg', label: 'Building Photo' }] });
+    addPhotoRows(r, before, { files: [{ name: 'front.jpg', label: 'Photo' }] });
     addPhotoRows(r, left, { files: [], reviewed: { '#files': ['photo-flyer - photo.jpg'] } });
     addPhotoRows(r, noFlyer, null);
-    return [kept, other, left, noFlyer].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick]; });
+    return [kept, other, before, left, noFlyer].map(e => { const k = e.keep.find(x => x.photo); return [k.saved, k.tick]; });
   });
-  eq(later, [[true, false], [false, false], [false, false], [false, false]], 'a photo already kept is named as attached; one is not selected where the property has a photo, where it was left out before, or where its flyer is not selected');
+  eq(later, [[true, false], [false, false], [false, false], [false, false], [false, false]], 'a photo already kept is named as attached; one is not selected where the property has a photo (listed as Building Photo, or as Photo as it was before), where it was left out before, or where its flyer is not selected');
 
   // ---- The Project Report shows the photo small in the property's line; selected, it opens large. ----
   await page.click('#respNextPropsBtn');
@@ -7919,7 +7920,7 @@ async function flyerPhotos() {
   await files.scrollIntoViewIfNeeded();        // (the picture is fetched when its line comes into view)
   await page.waitForFunction(() => { const i = document.querySelector('#propsTable img.pr-thumb'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 30000 });
   const shown = await files.evaluate(td => { const b = td.querySelector('.pr-file.thumb-btn'), r = b.getBoundingClientRect(); return [Array.from(td.querySelectorAll('.pr-file')).map(x => x.classList.contains('thumb-btn') ? 'photo' : x.textContent), Math.round(r.width), Math.round(r.height), b.getAttribute('aria-label')]; });
-  eq(shown, [['Flyer', 'photo'], 64, 48, 'View Photo photo-flyer - Photo.jpg larger'], 'in the Project Report the flyer is listed by name and the photo shows small in the line');
+  eq(shown, [['Flyer', 'photo'], 64, 48, 'View Building Photo photo-flyer - Photo.jpg larger'], 'in the Project Report the flyer is listed by name and the photo shows small in the line');
   eq(await prCell(page, '42 Lake Rd', '~files').locator('.thumb-btn').count(), 0, 'a property with no photo shows none');
   await shot(page, 'report-photo');
   await files.locator('.thumb-btn').click();
