@@ -101,10 +101,14 @@ function missingFor(checklist, rec, heard, answered) {
   const status = rec ? rec.status || '' : '';
   if (status === 'non-affirmative') return [];
   const data = Object.assign({}, rec && rec.data);
+  // A suite named with no size yet ("Suite 502 |") is not a size: the square footage is still to ask for.
+  const sized = String(data.sf || '').split('\n').filter(l => { const k = l.indexOf('|'); return (k < 0 ? l : l.slice(k + 1)).trim(); }).join('\n');
+  if (filled(data.sf) && !sized) data.sf = '';
   for (const k of heard || []) if (!filled(data[k])) data[k] = '(heard)';
   const files = rec && Array.isArray(rec.files) ? rec.files : [];
   // The suite or floor is held with its size ("Suite 502 | 940 SF", see suites.js): a size written that way gives it.
-  const suiteGiven = () => String(data.sf || '').split('\n').some(l => l.indexOf('|') > 0 && l.slice(0, l.indexOf('|')).trim());
+  const spaces = String((rec && rec.data && rec.data.sf) || '');
+  const suiteGiven = () => spaces.split('\n').some(l => l.indexOf('|') > 0 && l.slice(0, l.indexOf('|')).trim());
   const has = key => (ANSWERED_BY[key] || [key]).some(k => filled(data[k])) || (key === 'suite' && suiteGiven()) ||
     (FILE_LABEL[key] && files.some(f => FILE_LABEL[key].test(String(f.label || f.name || ''))));
   const kind = leaseKind(data);

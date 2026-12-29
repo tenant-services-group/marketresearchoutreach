@@ -335,9 +335,24 @@ function planColumns(p) {
   return out;
 }
 
+// One project to a name. A project is named from its details (client, market, type), so two under
+// one name are the same outreach started twice: the second is refused, whoever saved the first.
+const nameKey = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function sameName(name) {
+  const want = nameKey(name);
+  const rows = getClient().listEntities({ queryOptions: { filter: `PartitionKey eq '${PARTITION}'`, select: ['RowKey', 'name', 'owner'] } });
+  for await (const e of rows) if (nameKey(e.name) === want) return { id: String(e.rowKey), name: String(e.name || ''), owner: String(e.owner || '') };
+  return null;
+}
+
 async function createProject(request, user) {
   const parsed = await readProjectBody(request, user);
   if (parsed.error) return json(400, { ok: false, error: parsed.error });
+  const same = await sameName(parsed.name);
+  if (same) {
+    const whose = same.owner && same.owner !== user.email ? ` by ${same.owner}` : '';
+    return json(409, { ok: false, error: `A project named “${same.name}” is already saved${whose}. Add to that project, or change the details.`, duplicate: same });
+  }
 
   const id = newId();
   const entity = {

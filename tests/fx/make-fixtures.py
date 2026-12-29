@@ -110,6 +110,20 @@ c.drawImage(photo(480, 300, (210, 190, 150), (240, 225, 200), (90, 120, 110), 11
 c.showPage()
 c.save()
 
+# 3c. A flyer that stretches a small picture over half its page, with a sharper photograph placed
+#     smaller under it. The sharper one is the one to offer first: the small one looks soft in a survey.
+import io
+def as_jpeg(reader_image, quality=88):
+    b = io.BytesIO(); reader_image._image.save(b, "JPEG", quality=quality); b.seek(0)
+    return ImageReader(b)
+c = canvas.Canvas("fx/soft-flyer.pdf", pagesize=letter)
+c.setFont("Helvetica-Bold", 14); c.drawString(50, H - 60, "12 Elm Street")
+c.drawImage(as_jpeg(photo(300, 190, (100, 150, 210), (170, 200, 235), (150, 110, 90), 21)), 50, H - 400, width=500, height=316)     # small, stretched
+c.drawImage(as_jpeg(photo(1100, 700, (210, 190, 150), (240, 225, 200), (90, 120, 110), 23)), 50, H - 590, width=260, height=165)    # sharp, placed smaller
+c.setFont("Helvetica", 10); c.drawString(50, H - 610, "Available: 2,000 SF")
+c.showPage()
+c.save()
+
 # 4. A file that is a PDF by name only.
 open("fx/not-a-pdf.pdf", "w").write("this is plain text")
 print("fixtures written")

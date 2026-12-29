@@ -2306,9 +2306,31 @@ async function readDocument(file, name, token) {
     ok(/const PHOTO_LABEL = 'Building Photo';/.test(page) && /<option value="Building Photo">/.test(page), 'and the page lists a photo under that name');
   }
 
+  console.log('a project is named from its details: one project to a name, and the details kept with it');
+  {
+    await fetch(BASE + '/mock/reset');
+    const draft = [{ email: 'jane@cw.example', name: 'Jane', subject: 's' }];
+    const details = { template: null, title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF', brokers: [{ name: 'Alex Lead' }], current: '100 Main St, Dallas, TX' };
+    const first = await api('POST', '/api/projects', { name: 'Kelly Services | Dallas, TX | Market Survey', subjects: ['s'], drafts: draft, survey: details });
+    eq([first.status, !!first.data.id], [200, true], 'a project named from its details is saved');
+    const kept = (await api('GET', `/api/projects/${first.data.id}`)).data.project.survey;
+    eq([kept.client, kept.market, kept.title, kept.size, kept.brokers.map(b => b.name), kept.current], ['Kelly Services', 'Dallas, TX', 'Market Survey', '5,000 - 8,000 SF', ['Alex Lead'], '100 Main St, Dallas, TX'],
+      'its details are kept with it, the client\'s current location among them');
+    const again = await api('POST', '/api/projects', { name: 'kelly services |  dallas, tx | market survey', subjects: ['s'], drafts: draft });
+    eq([again.status, again.data.ok, /already saved/.test(again.data.error || ''), again.data.duplicate && again.data.duplicate.id], [409, false, true, first.data.id],
+      'a second project under the same name is refused, capitals and spacing aside, and the answer names the one saved');
+    eq(((await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects || []).length, 1, 'and nothing is saved for it');
+    const other = await api('POST', '/api/projects', { name: 'Kelly Services | Plano, TX | Market Survey', subjects: ['s'], drafts: draft });
+    eq(other.status, 200, 'another market is another project');
+    const put = await api('PUT', `/api/projects/${first.data.id}`, { name: 'Kelly Services | Dallas, TX | Market Survey', subjects: ['s'], drafts: draft });
+    eq(put.status, 200, 'saving a project again under its own name is not a second project');
+    const none = (await api('POST', '/api/projects', { name: 'No current', subjects: ['s'], drafts: draft, survey: Object.assign({}, details, { current: '' }) })).data.id;
+    ok(!('current' in (await api('GET', `/api/projects/${none}`)).data.project.survey), 'a project with no current location given keeps none');
+  }
+
   console.log('the suite, the space and its rate: one form for this tool and the Market Survey tool');
   {
-    const { alignSuites, foldSuite } = require('../api/src/shared/suites');
+    const { alignSuites, foldSuite, nameAlone, sizeForSuite, alignData } = require('../api/src/shared/suites');
     const { tidySize } = require('../api/src/shared/mapping');
     const { missingFor } = require('../api/src/shared/followup');
     // Every size is written one way, however the landlord wrote it: the survey reads "1,200 SF" and nothing else.
@@ -2319,8 +2341,18 @@ async function readDocument(file, name, token) {
     // The suite belongs to the size: the survey fills its Suite / Floor box from that value alone.
     eq([foldSuite({ sf: '940 SF', suite: '502' }), foldSuite({ sf: 'Suite 502 | 940 SF', suite: 'Ste. 502' }), foldSuite({ sf: '4,000 SF', suite: '5th Floor' })],
       [{ sf: 'Suite 502 | 940 SF', suite: '' }, { sf: 'Suite 502 | 940 SF', suite: '' }, { sf: '5th Floor | 4,000 SF', suite: '' }], 'a suite kept apart from its size is written with it, once');
-    eq([foldSuite({ sf: '', suite: '502' }), foldSuite({ sf: 'Suite 100 | 940 SF', suite: '502' }), foldSuite({ sf: 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', suite: '100' })],
-      [{ sf: '', suite: '502' }, { sf: 'Suite 100 | 940 SF', suite: '502' }, { sf: 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', suite: '100' }], 'with no size, another suite, or several sizes, both are left as they are');
+    eq([foldSuite({ sf: 'Suite 100 | 940 SF', suite: '502' }), foldSuite({ sf: 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', suite: '100' })],
+      [{ sf: 'Suite 100 | 940 SF', suite: '502' }, { sf: 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF', suite: '100' }], 'with another suite\'s size, or several sizes, both are left as they are');
+    // A suite with no size yet is still a space: kept apart, it never reached a survey.
+    eq([foldSuite({ sf: '', suite: '502' }), foldSuite({ sf: '', suite: 'suite 500' }), foldSuite({ sf: '', suite: '5th Floor' }), foldSuite({ sf: '', suite: 'Suite' })],
+      [{ sf: 'Suite 502 |', suite: '' }, { sf: 'Suite 500 |', suite: '' }, { sf: '5th Floor |', suite: '' }, { sf: '', suite: 'Suite' }],
+      'a suite with no size is written as a space whose size is still to come, "suite 500" as "Suite 500"; the word alone names no suite');
+    eq(['suite 500', 'Ste. 210', '#500', '5th Floor', 'Unit B', 'Suite 500 | 2,000 SF', '500', '2,000 SF', 'Entire floor', 'Space available', 'Floor plan'].map(nameAlone),
+      ['Suite 500 |', 'Ste. 210 |', '#500 |', '5th Floor |', 'Unit B |', 'Suite 500 | 2,000 SF', '500', '2,000 SF', 'Entire floor', 'Space available', 'Floor plan'],
+      'a suite or floor written where a size goes is the suite, its size still to come; a figure is a size, and other words are left as they are');
+    eq([sizeForSuite('Suite 300 |', '1,850 SF'), sizeForSuite('Suite 300 |', 'Suite 400 | 900 SF'), sizeForSuite('Suite 300 | 1,000 SF', '1,850 SF'), sizeForSuite('Suite 300 |\nSuite 400 |', '1,850 SF'), sizeForSuite('', '1,850 SF')],
+      ['Suite 300 | 1,850 SF', 'Suite 400 | 900 SF', '1,850 SF', '1,850 SF', '1,850 SF'], 'a size given where one suite was waiting for its size is that suite\'s; anything else is taken as given');
+    { const d = { sf: 'suite 500', rate: '$30.00 + NNN' }; alignData(d); eq(d, { sf: 'Suite 500 |', rate: '$30.00 + NNN' }, 'what is saved is put in that form, the rate left as it is'); }
     const al = (sf, rate) => { const o = alignSuites({ sf, rate }); return [o.sf, o.rate]; };
     const TWO = 'Suite 100 | 2,000 SF\nSuite 250 | 3,500 SF';
     eq(al(TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'), [TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], 'a rate already a line per suite, in the suites\' order, is left as it is');
@@ -2345,13 +2377,13 @@ async function readDocument(file, name, token) {
     let recs = (await api('GET', `/api/projects/${pr}/properties`)).data.properties;
     eq(recs.slice(0, 2).map(r => [r.data.sf, r.data.rate]), [[TWO, 'Suite 100 | $32.00 + NNN\nSuite 250 | $30.00 + NNN'], [TWO + '\nSuite 400 | 5,100 SF', 'Suite 100 | $32.00 + NNN\nSuite 250 | —\nSuite 400 | $29.50 + NNN']],
       'a list saved with a rate on its size lines, or with its rates out of order, is stored with the size in the space and a rate line per suite');
-    eq([recs[2].data, recs[3].data], [{ sf: 'Suite 502 | 940 SF' }, { suite: '300' }], 'a list saved with the suite apart from its size is stored with the two together; a suite with no size stays where it is');
+    eq([recs[2].data, recs[3].data], [{ sf: 'Suite 502 | 940 SF' }, { sf: 'Suite 300 |' }], 'a list saved with the suite apart from its size is stored with the two together; a suite with no size is stored as a space whose size is still to come, where the survey reads it');
     let p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { rate: 'Suite 250 | $31.00 NNN\nSuite 100 | $33.00 NNN' } })).data.property;
     eq(p.data.rate, 'Suite 100 | $33.00 + NNN\nSuite 250 | $31.00 + NNN', 'a rate corrected by hand is kept in the suites\' order');
     p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[0].pid}`, { data: { sf: 'Suite 250 | 3500 sq ft\nSuite 100 | 2,000 RSF' } })).data.property;
     eq([p.data.sf, p.data.rate, p.meta.rate.src], ['Suite 250 | 3,500 SF\nSuite 100 | 2,000 SF', 'Suite 250 | $31.00 + NNN\nSuite 100 | $33.00 + NNN', 'edit'], 'sizes typed by hand are written the one way, and when the suites are put in another order the rate lines follow them');
     p = (await api('PATCH', `/api/projects/${pr}/properties/${recs[3].pid}`, { data: { sf: '1,850 square feet' } })).data.property;
-    eq([p.data, p.meta.sf.src, p.meta.suite && p.meta.suite.src], [{ sf: 'Suite 300 | 1,850 SF' }, 'edit', 'edit'], 'a size given to a property that held only its suite is written with that suite');
+    eq([p.data, p.meta.sf.src], [{ sf: 'Suite 300 | 1,850 SF' }, 'edit'], 'a size given to a property that held only its suite is written with that suite');
     let r = await api('POST', `/api/projects/${pr}/replies/apply`, { source: { from: 'jane@cw.example', date: '2026-12-02T15:00:00Z' }, items: [
       { pid: recs[1].pid, data: { rate: 'Suite 250 | $30.00 NNN\nSuite 100 | $32.50 NNN' } },
       { create: { row: { address: '77 Pine St' } }, data: { sf: '2,590 RSF', suite: '210', rate: '$24.00 NNN' } }] });
@@ -2361,6 +2393,10 @@ async function readDocument(file, name, token) {
     const ask = [{ text: 'Suite number', keys: ['suite'], high: false }];
     eq([missingFor(ask, { data: { sf: 'Suite 210 | 2,590 SF' } }, [], true).length, missingFor(ask, { data: { sf: '2,590 SF' } }, [], true).length, missingFor(ask, { data: { suite: '210' } }, [], true).length], [0, 1, 0],
       'a follow-up does not ask for a suite that is written with its size');
+    // A suite still waiting for its size answers "which suite", not "how large".
+    const askSize = [{ text: 'Square footage', keys: ['sf'], high: true }];
+    eq([missingFor(askSize, { data: { sf: 'Suite 210 |' } }, [], true).length, missingFor(ask, { data: { sf: 'Suite 210 |' } }, [], true).length, missingFor(askSize, { data: { sf: 'Suite 210 |' } }, ['sf'], true).length, missingFor(askSize, { data: { sf: 'Suite 210 | 2,590 SF' } }, [], true).length],
+      [1, 0, 0, 0], 'a suite written with no size yet gives the suite, and the square footage is still asked for until a reply gives it');
   }
 
   console.log('Home: a project\'s numbers from what is saved with it, and Outreach completed');
