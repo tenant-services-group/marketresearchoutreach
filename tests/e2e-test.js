@@ -104,7 +104,8 @@ const firstBox = loc => loc.locator('xpath=descendant-or-self::input').first();
 let browser;
 /** A fresh browser profile on one of the servers. opts: login (who the sign-in window returns),
     signedIn (already signed in from an earlier visit), name (the name Microsoft holds for that
-    account), exp (seconds the first token lives),
+    account), exp (seconds the first token lives), askDetails (a project with no Project Details asks
+    for them when it is opened, as the page does for a person),
     noApi (the API cannot be reached), head (serve the page as it is on the main branch),
     loginError (what the sign-in window fails with), realMsal (the sign-in library as the site
     serves it, not the stand-in), noMsal / noPdf (that library does not download). */
@@ -142,7 +143,12 @@ async function open(port, opts = {}) {
     // down every card, so they go on as someone who chose Show all in this browser (the page keeps that
     // choice under this name); `oneCard: true` leaves the page as it opens.
     if (!o.oneCard && !localStorage.getItem('tsg_outreach_cards_asked')){ localStorage.setItem('tsg_outreach_cards', 'all'); localStorage.setItem('tsg_outreach_cards_asked', '1'); }
-  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, oneCard: opts.oneCard });
+    // A project saved without its Project Details asks its owner for them once, in a box over the page.
+    // The checks written before that save projects with none, so they go on as someone who ticked
+    // "Don't ask when I open my other projects" (the page keeps that choice under this name);
+    // `askDetails: true` leaves the page as it opens.
+    if (!o.askDetails && !localStorage.getItem('tsg_outreach_details_quiet_set')){ localStorage.setItem('tsg_outreach_details_quiet', '1'); localStorage.setItem('tsg_outreach_details_quiet_set', '1'); }
+  }, { login: opts.login, name: opts.name, loginError: opts.loginError, exp: opts.exp, signedIn: opts.signedIn, silentError: opts.silentError, oneCard: opts.oneCard, askDetails: opts.askDetails });
   const file = (p, type) => route => route.fulfill({ status: 200, contentType: type || 'text/javascript', body: fs.readFileSync(p) });
   await context.route('**/xlsx.full.min.js', file(path.join(NM, 'xlsx/dist/xlsx.full.min.js')));
   await context.route('**/mammoth.browser.min.js', file(path.join(NM, 'mammoth/mammoth.browser.min.js')));
@@ -8895,13 +8901,132 @@ async function projectPicker() {
   await reset(4380);
 }
 
+async function projectDetailsAsk() {
+  console.log('Project Details for a project saved without them: asked once when its owner opens it, said above its pages until they are filled in, and saved with the project');
+  await reset(4380);
+  const ME = 'ana.lopez@tsgtest.com', OTHER = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const prop = (address, email) => ({ row: { address, propertyName: '', leasingCompany: 'CBRE', firstName: 'Ann', lastName: 'Lee', email, city: 'Dallas', state: 'TX', zip: '75201' }, data: {}, source: { kind: 'layout', file: 'report.pdf', page: 1 } });
+  const make = async (name, extra, withProperty) => {
+    const id = (await call('POST', '/api/projects', Object.assign({ name, subjects: ['1 Main St'], drafts: [{ email: 'ann@cbre.example', name: 'Ann', subject: '1 Main St' }] }, extra || {}))).id;
+    if (withProperty !== false) await call('PUT', `/api/projects/${id}/properties`, { properties: [prop('1 Main St', 'ann@cbre.example')] });
+    await new Promise(r => setTimeout(r, 15));
+    return id;
+  };
+  const FULL = { template: null, title: 'Market Survey', market: 'Austin, TX', client: 'Kelly Services', size: '5,000 SF', brokers: [{ name: 'Alex Lead' }] };
+  const old = await make('Dallas Retail - Jul 2026');                                   // saved before the details were asked for
+  const old2 = await make('Plano Office - Aug 2026');
+  const partial = await make('Frisco Medical - Sep 2026', { survey: { template: null, title: '', market: '', client: 'Hanger', size: '2,000 SF', brokers: [{ name: 'Dana Broker' }], current: '9 Elm St, Frisco, TX' } });
+  const done = await make('Kelly Services | Austin, TX | Market Survey', { survey: FULL });
+  const list = await make('Tenant contacts - Jul 2026', null, false);                    // a list of contacts: no property, no survey behind it
+  const before = (await call('GET', '/api/projects/' + old)).project;
+
+  // ---- Its owner opens the project: the box asks, once. ----
+  let s = await open(4380, { signedIn: ME, name: 'Ana Lopez', askDetails: true, hash: '#/review?project=' + encodeURIComponent(old) });
+  await s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  let page = s.page.raw || s.page;
+  const box = () => page.evaluate(() => document.getElementById('fillDialog').open);
+  const note = () => page.evaluate(() => { const n = document.getElementById('detailsAsk'); return n.hidden ? '' : n.innerText.replace(/\s+/g, ' ').trim(); });
+  await page.waitForFunction(() => document.getElementById('fillDialog').open);
+  eq([await page.locator('#fillH').innerText(), await page.locator('#fillName').innerText(), await page.inputValue('#fillClient'), await page.inputValue('#fillMarket'), await page.inputValue('#fillType'), await page.inputValue('#fillSize'), await page.inputValue('#fillCurrent')],
+    ['PROJECT DETAILS', 'Dallas Retail - Jul 2026', '', '', 'Market Survey', '', ''], 'a project saved without its details asks its owner for them when it is opened: the boxes a new project has, empty, under the project\'s own name');
+  ok(/saved before its details were asked for/.test(await page.locator('#fillHint').innerText()) && /keeps its name/.test(await page.locator('#fillDialog .project-named').innerText()), 'the box says why it asks, and that the project keeps its name');
+  eq(await page.locator('#fillDialog .details-box label').evaluateAll(ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().toUpperCase())),
+    ['CLIENT *', 'MARKET *', 'TYPE *', 'SIZE REQUIREMENT *', 'BROKER *', 'ALEX LEAD', 'DANA BROKER', 'CURRENT LOCATION OPTIONAL', 'CLIENT TEMPLATE OPTIONAL'], 'the details are the ones asked for where a project starts, in the same order, with the Team Directory\'s brokers and the client templates');
+  await page.click('#fillLaterBtn');
+  ok(!(await box()) && /^Project Details needed .Dallas Retail - Jul 2026. was saved before its details were asked for\. The Market Survey tool starts this project.s survey from them\. Add Project Details$/.test(await note()), 'Not now closes the box; the project still says above its pages that its details are needed', await note());
+  eq((await call('GET', '/api/projects/' + old)).project.survey, null, 'nothing is saved by looking');
+  await page.goto('about:blank');
+  await page.goto(base(4380) + '/#/review?project=' + encodeURIComponent(old));      // the page read afresh, in the same browser
+  await page.waitForFunction(() => !document.getElementById('detailsAsk').hidden);
+  await page.waitForTimeout(400);
+  ok(!(await box()) && /Project Details needed/.test(await note()), 'opened again in the same browser, the box does not ask a second time; the note is still there');
+
+  // ---- The note is on each of the project's pages, and nowhere else. ----
+  const seen = async hash => { await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(350); return !!(await note()); };
+  eq([await seen('#/reports?project=' + encodeURIComponent(old)), await seen('#/share'), await seen('#/'), await seen('#/generate'), await seen('#/review?project=' + encodeURIComponent(old))], [true, true, false, false, true],
+    'Project Reports and Share say it too; Home and Start Outreach do not');
+
+  // ---- Add Project Details: what is missing is said; saved, the details are the project's. ----
+  await page.click('#detailsAskBtn');
+  await page.waitForFunction(() => document.getElementById('fillDialog').open);
+  await page.click('#fillSaveBtn');
+  ok(await box() && /Enter the client\. Enter the market\. Enter the size requirement\. Choose the broker\./.test(await page.locator('#fillStatus').innerText()), 'saved with nothing entered, the box says what is still needed and stays open', await page.locator('#fillStatus').innerText());
+  await page.fill('#fillClient', 'kelly  services'); await page.locator('#fillClient').dispatchEvent('change');
+  await page.fill('#fillMarket', 'Dallas, TX'); await page.fill('#fillSize', '5,000 - 8,000 SF'); await page.fill('#fillCurrent', '123 Elm St, Dallas, TX');
+  await page.locator('#fillBrokers .broker-pick', { hasText: 'Dana Broker' }).locator('input').check();
+  eq(await page.inputValue('#fillClient'), 'Kelly Services', 'a client is put in the spelling a saved project already uses');
+  await page.click('#fillSaveBtn');
+  await page.waitForFunction(() => !document.getElementById('fillDialog').open);
+  const after = (await call('GET', '/api/projects/' + old)).project;
+  eq([after.survey.client, after.survey.market, after.survey.title, after.survey.size, after.survey.current, after.survey.brokers.map(b => b.name), after.survey.template],
+    ['Kelly Services', 'Dallas, TX', 'Market Survey', '5,000 - 8,000 SF', '123 Elm St, Dallas, TX', ['Dana Broker'], null], 'the details are saved with the project, as a new project\'s are');
+  eq([after.name, after.drafts, after.subjects, after.owner], [before.name, before.drafts, before.subjects, before.owner], 'the project keeps its name, its drafts and its owner');
+  eq((await call('GET', `/api/projects/${old}/properties`)).properties.map(r => r.row.address), ['1 Main St'], 'and its properties');
+  ok(!(await note()), 'the note is gone once the details are saved');
+
+  // ---- A project that has some of its details: they are in the boxes, and what is missing is asked for. ----
+  await page.evaluate(h => { location.hash = h; }, '#/review?project=' + encodeURIComponent(partial));
+  await page.waitForFunction(() => document.getElementById('fillDialog').open);
+  await page.waitForFunction(() => document.getElementById('fillClient').value === 'Hanger');
+  eq([await page.inputValue('#fillClient'), await page.inputValue('#fillSize'), await page.inputValue('#fillCurrent'), await page.inputValue('#fillMarket'), await page.locator('#fillBrokers input:checked').evaluateAll(l => l.map(i => i.closest('label').innerText.trim()))],
+    ['Hanger', '2,000 SF', '9 Elm St, Frisco, TX', '', ['Dana Broker']], 'a project with only some of its details is asked too: what it has is in the boxes');
+  await page.fill('#fillMarket', 'Frisco, TX');
+  await page.click('#fillSaveBtn');
+  await page.waitForFunction(() => !document.getElementById('fillDialog').open);
+  const p2 = (await call('GET', '/api/projects/' + partial)).project.survey;
+  eq([p2.client, p2.market, p2.title, p2.size, p2.current, p2.brokers.map(b => b.name)], ['Hanger', 'Frisco, TX', 'Market Survey', '2,000 SF', '9 Elm St, Frisco, TX', ['Dana Broker']], 'saved, it has them all, with what it had kept');
+
+  // ---- Not asked: a project that has its details, and a list of contacts. ----
+  const quiet = async id => { await page.evaluate(h => { location.hash = h; }, '#/review?project=' + encodeURIComponent(id)); await page.waitForFunction(i => document.getElementById('respProject').value === i, id); await page.waitForTimeout(350); return [await box(), !!(await note())]; };
+  eq([await quiet(done), await quiet(list)], [[false, false], [false, false]], 'a project that has its details is not asked, and neither is a list of contacts, which has no survey behind it');
+
+  // ---- Don't ask when I open my other projects: the note still says it. ----
+  await page.evaluate(h => { location.hash = h; }, '#/review?project=' + encodeURIComponent(old2));
+  await page.waitForFunction(() => document.getElementById('fillDialog').open);
+  await page.check('#fillQuiet');
+  await page.click('#fillDialog .pop-x');
+  await s.close();
+  const third = await make('Irving Flex - Oct 2026');
+  s = await open(4380, { signedIn: ME, name: 'Ana Lopez', askDetails: true, hash: '#/review?project=' + encodeURIComponent(third) });
+  await s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  page = s.page.raw || s.page;
+  await page.waitForFunction(() => !document.getElementById('detailsAsk').hidden);
+  ok(await box(), 'the choice is this browser\'s: in another, the next project still asks');
+  await page.check('#fillQuiet'); await page.click('#fillLaterBtn');
+  await page.evaluate(h => { location.hash = h; }, '#/review?project=' + encodeURIComponent(old2));
+  await page.waitForFunction(i => document.getElementById('respProject').value === i && !document.getElementById('detailsAsk').hidden, old2);
+  await page.waitForTimeout(350);
+  ok(!(await box()) && /Plano Office - Aug 2026/.test(await note()), 'with "Don\'t ask when I open my other projects" ticked, another project is not asked in a box; its note still says the details are needed', await note());
+  eq(s.errors, [], 'no page errors');
+  await s.close();
+
+  // ---- A colleague who opens the project is told, not asked. ----
+  s = await open(4380, { signedIn: OTHER, name: 'Ben Ortiz', askDetails: true, hash: '#/review' });
+  await s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  page = s.page.raw || s.page;
+  await page.waitForFunction(() => document.querySelectorAll('#respProject option').length >= 1);
+  await page.evaluate(() => { const all = document.getElementById('showAllProjects'); if (!all.checked){ all.checked = true; all.dispatchEvent(new Event('change', { bubbles: true })); } });
+  await page.waitForFunction(i => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === i), old2);
+  await page.evaluate(h => { location.hash = h; }, '#/review?project=' + encodeURIComponent(old2));
+  await page.waitForFunction(i => document.getElementById('respProject').value === i && !document.getElementById('detailsAsk').hidden, old2);
+  await page.waitForTimeout(350);
+  ok(!(await page.evaluate(() => document.getElementById('fillDialog').open)), 'a colleague who opens someone else\'s project sees the note, and is not asked in a box');
+  await page.click('#detailsAskBtn');
+  ok(await page.evaluate(() => document.getElementById('fillDialog').open), 'the note\'s button opens the box for them all the same');
+  eq(s.errors, [], 'no page errors for a colleague');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
