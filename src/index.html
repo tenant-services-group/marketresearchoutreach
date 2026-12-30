@@ -1311,6 +1311,14 @@
   .att-drop .link-btn{ font-size:12.5px; padding:4px 12px; }
   .att-drop .note-save{ flex-basis:100%; margin:0; }
   .att-drop .note-save:empty{ display:none; }
+  .att-drop.moved{ border:0; padding:0; margin-top:4px; }
+  .att-drop.moved .att-or, .att-drop.moved .att-pick{ display:none; }
+  /* a file added on a property card: what it is listed as, then the file */
+  .rr-file-add{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:10px; padding:8px 12px; border:1.5px dashed var(--line-strong); border-radius:var(--r-sm, 8px); font-size:12.5px; color:var(--text-soft); }
+  .rr-file-add .rr-file-as{ display:inline-flex; align-items:center; gap:8px; font-weight:600; }
+  .rr-file-add .rr-file-label{ width:170px; max-width:100%; padding:4px 8px; font:inherit; font-size:12.5px; font-weight:400; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
+  .rr-file-add .link-btn{ font-size:12.5px; padding:4px 12px; }
+  .rr-prop.dropping .rr-file-add, .rr-file-add.fresh{ border-color:var(--accent); background:var(--accent-50); color:var(--primary); }
   #respList .result-row.dropping{ outline:2px dashed var(--accent); outline-offset:2px; }
   #respList .result-row.dropping .att-drop{ border-color:var(--accent); background:var(--accent-50); color:var(--primary); }
   #respList .rr-prop.dropping{ outline:2px dashed var(--accent); outline-offset:2px; background:var(--accent-50); }
@@ -4910,10 +4918,16 @@ function replyAttsHtml(r, idx){
       (a.added ? '<span class="att-tag" title="Not in the email: added on this page">added by you</span>' +
         '<button type="button" class="att-del" data-idx="' + idx + '" data-n="' + n + '" aria-label="Remove ' + escapeHtml(a.name) + ' from this reply">Remove</button>' : '') +
       '</span>').join('') + '</div>' : '') +
-    '<div class="att-drop"><span>Drop a file here or</span>' +
+    // (once the reply has property cards, a file is added on the card of its property: only what was said stays here)
+    '<div class="att-drop' + (attOnCards(r) ? ' moved' : '') + '"><span class="att-or">Drop a file here or</span>' +
       '<button type="button" class="link-btn att-pick" data-idx="' + idx + '">Choose file</button>' +
       '<input type="file" class="att-input" data-idx="' + idx + '" multiple hidden accept="' + FILE_EXT.map(x => '.' + x).join(',') + '">' +
       '<span class="note-save' + (note.cls ? ' ' + note.cls : '') + '" role="status">' + escapeHtml(note.text || '') + '</span></div>';
+}
+/** Whether a reply's files are added on its property cards: it has cards, and files are kept here. */
+function attOnCards(r){
+  const ai = r && respAi[r.key];
+  return filesReady() && !!(ai && ai.entries && ai.entries.length && ai.state !== 'reading');
 }
 function renderReplyAtts(idx){
   const box = document.querySelector('#respList .att-box[data-idx="' + idx + '"]');
@@ -4976,6 +4990,18 @@ async function addReplyFiles(idx, fileList, entryIdx){
   renderReplyAtts(idx);
   if (added.length) renderReplyAi(idx);
 }
+/** Files chosen on a property card, or dropped on it: added to the reply, selected for that property, listed as what was typed there. */
+async function addCardFiles(idx, entryIdx, files, label){
+  const r = respReplies[idx];
+  if (!r || !files.length) return;
+  await addReplyFiles(idx, files, entryIdx);
+  const e = ((respAi[r.key] || {}).entries || [])[entryIdx];
+  const names = files.map(f => f.name);
+  if (label && e){
+    (e.keep || []).forEach(k => { if (!k.saved && !k.photo && names.indexOf(k.name) !== -1 && r.attachments.some(a => a.added && a.name === k.name)) k.label = label; });
+    renderReplyAi(idx);
+  }
+}
 function removeReplyFile(idx, n){
   const r = respReplies[idx], a = r && r.attachments[n];
   if (!a || !a.added) return;
@@ -5031,7 +5057,8 @@ function removeReplyFile(idx, n){
     const files = Array.from(e.dataTransfer.files);
     // Dropped on a folded reply: it opens, so what was added shows.
     if (r && !r.open){ r.open = true; syncOpen(); }
-    addReplyFiles(idx, files, card ? Number(card.dataset.entry) : undefined);
+    if (card) addCardFiles(idx, Number(card.dataset.entry), files, ((card.querySelector('.rr-file-label') || {}).value || '').trim());
+    else addReplyFiles(idx, files);
   });
   // A file let go beside a reply is not opened by the browser in place of the page.
   const page = document.getElementById('viewFollowup');
@@ -11545,7 +11572,9 @@ const byField = (a, b) => fieldRank(a.key) - fieldRank(b.key);
 function fieldsToAdd(e){
   const have = new Set(e.values.filter(v => (v.state !== 'same' || v.byHand) && !setAside(v)).map(v => v.key));
   // The suite or floor is typed with its size, in Space / Square Footage: it is not a detail of its own.
-  return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key) && f.key !== 'suite');
+  // A flyer or a floor plan is added as a file ("File", at the head of the list), not as a link typed by hand:
+  // a link a reply gives is still read from it and shown on the card.
+  return ((appConfig && appConfig.fields) || []).filter(f => !have.has(f.key) && f.key !== 'suite' && !(filesReady() && (f.key === 'flyer' || f.key === 'floorplan')));
 }
 // "Flyer" and "Floor Plan" are two things on a card: a web link (a field), and a file attached to the
 // property. On the cards the field says it is the link, so a flyer that was dropped is not looked for there.
@@ -11888,6 +11917,9 @@ function renderReplyAi(idx){
   const slot = document.querySelector('.rr-slot[data-idx="' + idx + '"]');
   const cols = slot && slot.closest('.reply-cols');
   if (cols) cols.classList.toggle('read', !!slot.querySelector('.rr > *'));
+  // (and its files are added on the cards: the box to drop one in leaves the email's side)
+  const dropBox = document.querySelector('#respList .att-box[data-idx="' + idx + '"] .att-drop');
+  if (dropBox && respReplies[idx] && dropBox.classList.contains('moved') !== attOnCards(respReplies[idx])) renderReplyAtts(idx);
   // (a reply with a card has its notes on the card; one with none and no property has a note of its own)
   const noteBox = document.querySelector('#respList .result-row[data-idx="' + idx + '"] .note-row');
   if (noteBox) syncNoteRow(noteBox, idx);
@@ -12662,6 +12694,49 @@ function drawReplyAi(idx){
       });
       card.appendChild(list);
     }
+    // A file for this property is added here, where its details are typed: what it is listed as (Flyer, Floor Plan),
+    // then the file, chosen or dropped on the card. It joins the reply's files, selected for this property under that
+    // label, and is saved with Save changes like one that came in the email; its pages can be taken out as theirs can.
+    if (filesReady()){
+      const row = document.createElement('div');
+      row.className = 'rr-file-add';
+      const lab = document.createElement('label');
+      lab.className = 'rr-file-as';
+      lab.appendChild(document.createTextNode('File'));
+      const as = document.createElement('input');
+      as.type = 'text';
+      as.className = 'rr-file-label';
+      as.maxLength = 60;
+      as.placeholder = 'Flyer, Floor Plan\u2026';
+      as.setAttribute('list', 'fileLabels');
+      as.setAttribute('aria-label', 'What the file is listed as, for ' + rowLine(e.row));
+      as.title = 'What the file is listed as: Flyer, Floor Plan, Site Plan\u2026 Left blank, it is worked out from the file\u2019s name.';
+      lab.appendChild(as);
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'link-btn rr-file-pick';
+      pick.textContent = 'Choose file';
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.className = 'rr-file-input';
+      input.multiple = true;
+      input.hidden = true;
+      input.accept = FILE_EXT.map(x => '.' + x).join(',');
+      pick.addEventListener('click', () => input.click());
+      input.addEventListener('change', function(){
+        const files = Array.from(this.files);
+        this.value = '';
+        addCardFiles(respReplies.indexOf(r), entries.indexOf(e), files, as.value.trim());
+      });
+      const hint = document.createElement('span');
+      hint.className = 'rr-file-or';
+      hint.textContent = 'or drop it on this card';
+      row.appendChild(lab);
+      row.appendChild(pick);
+      row.appendChild(input);
+      row.appendChild(hint);
+      card.appendChild(row);
+    }
     const cardTools = document.createElement('div');
     cardTools.className = 'rr-more';
     // A card that does not show the space (it is as on file, or the reply gave none): the suites
@@ -12692,11 +12767,19 @@ function drawReplyAi(idx){
       add.className = 'rr-add-detail';
       add.setAttribute('aria-label', 'Add field to ' + rowLine(e.row));
       const cats = (appConfig && appConfig.categories) || [];
-      add.innerHTML = '<option value="">Add field…</option>' + cats.map(c => {
+      add.innerHTML = '<option value="">Add field…</option>' + (filesReady() ? '<option value="#file">File (flyer, floor plan, photo)</option>' : '') + cats.map(c => {
         const here = more.filter(f => f.cat === c[0]);
         return here.length ? '<optgroup label="' + escapeHtml(c[1]) + '">' + here.map(f => '<option value="' + escapeHtml(f.key) + '">' + escapeHtml(f.key === 'notes' ? 'Notes' : cardLabel(f.key, f.label)) + '</option>').join('') + '</optgroup>' : '';
       }).join('');
       add.addEventListener('change', function(){
+        if (this.value === '#file'){
+          // (the file's row is on the card already: the cursor goes to it)
+          this.value = '';
+          const row = card.querySelector('.rr-file-add'), box = row && row.querySelector('.rr-file-label');
+          if (row){ row.classList.add('fresh'); setTimeout(() => row.classList.remove('fresh'), 2500); row.scrollIntoView({ block: 'nearest' }); }
+          if (box) box.focus({ preventScroll: true });
+          return;
+        }
         const v = addHandDetail(e, this.value);
         if (!v) return;
         if (ai.state === 'saved'){ ai.state = 'done'; ai.msg = ''; }

@@ -2102,8 +2102,8 @@ async function replyDropFiles() {
   eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer Pages Remove'],
     'the name of an attached file opens it in the preview (its line has its label, Pages for a PDF, and Remove)');
   await page.click('#filePreviewDialog .pop-x');
-  eq(await card('5700 Granite Pkwy').locator('.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), ['Flyer link', 'Floor plan link'],
-    'on a card the two link fields are named as links, apart from the files of the same name');
+  eq(await card('5700 Granite Pkwy').locator('.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), ['File (flyer, floor plan, photo)'],
+    'on a card a flyer or a floor plan is added as a file: Add field offers File, not the two link fields of the same name');
   // A file attached to one property of the reply is that property's: the other cards do not offer it again. It is named in one line, and Show offers it.
   const offered = addr => card(addr).evaluate(c => [Array.from(c.querySelectorAll('.rr-keep')).map(l => l.textContent), (c.querySelector('.rr-sub.away') || { textContent: '' }).textContent]);
   eq([await offered('5700 Granite Pkwy'), await offered('1 Main St'), await offered('42 Lake Rd')],
@@ -8425,15 +8425,17 @@ async function flyerPages() {
   // ---- A card's values stand by category, whatever order they are added in. ----
   const shownKeys = () => card.locator('[data-detail]').evaluateAll(els => els.map(e => e.dataset.detail));
   const before = await shownKeys();
-  for (const label of ['Notes', 'Flyer link', 'Parking Ratio', 'NNN Est. ($/SF/Yr)', 'Landlord (Owner)', 'Available Date', 'Rate ($/SF/Yr)']) {
-    if (before.includes({ 'Notes': 'notes', 'Flyer link': 'flyer', 'Parking Ratio': 'parking', 'NNN Est. ($/SF/Yr)': 'expenses', 'Landlord (Owner)': 'owner', 'Available Date': 'availdate', 'Rate ($/SF/Yr)': 'rate' }[label])) continue;
+  for (const label of ['Notes', 'Parking Ratio', 'NNN Est. ($/SF/Yr)', 'Landlord (Owner)', 'Available Date', 'Rate ($/SF/Yr)']) {
+    if (before.includes({ 'Notes': 'notes', 'Parking Ratio': 'parking', 'NNN Est. ($/SF/Yr)': 'expenses', 'Landlord (Owner)': 'owner', 'Available Date': 'availdate', 'Rate ($/SF/Yr)': 'rate' }[label])) continue;
     await card.locator('select.rr-add-detail').selectOption({ label });
   }
   const order = (await shownKeys()).filter((k, i, a) => a.indexOf(k) === i);
-  eq(order, ['sf', 'availdate', 'rate', 'expenses', 'parking', 'owner', 'notes', 'flyer'],
-    'added in any order, a card\'s fields stand by category: the space, then the rate beside the NNN estimate, the building, the contacts, the notes, and the flyer\'s link last, over the files', { before, order });
-  eq(await card.evaluate(c => { const link = c.querySelector('[data-detail="flyer"]'), file = c.querySelector('.rr-keep-row'); return !!(link.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING); }), true,
-    'the flyer\'s link is next to the files attached under it');
+  eq(order.filter(k => k !== 'flyer'), ['sf', 'availdate', 'rate', 'expenses', 'parking', 'owner', 'notes'],
+    'added in any order, a card\'s fields stand by category: the space, then the rate beside the NNN estimate, the building, the contacts, and the notes last, over the files', { before, order });
+  // A flyer or a floor plan is added as a file, on the card: Add field offers File in the place of the two links, and the card has the row for it.
+  eq([await card.locator('select.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), await card.evaluate(c => { const notes = c.querySelector('[data-detail="notes"]'), file = c.querySelector('.rr-keep-row'), add = c.querySelector('.rr-file-add'); return !!(notes.compareDocumentPosition(file) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(file.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING); }),
+    (await card.locator('.rr-file-add').textContent()).replace(/\s+/g, ' ').trim()],
+    [['File (flyer, floor plan, photo)'], true, 'FileChoose fileor drop it on this card'], 'Add field offers File where it offered the two links; the files stand under the notes, and the row to add one under them');
   ok(!(await card.locator('.rr-val').allInnerTexts()).some(t => /Suite \/ Floor/.test(t.split('\n')[0])) && await card.locator('select.rr-add-detail option', { hasText: 'Suite / Floor' }).count() === 0,
     'a card has one field for the space, Space / Square Footage: Suite / Floor is not a field of its own, shown or offered');
   await card.locator('[data-detail="rate"] input, input[data-detail="rate"]').first().fill('$31.00 + NNN');
@@ -9302,6 +9304,18 @@ async function notesAndFileWants() {
   eq([await granite.locator('.pp-add .pp-search').inputValue(), await granite.locator('.pp-add .pp-opt').allTextContents()], ['z', ['Zoning', 'Typical Floor Size (SF)']], 'a letter typed on the closed button opens the list with that letter in the search');
   await granite.locator('.pp-add .pp-search').press('Escape');
   eq(await granite.locator('.pp-add .pp-pop').isHidden(), true, 'Escape closes it and adds nothing');
+  // A file is added on the card, where the property's details are typed: what it is listed as, then the file.
+  eq([await row('Jane Smith').locator('.att-drop').evaluate(d => d.classList.contains('moved')), await row('Jane Smith').locator('.att-pick').isHidden(), await row('Sam Else').locator('.att-drop').evaluate(d => !d.classList.contains('moved') && !!d.querySelector('.att-pick'))], [true, true, true],
+    'once a reply has property cards, the box to drop a file in is on the cards and no longer beside the email; a reply with no card keeps it');
+  await granite.locator('select.rr-add-detail').selectOption('#file');
+  eq(await granite.locator('.rr-file-label').evaluate(x => x === document.activeElement), true, 'File, in Add field, puts the cursor in the card\'s file row');
+  await granite.locator('.rr-file-label').fill('Floor Plan');
+  await granite.locator('.rr-file-input').setInputFiles([{ name: 'Suite 110.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([flyer, Buffer.from('\n% suite 110\n')]) }]);
+  await granite.locator('.rr-keep-row', { hasText: 'Attach Suite 110.pdf' }).waitFor({ timeout: 20000 });
+  const offer = c => c.locator('.rr-keep-row', { hasText: 'Suite 110.pdf' }).evaluateAll(els => els.map(e => [e.querySelector('.rr-keep').textContent, e.querySelector('.rr-keep input').checked, e.querySelector('.rr-keep-as input').value]));
+  eq([await offer(granite), (await offer(main)).map(x => x[1]), await row('Jane Smith').locator('.att-item', { hasText: 'Suite 110.pdf' }).locator('.att-tag').textContent()],
+    [[['Attach Suite 110.pdf', true, 'Floor Plan']], [false], 'added by you'],
+    'a file chosen on a card joins the reply\'s files, selected for that property alone and listed as what was typed; Save changes attaches it');
   await shot(page, 'one-notes');
   await row('Jane Smith').locator('.rr-save').first().click();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .result-row')).some(r => /Saved/.test((r.querySelector('.rr-msg.ok') || {}).textContent || '')), null, { timeout: 30000 });
@@ -9330,7 +9344,7 @@ async function notesAndFileWants() {
     [SAYS, SAYS, 'Change', { want: 'floorplan', note: 'Site plan too when there is one' }, 'Kelly Services', 'Plano, TX'],
     'saved, every card says what the client wants and how it is done here; it is kept with the Project Details, which are otherwise as they were');
   await shot(page, 'files-want-card');
-  await row('Jane Smith').locator('.att-open').click();
+  await row('Jane Smith').locator('.att-open').first().click();
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && /^2 pages$/.test(document.getElementById('fpNote').textContent), null, { timeout: 30000 });
   await page.click('#fpPages .fp-pages-btn');
   await page.waitForFunction(() => document.getElementById('pagesDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === 2, null, { timeout: 30000 });
