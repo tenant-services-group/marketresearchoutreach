@@ -563,6 +563,24 @@
     color:var(--text);
   }
   select:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  /* A project picker: a button that opens the list of projects under a search box. The dropdown it stands for stays in the page, unseen. */
+  .pp{ position:relative; }
+  .pp select.pp-native{ position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
+  .pp-btn{ display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; margin:0; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r); font:inherit; font-size:14px; line-height:1.3; min-height:39px; box-sizing:border-box; background:var(--glass-3); color:var(--text); text-align:left; cursor:pointer; }   /* (as tall as the dropdown it stands for, so nothing under it moves) */
+  .pp-btn .pp-val{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pp-btn .caret{ flex:none; font-size:10px; color:var(--text-soft); }
+  .pp-btn:focus, .pp.open .pp-btn{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .pp-btn:disabled{ opacity:.6; cursor:default; }
+  .pp-pop{ position:absolute; z-index:40; top:calc(100% + 4px); left:0; box-sizing:border-box; min-width:100%; width:max-content; max-width:min(620px, calc(100vw - 2 * var(--edge))); padding:8px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--paper); box-shadow:var(--sh-2); }
+  .pp-pop[hidden]{ display:none; }
+  .pp-search{ display:block; width:100%; box-sizing:border-box; margin:0; padding:8px 10px; font:inherit; font-size:13.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--glass-3); color:var(--text); }
+  .pp-search:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
+  .pp-list{ max-height:300px; overflow-y:auto; margin-top:6px; }
+  .pp-opt{ padding:8px 10px; border-radius:6px; font-size:13.5px; line-height:1.35; color:var(--text); cursor:pointer; overflow-wrap:anywhere; }
+  .pp-opt.none{ color:var(--text-soft); }
+  .pp-opt.on{ font-weight:700; color:var(--primary); }
+  .pp-opt.act{ background:var(--inset-bg); }
+  .pp-none{ margin:10px 10px 6px; font-size:13px; color:var(--text-soft); }
   select option{ background:var(--bg); color:var(--text); }
   .monday-panel{
     display:none;
@@ -7747,6 +7765,8 @@ function setWorkProject(id){
     if (!id || Array.from(sel.options).some(o => o.value === id)) sel.value = id || '';
   });
   if (!id) sharePicked = []; else if (sharePicked.indexOf(id) === -1) sharePicked = [id];
+  // What the list of contacts was narrowed to belongs to the project it was set for.
+  try { trkProjectIs(id); } catch (err) { /* the page is still being set up: nothing is narrowed yet */ }
   // The replies on screen belong to one project: choosing another clears them.
   if (respProjectDetail && respProjectDetail.id !== id) clearReplies();
   respPickSync();
@@ -7824,6 +7844,140 @@ document.getElementById('sharingPicked').addEventListener('click', function(e){
   const id = b.closest('.pick-chip').dataset.id;
   setSharePicked(sharePicked.filter(x => x !== id));
 });
+
+// ================= The project pickers: a list with a search box =================
+// A project list was a plain dropdown: typing in it jumped to the one project whose name starts
+// with the letters typed, quickly and without a pause, and showed nothing else. With a hundred
+// projects that is no way to find one. Each picker is now a button that opens the list under a
+// search box: what is typed narrows the list to the projects with those words anywhere in their
+// name ("tex" finds every project of Texas Roadhouse; "dallas survey" finds the Dallas surveys).
+//
+// The dropdown itself stays in the page, unseen, and stays what the rest of the page reads and
+// sets (its value, its options, its change event): the button and the list are drawn from it and
+// follow it. Nothing that fills or reads a picker had to change.
+function searchPick(sel, hint){
+  const wrap = document.createElement('div');
+  wrap.className = 'pp';
+  sel.parentNode.insertBefore(wrap, sel);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pp-btn';
+  btn.id = sel.id + 'Btn';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.innerHTML = '<span class="pp-val" id="' + sel.id + 'Val"></span><span class="caret" aria-hidden="true">\u25BE</span>';
+  const pop = document.createElement('div');
+  pop.className = 'pp-pop';
+  pop.hidden = true;
+  pop.innerHTML = '<input type="text" inputmode="search" class="pp-search" role="combobox" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false"' +
+    ' aria-controls="' + sel.id + 'List" placeholder="' + escapeHtml(hint) + '" aria-label="' + escapeHtml(hint) + '">' +
+    '<div class="pp-list" id="' + sel.id + 'List" role="listbox"></div><div class="pp-none" hidden></div>';
+  wrap.appendChild(btn);
+  wrap.appendChild(pop);
+  wrap.appendChild(sel);
+  // The dropdown is out of the way of the mouse and the keyboard; the button takes its label and its notes.
+  sel.classList.add('pp-native');
+  sel.tabIndex = -1;
+  sel.setAttribute('aria-hidden', 'true');
+  const label = document.querySelector('label[for="' + sel.id + '"]');
+  if (label){
+    if (!label.id) label.id = sel.id + 'Label';
+    label.htmlFor = btn.id;
+    btn.setAttribute('aria-labelledby', label.id + ' ' + sel.id + 'Val');
+    pop.querySelector('.pp-list').setAttribute('aria-labelledby', label.id);
+  }
+  ['aria-describedby', 'aria-required'].forEach(a => { if (sel.hasAttribute(a)) btn.setAttribute(a, sel.getAttribute(a)); });
+  const search = pop.querySelector('.pp-search'), list = pop.querySelector('.pp-list'), none = pop.querySelector('.pp-none');
+  let shown = [], at = -1;
+
+  const offered = () => Array.from(sel.options).filter(o => !o.hidden && !o.disabled);
+  function paint(){
+    const o = sel.options[sel.selectedIndex];
+    wrap.querySelector('.pp-val').textContent = o ? o.textContent : '';
+    btn.classList.toggle('none', !sel.value);
+    btn.disabled = sel.disabled;
+    if (!pop.hidden) draw();
+  }
+  function mark(i){
+    at = shown.length ? Math.max(0, Math.min(shown.length - 1, i)) : -1;
+    Array.from(list.children).forEach((el, n) => el.classList.toggle('act', n === at));
+    const el = list.children[at];
+    if (el){ search.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); }
+    else search.removeAttribute('aria-activedescendant');
+  }
+  function draw(){
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    // (the line that chooses nothing, "Choose a project…", is offered until something is typed)
+    shown = offered().filter(o => o.value ? words.every(w => o.textContent.toLowerCase().indexOf(w) !== -1) : !words.length);
+    // A name that starts with what was typed comes first, then one with a word that does, then the rest; each in the list's own order.
+    if (words.length){
+      const rank = o => { const t = o.textContent.toLowerCase(); return t.indexOf(words[0]) === 0 ? 0 : words.every(w => new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t)) ? 1 : 2; };
+      shown = shown.map((o, n) => ({ o, n, r: rank(o) })).sort((a, b) => a.r - b.r || a.n - b.n).map(x => x.o);
+    }
+    list.innerHTML = shown.map((o, n) => '<div role="option" class="pp-opt' + (o.value ? '' : ' none') + (o.selected ? ' on' : '') + '" id="' + sel.id + 'Opt' + n + '" data-n="' + n + '" aria-selected="' + (o.selected ? 'true' : 'false') + '">' +
+      escapeHtml(o.textContent) + '</div>').join('');
+    none.hidden = !!shown.length;
+    none.textContent = shown.length ? '' : 'No project matches \u201C' + search.value.trim() + '\u201D.';
+    // What is typed puts the best match under the cursor; an untouched list opens on the project that is chosen.
+    mark(words.length ? 0 : Math.max(0, shown.findIndex(o => o.selected)));
+  }
+  function open(typed){
+    if (btn.disabled || !pop.hidden) return;
+    // (a list that is read when it is first needed is asked for, as when the dropdown was opened)
+    sel.dispatchEvent(new Event('focus'));
+    pop.hidden = false;
+    wrap.classList.add('open');
+    btn.setAttribute('aria-expanded', 'true');
+    search.value = typed || '';
+    draw();
+    search.focus();
+  }
+  function close(refocus){
+    if (pop.hidden) return;
+    pop.hidden = true;
+    wrap.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus) btn.focus();
+  }
+  function choose(o){
+    const changed = sel.value !== o.value;
+    close(true);
+    if (!changed) return;
+    sel.value = o.value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  btn.addEventListener('click', () => { if (pop.hidden) open(); else close(true); });
+  btn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); open(); }
+    // A letter typed on the closed picker opens it with that letter in the search box.
+    else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); open(e.key); }
+  });
+  search.addEventListener('input', draw);
+  search.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown'){ e.preventDefault(); mark(at + 1); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); mark(at - 1); }
+    else if (e.key === 'Enter'){ e.preventDefault(); if (shown[at]) choose(shown[at]); }
+    else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === 'Tab') close(false);
+  });
+  list.addEventListener('mousedown', e => e.preventDefault());      // the search box keeps the cursor
+  list.addEventListener('mousemove', e => { const el = e.target.closest('.pp-opt'); if (el && Number(el.dataset.n) !== at) mark(Number(el.dataset.n)); });
+  list.addEventListener('click', e => { const el = e.target.closest('.pp-opt'); if (el && shown[Number(el.dataset.n)]) choose(shown[Number(el.dataset.n)]); });
+  document.addEventListener('mousedown', e => { if (!pop.hidden && !wrap.contains(e.target)) close(false); });
+  wrap.addEventListener('focusout', e => { if (!pop.hidden && e.relatedTarget && !wrap.contains(e.relatedTarget)) close(false); });
+
+  // The button follows the dropdown: a value set by the page, a list filled again, a line renamed or hidden.
+  ['value', 'selectedIndex'].forEach(name => {
+    const own = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, name);
+    Object.defineProperty(sel, name, { configurable: true, enumerable: true, get(){ return own.get.call(this); }, set(v){ own.set.call(this, v); paint(); } });
+  });
+  sel.addEventListener('change', paint);
+  new MutationObserver(paint).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'selected'] });
+  window.addEventListener('pageshow', paint);      // (a reload can bring back what was chosen)
+  paint();
+}
+['respProject', 'reportsProject', 'sharingProject', 'projectTarget'].forEach(id => searchPick(document.getElementById(id), 'Search projects'));
 
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;
@@ -13436,6 +13590,21 @@ let fuLoading = '';               // the project whose landlords are being worke
 let fuFound = { state: '', msg: '', rows: [] };   // a project collected from a mailbox: the emails sent that nobody answered, found in Sent Items
 // The list of landlords: what is filtered, which lines of landlords with no reply are open, their rows, and the order the lines are in.
 const trk = { filter: 'all', status: '', q: '', sort: 'attention', open: new Set(), rows: new Map(), order: null, resort: true, force: false, kept: new Set(), refilter: true };
+// What narrows the list (the box chosen, the status, the search) was set for one project: another
+// project opens with everyone showing. (It used to carry over, so a project could open on
+// "0 of 21 contacts shown", under a status and a search typed for the project before.) The sort,
+// Hide completed and Action needed only are how a person works, and stay as they are.
+let trkFor = '';
+function trkFiltersClear(){
+  Object.assign(trk, { filter: 'all', status: '', q: '', refilter: true });
+  document.getElementById('trkSearch').value = '';
+  document.getElementById('trkStatusPick').value = '';
+}
+function trkProjectIs(id){
+  if (!id || id === trkFor) return;
+  trkFor = id;
+  trkFiltersClear();
+}
 
 /** Every landlord of the project on screen: its threads, and a line for a reply none of them holds. */
 function fuAll(){
@@ -14592,7 +14761,16 @@ function trkRender(){
   headline.hidden = !shown;
   const none = document.getElementById('trkNone');
   none.hidden = !(ready && lines.length && !shown);
-  if (!none.hidden) none.innerHTML = (hide && lines.some(x => f.is(x.t)) && !trk.status && !q ? 'Nothing to do for any contact right now.' : 'No contact matches.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button>';
+  if (!none.hidden){
+    // What is hiding everyone is named, so a status or a search left on is seen for what it is.
+    const why = [];
+    if (trk.filter !== 'all') why.push('the \u201C' + f.label + '\u201D box');
+    if (trk.status) why.push(trk.status === 'none' ? 'No status' : 'the status ' + (STATUS_LABELS[trk.status] || trk.status));
+    if (q) why.push('the search \u201C' + trk.q.trim() + '\u201D');
+    if (hide) why.push('Action needed only');
+    none.innerHTML = (hide && lines.some(x => f.is(x.t)) && !trk.status && !q ? 'Nothing to do for any contact right now.'
+      : 'No contact matches' + (why.length ? ' ' + escapeHtml(why.join(' and ')) : '') + '.') + ' <button type="button" class="link-btn trk-reset">Show everyone</button>';
+  }
 }
 // ---- Review Emails: one list ----
 // The landlords and their emails were two tabs (Responses and Emails) and, before that, two pages.
@@ -14888,8 +15066,8 @@ document.getElementById('trkStatusPick').addEventListener('change', function(){ 
 document.getElementById('trkSort').addEventListener('change', function(){ trk.sort = this.value; trk.resort = true; trkRender(); });
 document.getElementById('fuList').addEventListener('click', function(e){
   if (e.target.closest('.trk-reset')){
-    Object.assign(trk, { filter: 'all', status: '', q: '', refilter: true });
-    document.getElementById('trkSearch').value = ''; document.getElementById('trkStatusPick').value = ''; document.getElementById('fuHideQuiet').checked = false;
+    trkFiltersClear();
+    document.getElementById('fuHideQuiet').checked = false;
     trkRender();
   }
 });
