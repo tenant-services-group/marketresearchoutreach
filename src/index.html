@@ -1227,6 +1227,8 @@
   .pg-foot{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:12px; }
   .pg-acts{ display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center; margin-left:auto; }
   .rr-sub.kept-file .rr-kept-pages{ margin-left:8px; }
+  .rr-sub.kept-file .rr-kept-del{ margin-left:4px; }
+  .rr-sub.kept-file .rr-kept-label-box{ width:150px; max-width:100%; padding:3px 7px; font:inherit; font-size:12.5px; border:1px solid var(--line-strong); border-radius:6px; background:var(--field-bg, #fff); color:inherit; }
   .fp-page:last-child{ margin-bottom:0; }
   .fp-pages .fp-page canvas{ margin:0; }
   .textLayer{ position:absolute; inset:0; overflow:hidden; line-height:1; text-align:initial; forced-color-adjust:none; transform-origin:0 0; }
@@ -12420,7 +12422,85 @@ function drawReplyAi(idx){
           });
           d.appendChild(open);
         } else d.appendChild(document.createTextNode(k.name));
-        d.appendChild(document.createTextNode(' is attached to this property' + (k.label ? ', labeled ' + k.label : '')));
+        // What it is listed as can be changed here, and the file taken off the property, without going to the Project Report.
+        const mine = kept && respProjectDetail ? { projectId: respProjectDetail.id, rec: onFileHere.find(p => p.pid === e.pid) } : null;
+        d.appendChild(document.createTextNode(' is attached to this property' + (k.label ? ', labeled ' : mine ? ' ' : '')));
+        if (mine){
+          const lab = document.createElement('button');
+          lab.type = 'button';
+          lab.className = 'link-btn rr-kept-label';
+          lab.textContent = k.label || 'Add label';
+          lab.title = 'What this file is listed as in the Project Report, the Team View and the Market Survey tool. Select to change it.';
+          lab.setAttribute('aria-label', 'Label of ' + kept.name + ': ' + (k.label || 'none') + '. Change it');
+          lab.addEventListener('click', function(){
+            const box = document.createElement('input');
+            box.type = 'text';
+            box.className = 'rr-kept-label-box';
+            box.maxLength = 60;
+            box.value = k.label || '';
+            box.placeholder = 'Flyer, Floor Plan…';
+            box.setAttribute('list', 'fileLabels');
+            box.setAttribute('aria-label', 'Label for ' + kept.name);
+            let done = false;
+            const save = async () => {
+              if (done) return;
+              done = true;
+              const want = box.value.trim();
+              if (want === (k.label || '')) return redraw();
+              box.disabled = true;
+              try {
+                const data = await readApiJson(await apiFetch(fileUrl(mine.projectId, e.pid, kept.id), {
+                  method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: want })
+                }));
+                if (!data.ok) throw new Error(data.error || 'the label could not be saved');
+                if (mine.rec) mine.rec.files = data.files;
+                k.label = (data.file && data.file.label) || '';
+                if (propsProject && propsProject.id === mine.projectId) loadProps();
+                showToast(k.label ? kept.name + ' is listed as ' + k.label + '.' : kept.name + ' is listed by its file name.');
+              } catch (err) { showToast('Not saved — ' + err.message); }
+              redraw();
+            };
+            box.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); save(); } else if (ev.key === 'Escape'){ ev.stopPropagation(); done = true; redraw(); } });
+            box.addEventListener('blur', save);
+            lab.replaceWith(box);
+            box.focus();
+            box.select();
+          });
+          d.appendChild(lab);
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'link-btn rr-kept-del';
+          del.textContent = 'Remove';
+          del.title = 'Takes ' + kept.name + ' off this property. The email’s own attachment is not changed.';
+          del.setAttribute('aria-label', 'Remove ' + kept.name + ' from this property');
+          del.addEventListener('click', async function(){
+            if (this.dataset.confirm !== '1'){
+              this.dataset.confirm = '1';
+              this.textContent = 'Confirm remove?';
+              setTimeout(() => { if (this.isConnected && !this.disabled){ this.dataset.confirm = ''; this.textContent = 'Remove'; } }, 4000);
+              return;
+            }
+            this.disabled = true;
+            try {
+              const data = await readApiJson(await apiFetch(fileUrl(mine.projectId, e.pid, kept.id), { method: 'DELETE' }));
+              if (!data.ok) throw new Error(data.error || 'the file could not be removed');
+              if (mine.rec) mine.rec.files = data.files;
+              // An attachment of the email is offered again, not selected; a file that is not the email's (pages saved on their own, a photo) leaves the card.
+              if (held && !k.photo) Object.assign(k, { saved: false, tick: false, was: false });
+              else e.keep = (e.keep || []).filter(x => x !== k);
+              if (propsProject && propsProject.id === mine.projectId) loadProps();
+              showToast('Removed ' + kept.name + ' from this property.');
+              redraw();
+            } catch (err) {
+              showToast('Not removed — ' + err.message);
+              this.disabled = false;
+              this.dataset.confirm = '';
+              this.textContent = 'Remove';
+            }
+          });
+          d.dataset.del = '1';
+          d._del = del;
+        }
         if (kept && fileExt(kept.name) === 'pdf' && respProjectDetail){
           // Pages: the kept file's pages small, to take out the ones that are not wanted or save some as a file of their own.
           const pages = document.createElement('button');
@@ -12433,6 +12513,8 @@ function drawReplyAi(idx){
           d.appendChild(document.createTextNode(' '));
           d.appendChild(pages);
         }
+        // (Remove stands last on the line)
+        if (d._del){ d.appendChild(document.createTextNode(' ')); d.appendChild(d._del); }
         return;
       }
       if (!e.showAway && away.indexOf(k) !== -1) return;

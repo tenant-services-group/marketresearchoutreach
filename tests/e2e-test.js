@@ -2099,8 +2099,8 @@ async function replyDropFiles() {
   // An attached file's name opens it, so a flyer that was dropped is found on the card (the Flyer link field is for a web link).
   await card('5700 Granite Pkwy').locator('.rr-kept-open').evaluate(b => b.click());
   await page.waitForFunction(() => document.getElementById('filePreviewDialog').open && document.querySelectorAll('#fpBody .fp-pages canvas').length > 0);
-  eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer Pages'],
-    'the name of an attached file opens it in the preview (its line ends with Pages, a PDF\'s own button)');
+  eq([await page.textContent('#fpH'), await card('5700 Granite Pkwy').locator('.rr-sub.kept-file').evaluate(d => d.textContent)], ['5700 Granite Pkwy - Flyer.pdf', '5700 Granite Pkwy - Flyer.pdf is attached to this property, labeled Flyer Pages Remove'],
+    'the name of an attached file opens it in the preview (its line has its label, Pages for a PDF, and Remove)');
   await page.click('#filePreviewDialog .pop-x');
   eq(await card('5700 Granite Pkwy').locator('.rr-add-detail option').evaluateAll(os => os.map(o => o.textContent).filter(t => /flyer|floor plan/i.test(t))), ['Flyer link', 'Floor plan link'],
     'on a card the two link fields are named as links, apart from the files of the same name');
@@ -8497,7 +8497,7 @@ async function flyerPages() {
   await page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
   const made = (await stored())[0].files.find(f => f.name === 'photo-flyer - Brochure.pdf') || {};
   eq([made.label, made.src, made.from, await card.locator('.rr-sub.kept-file', { hasText: 'photo-flyer - Brochure.pdf' }).evaluate(d => d.textContent)],
-    ['Brochure', 'reply', 'jane@cw.example', 'photo-flyer - Brochure.pdf is attached to this property, labeled Brochure Pages'],
+    ['Brochure', 'reply', 'jane@cw.example', 'photo-flyer - Brochure.pdf is attached to this property, labeled Brochure Pages Remove'],
     'from the card, the selected page is saved as a file of the property listed as Brochure, kept as that reply\'s, and the card names it with the property\'s other files');
 
   // ---- The Project Report: Pages on a PDF in a property's Files, and a field added goes with its category. ----
@@ -9145,6 +9145,21 @@ async function previewPages() {
   await preview(card.locator('.rr-sub.kept-file .rr-photo, .rr-sub.kept-file .rr-kept-open', { hasText: 'Photo.jpg' }).first(), '');
   eq(await page.locator('#fpPages .fp-pages-btn').count(), 0, 'a picture has no Pages in its preview');
   await page.click('#filePreviewDialog .pop-x');
+
+  // ---- An attached file is relabeled, and taken off the property, from its line of the card. ----
+  const planLine = card.locator('.rr-sub.kept-file', { hasText: SPLIT });
+  eq([await planLine.locator('.rr-kept-label').textContent(), await planLine.locator('.rr-kept-del').textContent()], ['Site Plan', 'Remove'], 'an attached file\'s line has its label, to change, and Remove');
+  await planLine.locator('.rr-kept-label').click();
+  await planLine.locator('.rr-kept-label-box').fill('Floor Plan');
+  await planLine.locator('.rr-kept-label-box').press('Enter');
+  await page.waitForFunction(n => Array.from(document.querySelectorAll('#respList .rr-sub.kept-file')).some(d => d.textContent.includes(n) && /labeled Floor Plan/.test(d.textContent)), SPLIT, { timeout: 20000 });
+  eq(((await stored())[0].files.find(f => f.name === SPLIT) || {}).label, 'Floor Plan', 'a label typed there is the file\'s label where the property is shown');
+  await planLine.locator('.rr-kept-del').click();
+  eq([await planLine.locator('.rr-kept-del').textContent(), (await stored())[0].files.some(f => f.name === SPLIT)], ['Confirm remove?', true], 'Remove asks once more before anything is removed');
+  await planLine.locator('.rr-kept-del').click();
+  await page.waitForFunction(n => !Array.from(document.querySelectorAll('#respList .rr-sub.kept-file')).some(d => d.textContent.includes(n)), SPLIT, { timeout: 20000 });
+  eq([(await stored())[0].files.map(f => f.name).includes(SPLIT), (await stored())[0].files.map(f => f.name).includes(NAME), await card.locator('.rr-keep-row', { hasText: 'Attach ' + SPLIT }).locator('input[type=checkbox]').first().isChecked()],
+    [false, true, false], 'confirmed, the file is off the property and the others stay; the card offers it again, not selected');
 
   // ---- The Project Report: the preview of a property's PDF offers Pages as well. ----
   await page.click('#respNextPropsBtn');
