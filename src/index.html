@@ -1169,6 +1169,8 @@
   .mail-fold[hidden]{ display:none; }
   dialog.pop.file{ width:min(1100px, calc(100vw - 24px)); }
   .fp-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 10px; }
+  .fp-acts{ display:inline-flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .fp-acts:empty{ display:none; }
   .fp-frame{ width:100%; height:min(75vh, 900px); border:1px solid var(--line-strong); border-radius:var(--r); background:#fff; }
   .fp-pages{ max-height:75vh; overflow:auto; padding:10px; border:1px solid var(--line-strong); border-radius:var(--r); background:#8a8f94; }
   .fp-pages canvas{ display:block; width:100%; height:auto; margin:0 auto 10px; background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.35); }
@@ -1260,6 +1262,8 @@
   /* A file added to a reply by hand: dragged onto it, or chosen. */
   .att-del{ padding:0; border:0; background:none; font:inherit; font-size:11.5px; font-weight:600; color:var(--text-soft); text-decoration:underline; cursor:pointer; }
   .att-del:hover{ color:var(--err-t); }
+  .att-whole{ padding:0; border:0; background:none; font:inherit; font-size:11.5px; font-weight:600; color:var(--text-soft); text-decoration:underline; cursor:pointer; }
+  .att-whole:hover{ color:var(--accent-text); }
   .att-tag{ font-size:11px; font-weight:600; color:var(--accent-text); background:var(--accent-50); border-radius:999px; padding:1px 7px; white-space:nowrap; }
   .att-open{ text-align:left; }
   .att-list .att-item{ flex-wrap:wrap; }
@@ -2071,7 +2075,7 @@
 <dialog class="pop file" id="filePreviewDialog" aria-labelledby="fpH">
 <div class="card">
   <div class="pop-head"><h2 id="fpH">Attachment</h2><button type="button" class="pop-x" data-close="filePreviewDialog" aria-label="Close">&times;</button></div>
-  <div class="fp-tools"><button type="button" class="link-btn" id="fpTab">Open in a new tab</button><a class="link-btn" id="fpSave">Download</a><span class="hint" id="fpNote" style="margin:0;" role="status"></span></div>
+  <div class="fp-tools"><button type="button" class="link-btn" id="fpTab">Open in a new tab</button><a class="link-btn" id="fpSave">Download</a><span class="fp-acts" id="fpPages"></span><span class="hint" id="fpNote" style="margin:0;" role="status"></span></div>
   <div id="fpBody"></div>
 </div>
 </dialog>
@@ -2091,7 +2095,7 @@
     <label class="pg-move"><input type="checkbox" id="pgMove" checked> Take them out of this file</label>
     <button type="button" class="pr-btn line" id="pgSplit">Save as a new file</button>
   </div>
-  <p class="hint" style="margin:8px 0 0;">Pages removed are taken out of the copy kept with the property, for good. The email&rsquo;s own attachment is not changed.</p>
+  <p class="hint" id="pgNote" style="margin:8px 0 0;">Pages removed are taken out of the copy kept with the property, for good. The email&rsquo;s own attachment is not changed.</p>
   <div class="status" id="pgStatus"></div>
 </div>
 </dialog>
@@ -4254,15 +4258,33 @@ window.addEventListener('message', function(e){
   const f = fpTabs.get(String(d.id));
   if (f) e.source.postMessage({ tsgViewer: 'file', id: String(d.id), name: f.name, type: f.type, bytes: f.bytes }, location.origin);
 });
-/** file: { name, contentBytes (base64) } or { name, bytes (Uint8Array) }. `reply`: the reply it came with, when it is one's attachment. */
-function previewAttachment(a, reply){
+/**
+ * file: { name, contentBytes (base64) } or { name, bytes (Uint8Array) }. `reply`: the reply it came with, when it is one's attachment.
+ * `pages`: what Pages opens for a PDF, [{ text, title, open() }]; left out, a reply's attachment offers its own (replyPagesActs).
+ */
+function previewAttachment(a, reply, pages){
   fpReply = reply || null;
   pickHide();
   if (fpUrl) URL.revokeObjectURL(fpUrl);
   const turn = ++fpTurn;
   const ext = fileExt(a.name);
   const type = FP_TYPES[ext] || 'application/octet-stream';
-  const bytes = a.bytes || base64Bytes(a.contentBytes);
+  // A reply's PDF that had pages taken out on this page is shown as it will be attached.
+  const cut = reply && !pages && !a.bytes ? cutOf(reply, a) : null;
+  const bytes = cut ? cut.bytes : a.bytes || base64Bytes(a.contentBytes);
+  const acts = ext !== 'pdf' ? [] : pages || (reply && !a.bytes ? replyPagesActs(reply, a) : []);
+  const tools = document.getElementById('fpPages');
+  tools.innerHTML = '';
+  acts.forEach(act => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'link-btn fp-pages-btn';
+    b.textContent = act.text || 'Pages';
+    b.title = act.title || 'Shows the pages of ' + a.name + ': take out the ones that are not wanted, or save some as a file of their own';
+    // (the box opens in the preview's place: what it changes is shown when the file is opened again)
+    b.addEventListener('click', () => { document.getElementById('filePreviewDialog').close(); act.open(); });
+    tools.appendChild(b);
+  });
   fpUrl = URL.createObjectURL(new Blob([bytes], { type }));
   document.getElementById('fpH').textContent = a.name;
   const tab = document.getElementById('fpTab'), save = document.getElementById('fpSave');
@@ -4282,9 +4304,10 @@ function previewAttachment(a, reply){
     note.textContent = 'Opening the PDF…';
     drawPdfPages(bytes, pages, turn).then(shown => {
       if (turn !== fpTurn) return;
-      note.textContent = shown.total > shown.drawn
+      note.textContent = (shown.total > shown.drawn
         ? 'The first ' + shown.drawn + ' of ' + shown.total + ' pages are shown: download the file for the rest.'
-        : shown.total + ' page' + (shown.total === 1 ? '' : 's');
+        : shown.total + ' page' + (shown.total === 1 ? '' : 's')) +
+        (cut ? ' of the ' + cut.of + ' in the email: the others were removed on this page.' : '');
     }).catch(() => {
       // A PDF the page cannot draw (protected, or damaged) is handed to the browser's own viewer.
       if (turn !== fpTurn) return;
@@ -4355,7 +4378,7 @@ function fpTextFit(sheet){
   return shown / wide;
 }
 window.addEventListener('resize', () => document.querySelectorAll('#fpBody .fp-page').forEach(fpTextFit));
-document.getElementById('filePreviewDialog').addEventListener('close', () => { fpTurn++; fpReply = null; pickHide(); document.getElementById('fpBody').innerHTML = ''; });
+document.getElementById('filePreviewDialog').addEventListener('close', () => { fpTurn++; fpReply = null; pickHide(); document.getElementById('fpBody').innerHTML = ''; document.getElementById('fpPages').innerHTML = ''; });
 document.getElementById('respList').addEventListener('click', function(e){
   const b = e.target.closest('.att-open, .att-save');
   if (!b) return;
@@ -4727,6 +4750,77 @@ async function pickAddProperty(){
 // property") and sent with the reply like one that came in the email. It is held on this page
 // until it is kept with a property: nothing is stored when it is dropped.
 const respAdded = {};         // by reply key: the files added in this visit, so a new check of the mailbox does not lose them
+// ---- Pages taken out of a reply's PDF before it is attached ----
+// Pages opens from the preview of an attachment. A file not yet attached to a property has nothing kept to
+// change, so the pages are taken out of the copy this page will attach: held here, by reply and file name, and
+// sent in the attachment's place when it is saved with a property. The email's own attachment is as it came:
+// it is what Read with AI reads, what is kept for the team and what goes to a Monday board.
+const respCuts = {};          // by reply key: { [file name]: { bytes, pages, of, mark } }
+function cutOf(r, a){
+  const c = r && a && a.contentBytes && (respCuts[r.key] || {})[a.name];
+  return c && c.mark === a.contentBytes.length ? c : null;      // (a file of that name that came in another check is another file)
+}
+function cutClear(r, a){
+  if (respCuts[r.key]) delete respCuts[r.key][a.name];
+}
+/** A reply's attachment, stored with a property: as it came, or without the pages taken out of it on this page. */
+function keepHeldFile(projectId, pid, r, a, label){
+  const cut = cutOf(r, a);
+  // (pages saved as a file of their own came with the reply too, when the file they were taken from did)
+  const source = a.added && !a.ofReply ? { label } : { from: r.fromEmail, date: r.receivedAt, label };
+  if (cut) Object.assign(source, { pages: cut.pages, of: cut.of });
+  return keepFile(projectId, pid, cut ? new Blob([cut.bytes]) : base64Blob(a.contentBytes), a.name, source);
+}
+/** The copies of a reply's PDF that are kept with its properties → [{ e, kept }]. */
+function keptCopies(r, a){
+  const ai = respAi[r.key];
+  const list = (respProjectDetail && respProps.id === respProjectDetail.id && respProps.list) || [];
+  const out = [];
+  ((ai && ai.entries) || []).forEach(e => {
+    if (!e.pid || !(e.keep || []).some(k => k.name === a.name && k.saved)) return;
+    const kept = ((list.find(p => p.pid === e.pid) || {}).files || []).find(f => f.name === a.name);
+    if (kept && fileExt(kept.name) === 'pdf') out.push({ e, kept });
+  });
+  return out;
+}
+/**
+ * What Pages opens from the preview of a reply's PDF. Attached to a property, it is the copy kept there (one
+ * button for each property that holds it). Not attached yet, it is the copy this page holds to attach.
+ */
+function replyPagesActs(r, a){
+  if (!filesReady() || !respProjectDetail || respReplies.indexOf(r) === -1 || !a.contentBytes) return [];
+  const kept = keptCopies(r, a);
+  if (!kept.length) return [{ open: () => openHeldPages(r, a) }];
+  return kept.map(x => ({
+    text: kept.length > 1 ? 'Pages: ' + (x.e.row.address || rowLine(x.e.row)) : 'Pages',
+    title: 'Shows the pages of the copy attached to ' + rowLine(x.e.row) + ': take out the ones that are not wanted, or save some as a file of their own',
+    open: () => openCardPages(r, x.e, x.kept)
+  }));
+}
+/** Pages on a file kept with the property of a reply's card: the card and the Project Report follow what is saved. */
+function openCardPages(r, e, kept){
+  const projectId = respProjectDetail.id;
+  const onFile = () => (respProps.id === projectId && respProps.list ? respProps.list.find(p => p.pid === e.pid) : null);
+  openPages(projectId, e.pid, kept, (onFile() || {}).files, (data, said) => {
+    const rec = onFile();
+    const had = new Set(((rec && rec.files) || []).map(f => f.id));
+    if (rec) rec.files = data.files;
+    // (pages saved as a file of their own are a new file of this property: the card names it with the others)
+    if (rec) (data.files || []).filter(f => !had.has(f.id)).forEach(f => { if (!(e.keep || []).some(k => k.name === f.name)) (e.keep = e.keep || []).push({ name: f.name, tick: false, was: false, saved: true, label: f.label || '' }); });
+    if (propsProject && propsProject.id === projectId) loadProps();
+    const idx = respReplies.indexOf(r);
+    if (idx !== -1) renderReplyAi(idx);
+    if (said) showToast(said);
+  });
+}
+/** The pages of a reply's PDF are put back: it is attached as it came. */
+function restoreReplyFile(idx, n){
+  const r = respReplies[idx], a = r && r.attachments[n];
+  if (!a || !cutOf(r, a)) return;
+  cutClear(r, a);
+  r.addNote = { text: a.name + ' has all its pages again.', cls: '' };
+  renderReplyAtts(idx);
+}
 function replyAttsHtml(r, idx){
   const note = r.addNote || {};
   if (r.attLoading) return '<div class="subj att-wait">&#128206; Loading this reply\u2019s attachments\u2026' +
@@ -4735,6 +4829,8 @@ function replyAttsHtml(r, idx){
       '<span class="att-item"><button type="button" class="att-open" data-idx="' + idx + '" data-n="' + n + '" title="Preview ' + escapeHtml(a.name) + '">' + escapeHtml(a.name) + '</button>' +
       '<button type="button" class="att-save" data-idx="' + idx + '" data-n="' + n + '" aria-label="Download ' + escapeHtml(a.name) + '">Download</button>' +
       (a.earlier ? '<span class="att-tag" title="Attached to an earlier email of this thread' + (a.sentAt ? ', sent ' + escapeHtml(new Date(a.sentAt).toLocaleDateString()) : '') + '">earlier email</span>' : '') +
+      (cutOf(r, a) ? '<span class="att-tag att-cut" title="Pages were removed on this page: it is attached to a property without them. The email\u2019s own attachment is not changed.">' + cutOf(r, a).pages + ' of ' + cutOf(r, a).of + ' pages</span>' +
+        '<button type="button" class="att-whole" data-idx="' + idx + '" data-n="' + n + '" aria-label="Put back the pages removed from ' + escapeHtml(a.name) + '">Put back</button>' : '') +
       (a.added ? '<span class="att-tag" title="Not in the email: added on this page">added by you</span>' +
         '<button type="button" class="att-del" data-idx="' + idx + '" data-n="' + n + '" aria-label="Remove ' + escapeHtml(a.name) + ' from this reply">Remove</button>' : '') +
       '</span>').join('') + '</div>' : '') +
@@ -4809,6 +4905,7 @@ function removeReplyFile(idx, n){
   if (!a || !a.added) return;
   r.attachments.splice(n, 1);
   respAdded[r.key] = (respAdded[r.key] || []).filter(x => x !== a);
+  cutClear(r, a);
   if (r.docText) delete r.docText[a.name];
   const ai = respAi[r.key];
   const gone = photoName(a.name);
@@ -4823,9 +4920,10 @@ function removeReplyFile(idx, n){
   const hasFiles = e => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') !== -1;
   const clear = () => list.querySelectorAll('.dropping').forEach(x => x.classList.remove('dropping'));
   list.addEventListener('click', function(e){
-    const pick = e.target.closest('.att-pick'), del = e.target.closest('.att-del');
+    const pick = e.target.closest('.att-pick'), del = e.target.closest('.att-del'), whole = e.target.closest('.att-whole');
     if (pick) pick.parentNode.querySelector('.att-input').click();
     else if (del) removeReplyFile(Number(del.dataset.idx), Number(del.dataset.n));
+    else if (whole) restoreReplyFile(Number(whole.dataset.idx), Number(whole.dataset.n));
   });
   list.addEventListener('change', function(e){
     if (!e.target.classList.contains('att-input')) return;
@@ -9834,6 +9932,7 @@ async function fetchReplies(projectId, opts){
       respAiProject = respProjectDetail.id;
       Object.keys(respAi).forEach(k => { delete respAi[k]; });
       Object.keys(respAdded).forEach(k => { delete respAdded[k]; });
+      Object.keys(respCuts).forEach(k => { delete respCuts[k]; });
     }
     respReplies.forEach(r => {
       r.key = r.fromEmail + '|' + normalizeSubject(r.subject);
@@ -12104,9 +12203,11 @@ function drawReplyAi(idx){
           open.textContent = k.name;
           open.title = 'Preview ' + k.name;
           open.addEventListener('click', async function(){
+            // The preview offers the pages of the copy kept with this property, as Pages beside the name does.
+            const pages = kept && fileExt(kept.name) === 'pdf' && respProjectDetail ? [{ open: () => openCardPages(r, e, kept) }] : undefined;
             // (a kept file that had pages taken out is no longer the reply's attachment: the kept one is shown)
-            if (held && !(kept && kept.edited)) return previewAttachment(held, r);
-            try { await downloadFile(respProjectDetail.id, e.pid, kept); } catch (err) { showToast(err.message); }
+            if (held && !(kept && kept.edited)) return previewAttachment(held, r, pages);
+            try { await downloadFile(respProjectDetail.id, e.pid, kept, false, pages); } catch (err) { showToast(err.message); }
           });
           d.appendChild(open);
         } else d.appendChild(document.createTextNode(k.name));
@@ -12119,17 +12220,7 @@ function drawReplyAi(idx){
           pages.textContent = 'Pages';
           pages.title = 'Shows the pages of ' + kept.name + ': take out the ones that are not wanted, or save some as a file of their own';
           pages.setAttribute('aria-label', 'Pages of ' + kept.name);
-          const projectId = respProjectDetail.id;
-          pages.addEventListener('click', () => openPages(projectId, e.pid, kept, (onFileHere.find(p => p.pid === e.pid) || {}).files, (data, said) => {
-            const rec = respProps.id === projectId && respProps.list ? respProps.list.find(p => p.pid === e.pid) : null;
-            const had = new Set(((rec && rec.files) || []).map(f => f.id));
-            if (rec) rec.files = data.files;
-            // (pages saved as a file of their own are a new file of this property: the card names it with the others)
-            if (rec) (data.files || []).filter(f => !had.has(f.id)).forEach(f => { if (!(e.keep || []).some(k => k.name === f.name)) (e.keep = e.keep || []).push({ name: f.name, tick: false, was: false, saved: true, label: f.label || '' }); });
-            if (propsProject && propsProject.id === projectId) loadProps();
-            redraw();
-            if (said) showToast(said);
-          }));
+          pages.addEventListener('click', () => openCardPages(r, e, kept));
           d.appendChild(document.createTextNode(' '));
           d.appendChild(pages);
         }
@@ -12604,7 +12695,7 @@ async function saveReplyAi(idx, btn, ind){
             if (!gone.ok) throw new Error(gone.error || 'the photo kept before could not be replaced');
             k.replaces = '';
           }
-          const keptNow = await keepFile(respProjectDetail.id, e.pid, base64Blob(a.contentBytes), a.name, a.added ? { label: k.label || '' } : { from: r.fromEmail, date: r.receivedAt, label: k.label || '' });
+          const keptNow = await keepHeldFile(respProjectDetail.id, e.pid, r, a, k.label || '');
           // (the page's own copy of the record lists the file from now on: its line on the card can open it, and its pages)
           const onFile = respProps.id === respProjectDetail.id && respProps.list ? respProps.list.find(p => p.pid === e.pid) : null;
           if (onFile && Array.isArray(keptNow.files)) onFile.files = keptNow.files;
@@ -13472,7 +13563,7 @@ async function keepReplyFiles(replies){
       if (label){ used[label] = (used[label] || 0) + 1; if (used[label] > 1) label += ' ' + used[label]; }
       for (const rec of where){
         try {
-          const data = await keepFile(respProjectDetail.id, rec.pid, base64Blob(a.contentBytes), a.name, a.added ? { label } : { from: r.fromEmail, date: r.receivedAt, label });
+          const data = await keepHeldFile(respProjectDetail.id, rec.pid, r, a, label);
           rec.files = data.files;
           if (!data.already) out.kept++;
         } catch (err) {
@@ -16974,6 +17065,8 @@ async function keepFile(projectId, pid, blob, name, source){
   const q = [];
   if (source && source.from) q.push('from=' + encodeURIComponent(source.from), 'date=' + encodeURIComponent(source.date || ''));
   if (source && source.label) q.push('label=' + encodeURIComponent(source.label));
+  // (a PDF that had pages taken out before it was attached: how many it has, of how many it came with)
+  if (source && source.pages && source.of) q.push('pages=' + source.pages, 'of=' + source.of);
   const res = await apiFetch(fileUrl(projectId, pid) + (q.length ? '?' + q.join('&') : ''), {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream', 'x-file-name': encodeURIComponent(name) },
@@ -16984,7 +17077,7 @@ async function keepFile(projectId, pid, blob, name, source){
   return data;
 }
 // A stored file is fetched with the sign-in. A PDF or a picture is shown over the page; any other file is handed to the browser as a download.
-async function downloadFile(projectId, pid, f, save){
+async function downloadFile(projectId, pid, f, save, pages){
   const res = await apiFetch(fileUrl(projectId, pid, f.id));
   if (!res.ok){
     let msg = 'The file could not be opened (HTTP ' + res.status + ').';
@@ -16993,7 +17086,7 @@ async function downloadFile(projectId, pid, f, save){
   }
   const blob = await res.blob();
   // A PDF or a picture is shown over the page (with Download beside it); any other file is saved.
-  if (!save && FP_TYPES[fileExt(f.name)]){ previewAttachment({ name: f.name, bytes: new Uint8Array(await blob.arrayBuffer()) }); return; }
+  if (!save && FP_TYPES[fileExt(f.name)]){ previewAttachment({ name: f.name, bytes: new Uint8Array(await blob.arrayBuffer()) }, null, pages); return; }
   saveBlob(blob, f.name);
 }
 /** Hands a file to the browser as a download. */
@@ -17023,6 +17116,7 @@ const PG_MAX = 200;           // pages shown to choose among; a longer file keep
 let pgLibLoad = null;
 let pgTurn = 0;               // which file the box is on: a slow one does not draw into the next
 let pg = null;                // { projectId, pid, f, files, onSaved, bytes, total, shown, out: Set of the page numbers selected }
+                              // or, for a reply's PDF not yet attached to a property, { held: { r, a }, f: { name }, files, onSaved, … }
 function pdfLib(){
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (!pgLibLoad) pgLibLoad = new Promise((ok, fail) => {
@@ -17098,11 +17192,34 @@ function pgToggle(btn){
  * Opens the Pages box on a PDF kept with a property. `files` is what the property holds (for the name of a new
  * file); `onSaved(data, said)` is given the API's last answer ({ files }) and what was done, in words.
  */
-async function openPages(projectId, pid, f, files, onSaved){
+function openPages(projectId, pid, f, files, onSaved){
+  return pgOpen({ projectId, pid, f, files: files || [], onSaved }, async () => {
+    const res = await apiFetch(fileUrl(projectId, pid, f.id));
+    if (!res.ok) throw new Error('The file could not be opened (HTTP ' + res.status + ').');
+    return new Uint8Array(await res.arrayBuffer());
+  });
+}
+/**
+ * Opens the Pages box on a reply's PDF that is not attached to a property yet: on the copy this page holds to
+ * attach (the email's attachment, less any pages taken out of it here before). Nothing is stored: the pages
+ * are left out when the file is saved with a property, and a new file joins the reply's attachments.
+ */
+function openHeldPages(r, a){
+  return pgOpen({ held: { r, a }, f: { name: a.name }, files: r.attachments, onSaved: (data, said) => {
+    const idx = respReplies.indexOf(r);
+    if (idx !== -1){ renderReplyAtts(idx); renderReplyAi(idx); }
+    if (said) showToast(said);
+  } }, async () => (cutOf(r, a) || {}).bytes || base64Bytes(a.contentBytes));
+}
+async function pgOpen(state, load){
   const turn = ++pgTurn;
   const grid = document.getElementById('pgGrid');
-  pg = { projectId, pid, f, files: files || [], onSaved, bytes: null, total: 0, shown: 0, out: new Set() };
+  const f = state.f;
+  pg = Object.assign(state, { bytes: null, total: 0, shown: 0, out: new Set() });
   document.getElementById('pgH').textContent = 'Pages of ' + f.name;
+  document.getElementById('pgNote').textContent = pg.held
+    ? 'Pages removed are left out of the copy attached to a property. The email\u2019s own attachment is not changed: Put back, beside the file\u2019s name on the reply, restores them.'
+    : 'Pages removed are taken out of the copy kept with the property, for good. The email\u2019s own attachment is not changed.';
   grid.innerHTML = '';
   setStatus('pgStatus', '', '');
   document.getElementById('pgCount').textContent = 'Opening the PDF\u2026';
@@ -17114,9 +17231,7 @@ async function openPages(projectId, pid, f, files, onSaved){
   openPop('pagesDialog');
   try {
     if (!window.pdfjsLib) throw new Error('The PDF reader did not load. Reload the page and try again.');
-    const res = await apiFetch(fileUrl(projectId, pid, f.id));
-    if (!res.ok) throw new Error('The file could not be opened (HTTP ' + res.status + ').');
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    const bytes = await load();
     if (turn !== pgTurn) return;
     // The reader takes the bytes it is given: it gets a copy, the page editor keeps the original.
     const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
@@ -17156,11 +17271,18 @@ async function openPages(projectId, pid, f, files, onSaved){
       ? 'This PDF is protected, so its pages cannot be shown or changed here.' : (err.message || 'This PDF could not be opened.'), 'error');
   }
 }
-/** The file as it would be with the selected pages taken out, put in its own place. → the API's answer */
+/** The file as it would be with the selected pages taken out, put in its own place. → the API's answer (none for a file held on the page) */
 async function pgTakeOut(st, picked){
   const keep = [];
   for (let n = 1; n <= st.total; n++) if (picked.indexOf(n) === -1) keep.push(n - 1);
   const bytes = await pdfKeepPages(st.bytes, keep);
+  if (st.held){
+    // Not attached yet: the copy this page will attach is the one without the pages. (`of`: how many the email's own has.)
+    const r = st.held.r, a = st.held.a, was = cutOf(r, a);
+    if (respReplies.indexOf(r) === -1 || r.attachments.indexOf(a) === -1) throw new Error('that reply is no longer listed');
+    (respCuts[r.key] = respCuts[r.key] || {})[a.name] = { bytes, pages: keep.length, of: was ? was.of : st.total, mark: a.contentBytes.length };
+    return null;
+  }
   const data = await readApiJson(await apiFetch(fileUrl(st.projectId, st.pid, st.f.id) + '?pages=' + keep.length + '&of=' + st.total, {
     method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: new Blob([bytes], { type: 'application/pdf' })
   }));
@@ -17196,7 +17318,8 @@ document.getElementById('pgSave').addEventListener('click', function(){
   if (!pg || pg.out.size >= pg.total) return;
   pgDo(this, async (st, picked) => {
     const data = await pgTakeOut(st, picked);
-    return { data, said: pgWord(picked.length) + ' removed from ' + st.f.name + ': it has ' + (st.total - picked.length) + ' now.' };
+    return { data, said: pgWord(picked.length) + ' removed from ' + st.f.name + ': it has ' + (st.total - picked.length) + ' now.' +
+      (st.held ? ' It is attached to a property that way; the email\u2019s own attachment is not changed.' : '') };
   });
 });
 document.getElementById('pgSplit').addEventListener('click', function(){
@@ -17207,6 +17330,19 @@ document.getElementById('pgSplit').addEventListener('click', function(){
     // The new file first: should it not be kept (the property holds as many files as it can), nothing has changed.
     const bytes = await pdfKeepPages(st.bytes, picked.map(n => n - 1));
     const name = pgNewName(st.f.name, label, picked, st.files);
+    if (st.held){
+      // Not attached yet: the pages join the reply's attachments as a file of their own, offered on its property cards.
+      await pgHeldSplit(st, bytes, name, label);
+      const which = (picked.length === 1 ? 'Page ' : 'Pages ') + pgRanges(picked) + ' of ' + st.f.name;
+      const as = ' added to this reply as ' + name + (label ? ', labeled ' + label : '');
+      if (!move) return { data: null, said: which + as + '.' };
+      try { await pgTakeOut(st, picked); }
+      catch (err) {
+        st.onSaved(null, '');
+        throw new Error(name + ' was added, but the pages could not be taken out of ' + st.f.name + ': ' + err.message);
+      }
+      return { data: null, said: which + as + ', and taken out of ' + st.f.name + '.' };
+    }
     // (it came with the same reply, or was attached by the same hand, as the file it is taken from)
     const made = await keepFile(st.projectId, st.pid, new Blob([bytes], { type: 'application/pdf' }), name,
       st.f.src === 'reply' && st.f.from ? { from: st.f.from, date: st.f.date || '', label } : { label });
@@ -17224,6 +17360,24 @@ document.getElementById('pgSplit').addEventListener('click', function(){
     return { data, said: which + as + ', and taken out of ' + st.f.name + '.' };
   });
 });
+/**
+ * Pages of a reply's PDF, as a file of the reply in their own right: held with its attachments ("added by you"),
+ * offered on each property card where the file they came from is, under the label given.
+ */
+async function pgHeldSplit(st, bytes, name, label){
+  const r = st.held.r, a = st.held.a, idx = respReplies.indexOf(r);
+  if (idx === -1 || r.attachments.indexOf(a) === -1) throw new Error('that reply is no longer listed');
+  await addReplyFiles(idx, [new File([bytes], name, { type: 'application/pdf' })]);
+  const made = r.attachments.find(x => x.name === name && x.added);
+  if (!made) throw new Error(((r.addNote || {}).text || 'the new file could not be added to this reply').replace(/\.$/, ''));
+  made.ofReply = !a.added || !!a.ofReply;
+  ((respAi[r.key] || {}).entries || []).forEach(e => {
+    const k = (e.keep || []).find(x => x.name === name && !x.saved), from = (e.keep || []).find(x => x.name === a.name && !x.photo);
+    if (!k) return;
+    if (label) k.label = label;
+    if (from) k.tick = k.was = !!(from.tick || from.saved);
+  });
+}
 document.getElementById('pagesDialog').addEventListener('close', function(){ pgTurn++; pg = null; document.getElementById('pgGrid').innerHTML = ''; });
 function buildPropFiles(rec, item, box){
   box.innerHTML = '';
@@ -17243,9 +17397,13 @@ function buildPropFiles(rec, item, box){
     name.className = 'pd-file-name';
     name.textContent = f.name;
     name.title = (FP_TYPES[fileExt(f.name)] ? 'Preview ' : 'Download ') + f.name;
+    // Pages: the file's pages small, to take out the ones that are not wanted (a brochure's back pages, a blank one)
+    // or to save some as a file of their own (the one floor plan wanted, listed as Floor Plan).
+    const openPg = () => openPages(propsProject.id, rec.pid, f, rec.files, (data, said) => { rec.files = data.files; refresh(); say(said, said ? 'ok' : ''); });
     const get = async save => {
       say('Getting ' + f.name + '…');
-      try { await downloadFile(propsProject.id, rec.pid, f, save); say(''); }
+      // (the preview of a PDF offers its pages, as Pages on its line does)
+      try { await downloadFile(propsProject.id, rec.pid, f, save, fileExt(f.name) === 'pdf' ? [{ open: openPg }] : undefined); say(''); }
       catch (err) { say(err.message, 'error'); }
     };
     name.addEventListener('click', () => get(false));
@@ -17264,15 +17422,13 @@ function buildPropFiles(rec, item, box){
     if (FP_TYPES[fileExt(f.name)]) act('pd-file-view', 'Preview', false);
     act('pd-file-save', 'Download', true);
     if (fileExt(f.name) === 'pdf'){
-      // Pages: the file's pages small, to take out the ones that are not wanted (a brochure's back pages, a blank one)
-      // or to save some as a file of their own (the one floor plan wanted, listed as Floor Plan).
       const pages = document.createElement('button');
       pages.type = 'button';
       pages.className = 'copy-btn pd-file-pages';
       pages.textContent = 'Pages';
       pages.title = 'Shows the pages of ' + f.name + ': take out the ones that are not wanted, or save some as a file of their own';
       pages.setAttribute('aria-label', 'Pages of ' + f.name);
-      pages.addEventListener('click', () => openPages(propsProject.id, rec.pid, f, rec.files, (data, said) => { rec.files = data.files; refresh(); say(said, said ? 'ok' : ''); }));
+      pages.addEventListener('click', openPg);
       acts.appendChild(pages);
     }
     const meta = document.createElement('span');

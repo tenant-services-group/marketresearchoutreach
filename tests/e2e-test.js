@@ -9020,13 +9020,149 @@ async function projectDetailsAsk() {
   await reset(4380);
 }
 
+/* Review Emails: Pages from the preview of an attachment, before the file is attached to a property and after. */
+async function previewPages() {
+  console.log('Review Emails: a flyer\'s pages are offered from its preview, before it is attached to a property and after');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const pr = (await call('POST', '/api/projects', { name: 'Oak Lawn', subjects: ['900 Oak Ave'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '900 Oak Ave' }] })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '900 Oak Ave', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75204' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const stored = async () => (await call('GET', `/api/projects/${pr}/properties`)).properties;
+  const { PDFDocument } = require(path.join(ROOT, 'src', 'assets', 'vendor', 'pdf-lib.min.js'));
+  const pagesOf = async f => {
+    const res = await fetch(base(4380) + `/api/projects/${pr}/properties/${(await stored())[0].pid}/files/${f.id}`, { headers: { 'X-TSG-Auth': tok } });
+    return (await PDFDocument.load(Buffer.from(await res.arrayBuffer()))).getPageCount();
+  };
+  // a flyer of three pages: the two of the fixture, and the second again
+  const two = await PDFDocument.load(fs.readFileSync(path.join(FX, 'photo-flyer.pdf')));
+  const three = await PDFDocument.create();
+  (await three.copyPages(two, [0, 1, 1])).forEach(p => three.addPage(p));
+  const flyer = Buffer.from(await three.save());
+  const NAME = 'Oak package.pdf';
+  const messages = [{ id: 'm1', from: { emailAddress: { address: 'jane@cw.example', name: 'Jane Smith' } }, subject: 'RE: 900 Oak Ave', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: true, webLink: '', body: { content: 'Hi,\nThe flyer for 900 Oak Ave is attached.\nJane' } }];
+  const s = await open(4380, { signedIn: ME, hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/messages\/m1\/attachments/.test(u)) return route.fulfill({ json: { value: [{ name: NAME, isInline: false, size: flyer.length, contentBytes: flyer.toString('base64') }] } });
+    if (/\/attachments/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  const page = s.page.raw;
+  await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 1 && !document.querySelector('#respList .att-wait'), null, { timeout: 30000 });
+  const jane = page.locator('#respList .result-row', { hasText: 'Jane Smith' });
+  if (!(await jane.evaluate(x => x.classList.contains('open')))) await jane.locator('.reply-head').click();
+  const preview = async (opener, note) => {
+    await opener.click();
+    await page.waitForFunction(n => document.getElementById('filePreviewDialog').open && document.getElementById('fpNote').textContent === n, note, { timeout: 30000 });
+  };
+  const pagesBox = async n => page.waitForFunction(k => document.getElementById('pagesDialog').open && !document.getElementById('filePreviewDialog').open && document.querySelectorAll('#pgGrid .pg-page[data-drawn]').length === k, n, { timeout: 30000 });
+  const boxShut = () => page.waitForFunction(() => !document.getElementById('pagesDialog').open, null, { timeout: 30000 });
+  const atts = () => jane.locator('.att-item').evaluateAll(els => els.map(e => [e.querySelector('.att-open').textContent].concat(Array.from(e.querySelectorAll('.att-tag, .att-whole, .att-del')).map(x => x.textContent))));
+  const toast = () => page.locator('#toastText').innerText();
+  const HELD = /left out of the copy attached to a property/, KEPT = /taken out of the copy kept with the property, for good/;
+
+  // ---- Before the reply is read, and before anything is attached: the preview offers Pages. ----
+  await preview(jane.locator('.att-open'), '3 pages');
+  eq(await page.locator('#fpPages .fp-pages-btn').allInnerTexts(), ['Pages'], 'the preview of a reply\'s PDF has Pages beside Open in a new tab and Download');
+  await shot(page, 'preview-pages');
+  await page.click('#fpPages .fp-pages-btn');
+  await pagesBox(3);
+  eq([await page.locator('#pgH').textContent(), HELD.test(await page.locator('#pgNote').innerText())], ['Pages of ' + NAME, true],
+    'Pages opens the box on the file in the preview\'s place, and says the pages are left out of the copy that is attached');
+  await page.click('#pgGrid .pg-page[data-n="3"]');
+  await page.click('#pgSave');
+  await boxShut();
+  eq([await atts(), (await stored())[0].files || [], /1 page removed from Oak package\.pdf: it has 2 now\./.test(await toast())], [[[NAME, '2 of 3 pages', 'Put back']], [], true],
+    'a page removed before the file is attached is stored nowhere: the reply lists the file with the pages it has now, and Put back', await toast());
+  await preview(jane.locator('.att-open'), '2 pages of the 3 in the email: the others were removed on this page.');
+  ok(true, 'the preview shows the file as it will be attached, and says the email holds more');
+  await page.click('#filePreviewDialog .pop-x');
+  await jane.locator('.att-whole').click();
+  eq(await atts(), [[NAME]], 'Put back gives the file all its pages again');
+  await preview(jane.locator('.att-open'), '3 pages');
+  await page.click('#fpPages .fp-pages-btn');
+  await pagesBox(3);
+  await page.click('#pgGrid .pg-page[data-n="3"]');
+  await page.click('#pgSave');
+  await boxShut();
+
+  // ---- Read with AI reads the email's own attachment; the card then offers the file, and pages saved as a file of their own. ----
+  await jane.locator('.resp-read').click();
+  await page.waitForFunction(() => { const x = document.querySelector('#respList .result-row'); return x.querySelectorAll('.rr-prop').length >= 1 && !x.querySelector('.resp-read[disabled]'); }, null, { timeout: 40000 });
+  const card = jane.locator('.rr-prop').first();
+  eq([await atts(), await page.evaluate(() => respReplies[0].attachments[0].contentBytes.length)], [[[NAME, '2 of 3 pages', 'Put back']], flyer.toString('base64').length],
+    'reading the reply leaves the pages out still, and the email\'s own attachment is as it came');
+  await preview(jane.locator('.att-open'), '2 pages of the 3 in the email: the others were removed on this page.');
+  await page.click('#fpPages .fp-pages-btn');
+  await pagesBox(2);
+  await page.click('#pgGrid .pg-page[data-n="2"]');
+  await page.fill('#pgAs', 'Site Plan');
+  await page.click('#pgSplit');
+  await boxShut();
+  const SPLIT = 'Oak package - Site Plan.pdf';
+  eq([await atts(), /Page 2 of Oak package\.pdf added to this reply as Oak package - Site Plan\.pdf, labeled Site Plan, and taken out of Oak package\.pdf\./.test(await toast())],
+    [[[NAME, '1 of 3 pages', 'Put back'], [SPLIT, 'added by you', 'Remove']], true],
+    'a page saved as a file of its own joins the reply\'s attachments, and leaves the file it came from', await toast());
+  const rows = () => card.locator('.rr-keep-row').evaluateAll(els => els.map(e => [e.querySelector('.rr-keep').textContent, e.querySelector('.rr-keep input').checked, e.querySelector('.rr-keep-as input').value]));
+  eq((await rows()).filter(r => /^Attach Oak package/.test(r[0])), [['Attach ' + NAME, true, 'Brochure'], ['Attach ' + SPLIT, true, 'Site Plan']],
+    'the card offers both files, the new one selected where the flyer is and labeled as it was named');
+  await shot(page, 'preview-pages-card');
+
+  // ---- Save changes attaches the files as this page holds them. ----
+  await jane.locator('.rr-save').first().click();
+  await page.waitForFunction(() => /Saved/.test((document.querySelector('#respList .result-row .rr-msg.ok') || {}).textContent || ''), null, { timeout: 30000 });
+  const files = (await stored())[0].files;
+  const kept = files.find(f => f.name === NAME) || {}, plan = files.find(f => f.name === SPLIT) || {};
+  eq([kept.label, kept.src, kept.from, await pagesOf(kept), kept.edited && [kept.edited.by, kept.edited.pages, kept.edited.of], plan.label, plan.src, plan.from, await pagesOf(plan), !!plan.edited],
+    ['Brochure', 'reply', 'jane@cw.example', 1, [ME, 1, 3], 'Site Plan', 'reply', 'jane@cw.example', 1, false],
+    'the flyer is kept with the one page left in it, marked as having had pages removed; the page saved on its own is kept as that reply\'s, listed as Site Plan', files);
+
+  // ---- Once attached, Pages in the preview works on the copy kept with the property. ----
+  await preview(jane.locator('.att-open').first(), '1 page of the 3 in the email: the others were removed on this page.');
+  eq(await page.locator('#fpPages .fp-pages-btn').allInnerTexts(), ['Pages'], 'the preview still offers Pages once the file is attached');
+  await page.click('#fpPages .fp-pages-btn');
+  await pagesBox(1);
+  ok(KEPT.test(await page.locator('#pgNote').innerText()), 'and it is the copy kept with the property that the box is on');
+  await page.click('#pagesDialog .pop-x');
+  await preview(card.locator('.rr-sub.kept-file .rr-kept-open', { hasText: SPLIT }), '1 page');
+  eq(await page.locator('#fpPages .fp-pages-btn').allInnerTexts(), ['Pages'], 'a file opened from its line of the card offers Pages in its preview too');
+  await page.click('#fpPages .fp-pages-btn');
+  await pagesBox(1);
+  eq(await page.locator('#pgH').textContent(), 'Pages of ' + SPLIT, 'and opens the box on that file');
+  await page.click('#pagesDialog .pop-x');
+  await preview(card.locator('.rr-sub.kept-file .rr-photo, .rr-sub.kept-file .rr-kept-open', { hasText: 'Photo.jpg' }).first(), '');
+  eq(await page.locator('#fpPages .fp-pages-btn').count(), 0, 'a picture has no Pages in its preview');
+  await page.click('#filePreviewDialog .pop-x');
+
+  // ---- The Project Report: the preview of a property's PDF offers Pages as well. ----
+  await page.click('#respNextPropsBtn');
+  await page.waitForFunction(prCount(1), null, { timeout: 30000 });
+  const panel = await prOpen(page, '900 Oak Ave');
+  await preview(panel.locator('.pd-file', { hasText: NAME }).first().locator('.pd-file-view'), '1 page');
+  eq(await page.locator('#fpPages .fp-pages-btn').allInnerTexts(), ['Pages'], 'in the Project Report, a PDF\'s preview has Pages');
+  await page.click('#fpPages .fp-pages-btn');
+  await pagesBox(1);
+  eq([await page.locator('#pgH').textContent(), KEPT.test(await page.locator('#pgNote').innerText())], ['Pages of ' + NAME, true], 'which opens the box on the kept file');
+  await page.click('#pagesDialog .pop-x');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

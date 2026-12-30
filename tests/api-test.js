@@ -813,6 +813,18 @@ async function readDocument(file, name, token) {
         'only a PDF has pages to take out, only a PDF is taken in its place, the file has to be there, and the sign-in is needed');
       r = await api('DELETE', `${base}/properties/${g}/files/${was.id}`);
       eq(r.data.files.map(x => x.id), listed, 'the file is removed like any other');
+      // a PDF that had pages taken out before it was kept (Pages, from the preview of a reply's attachment) says so from the start
+      r = await up(g, shorter, 'Brochure.pdf', '?from=Jane%40CW.example&date=2026-12-02T15:00:00Z&label=Brochure&pages=2&of=4');
+      const cut = r.data.file || {};
+      eq([r.status, cut.src, cut.edited && [cut.edited.by, cut.edited.pages, cut.edited.of, cut.edited.at === cut.at]], [200, 'reply', ['dev.user@tsgnational.com', 2, 4, true]],
+        'a PDF kept with fewer pages than it came with is marked as one that had pages removed, by whom and when', r.data);
+      await api('DELETE', `${base}/properties/${g}/files/${cut.id}`);
+      r = await up(g, whole, 'Brochure.pdf', '?pages=4&of=4');
+      const all = r.data.file || {};
+      r = await up(g, Buffer.concat([png, Buffer.alloc(8, 3)]), 'plan.png', '?pages=1&of=3');      // (a picture of its own: not the photo already kept)
+      eq([all.edited, (r.data.file || {}).edited], [undefined, undefined], 'a PDF kept with every page, and a picture, are not');
+      await api('DELETE', `${base}/properties/${g}/files/${all.id}`);
+      await api('DELETE', `${base}/properties/${g}/files/${(r.data.file || {}).id}`);
     }
     r = await api('PATCH', `${base}/properties/${g}/files/${f.id}`, { label: '' });
     eq([r.status, 'label' in r.data.file], [200, false], 'an empty name clears it: the file goes by its own name again');
