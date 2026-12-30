@@ -6,6 +6,7 @@
  *   POST   …/files            keep a file: the raw bytes as the body, its name in x-file-name.
  *                             ?from=&date= when it came with a broker's reply (whose, and when).
  *                             ?label= what the file is listed as ("Flyer", "Floor Plan", …).
+ *                             ?pages=&of= for a PDF that had pages taken out before it was kept.
  *                             → { ok, file, files, already }   `already`: the same file was on record
  *   GET    …/files/{fid}      the file, as a download
  *   PATCH  …/files/{fid}      body: { label } → { ok, file, files }   what the file is listed as; '' clears it
@@ -30,6 +31,11 @@ const { HttpError, json, handle, readBody, readJson } = require('../shared/http'
 const { sanitizeFilename, sanitizeText, fileExtension } = require('../shared/validate');
 
 const FID_RE = /^[A-Za-z0-9_-]{6,40}$/;
+/** ?pages=&of= → { pages, of }: how many pages a PDF has, of how many it had. null when they are not given, or do not add up. */
+function pageCounts(request) {
+  const count = name => { const n = parseInt(request.query.get(name) || '', 10); return n > 0 && n < 100000 ? n : 0; };
+  return count('pages') && count('of') >= count('pages') ? { pages: count('pages'), of: count('of') } : null;
+}
 
 app.http('propertyFiles', {
   route: 'projects/{id}/properties/{pid}/files',
@@ -58,6 +64,10 @@ app.http('propertyFiles', {
     if (from) { file.from = from; file.date = sanitizeText(request.query.get('date'), 40); }
     const label = files.cleanLabel(request.query.get('label'));
     if (label) file.label = label;
+    // A PDF that had pages taken out before it was kept (the Pages box, from the preview of a reply's attachment):
+    // `edited` says so from the start, as it does for one that has pages taken out later.
+    const pages = pageCounts(request);
+    if (ext === 'pdf' && pages && pages.of > pages.pages) file.edited = Object.assign({ by: user.email, at: file.at }, pages);
     await files.put(project.id, pid, file.id, buf, file.type);
     let after;
     try {
@@ -114,9 +124,7 @@ app.http('propertyFile', {
       if (!files.looksLike(buf, 'pdf')) throw new HttpError(415, 'What was sent is not a valid .pdf file.');
       const hash = files.hashOf(buf);
       if (hash === was.hash) return json(200, { ok: true, file: was, files: before, same: true });
-      const count = name => { const n = parseInt(request.query.get(name) || '', 10); return n > 0 && n < 100000 ? n : 0; };
-      const edited = { by: user.email, at: new Date().toISOString() };
-      if (count('pages') && count('of') >= count('pages')) Object.assign(edited, { pages: count('pages'), of: count('of') });
+      const edited = Object.assign({ by: user.email, at: new Date().toISOString() }, pageCounts(request));
       await files.put(project.id, pid, fid, buf, was.type);
       const after = await records.changeFiles(project.id, pid, user, list => {
         const f = list.find(x => x.id === fid);
