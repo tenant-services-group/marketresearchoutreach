@@ -64,6 +64,10 @@ const FIELDS = [
   F('occupancy', 'Building Occupancy', 'text', 'building'),
   F('parking', 'Parking Ratio', 'text', 'building'),
   F('parkingspaces', 'Parking Spaces', 'text', 'building'),
+  // How the parking is provided, and what it costs: the Market Survey tool's client fields parking_type
+  // ("Parking Type") and parking_reserved_cost (its "Parking Cost"), under the same keys.
+  F('parking_type', 'Parking Type', 'text', 'building'),
+  F('parking_reserved_cost', 'Parking Rate', 'text', 'building'),
   F('signage', 'Signage', 'text', 'building'),
   F('fiber', 'Fiber Internet Access', 'text', 'building'),
   F('amenities', 'Amenities / Features', 'textarea', 'building'),

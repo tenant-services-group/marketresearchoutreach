@@ -9226,6 +9226,11 @@ async function notesAndFileWants() {
     ['123 N. Main St | 456 S. Calvary', '123 N. Main St', 'Dallas - 123 N. Main St | 456 S. Calvary', ['123 N. Main St', '456 S. Calvary'], ['123 N. Main St', '456 S. Calvary'], ['123 N. Main St', '456 S. Calvary'], ['100 Main St - Bldg A', '200 Oak Ave']],
     'several addresses in a subject are set apart by a bar with a space each side; a reply to such a subject, to one with a label, and to one sent before with commas is read back to the same addresses');
 
+  // ---- Parking Type and Parking Rate are fields like any other. ----
+  eq(await page.evaluate(() => appConfig.fields.filter(f => /^parking/.test(f.key)).map(f => [f.key, f.label, f.cat])),
+    [['parking', 'Parking Ratio', 'building'], ['parkingspaces', 'Parking Spaces', 'building'], ['parking_type', 'Parking Type', 'building'], ['parking_reserved_cost', 'Parking Rate', 'building']],
+    'the fields a property can hold include Parking Type and Parking Rate, with the ratio and the spaces');
+
   // ---- The project row stays under the menu, with the size the client needs at its end. ----
   eq(await page.evaluate(() => { const row = document.getElementById('respTop'), size = document.getElementById('respSize'), b = document.getElementById('respSizeText');
     return [getComputedStyle(row).position, size.hidden, size.querySelector('.rs-l').textContent, b.textContent, Number(getComputedStyle(b).fontWeight) >= 700, getComputedStyle(b).color,
@@ -9277,6 +9282,26 @@ async function notesAndFileWants() {
   eq([await main.locator('[data-detail="notes"]').inputValue(), await main.locator('[data-standing="notes"]').count(), await main.locator('[data-detail="notes"]').evaluate(x => x === document.activeElement),
     await main.locator('.rr-val', { hasText: 'Notes' }).locator('input[type=checkbox]').isChecked()],
     ['Call back Friday.\nFully leased.', 0, true, true], 'typed in, it is a value of the card like any other: selected, and still the box being typed in');
+  // Add field: a list under a search box; what is typed narrows it, and Enter adds the field that is marked.
+  const addBtn = granite.locator('.pp-add .pp-btn');
+  eq([await addBtn.innerText(), await granite.locator('.pp-add .pp-pop').isHidden()], ['Add field\u2026\n\u25BE', true], 'Add field is a button that opens its list');
+  await addBtn.click();
+  eq([await granite.locator('.pp-add .pp-search').evaluate(x => x === document.activeElement), await granite.locator('.pp-add .pp-group').first().textContent(), await granite.locator('.pp-add .pp-opt').count() > 40,
+    await granite.locator('.pp-add .pp-opt', { hasText: /^Add field/ }).count()], [true, 'Space', true, 0], 'opened, the cursor is in its search box and the fields stand under their categories');
+  await granite.locator('.pp-add .pp-search').fill('park');
+  eq(await granite.locator('.pp-add .pp-opt').allTextContents(), ['Parking Ratio', 'Parking Spaces', 'Parking Type', 'Parking Rate', 'Trailer Parking'], 'each letter typed narrows the list to the fields with those letters in their name');
+  await shot(page, 'add-field-search');
+  await granite.locator('.pp-add .pp-search').fill('parking ra');
+  eq(await granite.locator('.pp-add .pp-opt').allTextContents(), ['Parking Ratio', 'Parking Rate', 'Trailer Parking'], 'more than one word is looked for anywhere in the name, and a name that starts with what was typed comes first');
+  await granite.locator('.pp-add .pp-search').press('ArrowDown');
+  await granite.locator('.pp-add .pp-search').press('Enter');
+  eq([await granite.locator('[data-detail="parking_reserved_cost"]').count(), await granite.locator('[data-detail="parking_reserved_cost"]').evaluate(x => x === document.activeElement), await granite.locator('.rr-val', { hasText: 'Parking Rate' }).count()],
+    [1, true, 1], 'Enter adds the field that is marked to the card, ready to type in');
+  await granite.locator('[data-detail="parking_reserved_cost"]').fill('$210 per month per stall');
+  await granite.locator('.pp-add .pp-btn').press('z');
+  eq([await granite.locator('.pp-add .pp-search').inputValue(), await granite.locator('.pp-add .pp-opt').allTextContents()], ['z', ['Zoning', 'Typical Floor Size (SF)']], 'a letter typed on the closed button opens the list with that letter in the search');
+  await granite.locator('.pp-add .pp-search').press('Escape');
+  eq(await granite.locator('.pp-add .pp-pop').isHidden(), true, 'Escape closes it and adds nothing');
   await shot(page, 'one-notes');
   await row('Jane Smith').locator('.rr-save').first().click();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .result-row')).some(r => /Saved/.test((r.querySelector('.rr-msg.ok') || {}).textContent || '')), null, { timeout: 30000 });
