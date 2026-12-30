@@ -4221,12 +4221,13 @@ const RESP_ATTACH_B64_BUDGET = 18 * 1024 * 1024; // what one reply sends to the 
 // An attachment is held, read with AI and kept with its property up to the reader's own limit for
 // a file. The Monday board takes less (the line above), since its files travel inside the update.
 const ATTACH_MAX = 20 * 1024 * 1024;             // one attachment
-const ATTACH_PER_REPLY = 3;                      // the first three of a reply
+const ATTACH_PER_REPLY = 6;                      // the first six of a reply (a flyer, the floor plans beside it, a second property's)
+const RESP_BOARD_FILES = 3;                     // …of which a Monday board is sent the first three (api/src/functions/respond.js takes no more)
 const ATTACH_HOLD_B64 = 28 * 1024 * 1024;        // one reply in all, in base64: about 20 MB of files
 const mbText = bytes => (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 
-// What a reply sends to the Monday board: its attachments, in order, while they fit in one update.
-// A larger one stays on the reply (read and kept with its property all the same) and is named on
+// What a reply sends to the Monday board: its first three attachments, in order, while they fit in one update.
+// A later or a larger one stays on the reply (read and kept with its property all the same) and is named on
 // the item, as the ones left in Outlook are.
 function forBoard(r){
   let used = 0;
@@ -4235,7 +4236,7 @@ function forBoard(r){
   const doneAt = Date.parse(((respProjectDetail && respProjectDetail.completedAt) || {})[r.key] || '');
   const all = (r.attachments || []).filter(a => !(a.earlier && doneAt && a.sentAt && a.sentAt <= doneAt + SAME_EMAIL_MS));
   all.forEach(a => {
-    if (used + a.contentBytes.length <= RESP_ATTACH_B64_BUDGET){ used += a.contentBytes.length; send.push(a); }
+    if (send.length < RESP_BOARD_FILES && used + a.contentBytes.length <= RESP_ATTACH_B64_BUDGET){ used += a.contentBytes.length; send.push(a); }
     else left.push(a.name);
   });
   if (!left.length && all.length === (r.attachments || []).length) return r;
@@ -9455,9 +9456,9 @@ async function graphJson(url, token, wait){
   }
 }
 /**
- * The attachments of one email that the page holds: the first three files, 20 MB each and together.
+ * The attachments of one email that the page holds: the first six files, 20 MB each and together.
  * `msgUrl` is the email's own Graph address. They are listed first without their contents, so a
- * picture in a signature, a file over the limit and a fourth file are never downloaded; each file
+ * picture in a signature, a file over the limit and a seventh file are never downloaded; each file
  * held is then fetched on its own, with time to arrive. One that does not arrive is left in Outlook
  * with the reason, like a file over the limit. → { held: [{ name, contentBytes }], skipped: [name], why: { name: reason } }
  */
@@ -10518,7 +10519,7 @@ async function sweepTeamFiles(){
         const m = (found.value || []).find(x => ((x.from && x.from.emailAddress && x.from.emailAddress.address) || '').toLowerCase() === p.fromEmail &&
           normalizeSubject(x.subject) === subject);
         if (m && m.hasAttachments){
-          // Held as Check for replies holds them: the first three, 20 MB each and together.
+          // Held as Check for replies holds them: the first six, 20 MB each and together.
           const held = (await heldAttachments(GRAPH + '/me/messages/' + encodeURIComponent(m.id), token)).held;
           for (const a of teamFilesTodo(held, p.files).todo){
             try { await postTeamFile(p.projectId, p.rid, a); done.kept++; }
@@ -13992,7 +13993,7 @@ async function keepReplyFiles(replies){
 function keptFilesText(files){
   return (files.kept ? ' ' + files.kept + ' file' + (files.kept === 1 ? '' : 's') + ' saved with ' + (files.kept === 1 ? 'its property' : 'their properties') + '.' : '') +
     (files.problems.length ? ' ' + files.problems.join(' ') : '') +
-    ((files.notOnBoard || []).length ? ' Not added to the board\u2019s Files column, since a reply sends the board about 13 MB of files: ' + files.notOnBoard.join(', ') + '.' : '');
+    ((files.notOnBoard || []).length ? ' Not added to the board\u2019s Files column, since a reply sends the board its first 3 files, about 13 MB at most: ' + files.notOnBoard.join(', ') + '.' : '');
 }
 
 // ---- "Add to or replace existing data?" ----

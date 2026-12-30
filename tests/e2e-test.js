@@ -3959,7 +3959,7 @@ async function largeAttachments() {
   const att = (name, bytes) => ({ name, isInline: false, size: bytes, contentBytes: pdfOf(bytes) });
   const files = {
     m1: [att('Leasing Flyer.pdf', FLYER), att('Site Plan.pdf', 8 * MB)],            // both held; the board takes the first
-    m2: [att('Brochure.pdf', 21 * MB), att('a.pdf', 1000), att('b.pdf', 1001), att('c.pdf', 1002), att('d.pdf', 1003)],
+    m2: [att('Brochure.pdf', 21 * MB), att('a.pdf', 1000), att('b.pdf', 1001), att('c.pdf', 1002), att('d.pdf', 1003), att('e.pdf', 1004), att('f.pdf', 1005), att('g.pdf', 1006)],
     m3: [att('Oak Flyer.pdf', FLYER)],
   };
   const messages = people.map((x, i) => ({ id: 'm' + (i + 1), from: { emailAddress: { address: x[0], name: x[1] } }, subject: 'RE: ' + x[2], receivedDateTime: `2026-12-0${3 + i}T10:00:00Z`, hasAttachments: true, webLink: '', body: { content: 'Flyer attached.' } }));
@@ -3986,8 +3986,8 @@ async function largeAttachments() {
     ? Array.from(p.querySelectorAll('.att-open'), a => a.textContent).join(', ') + (p.querySelectorAll('.att-save').length === p.querySelectorAll('.att-open').length ? '' : ' (a Download is missing)')
     : p.innerText.replace(/^\S+\s/, '')));
   eq((await meta('Omar Reyes')).slice(1), ['Leasing Flyer.pdf, Site Plan.pdf'], 'a flyer of 11.6 MB is held with the reply, and a second file beside it: nothing is left in Outlook');
-  eq((await meta('Ann Lee')).slice(1), ['a.pdf, b.pdf, c.pdf', 'Not read here. Open in Outlook: Brochure.pdf (21.0 MB: over the 20 MB limit); d.pdf (only the first 3 attachments of a reply are read)'],
-    'an attachment over 20 MB is left in Outlook and the reply says so with its size; a fourth attachment is left for a different reason, and that is said too');
+  eq((await meta('Ann Lee')).slice(1), ['a.pdf, b.pdf, c.pdf, d.pdf, e.pdf, f.pdf', 'Not read here. Open in Outlook: Brochure.pdf (21.0 MB: over the 20 MB limit); g.pdf (only the first 6 attachments of a reply are read)'],
+    'an attachment over 20 MB is left in Outlook and the reply says so with its size; a seventh attachment is left for a different reason, and that is said too');
   ok(!/Too large to upload/.test(await text(page, '#respList')), 'the old wording, which gave one reason for every case, is gone');
 
   // Read with AI: the whole flyer reaches the reader.
@@ -4004,10 +4004,10 @@ async function largeAttachments() {
   await page.click('#respGoBtn');
   await page.waitForFunction(() => /Updated 3 items/.test(document.getElementById('respGoStatus').textContent), null, { timeout: 90000 });
   const said = await statusOf(page, 'respGoStatus');
-  ok(/6 files saved with their properties\./.test(said.text) && /Not added to the board’s Files column, since a reply sends the board about 13 MB of files: Site Plan\.pdf\./.test(said.text) && /warn/.test(said.cls),
-    'the result says every file was kept, and names the one the board did not take', said);
+  ok(/9 files saved with their properties\./.test(said.text) && /Not added to the board’s Files column, since a reply sends the board its first 3 files, about 13 MB at most: Site Plan\.pdf, d\.pdf, e\.pdf, f\.pdf\./.test(said.text) && /warn/.test(said.cls),
+    'the result says every file was kept, and names the ones the board did not take: the one that did not fit, and those after a reply\'s third', said);
   eq(toBoard.flat().sort((a, b) => a[0].localeCompare(b[0])), [
-    ['ann@cbre.example', ['a.pdf', 'b.pdf', 'c.pdf'], ['Brochure.pdf', 'd.pdf']],
+    ['ann@cbre.example', ['a.pdf', 'b.pdf', 'c.pdf'], ['Brochure.pdf', 'g.pdf', 'd.pdf', 'e.pdf', 'f.pdf']],
     ['cy@jll.example', ['Oak Flyer.pdf'], []],
     ['omar@stream.example', ['Leasing Flyer.pdf'], ['Site Plan.pdf']],
   ], 'the board is sent the flyer; the file that does not fit beside it is named, not sent');
@@ -4016,12 +4016,12 @@ async function largeAttachments() {
   const item = name => board.find(x => x.name === name);
   eq([item('42 Lake Rd').files.map(f => [f.name, f.size]), item('9 Oak St').files.map(f => [f.name, f.size]), item('77 Hand St').files.map(f => f.name)],
     [[['Leasing Flyer.pdf', FLYER]], [['Oak Flyer.pdf', FLYER]], ['a.pdf', 'b.pdf', 'c.pdf']], 'the 11.6 MB flyers are in the items\' File column, whole');
-  ok(/Attachments: Leasing Flyer\.pdf, Site Plan\.pdf$/.test(item('42 Lake Rd').updates[0]) && /Attachments: a\.pdf, b\.pdf, c\.pdf, Brochure\.pdf, d\.pdf$/.test(item('77 Hand St').updates[0]),
+  ok(/Attachments: Leasing Flyer\.pdf, Site Plan\.pdf$/.test(item('42 Lake Rd').updates[0]) && /Attachments: a\.pdf, b\.pdf, c\.pdf, Brochure\.pdf, g\.pdf, d\.pdf, e\.pdf, f\.pdf$/.test(item('77 Hand St').updates[0]),
     'the item\'s update names every attachment the reply came with, uploaded or not', [item('42 Lake Rd').updates[0], item('77 Hand St').updates[0]]);
   const t = await tables(4380);
   const filesOf = a => JSON.parse(t.OutreachProperties.find(e => e.address === a).filesJson || '[]').map(f => [f.name, f.size]);
-  eq([filesOf('42 Lake Rd'), filesOf('9 Oak St'), filesOf('77 Hand St').map(f => f[0])], [[['Leasing Flyer.pdf', FLYER], ['Site Plan.pdf', 8 * MB]], [['Oak Flyer.pdf', FLYER]], ['a.pdf', 'b.pdf', 'c.pdf']],
-    'every held file is kept with its property, the one the board did not take included');
+  eq([filesOf('42 Lake Rd'), filesOf('9 Oak St'), filesOf('77 Hand St').map(f => f[0])], [[['Leasing Flyer.pdf', FLYER], ['Site Plan.pdf', 8 * MB]], [['Oak Flyer.pdf', FLYER]], ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf', 'f.pdf']],
+    'every held file is kept with its property, the ones the board did not take included');
   eq(s.errors, [], 'no page errors');
   await s.close();
   await reset(4380);
@@ -4043,7 +4043,7 @@ async function attachmentsListedFirst() {
     m1: [{ id: 'a1', name: 'logo.png', isInline: true, size: 5000 }, { id: 'a2', name: 'Lake Flyer.pdf', size: 2 * MB },
       { id: 'a3', type: '#microsoft.graph.itemAttachment', name: 'Fwd: tour', size: 4000 }],
     m2: [{ id: 'b1', name: 'Brochure.pdf', size: 21 * MB }, { id: 'b2', name: 'Plan.pdf', size: 1000 }, { id: 'b3', name: 'c.pdf', size: 1001 },
-      { id: 'b4', name: 'd.pdf', size: 1002 }, { id: 'b5', name: 'e.pdf', size: 1003 }],
+      { id: 'b4', name: 'd.pdf', size: 1002 }, { id: 'b5', name: 'e.pdf', size: 1003 }, { id: 'b6', name: 'f.pdf', size: 1004 }, { id: 'b7', name: 'g.pdf', size: 1005 }, { id: 'b8', name: 'h.pdf', size: 1006 }],
     m3: [{ id: 'c1', name: 'Oak Flyer.pdf', size: 3000 }],
   };
   const messages = people.map((x, i) => ({ id: 'm' + (i + 1), from: { emailAddress: { address: x[0], name: x[1] } }, subject: 'RE: ' + x[2], receivedDateTime: `2026-12-0${3 + i}T10:00:00Z`, hasAttachments: true, webLink: '', body: { content: 'Flyer attached.' } }));
@@ -4086,11 +4086,11 @@ async function attachmentsListedFirst() {
     ? Array.from(p.querySelectorAll('.att-open'), a => a.textContent).join(', ')
     : p.innerText.replace(/^\S+\s/, '')));
   eq((await meta('Omar Reyes')).slice(1), ['Lake Flyer.pdf'], 'the flyer is held; the picture in the signature and a forwarded email are not');
-  eq((await meta('Ann Lee')).slice(1), ['Plan.pdf, c.pdf, d.pdf', 'Not read here. Open in Outlook: Brochure.pdf (21.0 MB: over the 20 MB limit); e.pdf (only the first 3 attachments of a reply are read)'],
-    'a file over 20 MB and a fourth file are left in Outlook, with the reason, as before');
+  eq((await meta('Ann Lee')).slice(1), ['Plan.pdf, c.pdf, d.pdf, e.pdf, f.pdf, g.pdf', 'Not read here. Open in Outlook: Brochure.pdf (21.0 MB: over the 20 MB limit); h.pdf (only the first 6 attachments of a reply are read)'],
+    'a file over 20 MB and a seventh file are left in Outlook, with the reason, as before');
   eq((await meta('Cy Park')).slice(1), ['Not read here. Open in Outlook: Oak Flyer.pdf (it could not be downloaded: Microsoft Graph: The server is busy)'],
     'a file that does not arrive is left in Outlook with the reason, and the check goes on');
-  eq(asked.slice().sort(), ['a2', 'b2', 'b3', 'b4', 'c1'], 'only the files held are downloaded: never the signature picture, the forwarded email, the file over the limit or the fourth file');
+  eq(asked.slice().sort(), ['a2', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'c1'], 'only the files held are downloaded: never the signature picture, the forwarded email, the file over the limit or the seventh file');
 
   // Read with AI: the file fetched by its id is the whole flyer.
   await row('Omar Reyes').locator('.resp-read').click();
@@ -4589,7 +4589,7 @@ async function previews() {
   const WEB = 'https://outlook.office365.com/owa/?ItemID=m1&exvsurl=1';
   const messages = [{ id: 'm1', from: { emailAddress: { address: 'omar@stream.example', name: 'Omar Reyes' } }, subject: 'RE: 42 Lake Rd', receivedDateTime: '2026-12-10T10:00:00Z', hasAttachments: true, webLink: WEB, body: { content } }];
   const att = (name, buf) => ({ name, isInline: false, size: buf.length, contentBytes: buf.toString('base64') });
-  const files = [att('Lake Flyer.pdf', FLYER), att('Site photo.png', PNG), att('terms.docx', Buffer.from('PK\x03\x04 terms', 'latin1')), att('extra.pdf', FLYER)];
+  const files = [att('Lake Flyer.pdf', FLYER), att('Site photo.png', PNG), att('terms.docx', Buffer.from('PK\x03\x04 terms', 'latin1')), att('rents.csv', Buffer.from('a,b\n1,2\n')), att('notes.txt', Buffer.from('notes')), att('more.txt', Buffer.from('more')), att('extra.pdf', FLYER)];
   const s = await open(4380, { signedIn: ME, hash: '#/followup' });
   const page = s.page.raw || s.page;
   // The page as the site serves it: with its content security policy.
@@ -4622,12 +4622,12 @@ async function previews() {
   });
 
   // The attachments.
-  eq([await row.locator('.att-open').allInnerTexts(), await row.locator('.att-save').allInnerTexts()], [['Lake Flyer.pdf', 'Site photo.png', 'terms.docx'], ['Download', 'Download', 'Download']], 'each attachment held with the reply can be opened, and downloaded');
+  eq([await row.locator('.att-open').allInnerTexts(), await row.locator('.att-save').allInnerTexts()], [['Lake Flyer.pdf', 'Site photo.png', 'terms.docx', 'rents.csv', 'notes.txt', 'more.txt'], Array(6).fill('Download')], 'each attachment held with the reply can be opened, and downloaded');
   const [saved] = await Promise.all([page.waitForEvent('download'), row.locator('.att-save').first().click()]);
   const savedTo = path.join(TMP, 'att-flyer.pdf');
   await saved.saveAs(savedTo);
   eq([saved.suggestedFilename(), fs.readFileSync(savedTo).equals(FLYER), await page.evaluate(() => document.getElementById('filePreviewDialog').open)], ['Lake Flyer.pdf', true, false], 'Download saves the attachment byte for byte, without opening the preview');
-  ok(/extra\.pdf \(only the first 3 attachments of a reply are read\)\s*Open in Outlook/.test(await row.innerText()) && await row.locator('.result-meta a', { hasText: 'Open in Outlook' }).first().getAttribute('href') === WEB,
+  ok(/extra\.pdf \(only the first 6 attachments of a reply are read\)\s*Open in Outlook/.test(await row.innerText()) && await row.locator('.result-meta a', { hasText: 'Open in Outlook' }).first().getAttribute('href') === WEB,
     'one that is not held is named, with a link to open the email in Outlook');
   eq([await row.locator('.resp-outlook').innerText(), await row.locator('.resp-outlook').getAttribute('href'), await row.locator('.resp-outlook').getAttribute('target')], ['Open in Outlook', WEB, '_blank'], 'the email itself opens in Outlook, in a new tab');
   await row.locator('.att-open', { hasText: 'Lake Flyer.pdf' }).click();
