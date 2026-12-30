@@ -8765,13 +8765,143 @@ async function draftSending() {
   await reset(4380);
 }
 
+// The project pickers (Review Emails, Project Reports, Share, Add to existing project) open a list
+// with a search box: what is typed narrows it to the projects with those words anywhere in their
+// name. And what the list of contacts was narrowed to (a status, a search, a box) belongs to the
+// project it was set for: another project opens with everyone showing, and an empty list says
+// what is hiding everyone.
+async function projectPicker() {
+  console.log('Project pickers: a list with a search box; the contact list\'s filters are cleared for another project, and an empty list names them');
+  await reset(4380);
+  const ME = 'ana.lopez@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const ids = {};
+  // (saved one after the other: the list is newest first, so it reads from the last of these to the first)
+  for (const [key, name, drafts] of [
+    ['kelly', 'Kelly Services | Austin, TX | Market Survey', [{ email: 'k@a.example', name: 'Kay', subject: '7 Oak St' }]],
+    ['road', 'Texas Roadhouse | Dallas, TX | Market Survey', [{ email: 'ann@cbre.example', name: 'Ann', subject: '1 Main St' }, { email: 'bo@jll.example', name: 'Bo', subject: '42 Lake Rd' }]],
+    ['lone', 'Lone Star Texas Grill | Fort Worth, TX | Market Survey', [{ email: 'l@a.example', name: 'Lou', subject: '3 Pine St' }]],
+    ['health', 'Texas Health | Plano, TX | Fair Market Value', [{ email: 'cy@stream.example', name: 'Cy', subject: '9 Elm St' }]],
+    ['bank', 'Northfield Bank | Denver, CO | Market Survey', [{ email: 'n@a.example', name: 'Nan', subject: '5 Bay St' }]],
+  ]) { ids[key] = (await call('POST', '/api/projects', { name, subjects: drafts.map(d => d.subject), drafts })).id; await new Promise(r => setTimeout(r, 15)); }
+  const ROAD = 'Texas Roadhouse | Dallas, TX | Market Survey (2 drafts)', HEALTH = 'Texas Health | Plano, TX | Fair Market Value (1 draft)', LONE = 'Lone Star Texas Grill | Fort Worth, TX | Market Survey (1 draft)',
+    KELLY = 'Kelly Services | Austin, TX | Market Survey (1 draft)', BANK = 'Northfield Bank | Denver, CO | Market Survey (1 draft)';
+
+  const s = await open(4380, { signedIn: ME, name: 'Ana Lopez', hash: '#/followup' });
+  await s.context.route('https://graph.microsoft.com/**', route => route.fulfill({ json: { value: [] } }));
+  const page = s.page.raw || s.page;
+  await page.waitForFunction(() => document.querySelectorAll('#respProject option').length === 6);
+  const offered = () => page.locator('#respProjectList .pp-opt').allInnerTexts();
+  const isOpen = () => page.locator('#respProjectBtn').getAttribute('aria-expanded');
+  const btnText = async () => (await page.locator('#respProjectVal').innerText()).trim();
+
+  eq([await page.locator('#respProjectBtn, #reportsProjectBtn, #sharingProjectBtn, #projectTargetBtn').count(), await page.locator('label[for="respProjectBtn"]').innerText(), await btnText(), await isOpen(), await page.locator('#respProject').evaluate(e => [e.tabIndex, e.getAttribute('aria-hidden'), getComputedStyle(e).opacity])],
+    [4, 'PROJECT', 'Choose a project\u2026', 'false', [-1, 'true', '0']], 'each project picker is a button under its label, closed, with the dropdown it stands for out of sight');
+
+  // Opened: the search box has the cursor, and every project is listed, newest first.
+  await page.click('#respProjectBtn');
+  eq([await isOpen(), await page.evaluate(() => document.activeElement.className), await offered()], ['true', 'pp-search', ['Choose a project\u2026', BANK, HEALTH, LONE, ROAD, KELLY]], 'the picker opens on the whole list, with the cursor in its search box');
+  // What is typed narrows the list to the projects with those letters anywhere in their name.
+  await page.keyboard.type('tex');
+  eq([await offered(), await page.locator('#respProjectList .pp-opt.act').innerText()], [[HEALTH, ROAD, LONE], HEALTH], '\u201Ctex\u201D lists every project with it in its name: those that start with it first, then one with a word that does');
+  await page.keyboard.type(' DALLAS');
+  eq(await offered(), [ROAD], 'more words narrow it further, in any order and any case');
+  await page.keyboard.type(' zzz');
+  eq([await offered(), await page.locator('.pp.open .pp-none').innerText()], [[], 'No project matches \u201Ctex DALLAS zzz\u201D.'], 'nothing found is said');
+  await page.keyboard.press('Enter');
+  eq([await isOpen(), await page.inputValue('#respProject')], ['true', ''], 'Enter with nothing found chooses nothing');
+  // The arrows move down the list and Enter chooses.
+  await page.locator('.pp.open .pp-search').fill('tex');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.getElementById('respFetchBtn').disabled);
+  eq([await page.inputValue('#respProject'), await btnText(), await isOpen(), await page.evaluate(() => document.activeElement.id)], [ids.road, ROAD, 'false', 'respProjectBtn'],
+    'the arrows and Enter choose a project: the picker closes on its name, and the page opens it as when the dropdown changed');
+  // A letter typed on the closed picker opens it with that letter in the search box; Escape closes it and changes nothing.
+  await page.keyboard.type('k');
+  eq([await isOpen(), await page.inputValue('.pp.open .pp-search'), (await offered())[0], await page.locator('#respProjectList .pp-opt.on').count()], ['true', 'k', KELLY, 1], 'a letter typed on the picker opens the search with it; the project that is open is marked in the list');
+  await page.keyboard.press('Escape');
+  eq([await isOpen(), await page.inputValue('#respProject'), await page.evaluate(() => document.activeElement.id)], ['false', ids.road, 'respProjectBtn'], 'Escape closes the list and leaves the project as it was');
+  // With the mouse; and a click elsewhere closes it.
+  await page.click('#respProjectBtn');
+  await page.locator('#respProjectList .pp-opt', { hasText: 'Texas Health' }).click();
+  eq([await page.inputValue('#respProject'), await btnText()], [ids.health, HEALTH], 'a project is chosen with a click');
+  await page.click('#respProjectBtn');
+  await page.mouse.click(900, 600);
+  eq(await isOpen(), 'false', 'a click elsewhere closes the list');
+  // The button follows the dropdown when the page itself changes the project.
+  await page.selectOption('#respProject', ids.road);
+  eq(await btnText(), ROAD, 'a project set by the page shows on the button');
+
+  // The contact list, narrowed for one project.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.getElementById('trkCount').textContent === '2 contacts');
+  const none = async () => (await page.locator('#trkNone').innerText()).replace(/\s+/g, ' ').trim();
+  await page.selectOption('#trkStatusPick', 'affirmative');
+  eq([await page.locator('#trkCount').innerText(), await none()], ['0 of 2 contacts shown', 'No contact matches the status Affirmative. Show everyone'], 'an empty list names the status that hides everyone');
+  await page.fill('#trkSearch', 'lake');
+  eq(await none(), 'No contact matches the status Affirmative and the search \u201Clake\u201D. Show everyone', 'and the search with it');
+  await page.selectOption('#trkStatusPick', '');
+  await page.locator('#trkChips .trk-chip[data-f="replied"]').click();
+  eq(await none(), 'No contact matches the \u201CReplied\u201D box and the search \u201Clake\u201D. Show everyone', 'and the box that was pressed');
+  await page.locator('#trkChips .trk-chip[data-f="all"]').click();
+  await page.selectOption('#trkStatusPick', 'none');
+  eq([await page.locator('#trkCount').innerText(), await page.locator('#fuList .trk-item').evaluateAll(xs => xs.filter(x => x.getClientRects().length).length)], ['1 of 2 contacts shown', 1], 'a status and a search narrow the list to the contact they fit');
+  // Checked again, the same project keeps what it was narrowed to.
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => /^1 of 2 contacts shown$/.test(document.getElementById('trkCount').textContent) && !document.getElementById('respFetchBtn').disabled);
+  eq([await page.inputValue('#trkSearch'), await page.inputValue('#trkStatusPick')], ['lake', 'none'], 'checking the same project again keeps its search and status');
+  // Another project opens with everyone showing.
+  await page.check('#fuHideQuiet');
+  await page.selectOption('#trkSort', 'name');
+  await page.click('#respProjectBtn');
+  await page.keyboard.type('plano');
+  await page.keyboard.press('Enter');
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => /^1 contact$/.test(document.getElementById('trkCount').textContent) || /Nothing to do/.test(document.getElementById('trkNone').textContent));
+  eq([await page.inputValue('#respProject'), await page.inputValue('#trkSearch'), await page.inputValue('#trkStatusPick'), await page.locator('#trkChips .trk-chip[aria-pressed="true"]').getAttribute('data-f'), await page.inputValue('#trkSort'), await page.isChecked('#fuHideQuiet')],
+    [ids.health, '', '', 'all', 'name', true], 'another project opens with no search, status or box carried over; the sort and Action needed only, which are how a person works, stay');
+  await page.uncheck('#fuHideQuiet');
+  eq(await page.locator('#trkCount').innerText(), '1 contact', 'so its contacts are all listed');
+  await page.fill('#trkSearch', 'elm');
+  // And back: the first project does not open under what was typed for the second.
+  await page.selectOption('#respProject', ids.road);
+  await page.click('#respFetchBtn');
+  await page.waitForFunction(() => document.getElementById('trkCount').textContent === '2 contacts');
+  eq(await page.inputValue('#trkSearch'), '', 'and going back to the first project does not bring the second one\'s search with it');
+
+  // The other pickers: Project Reports (in its Change project menu once a project is open), Share, and Add to existing project.
+  await page.click('#menuBar [data-nav="reports"]');
+  await page.waitForFunction(() => document.getElementById('viewReports').classList.contains('active'));
+  if (!(await page.locator('#reportsProjectBtn').isVisible())) await page.click('#propsChangeBtn');
+  await page.click('#reportsProjectBtn');
+  await page.keyboard.type('bank');
+  eq(await page.locator('#reportsProjectList .pp-opt').allInnerTexts(), [BANK], 'the picker of Project Reports searches the same way');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(id => document.getElementById('reportsProject').value === id, ids.bank);
+  eq([await page.inputValue('#respProject'), (await page.locator('#respProjectVal').textContent()).trim()], [ids.bank, BANK], 'and the project chosen there is the one Review Emails then shows');
+  await page.goto(base(4380) + '/#/generate');
+  await page.waitForFunction(() => document.querySelector('.view.active'));
+  await page.check('input[name="saveMode"][value="existing"]');
+  await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 6);
+  await page.click('#projectTargetBtn');
+  await page.keyboard.type('kelly');
+  await page.keyboard.press('Enter');
+  eq([await page.inputValue('#projectTarget'), (await page.locator('#projectTargetVal').textContent()).trim(), /added to this project/.test(await page.locator('#projectTargetNote').innerText()), await page.locator('#projectTargetBtn').getAttribute('aria-describedby')],
+    [ids.kelly, KELLY, true, 'projectTargetNote'], 'Add to existing project finds its project the same way, and the page takes the choice');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, flyerPages, draftSending);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
