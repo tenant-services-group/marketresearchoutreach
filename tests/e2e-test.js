@@ -7907,9 +7907,9 @@ async function propertyCards() {
     const room = cols.getBoundingClientRect().height - m.getBoundingClientRect().height;
     window.scrollTo(0, cols.getBoundingClientRect().top + scrollY + Math.min(300, Math.max(0, room - 40)));
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-    return { room: Math.round(room), under: Math.round(m.getBoundingClientRect().top - document.getElementById('menuBar').getBoundingClientRect().bottom), colsTop: Math.round(cols.getBoundingClientRect().top), clip: getComputedStyle(r).overflow };
+    return { room: Math.round(room), under: Math.round(m.getBoundingClientRect().top - document.getElementById('respTop').getBoundingClientRect().bottom), rowUnder: Math.round(document.getElementById('respTop').getBoundingClientRect().top - document.getElementById('menuBar').getBoundingClientRect().bottom), colsTop: Math.round(cols.getBoundingClientRect().top), clip: getComputedStyle(r).overflow };
   });
-  ok(stuck.room > 150 && stuck.colsTop < 0 && stuck.under >= 0 && stuck.under <= 40 && stuck.clip === 'visible', 'scrolled down the cards, the email is still in view, just under the menu: an open row does not clip it', stuck);
+  ok(stuck.room > 150 && stuck.colsTop < 0 && stuck.rowUnder === 0 && stuck.under >= 0 && stuck.under <= 40 && stuck.clip === 'visible', 'scrolled down the cards, the email is still in view, just under the project row, which is under the menu: an open row does not clip it', stuck);
   await sw.locator('.rs-all').click();
   await page.evaluate(() => scrollTo(0, 0));
   await page.setViewportSize({ width: 1280, height: 900 });
