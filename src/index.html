@@ -1488,6 +1488,13 @@
   /* ---- Home: the project dashboard ---- */
   .hm-note{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:0 0 var(--sp-3); padding:16px 20px; border:1px solid var(--glass-line); border-left:3px solid var(--accent); border-radius:12px; background:var(--glass-3); box-shadow:var(--sh-1); }
   .hm-note p{ margin:0; flex:1 1 320px; min-width:0; }
+  /* Project Details needed: the same note as Home's, above the pages of a project that has none */
+  .details-ask{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:0 0 var(--sp-3); padding:16px 20px; border:1px solid var(--glass-line); border-left:3px solid var(--accent); border-radius:12px; background:var(--glass-3); box-shadow:var(--sh-1); }
+  .details-ask[hidden]{ display:none; }
+  .details-ask p{ margin:0; flex:1 1 320px; min-width:0; }
+  .details-ask b{ display:block; font-family:var(--display); font-size:1rem; color:var(--text); }
+  .details-ask span{ font-size:13.5px; color:var(--text-soft); }
+  .fill-quiet{ display:inline-flex; align-items:center; gap:6px; margin-left:auto; font-size:12.5px; color:var(--text-soft); cursor:pointer; }
   .hm-note b{ display:block; font-family:var(--display); font-size:1rem; color:var(--text); }
   .hm-note span{ font-size:13.5px; color:var(--text-soft); }
   .hm-btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 18px; border:1px solid var(--navy); border-radius:10px; background:var(--navy); color:#fff; font-family:var(--display); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; }
@@ -2097,6 +2104,42 @@
     <button type="button" class="copy-btn" id="pmProperty" title="Adds a property card to this reply with the selected text as its address.">Add as property</button></div>
   <span class="note-save pm-said" role="status"></span>
 </div>
+
+<!-- A project saved before its Project Details were asked for: said above its pages until they are filled in. -->
+<div class="details-ask" id="detailsAsk" hidden>
+  <p><b>Project Details needed</b><span id="detailsAskText"></span></p>
+  <button type="button" class="hm-btn" id="detailsAskBtn">Add Project Details</button>
+</div>
+<!-- The same boxes as where a project starts (Start Outreach, New project from my mailbox), for a project that has none. -->
+<dialog class="pop mail" id="fillDialog" aria-labelledby="fillH">
+<div class="card">
+  <div class="pop-head"><h2 id="fillH">Project Details</h2><button type="button" class="pop-x" data-close="fillDialog" aria-label="Close">&times;</button></div>
+  <p class="hint" id="fillHint"></p>
+  <div class="details-box">
+    <p class="plan-note" id="fillNote">Saved with the project, so the Market Survey tool can start its survey from the same details.</p>
+    <div class="fields-grid">
+      <div class="field-item"><label for="fillClient">Client <span class="req" aria-hidden="true">*</span></label><input type="text" id="fillClient" maxlength="160" placeholder="e.g. Kelly Services" list="detClients" autocomplete="off" aria-required="true"></div>
+      <div class="field-item"><label for="fillMarket">Market <span class="req" aria-hidden="true">*</span></label><input type="text" id="fillMarket" maxlength="160" placeholder="e.g. Dallas, TX" list="detMarkets" autocomplete="off" aria-required="true"></div>
+      <div class="field-item"><label for="fillType">Type <span class="req" aria-hidden="true">*</span></label><input type="text" id="fillType" maxlength="160" placeholder="Select or enter a type" list="detTypes" autocomplete="off" aria-required="true"></div>
+      <div class="field-item"><label for="fillSize">Size requirement <span class="req" aria-hidden="true">*</span></label><input type="text" id="fillSize" maxlength="120" placeholder="e.g. 5,000 - 8,000 SF" aria-required="true"></div>
+    </div>
+    <div class="field-item">
+      <label for="fillBrokerText" id="fillBrokersLabel">Broker <span class="req" aria-hidden="true">*</span></label>
+      <div class="broker-picks" id="fillBrokers" role="group" aria-labelledby="fillBrokersLabel"></div>
+      <input type="text" id="fillBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
+    </div>
+    <div class="field-item"><label for="fillCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="fillCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
+    <div class="field-item" id="fillTplRow"><label for="fillTpl">Client template <span class="plan-opt">Optional</span></label><select id="fillTpl"><option value="">Choose it later in the Market Survey tool</option></select></div>
+    <div class="project-named" aria-live="polite"><span class="pn-l">Project name</span><b id="fillName"></b><span class="pn-note">The project keeps its name.</span></div>
+    <div class="status" id="fillStatus"></div>
+  </div>
+  <div class="btn-row" style="margin-top:14px; align-items:center;">
+    <button type="button" class="primary" id="fillSaveBtn" style="width:auto; margin:0;">Save Project Details</button>
+    <button type="button" class="link-btn" id="fillLaterBtn">Not now</button>
+    <label class="fill-quiet"><input type="checkbox" id="fillQuiet"> Don&rsquo;t ask when I open my other projects</label>
+  </div>
+</div>
+</dialog>
 
 <!-- Home: the project dashboard. It is drawn by the script (the last part of it), from what is saved with each project. -->
 <div class="view" id="viewHome"><div class="hm" id="home"></div></div>
@@ -3115,12 +3158,15 @@ let reviewKind = 'property';
 let listKind = 'property';
 // Project Details (see "Project Details: what a new project is named from", further down)
 const DETAILS = { client: 'surveyClient', market: 'surveyMarket', title: 'surveyTitle', size: 'surveySize', current: 'surveyCurrent', picks: 'surveyBrokers', typed: 'surveyBrokerText' };
+const FILL_DETAILS = { client: 'fillClient', market: 'fillMarket', title: 'fillType', size: 'fillSize', current: 'fillCurrent', picks: 'fillBrokers', typed: 'fillBrokerText' };     // Project Details for a saved project that has none
 const COLLECT_DETAILS = { client: 'collectClient', market: 'collectMarket', title: 'collectType', size: 'collectSize', current: 'collectCurrent', picks: 'collectBrokers', typed: 'collectBrokerText' };
 const DETAIL_TYPES = ['Market Survey', 'Abbreviated Market Survey', 'Fair Market Value'];     // the Market Survey tool's own survey types
 const DETAIL_TYPE = DETAIL_TYPES[0];     // the type a project starts with
 let knownDetails = { client: [], market: [] };
 let keptName = '';            // the name a project brought back by a reload was saved under, from before its details were asked for
 const brokerKept = {};        // the brokers to select once the Team Directory is listed, by the form's box
+let fillFor = '';             // Project Details for a saved project that has none: the project the box is open for
+let fillKept = null;          // …and the client template it already names, kept when it is not chosen again
 let detailsReady = false;     // the rest of the page's script has run: the project's part of "what is missing" can be worked out
 
 // ================= Phase 1: PDF extraction =================
@@ -5947,6 +5993,8 @@ function renderSurveyOptions(){
   renderSurveyTemplates();
   renderBrokerPicks(DETAILS);
   renderBrokerPicks(COLLECT_DETAILS);
+  renderBrokerPicks(FILL_DETAILS);
+  fillTemplates();
   detailsChanged();
 }
 // The Team Directory, when there is one; otherwise the names are typed.
@@ -6179,6 +6227,141 @@ function projectNameNow(){
   ['surveySize', 'surveyTitle', 'surveyClient'].forEach(id => document.getElementById(id).addEventListener('input', function(){ this.dataset.suggested = ''; }));
   bindDetails(DETAILS, detailsChanged);
   renderSurveyOptions();
+})();
+
+// ---- Project Details for a project that has none ----
+// The details are asked for where a project starts. A project saved before that has none, and the Market
+// Survey tool has nothing to start its survey from. Such a project says so above its pages (Review
+// Emails, Project Reports, Share) until they are filled in, and its owner is asked once, the first time
+// they open it in this browser. The box has the boxes a new project has; saving keeps them with the
+// project (PATCH survey). Nothing else of the project changes: its name, its drafts and its properties
+// stay as they are. A list of contacts from Pipedrive has no survey behind it and is not asked.
+const FILL_ASKED = 'tsg_outreach_details_asked', FILL_QUIET = 'tsg_outreach_details_quiet';
+/** Whether a saved project still needs its details: the three that name it are what a survey starts from. */
+const detailsNeeded = pr => !!pr && pr.propertyCount > 0 && !(pr.survey && pr.survey.client && pr.survey.market && pr.survey.title);
+function fillAsked(){
+  try { const v = JSON.parse(localStorage.getItem(FILL_ASKED) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+function fillTemplates(){
+  const sel = document.getElementById('fillTpl');
+  const list = surveyOptions && surveyOptions.templates ? surveyOptions.templates : [];
+  const was = sel.value || (fillKept ? fillKept.owner + '/' + fillKept.id : '');
+  document.getElementById('fillTplRow').style.display = surveyOptions && !surveyOptions.connected ? 'none' : '';
+  document.getElementById('fillNote').textContent = surveyOptions && !surveyOptions.connected
+    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    : 'Saved with the project, so the Market Survey tool can start its survey from the same details.';
+  const label = t => t.name + (t.industry ? ' \u00b7 ' + t.industry.charAt(0).toUpperCase() + t.industry.slice(1) : '');
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the client templates\u2026' : 'Choose it later in the Market Survey tool') + '</option>' +
+    list.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
+    (fillKept && !list.some(t => t.owner === fillKept.owner && t.id === fillKept.id) ? '<option value="' + escapeHtml(fillKept.owner + '/' + fillKept.id) + '">' + escapeHtml(fillKept.name || 'The template chosen earlier') + '</option>' : '');
+  if (was && Array.from(sel.options).some(o => o.value === was)) sel.value = was;
+}
+/** The template chosen in the box: one of the list, or the one the project already named. */
+function fillTemplate(){
+  const v = document.getElementById('fillTpl').value;
+  if (!v) return null;
+  const t = ((surveyOptions && surveyOptions.templates) || []).find(x => x.owner + '/' + x.id === v);
+  if (t) return { owner: t.owner, id: t.id, name: t.name, client: t.client, title: t.title, industry: t.industry };
+  return fillKept && fillKept.owner + '/' + fillKept.id === v ? fillKept : null;
+}
+/** The note above a project's pages, and the box itself the first time its owner opens the project. */
+function detailsAskSync(){
+  const note = document.getElementById('detailsAsk');
+  const onPage = ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'));
+  const id = document.getElementById('respProject').value;
+  const pr = onPage && id && signedIn() ? allProjects.find(p => p.id === id) : null;
+  const need = detailsNeeded(pr);
+  note.hidden = !need;
+  if (!need) return;
+  document.getElementById('detailsAskText').textContent = '\u201c' + pr.name + '\u201d was saved before its details were asked for. The Market Survey tool starts this project\u2019s survey from them.';
+  // Asked once: its owner, the first time the project is opened in this browser, with no other box in the way.
+  let quiet = false;
+  try { quiet = localStorage.getItem(FILL_QUIET) === '1'; } catch (e) {}
+  const asked = fillAsked();
+  if (quiet || asked.indexOf(id) !== -1 || String(pr.owner || '').toLowerCase() !== currentUser() || document.querySelector('dialog[open]')) return;
+  try { localStorage.setItem(FILL_ASKED, JSON.stringify(asked.concat([id]).slice(-300))); } catch (e) {}
+  openFill(id);
+}
+async function openFill(id){
+  const pr = allProjects.find(p => p.id === id);
+  if (!pr) return;
+  fillFor = id;
+  fillKept = null;
+  ['client', 'market', 'size', 'current', 'typed'].forEach(k => { const el = document.getElementById(FILL_DETAILS[k]); el.value = ''; delete el.dataset.suggested; });
+  const type = document.getElementById('fillType');
+  type.value = DETAIL_TYPE; type.dataset.suggested = DETAIL_TYPE;
+  document.querySelectorAll('#fillBrokers input').forEach(i => { i.checked = false; i.closest('.broker-pick').classList.remove('on'); });
+  delete brokerKept.fillBrokers;
+  document.getElementById('fillTpl').value = '';
+  document.getElementById('fillName').textContent = pr.name;
+  document.getElementById('fillHint').textContent = 'This project was saved before its details were asked for. Add them once: the Market Survey tool starts the project\u2019s survey from them.';
+  setStatus('fillStatus', '', '');
+  let quiet = false;
+  try { quiet = localStorage.getItem(FILL_QUIET) === '1'; } catch (e) {}
+  document.getElementById('fillQuiet').checked = quiet;
+  setBusy(document.getElementById('fillSaveBtn'), false);
+  fillTemplates();
+  openPop('fillDialog');
+  loadSurveyOptions(false);                       // the Team Directory and the client templates, for someone signed in
+  // What the project already holds (some of its details, from before they were all asked for) is in the boxes.
+  try {
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id)));
+    const sv = data && data.ok && data.project ? data.project.survey : null;
+    if (sv && fillFor === id){
+      // The person signed in is the broker offered; one the project names is chosen in their place.
+      if ((sv.brokers || []).length) document.querySelectorAll('#fillBrokers input').forEach(i => { i.checked = false; i.closest('.broker-pick').classList.remove('on'); });
+      detailsFill(FILL_DETAILS, sv);
+      if (sv.title) delete type.dataset.suggested;
+      fillKept = sv.template || null;
+      fillTemplates();
+    }
+  } catch (err) { /* the boxes stay empty: the details are entered as for a new project */ }
+}
+async function saveFill(){
+  const id = fillFor, pr = allProjects.find(p => p.id === id), btn = document.getElementById('fillSaveBtn');
+  if (!pr) return;
+  const d = detailsRead(FILL_DETAILS);
+  const need = detailsMissing(FILL_DETAILS, d);
+  if (need.length){
+    setStatus('fillStatus', need.map(n => n.text).join('. ') + '.', 'warn');
+    const go = document.getElementById(need[0].go);
+    (go.querySelector && go.querySelector('input') || go).focus();
+    return;
+  }
+  const survey = { template: fillTemplate(), title: d.title, market: d.market, client: d.client, size: d.size, brokers: d.brokers };
+  if (d.current) survey.current = d.current;
+  setBusy(btn, true, 'Saving\u2026');
+  try {
+    if (!(await ensureSignedIn())) throw new Error('Sign in to save the details.');
+    const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(id), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ survey })
+    }));
+    if (!data.ok) throw new Error(data.error || 'unknown error');
+    // The list says what the project is for at once, without being read again.
+    pr.survey = { title: survey.title, market: survey.market, client: survey.client, template: survey.template ? survey.template.name || '' : '', industry: survey.template ? survey.template.industry || '' : '' };
+    if (respProjectDetail && respProjectDetail.id === id) respProjectDetail.survey = survey;
+    home.projects.concat(home.loose || []).forEach(p => { if (p.id === id) p.survey = pr.survey; });
+    document.getElementById('fillDialog').close();
+    detailsChanged();
+    detailsAskSync();
+  } catch (err) {
+    setStatus('fillStatus', 'The details were not saved: ' + err.message, 'error');
+  } finally {
+    setBusy(btn, false);
+  }
+}
+(function initFill(){
+  bindDetails(FILL_DETAILS, () => setStatus('fillStatus', '', ''));
+  document.getElementById('fillTpl').addEventListener('change', () => {
+    const t = fillTemplate();
+    setSuggested('fillType', (t && t.title) || DETAIL_TYPE);
+    setSuggested('fillClient', t ? t.client : '');
+  });
+  ['fillSize', 'fillType', 'fillClient'].forEach(k => document.getElementById(k).addEventListener('input', function(){ this.dataset.suggested = ''; }));
+  document.getElementById('fillSaveBtn').addEventListener('click', saveFill);
+  document.getElementById('fillLaterBtn').addEventListener('click', () => document.getElementById('fillDialog').close());
+  document.getElementById('fillQuiet').addEventListener('change', function(){ try { if (this.checked) localStorage.setItem(FILL_QUIET, '1'); else localStorage.removeItem(FILL_QUIET); } catch (e) {} });
+  document.getElementById('detailsAskBtn').addEventListener('click', () => openFill(document.getElementById('respProject').value));
 })();
 
 // ================= Projects (save at generate time) =================
@@ -7771,6 +7954,7 @@ function setWorkProject(id){
   if (respProjectDetail && respProjectDetail.id !== id) clearReplies();
   respPickSync();
   updateRespReady();
+  try { detailsAskSync(); } catch (err) { /* the page is still being set up */ }
 }
 /**
  * Review Emails works the active projects: one marked completed is left out of its list. The
@@ -17921,6 +18105,7 @@ function syncProjectPages(){
     else if (!id && propsProject) closeProps();
   }
   if (active('viewSharing')) showSharing();
+  detailsAskSync();
 }
 document.getElementById('shareCloseBtn').addEventListener('click', closeShare);
 document.getElementById('shareAll').addEventListener('change', updateShareColsNote);
@@ -18734,6 +18919,7 @@ function showPage(){
   document.body.classList.toggle('wide', name === 'share');      // the Team View is a wide table
   const arrived = shownPage !== name;
   shownPage = name;
+  detailsAskSync();                                              // a project with no Project Details says so above its own pages only
   propsHead();                                                   // on Project Reports an open project's name is the title
   if (name === 'share'){ openBrokerFromHash(); return; }         // a share link: #/share/<project>
   // Saved projects load themselves the first time a page that works a project is opened.
