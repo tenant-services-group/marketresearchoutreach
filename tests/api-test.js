@@ -2046,6 +2046,54 @@ async function readDocument(file, name, token) {
     eq((await api('PATCH', base, { addDrafts: [{ name: 'no email' }] })).status, 400, 'an add with no draft in it is refused');
   }
 
+  console.log('a draft worked in the draft list: corrected, sent, and the mark kept');
+  {
+    const made = (await api('POST', '/api/projects', { name: 'Sent marks', subjects: ['5 Oak St', '9 Elm St'], drafts: [
+      { email: 'Pat@Lease.example', name: 'Pat', subject: '5 Oak St' }, { email: 'lee@lease.example', name: 'Lee', subject: '9 Elm St' }] })).data;
+    const base = '/api/projects/' + made.id;
+    eq(made.drafts.map(d => [d.email, d.subject, d.sentAt]), [['pat@lease.example', '5 Oak St', undefined], ['lee@lease.example', '9 Elm St', undefined]], 'a saved project answers with its drafts, none of them sent');
+    // Sent from the tool: the time is the server's, the sender is the signed-in person.
+    const before = Date.now() - 2000;
+    let r = (await api('PATCH', base, { setDrafts: [{ key: 'Pat@Lease.example|5 oak st', sent: 'tool' }] })).data;
+    const pat = r.drafts.find(d => d.email === 'pat@lease.example');
+    eq([r.ok, r.draftsMissing, pat.via, pat.sentBy, Date.parse(pat.sentAt) >= before && Date.parse(pat.sentAt) <= Date.now() + 2000, r.drafts.find(d => d.email === 'lee@lease.example').sentAt], [true, [], 'tool', 'dev.user@tsgnational.com', true, undefined],
+      'a draft sent from the tool is marked with the time and the person; the other draft is not');
+    eq((await api('GET', '/api/projects')).data.projects.find(p => p.id === made.id).sentCount, 1, 'the list of projects counts it as sent');
+    // Corrected where it shows: who it goes to, the name and the subject; the mark stays on it.
+    r = (await api('PATCH', base, { setDrafts: [{ key: 'lee@lease.example|9 elm st', email: 'Lee.Park@Lease.example', name: 'Lee P', subject: 'Plano - 9 Elm St' }] })).data;
+    let p = (await api('GET', base)).data.project;
+    eq([r.ok, p.drafts.map(d => [d.email, d.name, d.subject, !!d.sentAt]), p.subjects], [true, [['pat@lease.example', 'Pat', '5 Oak St', true], ['lee.park@lease.example', 'Lee P', 'Plano - 9 Elm St', false]], ['5 Oak St', '9 Elm St', 'Plano - 9 Elm St']],
+      'a draft is corrected in place: the address, the name and the subject, which is listed with the project\'s subjects');
+    // Opened in Outlook by a teammate, and a mark carried over with the time it was sent at.
+    r = (await api('PATCH', base, { setDrafts: [{ key: 'lee.park@lease.example|plano - 9 elm st', sent: 'outlook', at: '2026-12-01T15:00:00.000Z' }] }, { token: TEAMMATE })).data;
+    const lee = r.drafts.find(d => d.email === 'lee.park@lease.example');
+    eq([lee.via, lee.sentAt, lee.sentBy], ['outlook', '2026-12-01T15:00:00Z', 'second.user@tsgnational.com'], 'a mark carried over keeps its time; one made by a teammate says who');
+    eq((await api('PATCH', base, { setDrafts: [{ key: 'lee.park@lease.example|plano - 9 elm st', sent: 'manual', at: '2999-01-01T00:00:00Z' }] })).data.drafts.find(d => d.email === 'lee.park@lease.example').sentAt < '2999', true, 'a time in the future is not taken');
+    // Refused: not an address, and an address and subject another draft already has. A key the project does not hold is said.
+    eq([(await api('PATCH', base, { setDrafts: [{ key: 'pat@lease.example|5 oak st', email: 'pat at lease' }] })).status,
+      (await api('PATCH', base, { setDrafts: [{ key: 'pat@lease.example|5 oak st', email: 'lee.park@lease.example', subject: 'RE: Plano - 9 Elm St' }] })).status,
+      (await api('PATCH', base, { setDrafts: [{ key: 'nobody@lease.example|x', sent: 'tool' }] })).data.draftsMissing,
+      (await api('PATCH', base, { setDrafts: [{ key: 'pat@lease.example|5 oak st' }] })).status], [400, 409, ['nobody@lease.example|x'], 400],
+      'a To line that is not an address, and a draft that would double another, are refused; a draft the project does not hold is named');
+    // Generated again with another subject: the marks stay with the people.
+    const put = (await api('PUT', base, { name: 'Sent marks', subjects: ['Second wave'], drafts: [
+      { email: 'pat@lease.example', name: 'Pat', subject: 'Second wave' }, { email: 'lee.park@lease.example', name: 'Lee', subject: 'Second wave' }, { email: 'new@lease.example', name: 'New', subject: 'Second wave' }] })).data;
+    eq(put.drafts.map(d => [d.email, d.subject, d.via]), [['pat@lease.example', 'Second wave', 'tool'], ['lee.park@lease.example', 'Second wave', 'manual'], ['new@lease.example', 'Second wave', undefined]],
+      'generated again, a contact who was sent their email is still marked, whatever the subject; a new contact is not');
+    // Marked not sent.
+    r = (await api('PATCH', base, { setDrafts: [{ key: 'pat@lease.example|second wave', sent: false }] })).data;
+    eq([r.drafts.map(d => !!d.sentAt), (await api('GET', '/api/projects')).data.projects.find(p => p.id === made.id).sentCount], [[false, true, false], 1], 'a draft marked not sent is no longer counted');
+    // A draft opened in Outlook by the page as it was before (openedEmails) counts as sent then.
+    await api('PATCH', base, { openedEmails: ['new@lease.example'] });
+    p = (await api('GET', base)).data.project;
+    const old = p.drafts.find(d => d.email === 'new@lease.example');
+    eq([old.opened, old.via, old.sentAt === old.openedAt, old.sentBy], [true, 'outlook', true, 'dev.user@tsgnational.com'], 'a draft opened by the page as it was before is handed out as sent in Outlook');
+    // Added again to the project: a draft that was sent stays.
+    r = (await api('PATCH', base, { addDrafts: [{ email: 'lee.park@lease.example', name: 'Lee', subject: 'Third' }], dropDrafts: ['lee.park@lease.example|second wave'] })).data;
+    eq([r.draftsAdded, r.drafts.filter(d => d.email === 'lee.park@lease.example').map(d => [d.subject, !!d.sentAt])], [1, [['Second wave', true], ['Third', false]]], 'a sent draft is kept when the same drafts are added again, and the answer carries the drafts');
+    await api('DELETE', base);
+  }
+
   console.log('a reading kept for the team, and the reason a property is out');
   {
     await fetch(BASE + '/mock/reset');

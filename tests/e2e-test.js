@@ -251,7 +251,8 @@ async function generate(page, name) {
 }
 const drafts = page => page.$$eval('#resultList .result-row', rows => rows.map(r => ({
   who: r.querySelector('.name') ? r.querySelector('.name').textContent : '',
-  href: (r.querySelector('a.compose-btn') || {}).href || '',
+  // the email as Outlook is handed it: under More now, the row's own button on the main branch
+  href: (r.querySelector('a.dr-outlook, a.compose-btn') || {}).href || '',
 })));
 async function downloadedSheet(page) {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#downloadXlsxBtn')]);
@@ -2898,10 +2899,12 @@ async function tutorial() {
   ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendList .result-row').first().innerText()), 'the subject options change the subject');
   ok(/Plano - 4100 Meridian Pkwy \| 220 Lakeshore Blvd/.test(await page.locator('#sendSubj [data-subj="city"] .subj-preview').innerText()), 'and the label choice shows it with the label in front');
   await page.click('#sendSubj [data-subj="addresses"] .option-title');
-  await page.click('#sendList .compose-btn');
-  const draft = await page.locator('.olk').innerText();
+  await page.locator('#sendList details > summary').first().click();
+  const draft = await page.locator('#sendList .result-row').first().innerText();
   ok(/jalvarez@northfield\.example/.test(draft) && /Hello Jane,/.test(draft) && /\u2022 4100 Meridian Pkwy\n\u2022 220 Lakeshore Blvd/.test(draft) && !/NAME|ADDRESS/.test(draft), 'the draft has the name and both addresses filled in', draft);
-  await page.click('#olkSend');
+  await page.click('#sendList .compose-btn');
+  eq([await page.locator('#sendList .result-row.sent .sent-badge').count(), await page.locator('#sendList .result-row').first().locator('.compose-btn').count(), /Sent from your own mailbox, with your signature/.test(await page.locator('#sendMailStatus').innerText())], [1, 0, true],
+    'Send on a draft marks it Sent, and says it went from the person\'s own mailbox (simulated)');
   await allDone('chapter 3 can be completed');
 
   // 4. Follow-up: replies are listed, a note saves as typed.
@@ -7158,7 +7161,8 @@ async function generateClarity() {
   };
   const was = await seen(true), now = await seen(false);
   ok(was.generate.every(g => g.length > 2) && was.generate[3].length > 15, 'the main-branch page shows the summary line, the table and the drafts (baseline is valid)', was.generate.map(g => g.length));
-  ['the review table’s summary line', 'the review table', 'the buttons under the review table', 'the draft list'].forEach((what, i) => eq(now.generate[i], was.generate[i], what + ': layout, labels and styling identical to the main branch'));
+  // (the draft list is no longer compared: a draft is changed and sent in its own row now; `draftSending` checks it)
+  ['the review table’s summary line', 'the review table', 'the buttons under the review table'].forEach((what, i) => eq(now.generate[i], was.generate[i], what + ': layout, labels and styling identical to the main branch'));
   eq(now['#/review'], was['#/review'], 'Review Emails, the menu and everything on the page under the heading: identical to the main branch');
   eq(now['#/reports'], was['#/reports'], 'Project Reports, the menu and everything on the page under the heading: identical to the main branch');
   eq(now.errors, [], 'no script errors');
@@ -8555,13 +8559,219 @@ async function flyerPages() {
   await reset(4380);
 }
 
+// Draft emails: a draft is changed in its own row, sent from the person's mailbox with their
+// signature, and stays marked as sent: after a reload, after the drafts are generated again, and
+// in another browser. (Before, a draft could only be opened in Outlook, the mark was this browser's
+// alone, and a change to the subject or to who it goes to meant generating the whole list again.)
+async function draftSending() {
+  console.log('Draft emails: changed in the row, sent from the mailbox with the signature, and the sent mark kept with the project');
+  await reset(4380);
+  const ANA = 'ana.lopez@tsgtest.com';
+  const sent = [];
+  let mailFails = false;
+  const graph = s => s.context.route('https://graph.microsoft.com/**', route => {
+    const r = route.request();
+    if (!/\/me\/sendMail$/.test(r.url()) || r.method() !== 'POST') return route.fulfill({ json: { value: [] } });
+    if (mailFails) return route.fulfill({ status: 403, json: { error: { code: 'ErrorAccessDenied', message: 'Access is denied' } } });
+    sent.push({ auth: r.headers().authorization, body: JSON.parse(r.postData()) });
+    return route.fulfill({ status: 202, body: '' });
+  });
+  const project = async () => { const e = ((await tables(4380)).OutreachProjects || [])[0]; return e ? JSON.parse(e.draftsJson) : []; };
+  /** Waits until what is stored is as `test` wants it: a save follows a change by a moment. */
+  const stored = async test => { for (let i = 0; i < 100; i++) { if (test(await tables(4380), await project())) return; await new Promise(r => setTimeout(r, 100)); } throw new Error('not stored: ' + test); };
+  const row = (page, who) => page.locator('#resultList .draft-row', { has: page.locator('.dr-head', { hasText: who }) });
+  const boxes = (page, who) => row(page, who).evaluate(r => ['.dr-to', '.dr-name', '.dr-subject'].map(c => r.querySelector(c).value));
+  const state = (page, who) => row(page, who).evaluate(r => ({
+    sent: r.classList.contains('sent'), badge: (r.querySelector('.sent-badge') || {}).textContent || '', send: !r.querySelector('.dr-send').hidden,
+    note: r.querySelector('.dr-note').textContent, said: r.querySelector('.dr-said').textContent }));
+
+  let s = await open(4380, { signedIn: ANA, name: 'Ana Lopez' });
+  await graph(s);
+  let { page } = s;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await generate(page, 'Send Co');
+  eq([await page.locator('#resultList .draft-row').count(), await text(page, '#resultCount'), await boxes(page, 'Jane'), await state(page, 'Jane')],
+    [2, '2 drafts ready — 0 sent', ['jane.smith@cushwake.example', 'Jane', '5700 Granite Pkwy'], { sent: false, badge: '', send: true, note: '', said: '' }],
+    'a draft shows who it goes to, the first name and the subject in boxes, with Send beside it');
+  eq(await page.locator('#resetSentBtn').count(), 0, 'there is no Reset sent status: a draft is marked not sent in its own row');
+
+  // The draft opened: the text, and the signature it is sent with.
+  await row(page, 'Jane').locator('details.dr-mail > summary').click();
+  await page.waitForFunction(() => /Ana Lopez/.test(document.querySelector('#resultList .dr-signed').textContent));
+  eq([await row(page, 'Jane').locator('.dr-body').inputValue(), await row(page, 'Jane').locator('.dr-signed img').getAttribute('alt'), /ana\.lopez@tsgtest\.com/.test(await row(page, 'Jane').locator('.dr-signed .sig-box').innerText())],
+    ['Hi Jane,\n\nIs space available at:\n\u2022 5700 Granite Pkwy\n\nThanks', 'TENANT SERVICES GROUP', true], 'an open draft shows its text to type over, and the signature with the logo under it');
+  // The signature's title is saved from here, and shows.
+  await row(page, 'Jane').locator('.fu-sig-edit').click();
+  await row(page, 'Jane').locator('.fu-sig-title').fill('Senior Advisor');
+  await row(page, 'Jane').locator('.fu-sig-save').click();
+  await page.waitForFunction(() => /Senior Advisor/.test(document.querySelector('#resultList .dr-signed .sig-box').textContent));
+  ok(true, 'Edit signature saves the title, and the signature under the draft shows it');
+
+  // Who it goes to and the subject are corrected in the row: the project, the contact list and the property record follow, and no draft is made again.
+  await row(page, 'Omar').locator('.dr-to').fill('omar.reyes@stream.example');
+  await row(page, 'Omar').locator('.dr-subject').fill('Plano - 1 Main St');
+  await row(page, 'Omar').locator('.dr-subject').blur();
+  await stored((t, d) => d[1].email === 'omar.reyes@stream.example' && d[1].subject === 'Plano - 1 Main St' && t.OutreachProperties.some(p => /omar\.reyes@stream\.example/.test(p.rowJson)));
+  let t = await tables(4380);
+  eq([(await project()).map(d => [d.email, d.subject]), (await reviewRows(page)).map(r => r[5]), t.OutreachProperties.map(p => parse(p, 'rowJson').email).sort(), await page.locator('#resultList .draft-row').count(), await boxes(page, 'Jane')],
+    [[['jane.smith@cushwake.example', '5700 Granite Pkwy'], ['omar.reyes@stream.example', 'Plano - 1 Main St']], ['jane.smith@cushwake.example', 'omar.reyes@stream.example', ''], ['', 'jane.smith@cushwake.example', 'omar.reyes@stream.example'], 2, ['jane.smith@cushwake.example', 'Jane', '5700 Granite Pkwy']],
+    'a corrected address and subject are saved with the project, the contact list and the property record; the other draft is left as it was');
+  // The first name: the greeting follows it while the text is still the template's.
+  await row(page, 'Omar').locator('.dr-name').fill('Omari');
+  await row(page, 'Omar').locator('.dr-name').blur();
+  await stored((t, d) => d[1].name === 'Omari' && t.OutreachProperties.some(p => /Omari/.test(p.rowJson)));
+  eq([await row(page, 'Omari').locator('.dr-body').inputValue(), (await reviewRows(page))[1].slice(3, 6)], ['Hi Omari,\n\nIs space available at:\n\u2022 1 Main St\n\nThanks', ['Omari', 'Reyes', 'omar.reyes@stream.example']],
+    'a corrected first name is in the greeting and in the contact list');
+  // Not an address: said, and nothing saved.
+  await row(page, 'Omari').locator('.dr-to').fill('omar at stream');
+  await row(page, 'Omari').locator('.dr-to').blur();
+  eq([(await state(page, 'Omari')).said, (await project())[1].email], ['\u201Comar at stream\u201D is not an email address.', 'omar.reyes@stream.example'], 'a To line that is not an address is said, and not saved');
+  await row(page, 'Omari').locator('.dr-send').click();
+  await page.waitForFunction(() => /Not sent/.test(document.querySelectorAll('#resultList .dr-said')[1].textContent));
+  eq([(await state(page, 'Omari')).said, sent.length], ['Not sent: \u201Comar at stream\u201D is not an email address.', 0], 'and the draft is not sent to it');
+  await row(page, 'Omari').locator('.dr-to').fill('omar.reyes@stream.example');
+  await row(page, 'Omari').locator('.dr-to').blur();
+
+  // Send: from the person's own mailbox, the text as written, the signature with the logo inside the email.
+  await row(page, 'Jane').locator('.dr-send').click();
+  await page.waitForFunction(() => document.querySelector('#resultList .draft-row.sent'));
+  await stored((t, d) => !!d[0].sentAt);
+  const mail = sent[0].body.message;
+  const logo = fs.readFileSync(path.join(ROOT, 'src/assets/tsg-logo-color.png')).toString('base64');
+  eq([sent.length, sent[0].auth, sent[0].body.saveToSentItems, mail.toRecipients, mail.subject, mail.body.contentType], [1, 'Bearer graph-token', true, [{ emailAddress: { address: 'jane.smith@cushwake.example' } }], '5700 Granite Pkwy', 'HTML'],
+    'Send sends one email from the signed-in person\'s mailbox, to the To line, under the subject, and keeps it in Sent Items');
+  ok(mail.body.content.includes('>Hi Jane,<br><br>Is space available at:<br>\u2022 5700 Granite Pkwy<br><br>Thanks<table'), 'the email is the draft\'s text, line for line, then the signature', mail.body.content.slice(0, 400));
+  ok(/Ana Lopez/.test(mail.body.content) && /Senior Advisor/.test(mail.body.content) && /mailto:ana\.lopez@tsgtest\.com/.test(mail.body.content) && mail.body.content.includes('<img src="cid:tsg-logo"') && !/<img src="http/.test(mail.body.content),
+    'the signature gives the person\'s name, title and address, and its logo is the picture sent with the email', mail.body.content.slice(-900));
+  eq([mail.attachments.length, mail.attachments[0].isInline, mail.attachments[0].contentId, mail.attachments[0].contentType, mail.attachments[0].contentBytes === logo], [1, true, 'tsg-logo', 'image/png', true], 'the logo goes inside the email, so it shows without being fetched');
+  let jane = await state(page, 'Jane');
+  let saved = await project();
+  eq([jane.sent, /^\u2713 Sent \w{3} \d/.test(jane.badge), jane.send, jane.said, await text(page, '#resultCount'), !!saved[0].sentAt, saved[0].opened, !!saved[1].sentAt],
+    [true, true, false, '', '2 drafts ready — 1 sent', true, false, false], 'the draft is marked Sent with the time, Send is gone from it, and the project keeps the mark', { jane, saved });
+
+  // A send Microsoft refuses: said, and nothing marked.
+  mailFails = true;
+  await row(page, 'Omari').locator('.dr-send').click();
+  await page.waitForFunction(() => /Not sent/.test(document.querySelectorAll('#resultList .dr-said')[1].textContent));
+  eq([await state(page, 'Omari'), sent.length, !!(await project())[1].sentAt], [{ sent: false, badge: '', send: true, note: '', said: 'Not sent: Access is denied.' }, 1, false], 'a send that fails says why, and the draft is not marked');
+  mailFails = false;
+
+  // Anonymous outreach: a draft that names the client is not sent.
+  await page.check('#anonOn');
+  await page.fill('#anonNames', 'Acme Retail');
+  await row(page, 'Omari').locator('details.dr-mail > summary').click();
+  await row(page, 'Omari').locator('.dr-body').fill('Hi Omari,\n\nAcme Retail needs space at 1 Main St.');
+  await row(page, 'Omari').locator('.dr-send').click();
+  await page.waitForFunction(() => /anonymous/.test(document.querySelectorAll('#resultList .dr-said')[1].textContent));
+  eq([(await state(page, 'Omari')).said, sent.length], ['Not sent: \u201CAcme Retail\u201D is in the email, and this outreach is anonymous. Take it out, then send.', 1], 'a draft typed over to name the client of an anonymous outreach is not sent');
+  await page.uncheck('#anonOn');
+  await row(page, 'Omari').locator('.dr-body').fill('Hi Omari,\n\n   Indented line\nIs 1 Main St available?');
+  await row(page, 'Omari').locator('.dr-body').blur();
+
+  // After a reload: the marks, and what was typed.
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('#resultList .draft-row').length === 2);
+  jane = await state(page, 'Jane');
+  eq([jane.sent, /^\u2713 Sent /.test(jane.badge), await boxes(page, 'Omari'), await text(page, '#resultCount')], [true, true, ['omar.reyes@stream.example', 'Omari', 'Plano - 1 Main St'], '2 drafts ready — 1 sent'],
+    'after a reload the sent draft is still marked, and the other draft is as it was corrected');
+  await row(page, 'Omari').locator('.dr-send').click();
+  await page.waitForFunction(() => document.querySelectorAll('#resultList .draft-row.sent').length === 2);
+  await stored((t, d) => !!d[1].sentAt);
+  eq([sent.length, sent[1].body.message.toRecipients[0].emailAddress.address, sent[1].body.message.subject, sent[1].body.message.body.content.includes('>Hi Omari,<br><br>&nbsp;&nbsp;&nbsp;Indented line<br>Is 1 Main St available?<table')],
+    [2, 'omar.reyes@stream.example', 'Plano - 1 Main St', true], 'the corrected draft goes to the corrected address, under the corrected subject, with the text as typed (an indent kept)');
+
+  // More: marked not sent and sent by hand, opened in Outlook, and sent again only when asked twice.
+  await page.evaluate(() => document.addEventListener('click', e => { if (e.target.closest && e.target.closest('a.dr-outlook')) e.preventDefault(); }));
+  eq(await row(page, 'Jane').locator('.dr-more .row-pop > *').evaluateAll(els => els.filter(e => !e.hidden).map(e => e.textContent)), ['Send again', 'Open in Outlook', 'Copy body', 'Mark as not sent'], 'More on a sent draft: Send again, Open in Outlook, Copy body, Mark as not sent');
+  await row(page, 'Jane').locator('.dr-mark').click();
+  await stored((t, d) => !d[0].sentAt);
+  eq([await state(page, 'Jane'), await text(page, '#resultCount')], [{ sent: false, badge: '', send: true, note: '', said: '' }, '2 drafts ready — 1 sent'], 'Mark as not sent takes the mark off, here and in the project');
+  eq(await row(page, 'Jane').locator('.dr-more .row-pop > *').evaluateAll(els => els.filter(e => !e.hidden).map(e => e.textContent)), ['Open in Outlook', 'Copy body', 'Mark as sent'], 'More on a draft not sent yet has no Send again');
+  eq(await row(page, 'Jane').locator('.dr-outlook').getAttribute('href'), 'mailto:jane.smith%40cushwake.example?subject=5700%20Granite%20Pkwy&body=Hi%20Jane%2C%0A%0AIs%20space%20available%20at%3A%0A%E2%80%A2%205700%20Granite%20Pkwy%0A%0AThanks', 'Open in Outlook hands Outlook the draft as before');
+  await row(page, 'Jane').locator('.dr-outlook').click();
+  await stored((t, d) => d[0].via === 'outlook');
+  ok(/^\u2713 Opened in Outlook /.test((await state(page, 'Jane')).badge), 'a draft opened in Outlook is marked so, and the project keeps that', await state(page, 'Jane'));
+  page.once('dialog', d => d.dismiss());
+  await row(page, 'Jane').locator('.dr-again').click();
+  await page.waitForTimeout(300);
+  eq(sent.length, 2, 'Send again asks first, and sends nothing when the answer is no');
+  page.once('dialog', d => d.accept());
+  await row(page, 'Jane').locator('.dr-again').click();
+  await stored((t, d) => d[0].sentAt && !d[0].via);
+  eq([sent.length, /^\u2713 Sent /.test((await state(page, 'Jane')).badge)], [3, true], 'and sends when it is yes');
+
+  // Generated again with other wording: the people who were sent their email are still marked, and the draft says it changed.
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  await page.fill('#pasteText', 'Hello NAME,\n\nSecond wave:\nADDRESS\n\nThanks');
+  await nameProject(page, 'Send Co');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /updated with 2 drafts/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(300);
+  jane = await state(page, 'Jane');
+  const omari = await state(page, 'Omari');
+  saved = await project();
+  eq([jane.sent, /^\u2713 Sent /.test(jane.badge), /changed after the email was sent/.test(jane.note), omari.sent, /the subject then: \u201CPlano - 1 Main St\u201D/.test(omari.note), await boxes(page, 'Omari'), saved.map(d => [d.email, d.subject, !!d.sentAt]), await text(page, '#resultCount')],
+    [true, true, true, true, true, ['omar.reyes@stream.example', 'Omari', '1 Main St'], [['jane.smith@cushwake.example', '5700 Granite Pkwy', true], ['omar.reyes@stream.example', '1 Main St', true]], '2 drafts ready — 2 sent'],
+    'generated again, both contacts are still marked sent (in the project too), the corrected contact is who the new draft goes to, and each draft says it was changed since', { jane, omari, saved });
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // Another browser: the same list added to the saved project shows who was already sent their email.
+  s = await open(4380, { signedIn: ANA, name: 'Ana Lopez' });
+  await graph(s);
+  page = s.page;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await ensureTemplate(page);
+  await page.check('input[name="saveMode"][value="existing"]');
+  await page.waitForFunction(() => document.querySelectorAll('#projectTarget option').length === 2);
+  await page.selectOption('#projectTarget', { index: 1 });
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /added to project/.test(document.getElementById('genStatus').textContent));
+  await page.waitForTimeout(300);
+  jane = await state(page, 'Jane');
+  eq([jane.sent, /^\u2713 Sent /.test(jane.badge), jane.send, (await state(page, 'Omar')).sent, await text(page, '#resultCount')], [true, true, false, false, '2 drafts ready — 1 sent'],
+    'in another browser, the list added to the project shows the contact who was already sent their email as Sent; one under an address the project does not have is not');
+  // Saved projects counts what was sent.
+  await page.goto(base(4380) + '/#/followup');
+  await page.waitForFunction(() => document.querySelectorAll('#projectsList .result-row').length === 1);
+  ok(/3 drafts \u2014 2 sent/.test(await text(page, '#projectsList .result-row .subj')), 'Saved projects says how many drafts were sent', await text(page, '#projectsList .result-row .subj'));
+  eq(s.errors, [], 'another browser: no script errors');
+  await s.close();
+
+  // Signed out when the drafts were generated: Send signs in, saves the project, sends, and marks.
+  await reset(4380);
+  sent.length = 0;
+  s = await open(4380, {});
+  await graph(s);
+  page = s.page;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await generate(page, 'Later Co');
+  eq(((await tables(4380)).OutreachProjects || []).length, 0, 'signed out: the drafts are there, and no project is saved');
+  await row(page, 'Jane').locator('details.dr-mail > summary').click();
+  await page.waitForFunction(() => document.querySelector('#resultList .dr-signed').textContent);
+  ok(/Sign in to see it/.test(await row(page, 'Jane').locator('.dr-signed').innerText()), 'signed out, the open draft says the signature is added when it is sent');
+  await page.evaluate(() => { window.__mockLogin = 'ana.lopez@tsgtest.com'; });
+  await row(page, 'Jane').locator('.dr-send').click();
+  await page.waitForFunction(() => document.querySelector('#resultList .draft-row.sent'));
+  await stored((t, d) => d.length === 2 && !!d[0].sentAt);
+  saved = await project();
+  eq([sent.length, saved.map(d => [d.email, !!d.sentAt]), (await state(page, 'Jane')).said, await row(page, 'Jane').locator('.dr-signed .sig-box').count()], [1, [['jane.smith@cushwake.example', true], ['oreyes@stream.example', false]], '', 1],
+    'Send signs the person in, saves the project, sends the email and marks it; the signature then shows');
+  eq(s.errors, [], 'signed out at first: no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, flyerPages);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, reviewChecklist, flyerPages, draftSending);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
