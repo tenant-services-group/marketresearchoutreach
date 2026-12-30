@@ -78,6 +78,10 @@
  *                                     → also { draftsAdded, addedKeys, draftCount, drafts }
  *                                 { checklist:[..] } / { survey:{..} | null }   replace what the project
  *                                     is collecting, or the survey it is for (null clears the survey)
+ *                                 { surveyFiles: { want, note } | null }   the files the client wants of each property
+ *                                     ('flyer' | 'floorplan' | 'both' | 'photos', and a line of instructions): kept in the
+ *                                     survey as `files`, the rest of it untouched; null clears it
+ *                                 { notesMoved: [key] }   the notes of these replies were moved to their properties' Notes
  *                                 { anonymous:{names:[..], describe?} | null }   mark the outreach anonymous, or not
  *                                 { claim: true | false }   true puts a project that has no owner (saved before
  *                                     sign-in was required) on the signed-in person's list; a project that is
@@ -148,7 +152,9 @@ const keyHash = key => require('crypto').createHash('sha1').update(String(key)).
 const surveyHead = text => {
   const s = parseJson(text, null);
   if (!s) return null;
-  return { title: s.title || '', market: s.market || '', client: s.client || '', template: s.template ? s.template.name || '' : '', industry: s.template ? s.template.industry || '' : '' };
+  const head = { title: s.title || '', market: s.market || '', client: s.client || '', size: s.size || '', template: s.template ? s.template.name || '' : '', industry: s.template ? s.template.industry || '' : '' };
+  if (s.files) head.files = s.files;      // the files the client wants: said wherever a property's files are worked
+  return head;
 };
 const parseList = text => { const v = parseJson(text, []); return Array.isArray(v) ? v : []; };
 
@@ -510,6 +516,9 @@ async function patchProject(request, id, user) {
         .map(k => [clean(k, LIMITS.replyKey), clean(body.notes[k], LIMITS.noteText)])
         .filter(([k]) => k)
     : [];
+  // Notes of replies that were moved to their properties' Notes (the one Notes box a property has): the reply's
+  // own note is cleared, and the reply is still known to have been heard from.
+  const notesMoved = cleanKeys(body.notesMoved);
 
   const addThreads = (Array.isArray(body.addThreads) ? body.addThreads : []).slice(0, LIMITS.maxThreads)
     .map(d => ({
@@ -574,7 +583,10 @@ async function patchProject(request, id, user) {
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
   if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
-  const planning = Object.keys(planOf).length > 0;
+  // The files the client wants, changed on their own (from a property card or the Project Report): the rest of
+  // the project's details stay as they are. null clears it.
+  const filesWant = 'surveyFiles' in body && !('survey' in body) ? { files: plan.cleanFiles(body.surveyFiles) } : null;
+  const planning = Object.keys(planOf).length > 0 || !!filesWant;
   const followupPatch = body.followups && typeof body.followups === 'object' && !Array.isArray(body.followups) && Object.keys(body.followups).length ? body.followups : null;
   // "Outreach completed" on Home. Its own field: `completed` (addCompleted / removeCompleted) is the
   // reply keys marked completed on Review Emails, and is not touched by this.
@@ -582,8 +594,8 @@ async function patchProject(request, id, user) {
   // A project with no owner taken onto the signed-in person's list, or put back.
   const claiming = body.claim === true || body.claim === false;
 
-  if (!claiming && !openedEmails.length && !setDrafts.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !removeReplies.length && !restoreReplies.length && !finishing) {
-    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, setDrafts, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, anonymous, followups, takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim.' });
+  if (!claiming && !openedEmails.length && !setDrafts.length && !addCompleted.length && !removeCompleted.length && !noteEntries.length && !notesMoved.length && !addThreads.length && !removeThreads.length && !addDrafts.length && !planning && !followupPatch && !takeOff.length && !putBack.length && !removeReplies.length && !restoreReplies.length && !finishing) {
+    return json(400, { ok: false, error: 'Nothing to update — provide openedEmails, setDrafts, addCompleted, removeCompleted, notes, addThreads, removeThreads, addDrafts, checklist, survey, surveyFiles, anonymous, followups, takeOff, putBack, removeReplies, restoreReplies, outreachCompletedAt or claim.' });
   }
 
   const client = getClient();
@@ -596,6 +608,12 @@ async function patchProject(request, id, user) {
   }
 
   const update = Object.assign({ partitionKey: PARTITION, rowKey: id }, planColumns(planOf));
+  if (filesWant) {
+    const kept = parseJson(entity.surveyJson, null) || {};
+    if (filesWant.files) kept.files = filesWant.files; else delete kept.files;
+    const survey = plan.cleanSurvey(kept);
+    update.surveyJson = survey ? JSON.stringify(survey) : '';
+  }
 
   // Whose project it is. One saved before sign-in was required has no owner and is on nobody's
   // list: the person it belongs to takes it. Someone else's project is never taken, and only a
@@ -758,13 +776,21 @@ async function patchProject(request, id, user) {
     update.completedAtJson = JSON.stringify(at);
   }
 
-  if (noteEntries.length) {
+  if (noteEntries.length || notesMoved.length) {
     let notes = {};
     try { notes = JSON.parse(entity.notesJson || '{}') || {}; } catch (err) {}
     noteEntries.forEach(([k, text]) => {
       if (text) notes[k] = text;
       else delete notes[k]; // an emptied note is removed, keeping the map small
     });
+    if (notesMoved.length) {
+      const moved = new Set(parseList(entity.notesMovedJson).filter(k => typeof k === 'string'));
+      notesMoved.forEach(k => { if (notes[k]) { delete notes[k]; moved.add(k); } });
+      // (kept within what one column holds: the oldest give way)
+      let list = Array.from(moved).slice(-400);
+      while (list.length && JSON.stringify(list).length > 30000) list = list.slice(1);
+      update.notesMovedJson = JSON.stringify(list);
+    }
     const notesJson = JSON.stringify(notes);
     if (notesJson.length > LIMITS.jsonBudget) {
       return json(400, { ok: false, error: 'This project has too many notes to store — shorten or clear some.' });
@@ -842,6 +868,7 @@ async function patchProject(request, id, user) {
     const log = parseJson(update.followupsJson || entity.followupsJson, {});
     const off = parseJson(update.offReplyJson || entity.offReplyJson, {});
     for (const k of gone) { delete at[keyHash(k)]; delete notes[k]; delete log[k]; delete off[k]; }
+    update.notesMovedJson = JSON.stringify(parseList(update.notesMovedJson || entity.notesMovedJson).filter(k => typeof k === 'string' && !gone.has(k)));
     update.offReplyJson = JSON.stringify(off);
     if (offReply) offReply = off;
     update.completedAtJson = JSON.stringify(at);

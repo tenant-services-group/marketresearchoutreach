@@ -108,6 +108,15 @@ async function readDocument(file, name, token) {
     ok((await api('GET', '/api/projects', null, { token: TEAMMATE })).data.projects.length === 1, 'a teammate sees the project');
     const p = await api('PATCH', '/api/projects/' + pid1, { openedEmails: ['jane.smith@cushwake.example'], notes: { 'a|b': 'call back' } });
     ok(p.data.ok, 'opened marks and notes still save', p);
+    {
+      // a reply's note moved to its property's Notes: taken off the reply, and the reply still counts as heard from
+      await api('PATCH', '/api/projects/' + pid1, { notes: { 'c|d': 'moved soon', 'e|f': 'stays' } });
+      const mv = await api('PATCH', '/api/projects/' + pid1, { notesMoved: ['c|d', 'never|there'] });
+      const after = (await api('GET', '/api/projects/' + pid1)).data.project.notes;
+      const kept = JSON.parse((await (await fetch(BASE + '/mock/tables')).json()).OutreachProjects.find(e => e.rowKey === pid1).notesMovedJson || '[]');
+      eq([mv.data.ok, after['c|d'], after['e|f'], after['a|b'], kept], [true, undefined, 'stays', 'call back', ['c|d']], 'a moved note is taken off the reply and the reply is remembered; one that had no note is not', mv.data);
+      await api('PATCH', '/api/projects/' + pid1, { notes: { 'e|f': '' } });
+    }
     const put = await api('PUT', '/api/projects/' + pid1, { name: 'Dallas Office', subjects: ['x'], drafts }, { token: TEAMMATE });
     ok(put.data.ok, 'a regenerate updates the project', put);
     const got = await api('GET', '/api/projects/' + pid1);
@@ -178,7 +187,7 @@ async function readDocument(file, name, token) {
     eq(p.survey, { template, title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF',
       brokers: [{ name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }] }, 'the survey is kept: its template, details and brokers, each broker once');
     let listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === c.data.id);
-    eq([listed.survey, listed.checklistCount], [{ title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', template: 'Kelly Services | Market Survey', industry: 'office' }, 3], 'the project list shows the survey and how many items are asked for');
+    eq([listed.survey, listed.checklistCount], [{ title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 - 8,000 SF', template: 'Kelly Services | Market Survey', industry: 'office' }, 3], 'the project list shows the survey and how many items are asked for');
 
     await api('PUT', '/api/projects/' + c.data.id, { name: 'Collecting', subjects: ['x'], drafts });
     p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
@@ -189,6 +198,26 @@ async function readDocument(file, name, token) {
     let r = await api('PATCH', '/api/projects/' + c.data.id, { survey: null });
     p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
     eq([r.data.ok, p.survey, p.checklist.length], [true, null, 1], 'the survey can be cleared on its own');
+    {
+      // the files the client wants: kept with the survey, changed on their own, and listed with the project
+      await api('PATCH', '/api/projects/' + c.data.id, { survey: { market: 'Austin, TX', client: 'Kelly Services', files: { want: 'floorplan', note: '  Site plan too,\twhen there is one ' } } });
+      p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+      eq([p.survey.files, p.survey.market], [{ want: 'floorplan', note: 'Site plan too, when there is one' }, 'Austin, TX'], 'a survey says which files the client wants, and a line of instructions');
+      let f = await api('PATCH', '/api/projects/' + c.data.id, { surveyFiles: { want: 'both', note: '' } });
+      p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+      const listed = (await api('GET', '/api/projects')).data.projects.find(x => x.id === c.data.id);
+      eq([f.data.ok, p.survey.files, p.survey.market, p.survey.client, listed.survey.files], [true, { want: 'both', note: '' }, 'Austin, TX', 'Kelly Services', { want: 'both', note: '' }],
+        'it can be changed on its own: the rest of the details stay, and the list of projects carries it', f.data);
+      f = await api('PATCH', '/api/projects/' + c.data.id, { surveyFiles: { want: 'everything', note: '' } });
+      p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+      eq([f.data.ok, p.survey.files, p.survey.market], [true, undefined, 'Austin, TX'], 'a choice that is not one of the four says nothing, which clears it');
+      await api('PATCH', '/api/projects/' + c.data.id, { surveyFiles: { want: 'photos' } });
+      await api('PATCH', '/api/projects/' + c.data.id, { survey: null });
+      await api('PATCH', '/api/projects/' + c.data.id, { surveyFiles: { want: 'photos', note: '' } });
+      p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+      eq([p.survey.files, p.survey.client], [{ want: 'photos', note: '' }, ''], 'a project with no details yet can still say it');
+      await api('PATCH', '/api/projects/' + c.data.id, { survey: null });
+    }
     r = await api('PATCH', '/api/projects/' + c.data.id, { checklist: Array.from({ length: 45 }, (_, i) => ({ text: 'Item ' + i, keys: [] })) });
     p = (await api('GET', '/api/projects/' + c.data.id)).data.project;
     eq([r.data.ok, p.checklist.length, p.checklist[39].text], [true, 40, 'Item 39'], 'a checklist holds up to 40 items');
@@ -1165,6 +1194,11 @@ async function readDocument(file, name, token) {
     eq(r.data.conflicts, [], 'a reply that says what the board already says is no conflict');
     r = await check([reply({ addresses: ['500 Oak Ave'], fields: { '500 oak ave': { squareFootage: '', flyerLink: 'https://new.example/oak.pdf' } }, note: 'x' })]);
     eq(r.data.conflicts.map(c => [c.column, c.current, c.incoming]), [['Flyer Link', 'https://old.example/oak.pdf', 'https://new.example/oak.pdf']], 'a different flyer link is one');
+    // the Notes of a row are its property's own notes (noteBy, by address); a property with none sends the broker's message
+    r = await check([reply({ noteBy: { '9 Elm St.': 'Corner suite. Pylon sign.', 'Somewhere Else': 'not this reply\'s' } })]);
+    eq(r.data.conflicts.filter(c => c.column === 'Notes').map(c => [c.address, c.incoming]), [['9 Elm St.', 'Corner suite. Pylon sign.']], 'a property\'s own notes are what its row is sent', r.data);
+    r = await check([reply({ note: 'Typed on the email.', noteBy: { '9 elm st.': 'Corner suite.' } })]);
+    eq(r.data.conflicts.filter(c => c.column === 'Notes').map(c => c.incoming), ['Typed on the email.'], 'a note of the reply itself (one about no property on file, or not moved yet) goes as typed');
 
     // keep what is there: only the blanks are filled
     r = await send([reply({ attachments: [{ name: 'Elm flyer.pdf', contentBytes: pdf }] })], 'keep');
@@ -2472,6 +2506,9 @@ async function readDocument(file, name, token) {
       { pid: 'o1', status: 'non-affirmative', email: 'b@x.example', company: 'Oak Partners' }, { pid: 'p1', status: '', email: 'c@x.example', company: 'Pine Co' }];
     const annReply = { key: 'a@x.example|1 elm st - available suites', fromEmail: 'A@x.example', fromName: 'Ann Lee', subject: 'RE: 1 Elm St - available suites', receivedAt: '2026-12-08T14:00:00Z' };
     const at = (iso, offset) => ({ now: Date.parse(iso), offset: offset === undefined ? 360 : offset });      // 360: Central time
+    eq([summarize(row({ notesJson: JSON.stringify({ 'b@x.example|2 oak ave': 'called' }) }), recs, [], at('2026-12-07T22:00:00Z')).replied,
+      summarize(row({ notesMovedJson: JSON.stringify(['b@x.example|2 oak ave']) }), recs, [], at('2026-12-07T22:00:00Z')).replied, summarize(row(), recs, [], at('2026-12-07T22:00:00Z')).replied], [1, 1, 0],
+      'a contact whose reply had a note counts as heard from, and still does once the note is moved to the property\'s Notes');
     let s = summarize(row(), recs, [], at('2026-12-07T22:00:00Z'));
     eq([s.landlords, s.replied, s.toReview, s.followupsDue, s.status, s.properties, s.latestReplyAt, s.replies],
       [3, 0, 0, 0, { affirmative: 1, possible: 1, pending: 0, nonAffirmative: 1, none: 1 }, 4, '', []], 'a landlord is one email and subject; on the day it is sent nothing is due, and the properties are counted by status');

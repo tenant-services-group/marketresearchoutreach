@@ -31,6 +31,9 @@ const FIELD_KEYS = new Set(FIELDS.map(f => f.key));
 const PRIORITY_KEYS = ['rate', 'price', 'sf', 'expenses'];
 const INDUSTRIES = ['office', 'retail', 'industrial', 'healthcare', 'land'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{1,80}$/;
+// The files a client wants of each property: the whole flyer, the floor plan alone, the two as separate files,
+// or photos only. Asked with the Project Details, and shown where files are attached and their pages taken out.
+const FILE_WANTS = ['flyer', 'floorplan', 'both', 'photos'];
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -60,6 +63,13 @@ function cleanBroker(raw) {
 }
 
 /** Survey details as the page sent them; null when nothing was given. */
+/** { want, note } as it was sent → the same, cleaned; null when it says nothing. */
+function cleanFiles(input) {
+  if (!isObj(input)) return null;
+  const want = FILE_WANTS.includes(String(input.want || '')) ? String(input.want) : '';
+  const note = clean(input.note, LIMITS.text);
+  return want || note ? { want, note } : null;
+}
 function cleanSurvey(input) {
   if (!isObj(input)) return null;
   let template = null;
@@ -88,7 +98,10 @@ function cleanSurvey(input) {
   // The client's current location (its address), when it was given: a survey places it on its map.
   const current = clean(input.current, LIMITS.text);
   if (current) survey.current = current;
-  const empty = !template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length && !current;
+  // The files the client wants of each property, when that was said.
+  const files = cleanFiles(input.files);
+  if (files) survey.files = files;
+  const empty = !template && !survey.title && !survey.market && !survey.client && !survey.size && !brokers.length && !current && !files;
   return empty ? null : survey;
 }
 
@@ -121,4 +134,4 @@ function cleanAnonymous(input) {
   return describe ? { names, describe } : { names };
 }
 
-module.exports = { cleanChecklist, cleanSurvey, cleanAnonymous, priorities, PRIORITY_KEYS, LIMITS };
+module.exports = { cleanChecklist, cleanSurvey, cleanFiles, cleanAnonymous, priorities, PRIORITY_KEYS, LIMITS, FILE_WANTS };
