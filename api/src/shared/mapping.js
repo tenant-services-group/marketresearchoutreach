@@ -525,7 +525,7 @@ function factValue(key, value) {
 // The same, said to the model.
 const FACT_RULES = [
   'Facts only. No field ever holds an opinion or a word of praise ("good", "great", "excellent", "ample", "plenty of", "prime", "highly visible"). When the text only praises something and states no fact the field can hold, leave that field out.',
-  '"parking" is a parking RATIO and nothing else: spaces to an area, as the text gives it ("4.00/1,000 SF", "4.5 per 1,000", "1:250"). "Ample parking", "lots of on-site parking" or "free surface parking" is not a ratio: leave "parking" out. A count of spaces ("120 spaces") goes in "parkingspaces", never in "parking".',
+  '"parking" is a parking RATIO and nothing else: spaces to an area, as the text gives it ("4.00/1,000 SF", "4.5 per 1,000", "1:250"). "Ample parking", "lots of on-site parking" or "free surface parking" is not a ratio: leave "parking" out. A count of spaces ("120 spaces") goes in "parkingspaces", never in "parking". How the parking is provided, when the text says ("Surface", "Covered", "Garage", "Surface & Covered", "Street"), goes in "parking_type"; what parking costs, as the text gives it ("$210 per month per stall", "$75/space/month reserved"), goes in "parking_reserved_cost". Neither of the two is a ratio.',
   '"signage" is the TYPE of sign only, by name: Monument, Pylon, Building, Blade, Window, Eyebrow, Directory, Digital, and the like, separated by commas ("Monument, Building"). When the text does not name a type ("great signage", "signage available", "excellent visibility"), leave "signage" out.',
 ];
 

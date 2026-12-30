@@ -728,7 +728,7 @@ const AI = {
 const FIELD_CATS = [
   ['Space', ['Space / Square Footage', 'Suite / Floor', 'Available Date', 'Delivery Date', 'Most Recent Use', 'Max Contiguous Space (SF)', 'Max Floor Contiguous (SF)', 'Smallest Available Space (SF)', 'Direct Available (SF)', 'Direct Vacant (SF)', 'Sublet Available (SF)', 'Sublet Vacant (SF)', 'Office Build-Out', 'Frontage', 'Drive-Thru', 'Acreage']],
   ['Financial', ['Rate ($/SF/Yr)', 'Price', 'NNN Est. ($/SF/Yr)', 'E Est. ($/SF/Yr)', 'Janitorial Est. ($/SF/Yr)', 'Utilities ($/SF/Yr)', 'Lease Type', 'Term', 'TI Allowance ($/SF)', 'Taxes', 'Price / Acre']],
-  ['Building', ['Property Type', 'Building Status', 'Submarket', 'Submarket Cluster', 'County', 'Cross Street', 'Building Class', 'Center Type', 'Building SF', 'Year Built / Renov.', 'Stories', 'Typical Floor Size (SF)', 'Building Occupancy', 'Parking Ratio', 'Parking Spaces', 'Signage', 'Fiber Internet Access', 'Amenities / Features', 'Anchor Tenants', 'Co-Tenants', 'Traffic Count', 'Clear Height', 'Dock-High Doors', 'Drive-In Doors', 'Power', 'Column Spacing', 'Truck Court Depth', 'Trailer Parking', 'Sprinkler System', 'Rail Service', 'Cranes', 'Construction Material', 'Heating', 'Sewer', 'Water', 'Gas', 'Med Gas / Plumbing', 'ADA Compliance', 'Hospital Proximity', 'Zoning', 'Utilities', 'Topography', 'Curb Cuts / Access', 'Entitlements', 'Environmental', 'Developer', 'Architect']],
+  ['Building', ['Property Type', 'Building Status', 'Submarket', 'Submarket Cluster', 'County', 'Cross Street', 'Building Class', 'Center Type', 'Building SF', 'Year Built / Renov.', 'Stories', 'Typical Floor Size (SF)', 'Building Occupancy', 'Parking Ratio', 'Parking Spaces', 'Parking Type', 'Parking Rate', 'Signage', 'Fiber Internet Access', 'Amenities / Features', 'Anchor Tenants', 'Co-Tenants', 'Traffic Count', 'Clear Height', 'Dock-High Doors', 'Drive-In Doors', 'Power', 'Column Spacing', 'Truck Court Depth', 'Trailer Parking', 'Sprinkler System', 'Rail Service', 'Cranes', 'Construction Material', 'Heating', 'Sewer', 'Water', 'Gas', 'Med Gas / Plumbing', 'ADA Compliance', 'Hospital Proximity', 'Zoning', 'Utilities', 'Topography', 'Curb Cuts / Access', 'Entitlements', 'Environmental', 'Developer', 'Architect']],
   ['Contacts', ['Listing Broker Phone', 'Listing Broker Address', 'Landlord (Owner)', 'Landlord Contact', 'Landlord Phone', 'Landlord Address', 'Property Manager', 'Property Manager Contact', 'Property Manager Phone']],
   ['Other', ['Flyer', 'Floor Plan', 'Comments']],
 ];
@@ -770,7 +770,7 @@ function contacts(){
 function subjectFor(c){
   if (S.send.subj === 'custom') return S.send.custom.trim() || '(type a subject)';
   if (S.send.subj === 'city') return (S.send.label.trim() ? S.send.label.trim() + ' - ' : '') + c.addresses.join(' | ');
-  return c.addresses.join(', ');
+  return c.addresses.join(' | ');
 }
 const bodyFor = c => TEMPLATE.replace(/\bADDRESS\b/g, c.addresses.map(a => '\u2022 ' + a).join('\n')).replace(/\bNAME\b/g, c.firstName || '');
 function marked(text, cls){
@@ -1138,8 +1138,7 @@ function renderReplies(stage){
         '<div class="email">' + esc(r.fromEmail) + ' — ' + r.date + '</div><div class="subj">' + esc(r.addresses.join(' | ')) + '</div>' +
         (r.attachments.length ? '<div class="subj">&#128206; ' + esc(r.attachments.join(', ')) + '</div>' : '') +
         '<details><summary>Message</summary><pre>' + esc(replyText(r)) + '</pre></details>' +
-        '<div class="note-row"><div class="note-head"><span class="note-label">Your note — saved with the project, and sent to Monday Notes if a board is updated (left blank, the broker’s message goes there)</span><span class="note-save" data-save="' + r.key + '"></span></div>' +
-        '<textarea class="resp-note" data-note="' + r.key + '" maxlength="1000" placeholder="Availability, rate, terms… saves as you type" aria-label="Your note on the reply from ' + esc(r.fromName) + '">' + esc(st.notes[r.key] || '') + '</textarea></div></div>' +
+        '</div>' +
         '<div class="result-actions"><button type="button" class="copy-btn" data-read="' + r.key + '">' + (read ? 'Read again' : 'Read with AI') + '</button>' +
         '<button type="button" class="copy-btn" data-done="' + r.key + '">' + (done ? 'Mark open' : 'Mark completed') + '</button></div></div>';
     }).join('');
@@ -1363,10 +1362,10 @@ function renderUpdate(stage){
       REPLIES.forEach(rp => {
         if (S.rep.done[rp.key] && !st.auto[rp.key]) return;       // marked completed by hand: left out
         const entries = rp.key === 'jane' ? jane : marcus;
-        let note = (S.rep.notes[rp.key] || '').trim();
-        if (!note){ const m = entries.filter(isIn).map(e => ({ where: e.address, text: valueOf(e, 'notes') })).filter(x => x.text); note = m.length === 1 ? m[0].text : m.map(x => x.where + ': ' + x.text).join(' '); }
-        if (rp.attachments.length) note = (note ? note + ' ' : '') + '*File Attached*';
         entries.filter(isIn).forEach(e => {
+          // (each row gets its own property's notes)
+          let note = valueOf(e, 'notes');
+          if (rp.attachments.length) note = (note ? note + ' ' : '') + '*File Attached*';
           info[e.address] = { date: rp.date, note, sf: valueOf(e, 'sf').replace(/\n/g, '; '), flyer: valueOf(e, 'flyer'), file: rp.attachments.join(', ') };
         });
       });
@@ -1715,12 +1714,11 @@ const CH = [
     tasks: [
       { t: 'Press <b>Check for replies</b>.', target: '#repGo', done: () => S.rep.checked },
       { t: 'Open <b>Message</b> on one of them: the whole email, as it sits in your mailbox.', target: '#repList summary', done: () => S.rep.previewed },
-      { t: 'Type a note on a reply. It saves as you type.', target: '#repList textarea', done: () => S.rep.noted },
     ],
     learn: [
       'Only contacts who have answered are listed here. In the tool itself Review Emails is one list of every contact, answered or not, one line each: who is due a follow-up today, what is still missing, and who to call, with boxes that filter by the kind of response. A line opens to the contact&rsquo;s email and its property cards, with a <b>Respond</b> menu to answer from the same place.',
       '<b>Draft due follow-ups</b>, over the list, reads the new replies with AI and drafts a short follow-up for each contact who is due: the same day when a reply left something out, and the next business day after your last email when there is no reply. A draft asks for what the email asked and is still missing, the rate, size, expenses and flyer or floor plan first; once a contact has replied, the second asks only for those. After two, the contact shows as <b>Call</b>, with their number. A question or a request to call pauses the follow-ups, with their words shown for you to answer. When they ask who the client is and you can’t say, <b>Confidential-client reply</b> drafts the team’s usual answer. No email is ever sent automatically: “due” means a follow-up is ready to be drafted, and nothing goes out until you press <b>Send</b>, from your mailbox, in the same thread. <b>Stop follow-ups</b> ends them for one contact (and <b>Resume follow-ups</b> brings them back); a contact whose properties are all Non-affirmative, or who has given everything, stops by itself and says so. <b>Reply rates</b> shows how often landlords replied to each kind of email.',
-      'Your note is saved on the project, so it is still there on another day or another computer. If a Monday.com board is updated, it is what goes to the board’s Notes column; with no note typed, the notes on file for the reply’s properties go there, and with none of those the broker’s message.',
+      'A property has one <b>Notes</b> box, on its card of a reply: what you type there is saved with the property by <b>Save changes</b>, and is what the Project Report, the Team View and the Market Survey tool show and what goes to the Notes column of a Monday.com board (a property with no notes sends the broker’s message). A reply has no note of its own, unless it is about no property at all.',
       '<b>Mark completed</b> says you are done with a reply: it folds away and is left out of the next upload to Monday. It adds nothing to the Project Report and removes nothing. Replies that are processed are marked completed for you. When the same broker answers again in that thread, the reply is open again and marked <b>New reply since completed</b>. Searching the mailbox uses no AI; only <b>Read with AI</b> does, once for each reply you read.',
       'Beside the page&rsquo;s name in the tool are <b>Projects</b>, <b>Checklist</b> and <b>Help</b>. <b>Checklist</b> is the list the project asks each contact for, saved in step 5: follow-ups ask for what is still missing from it, and the two boxes outlined in orange over the list, <b>Items missing</b> and <b>All items received</b>, are counted from it. It can be changed there. The project list offers the active projects; one marked complete on Home is left out.',
       'An open reply shows its <b>Subject</b> and its <b>Message</b>. The message is shown single spaced, down to the sign-off and the name; the signature, a disclaimer and the earlier emails quoted under it are each folded behind a small <b>&#8943;</b> button. Read with AI still reads all of it.',

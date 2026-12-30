@@ -13,7 +13,7 @@
  *
  *   POST /api/respond → body:
  *     { target: {type:'existing', boardId} | {type:'new', workspaceId, name},
- *       replies: [{ fromEmail, fromName, receivedAt, subject, bodyText, note, addresses:[..],
+ *       replies: [{ fromEmail, fromName, receivedAt, subject, bodyText, note, noteBy?: { address: notes }, addresses:[..],
  *                   fields?: { address: { squareFootage, flyerLink } } }] }
  *     → { ok, boardId, boardUrl, updated, createdItems, unmatched:[..], claudeSkipped, messages,
  *         results:[{address, notes, squareFootage, flyerLink, fromEmail, receivedAt, replaced?, kept?, added?}], failed:[..] }
@@ -32,9 +32,10 @@
  * ("123 Elm Street" for "123 Elm St."); every page of the board is read, so a row on a long board
  * is updated rather than added twice.
  *
- * The Monday Notes column comes from `note` — text the user typed on the reply in
- * the response report — or, when nothing was typed, from the broker's own message (the reply
- * without the thread quoted under it). The whole message is also posted on the item's updates,
+ * The Monday Notes column of a property comes from that property's own Notes (`noteBy`, by address:
+ * the one Notes box a property has, as it is on file), or, when it has none, from the broker's own
+ * message (the reply without the thread quoted under it). A reply about no property on file has a
+ * note of its own (`note`), which goes for every address it names. The whole message is also posted on the item's updates,
  * once per reply. Claude no longer writes notes; it only extracts
  * { squareFootage, flyerLinks } from the reply body, and that extraction is
  * best-effort: with no ANTHROPIC_API_KEY the run still completes (claudeSkipped
@@ -228,9 +229,14 @@ function updateHtml(reply) {
 
 /* ── what the board already holds ─────────────────────────────────────────── */
 
-/** The Notes a reply sends: the note typed on it, or else the broker's message; and a mark when files came with it. */
-function notesOf(reply) {
-  const base = reply.note || wordsOf(reply).slice(0, MAX_NOTES - FILE_NOTE.length - 1);
+/**
+ * The Notes a reply sends for one of its properties: the property's own Notes (`noteBy`, by address, as they are
+ * on file), or else the broker's message; and a mark when files came with it. A reply that is about no property
+ * on file has a note of its own (`note`), which goes for each address it names.
+ */
+function notesOf(reply, address) {
+  const own = (reply.noteBy || {})[String(address || '').trim().toLowerCase()] || '';
+  const base = reply.note || own || wordsOf(reply).slice(0, MAX_NOTES - FILE_NOTE.length - 1);
   const filed = reply.attachments.length || reply.skippedAttachments.length || reply.hasFiles;
   return [base, filed ? FILE_NOTE : ''].filter(Boolean).join(' ');
 }
@@ -259,6 +265,16 @@ async function boardIndex(boardId, colId) {
   return { find, add, count: items.length };
 }
 
+/** { address: notes } as the page sent it → the same, by the address in lower case, each within what a note holds. */
+function noteByOf(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.keys(raw).slice(0, 60).forEach(k => {
+    const address = clean(k, 255).trim().toLowerCase(), text = clean(raw[k], 1000);
+    if (address && text) out[address] = text;
+  });
+  return out;
+}
 function cleanReplies(raw, withFiles) {
   return (Array.isArray(raw) ? raw.slice(0, MAX_REPLIES) : [])
     .map(r => ({
@@ -267,6 +283,7 @@ function cleanReplies(raw, withFiles) {
       receivedAt: clean(r.receivedAt, 40),
       subject: clean(r.subject, 500),
       note: clean(r.note, 1000),
+      noteBy: noteByOf(r.noteBy),
       bodyText: String(r.bodyText == null ? '' : r.bodyText).slice(0, MAX_BODY),
       addresses: (Array.isArray(r.addresses) ? r.addresses : []).map(a => clean(a, 255)).filter(Boolean),
       attachments: !withFiles ? [] : (Array.isArray(r.attachments) ? r.attachments : [])
@@ -303,7 +320,7 @@ async function checkReplies(request, user) {
       if (!item) { fresh++; continue; }
       matched++;
       const own = reply.fields ? (reply.fields[address.trim().toLowerCase()] || { squareFootage: '', flyerLink: '' }) : null;
-      const incoming = { notes: notesOf(reply), squareFootage: own ? own.squareFootage : null, flyerLink: own ? own.flyerLink : null };
+      const incoming = { notes: notesOf(reply, address), squareFootage: own ? own.squareFootage : null, flyerLink: own ? own.flyerLink : null };
       for (const [key, title] of DATA_COLUMNS) {
         const current = item.held[key] || '';
         if (!colId[key] || !current || seen.has(item.id + key)) continue;
@@ -374,8 +391,7 @@ async function processReplies(request, context, user) {
     // Attached files go to the item's File column (uploaded below).
     const flyerUrl = extract.flyerLinks[0] || '';
     const attachmentNames = reply.attachments.map(a => a.name);
-    // Notes: what the person typed on the reply, or else the broker's own message.
-    const notes = notesOf(reply).slice(0, MAX_NOTES);
+    // Notes: each property's own, or else the broker's own message (notesOf).
     const stamp = stampOf(reply);
 
     const addresses = reply.addresses.length ? reply.addresses : ['(no address matched)'];
@@ -385,6 +401,7 @@ async function processReplies(request, context, user) {
       const own = reply.fields ? (reply.fields[address.trim().toLowerCase()] || { squareFootage: '', flyerLink: '' }) : null;
       const sf = own ? own.squareFootage : extract.squareFootage;
       const url = own ? own.flyerLink : flyerUrl;
+      const notes = notesOf(reply, address).slice(0, MAX_NOTES);
       const rowResult = {
         address,
         fromEmail: reply.fromEmail,

@@ -135,6 +135,8 @@ function summarize(e, recs, reads, opts) {
   kept.forEach(r => { readByKey.set(r.key, r); heard(r.key, time(r.receivedAt)); });
   completed.forEach(k => heard(k, time(doneAt[keyHash(k)])));
   Object.keys(notes).forEach(k => { if (notes[k]) heard(k, 0); });
+  // (a reply whose note was moved to its property's Notes was heard from all the same)
+  parse(e.notesMovedJson, []).forEach(k => { if (typeof k === 'string') heard(k, 0); });
   Object.keys(log).forEach(k => {
     const entry = log[k] || {};
     if (entry.read && !entry.read.ooo) heard(k, time(entry.read.at));       // an automatic reply is not a reply

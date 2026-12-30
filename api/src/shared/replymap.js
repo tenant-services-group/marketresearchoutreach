@@ -43,7 +43,7 @@ const MAX_BODY = 24000;             // a thread of several messages, as the page
 // A flyer is often a brochure of several pages with its availability table near the end: enough
 // of each attachment is read to reach it. (At 9,000 characters the size was regularly cut off.)
 const MAX_ATTACHMENT = 20000;
-const MAX_ATTACHMENTS_TOTAL = 48000;
+const MAX_ATTACHMENTS_TOTAL = 72000;      // six attachments are held with a reply: room for more than the first two
 const MAX_KNOWN = 80;
 const STATUSES = ['affirmative', 'possible', 'non-affirmative'];
 // Why a property is out, suggested for one the reply rules out: the reasons a reply can give.
