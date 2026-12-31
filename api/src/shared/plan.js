@@ -134,4 +134,19 @@ function cleanAnonymous(input) {
   return describe ? { names, describe } : { names };
 }
 
-module.exports = { cleanChecklist, cleanSurvey, cleanFiles, cleanAnonymous, priorities, PRIORITY_KEYS, LIMITS, FILE_WANTS };
+/**
+ * The email a project's drafts were made from, as the page sent it: { source, kind, name, type, saved }, or null.
+ *   source   'saved' (a saved template, changed or not), 'pasted' or 'uploaded' (an email of the person's own)
+ *   kind     for a saved one, 'industry' or 'client'; name: the template's name in the list
+ *   saved    for a pasted or uploaded one, whether the person saved it as the client's template; type: under which project type
+ * The email's text is never part of it.
+ */
+const TEMPLATE_SOURCES = ['saved', 'pasted', 'uploaded'];
+function cleanTemplateUse(input) {
+  if (!isObj(input) || !TEMPLATE_SOURCES.includes(input.source)) return null;
+  const saved = input.source === 'saved';
+  return { source: input.source, kind: saved && (input.kind === 'industry' || input.kind === 'client') ? input.kind : '', name: saved ? clean(input.name, 200) : '',
+    type: clean(input.type, 80), saved: !saved && input.saved === true };
+}
+
+module.exports = { cleanChecklist, cleanSurvey, cleanFiles, cleanAnonymous, cleanTemplateUse, priorities, PRIORITY_KEYS, LIMITS, FILE_WANTS };

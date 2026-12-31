@@ -192,6 +192,89 @@ async function readDocument(file, name, token) {
     const offClients = await (await fetch(off + '/api/clients', { headers: { 'X-TSG-Auth': offMe } })).json();
     eq([offClients.ok, offClients.connected, offClients.clients, (await fetch(off + '/api/clients/11111111-1111-4111-8111-111111111111', { headers: { 'X-TSG-Auth': offMe } })).status], [true, false, [], 404], 'where the Market Survey tool is not connected, there are no client profiles');
 
+    // The team's email templates, kept in the same storage: read for Start Outreach, and added to when a person saves an email of their own.
+    const putDoc = doc => fetch(BASE + '/mock/survey?put=settings/emailtemplates.json', { method: 'POST', body: JSON.stringify(doc) });
+    const getDoc = async () => (await fetch(BASE + '/mock/survey?get=settings/emailtemplates.json')).json();
+    ok((await api('GET', '/api/templates', null, { token: null })).status === 401 && (await api('POST', '/api/templates', { client: 'X', type: 'Market Survey', body: 'Hi' }, { token: null })).status === 401, 'the email templates need sign-in, to read and to save');
+    let tp = await api('GET', '/api/templates');
+    eq([tp.status, tp.data.connected, tp.data.canSave, tp.data.general, tp.data.clients, (await api('GET', '/api/config', null, { token: null })).data.features.templateSave], [200, true, true, [], [], true], 'with none saved the lists are empty, and the site says a template can be saved from here');
+    await putDoc({ v: 1, updatedAt: 1766300000000, general: [{ id: 'g1', type: 'Office', body: 'Hello NAME,\n\nADDRESS\n{sf} SF', fields: [{ key: 'sf', label: 'Approx. SF', blank: '____' }], source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com', secret: 'x' }, { id: 'g2', type: '', body: 'no name' }],
+      clients: { quilllabs: { name: 'Quill Labs', templates: [{ id: 'q1', type: 'Market Survey', body: 'Hi NAME,\nADDRESS\nQuill.', fields: [], source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com' }] },
+        harborcoffee: { name: 'Harbor Coffee', templates: [{ id: 'h1', type: 'Fair Market Value', body: 'Hi NAME,\nADDRESS\nHarbor.', fields: [], source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com' }] }, 'Bad Key': { name: 'Not listed', templates: [{ id: 'b', type: 'X', body: 'x' }] }, empty: { name: 'Empty', templates: [] } } });
+    tp = await api('GET', '/api/templates');
+    eq([tp.data.general, tp.data.clients.map(c => [c.key, c.name, c.templates.map(x => x.type + ':' + x.id)])], [[{ id: 'g1', type: 'Office', body: 'Hello NAME,\n\nADDRESS\n{sf} SF', fields: [{ key: 'sf', label: 'Approx. SF', blank: '____' }], source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com' }],
+      [['harborcoffee', 'Harbor Coffee', ['Fair Market Value:h1']], ['quilllabs', 'Quill Labs', ['Market Survey:q1']]]], 'the general templates and each client\'s are read as that tool writes them, the clients A to Z; a template with no name, a client with none and a key that is not a name are left out');
+    // a person saves an email of their own as a client's template
+    let sv = await api('POST', '/api/templates', { client: 'northwind', type: ' Market  Survey ', body: 'Hi NAME,\r\n\r\nIs space available at:\r\nADDRESS\r\n\r\nThanks', fields: [{ key: 'sf', label: 'SF', blank: '__' }], id: 'chosen', source: 'admin' });
+    eq([sv.status, sv.data.client, sv.data.template.type, sv.data.template.body, sv.data.template.fields, sv.data.template.source, sv.data.template.updatedBy, /^[A-Za-z0-9_-]{8,}$/.test(sv.data.template.id) && sv.data.template.id !== 'chosen'],
+      [200, { key: 'northwinddental', name: 'Northwind Dental' }, 'Market Survey', 'Hi NAME,\n\nIs space available at:\nADDRESS\n\nThanks', [{ key: 'sf', label: 'SF', blank: '__' }], 'outreach', 'dev.user@tsgnational.com', true],
+      'an email saved for a client is kept under its profile\'s name, whichever spelling was given, line for line, marked as saved from Outreach by the person signed in');
+    sv = await api('POST', '/api/templates', { client: 'Northwind Dental', type: 'market survey', body: 'Hi NAME,\nADDRESS\nSecond.' });
+    eq([sv.status, sv.data.code, /already a template for Market Survey/.test(sv.data.error)], [409, 'exists', true], 'a second one for the same project type is refused, in a word the page can read');
+    sv = await api('POST', '/api/templates', { client: 'Northwind Dental', type: 'market survey', body: 'Hi NAME,\nADDRESS\nSecond.', replace: true });
+    eq([sv.status, sv.data.template.body, sv.data.template.prev.body, sv.data.template.prev.fields.length, sv.data.template.type], [200, 'Hi NAME,\nADDRESS\nSecond.', 'Hi NAME,\n\nIs space available at:\nADDRESS\n\nThanks', 1, 'Market Survey'],
+      'asked to replace it, the new one takes its place and the one before is kept with it for an admin to bring back');
+    sv = await api('POST', '/api/templates', { client: 'Northwind', type: 'Fair Market Value', body: 'Hi NAME,\nADDRESS\nFMV.' });
+    const sv2 = await api('POST', '/api/templates', { client: 'Acme Labs', type: 'Market Survey', body: 'Hi NAME,\nADDRESS\nAcme.' });
+    let kept = await getDoc();
+    eq([sv.status, sv2.status, sv2.data.client, Object.keys(kept.clients).sort(), kept.clients.northwinddental.templates.map(x => x.type), kept.general.length, kept.clients.quilllabs.templates[0].id],
+      [200, 200, { key: 'acmelabs', name: 'Acme Labs' }, ['acmelabs', 'harborcoffee', 'northwinddental', 'quilllabs'], ['Market Survey', 'Fair Market Value'], 1, 'q1'],
+      'another project type is kept beside it; a client with no profile is kept under the name given; what was there is left as it was');
+    eq([(await api('POST', '/api/templates', { client: '', type: 'Market Survey', body: 'Hi' })).status, (await api('POST', '/api/templates', { client: 'Acme Labs', type: '', body: 'Hi' })).status, (await api('POST', '/api/templates', { client: 'Acme Labs', type: 'X', body: '   ' })).status,
+      (await api('PUT', '/api/templates', { client: 'Acme Labs' })).status >= 400, (await api('DELETE', '/api/templates')).status >= 400], [400, 400, 400, true, true], 'a template needs a client, a project type and an email; there is no route here that changes or removes one');
+    const both = await Promise.all([api('POST', '/api/templates', { client: 'One At Once', type: 'Market Survey', body: 'Hi NAME ADDRESS 1' }), api('POST', '/api/templates', { client: 'Two At Once', type: 'Market Survey', body: 'Hi NAME ADDRESS 2' })]);
+    kept = await getDoc();
+    eq([both.map(b => b.status), !!kept.clients.oneatonce, !!kept.clients.twoatonce], [[200, 200], true, true], 'two saved at the same moment are both kept');
+    // a connection that may only read
+    await fetch(BASE + '/mock/survey?sas=ro');
+    tp = await api('GET', '/api/templates');
+    sv = await api('POST', '/api/templates', { client: 'Read Only', type: 'Market Survey', body: 'Hi' });
+    eq([tp.data.canSave, tp.data.general.length, (await api('GET', '/api/config', null, { token: null })).data.features.templateSave, sv.status, sv.data.code, /may write/.test(sv.data.error), !!(await getDoc()).clients.readonly],
+      [false, 1, false, 409, 'readonly', true, false], 'with a connection that may only read, the templates are still read, the site says none can be saved, and a save is refused with the setting to change');
+    await fetch(BASE + '/mock/survey?sas=key&readonly=1');
+    sv = await api('POST', '/api/templates', { client: 'Read Only', type: 'Market Survey', body: 'Hi' });
+    eq([sv.status, sv.data.code, !!(await getDoc()).clients.readonly], [409, 'readonly', false], 'and so is one the storage itself refuses');
+    await fetch(BASE + '/mock/survey?readonly=0&broken=1');
+    tp = await api('GET', '/api/templates');
+    ok(tp.status === 502 && /email templates could not be read/.test(tp.data.error), 'storage that does not answer says which setting to check', tp);
+    await fetch(BASE + '/mock/survey?broken=0&fresh=1');
+    const offTpl = await (await fetch(off + '/api/templates', { headers: { 'X-TSG-Auth': offMe } })).json();
+    const offSave = await fetch(off + '/api/templates', { method: 'POST', headers: { 'X-TSG-Auth': offMe, 'Content-Type': 'application/json' }, body: JSON.stringify({ client: 'X', type: 'Market Survey', body: 'Hi' }) });
+    eq([offTpl.connected, offTpl.canSave, offTpl.general, offTpl.clients, offSave.status, (await (await fetch(off + '/api/config')).json()).features.templateSave], [false, false, [], [], 409, false], 'where the Market Survey tool is not connected there are no saved templates and none can be saved');
+
+    // Which email a project was started from is kept with it, and the admins are told of a new one started without a saved template.
+    {
+      const mails = async () => (await (await fetch(BASE + '/mock/log')).json()).filter(e => e.svc === 'mail' && /without a saved template/.test(e.subject));
+      const before = (await mails()).length;
+      const d1 = [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }];
+      let c1 = await api('POST', '/api/projects', { name: 'Template From A Saved One', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'saved', kind: 'client', name: 'Northwind Dental', saved: true, extra: 1 } });
+      eq([c1.data.ok, c1.data.templateNotice, (await api('GET', '/api/projects/' + c1.data.id)).data.project.template, (await mails()).length - before],
+        [true, undefined, { source: 'saved', kind: 'client', name: 'Northwind Dental', type: '', saved: false }, 0], 'a project started from a saved template keeps which one, and nobody is emailed');
+      let c2 = await api('POST', '/api/projects', { name: 'Template <Pasted> & Co', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'pasted', kind: 'client', name: 'ignored', type: 'Market Survey', saved: true, body: 'The email itself is never kept' } });
+      let sent = await mails();
+      const m = sent[sent.length - 1];
+      eq([c2.data.templateNotice, sent.length - before, (await api('GET', '/api/projects/' + c2.data.id)).data.project.template], ['sent', 1, { source: 'pasted', kind: '', name: '', type: 'Market Survey', saved: true }],
+        'a new project started from a pasted email keeps that it was, and whether it was saved as a template; the admins are emailed once');
+      ok(m.to.join() === 'boss@tsgtest.com' && m.subject === 'Outreach: Template <Pasted> & Co was started without a saved template' && /Template &lt;Pasted&gt; &amp; Co/.test(m.html) && m.html.includes('dev.user@tsgnational.com') && /pasted text/.test(m.html)
+        && /Yes, as the client’s Market Survey template/.test(m.html) && new RegExp('#/review\\?project=' + c2.data.id).test(m.html) && !/never kept/.test(m.html), 'the email names the project, who started it and whether the email was saved, links to the project, and holds none of the email\'s words', m);
+      c2 = await api('PUT', '/api/projects/' + c2.data.id, { name: 'Template <Pasted> & Co', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'uploaded', saved: false } });
+      eq([c2.data.ok, (await mails()).length - before, (await api('GET', '/api/projects/' + c2.data.id)).data.project.template], [true, 1, { source: 'uploaded', kind: '', name: '', type: '', saved: false }], 'generated again, the project keeps the email it is made from now, and nobody is emailed a second time');
+      const c3 = await api('POST', '/api/projects', { name: 'Template Uploaded', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'uploaded' } });
+      sent = await mails();
+      ok(c3.data.templateNotice === 'sent' && sent.length - before === 2 && /an uploaded Word file/.test(sent[sent.length - 1].html) && /Saved as a template<\/td><td[^>]*>No</.test(sent[sent.length - 1].html), 'an uploaded one that was not saved says so', sent[sent.length - 1]);
+      const c4 = await api('POST', '/api/projects', { name: 'Template Not Said', subjects: ['5700 Granite Pkwy'], drafts: d1 });
+      const c5 = await api('POST', '/api/projects', { name: 'Template Odd', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'guessed' } });
+      eq([c4.data.templateNotice, c5.data.templateNotice, (await api('GET', '/api/projects/' + c4.data.id)).data.project.template, (await api('GET', '/api/projects/' + c5.data.id)).data.project.template, (await mails()).length - before], [undefined, undefined, null, null, 2],
+        'a project that does not say, or says something unknown, keeps nothing and emails nobody');
+      await fetch(BASE + '/mock/break?mail=1');
+      const c6 = await api('POST', '/api/projects', { name: 'Template While Mail Is Down', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'pasted' } });
+      await fetch(BASE + '/mock/break?mail=0');
+      eq([c6.data.ok, c6.data.templateNotice, !!c6.data.id], [true, 'failed', true], 'when the email cannot be sent the project is saved all the same');
+      const offNew = await (await fetch(off + '/api/projects', { method: 'POST', headers: { 'X-TSG-Auth': offMe, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Template Off Site', subjects: ['5700 Granite Pkwy'], drafts: d1, template: { source: 'pasted' } }) })).json();
+      eq([offNew.ok, offNew.templateNotice], [true, undefined], 'where the notices are not set up nobody is emailed, and the project is saved');
+      for (const id of [c1.data.id, c2.data.id, c3.data.id, c4.data.id, c5.data.id, c6.data.id]) await api('DELETE', '/api/projects/' + id);
+    }
+
     // What the email asked for, and the survey, kept with the project.
     const drafts = [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }];
     const checklist = [

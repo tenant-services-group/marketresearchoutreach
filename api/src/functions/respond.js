@@ -107,6 +107,7 @@ app.http('config', {
       files: store.isConfigured(),                                 // flyers and other files kept with a property
       pipedrive: pipedrive.isConfigured() && store.isConfigured(), // "Connect to Pipedrive" in step 1
       monday: !!process.env.MONDAY_API_TOKEN,                      // boards to sync to, and to keep a broker's choices on
+      templateSave: surveylink.canWrite(),                         // an email pasted or uploaded can be saved as a client's template: the connection to that tool's storage may write
       surveyLink: surveylink.isConfigured(),                       // the Market Survey tool's client templates and Team Directory, for the Survey box at Generate
       followupAi: openai.isConfigured(),                           // follow-ups written by the AI; without it, in the standard wording
       followupExamples: !!String(process.env.FOLLOWUP_EXAMPLES || '').trim(),   // the team's own follow-ups, as examples of the wording

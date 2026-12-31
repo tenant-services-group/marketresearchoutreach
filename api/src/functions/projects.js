@@ -113,6 +113,7 @@ const shares = require('../shared/shares');
 const { requireUser } = require('../shared/auth');
 const { HttpError, track } = require('../shared/http');
 const plan = require('../shared/plan');
+const templateNotice = require('../shared/templatenotice');
 const followup = require('../shared/followup');
 const dashboard = require('../shared/dashboard');
 
@@ -308,6 +309,7 @@ async function getProject(id) {
         checklist: parseList(e.checklistJson),
         survey: parseJson(e.surveyJson, null),
         anonymous: parseJson(e.anonymousJson, null),
+        template: parseJson(e.templateJson, null),
         followups: parseJson(e.followupsJson, {}),
         offReply: parseJson(e.offReplyJson, {}),
         removedReplies: parseJson(e.removedRepliesJson, {}),
@@ -354,6 +356,7 @@ async function readProjectBody(request, user) {
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
   if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
+  if ('template' in body) planOf.template = plan.cleanTemplateUse(body.template);
 
   // Collected from a mailbox: where and when the emails were found, and one draft per thread.
   let collect = null;
@@ -377,6 +380,7 @@ function planColumns(p) {
   if (p && p.checklist) out.checklistJson = JSON.stringify(p.checklist);
   if (p && 'survey' in p) out.surveyJson = p.survey ? JSON.stringify(p.survey) : '';
   if (p && 'anonymous' in p) out.anonymousJson = p.anonymous ? JSON.stringify(p.anonymous) : '';
+  if (p && 'template' in p) out.templateJson = p.template ? JSON.stringify(p.template) : '';      // (this tool's own: the Market Survey tool does not read it)
   return out;
 }
 
@@ -416,7 +420,9 @@ async function createProject(request, user) {
     entity.collectJson = JSON.stringify(parsed.collect);
   }
   await getClient().createEntity(entity);
-  return json(200, { ok: true, id, drafts: outDrafts(parsed.drafts, parsed.owner) });
+  // A new project started with an email of the person's own, not a saved template: the admins who keep the templates are told.
+  const notice = parsed.collect ? undefined : await templateNotice.send(request, { id, name: parsed.name, owner: parsed.owner }, parsed.plan && parsed.plan.template);
+  return json(200, Object.assign({ ok: true, id, drafts: outDrafts(parsed.drafts, parsed.owner) }, notice ? { templateNotice: notice } : {}));
 }
 
 // Regenerating drafts updates the project in place instead of writing a second

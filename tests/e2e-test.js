@@ -8,7 +8,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const XLSX = require('xlsx');
 const { chromium } = require('playwright');
-const { wrap } = require('./shim');
+const { wrap, pastTemplateAsk } = require('./shim');
 
 const ROOT = path.join(__dirname, '..');
 const FX = path.join(__dirname, 'fx');
@@ -251,6 +251,7 @@ async function generate(page, name) {
   await nameProject(page, name);
   await ensureTemplate(page);
   await page.click('#generateBtn');
+  await pastTemplateAsk(page.raw || page);          // (a page the shim does not wrap is answered here)
   await page.waitForFunction(() => /saved|updated|didn|isn/.test(document.getElementById('genStatus').textContent) && !/drafts\.$/.test(document.getElementById('genStatus').textContent.trim()) || /with \d+ drafts\.$/.test(document.getElementById('genStatus').textContent.trim()), null, { timeout: 15000 });
   // let a property save that follows the project save finish
   await page.waitForTimeout(400);
@@ -3039,7 +3040,7 @@ async function tutorial() {
   await page.evaluate(async () => { for (const i of document.images) { i.loading = 'eager'; if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; }); } });
   eq(await page.$$eval('img[src^="/assets/tutorial/"]', is => is.filter(i => !(i.naturalWidth > 0)).map(i => i.getAttribute('src'))), [], 'every picture in the guide loads');
   eq(await page.$$eval('#project img, #contacts img, #review img, #template img, #subject img, #generate img', is => is.map(i => i.getAttribute('src').replace('/assets/tutorial/', ''))),
-    ['step0-project.png', 'step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
+    ['step0-project.png', 'step1-contacts.png', 'step1-pipedrive.png', 'step2-review.png', 'step2b-monday.png', 'step3-template.png', 'template-save.png', 'step4-subject.png', 'step5-generate.png', 'step5b-drafts.png'], 'the guide walks the five steps in order');
   ok(await page.evaluate(() => { const h = document.querySelector('.page-head'), c = getComputedStyle(h); return parseFloat(getComputedStyle(h.querySelector('h1')).fontSize) < 24 && c.borderBottomWidth === '1px'; }), 'and its title row is slim, as in the tool');
   eq(s.errors, [], 'no script errors');
   await s.close();
@@ -9594,13 +9595,220 @@ async function clientProfiles() {
   await reset(4380);
 }
 
+async function emailTemplates() {
+  console.log('Email templates: the team\'s saved templates in the Template list, an email of the person\'s own offered to be saved at Generate, and the project keeping which it was started from');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const putBlob = (name, doc, meta) => fetch(base(4380) + '/mock/survey?put=' + encodeURIComponent(name) + (meta ? '&meta=' + encodeURIComponent(JSON.stringify(meta)) : ''), { method: 'POST', body: JSON.stringify(doc) });
+  const storedDoc = async () => (await fetch(base(4380) + '/mock/survey?get=settings/emailtemplates.json')).json();
+  const mails = async () => (await (await fetch(base(4380) + '/mock/log')).json()).filter(e => e.svc === 'mail' && /without a saved template/.test(e.subject));
+  const projects = async () => ((await tables(4380)).OutreachProjects || []).map(e => ({ name: e.name, template: e.templateJson ? JSON.parse(e.templateJson) : null }));
+  const listed = page => page.evaluate(() => ({ industry: Array.from(document.querySelectorAll('#tplByIndustry option')).map(o => o.textContent), client: Array.from(document.querySelectorAll('#tplByClient option')).map(o => o.textContent) }));
+  const BUILT_IN = ['Office', 'Office-Medical', 'Retail', 'Retail-Medical', 'Retail-Restaurant', 'Industrial'];
+  const asked = page => page.evaluate(() => document.getElementById('tplSaveDialog').open);
+  const stamp = { source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com' };
+
+  // ---- Signed out, and signed in with none saved: the list is what the page has always had. ----
+  let s = await open(4380, {});
+  let page = s.page.raw || s.page;
+  let l = await listed(page);
+  eq([l.industry, l.client.length, l.client[0], s.requests.filter(u => /\/api\/templates/.test(u)).length], [BUILT_IN, 15, '4Ever Young', 0], 'signed out, the Template list holds the templates written into the page, and the saved ones are not asked for');
+  await s.close();
+  s = await open(4380, { signedIn: ME });
+  page = s.page.raw || s.page;
+  await page.waitForFunction(() => TPLS.loaded);
+  l = await listed(page);
+  eq([l.industry, l.client.length, await page.evaluate(() => TPLS.canSave)], [BUILT_IN, 15, true], 'signed in with none saved by the team, the list is the same');
+  await s.close();
+
+  // ---- The team's saved templates fill the list; one written here gives way to a saved one for the same industry or client. ----
+  await putBlob('profiles/55555555-5555-4555-8555-555555555555.json', { v: 1, id: '55555555-5555-4555-8555-555555555555', name: 'LJA Engineering', aka: ['LJA'], asset: 'Office', notes: [], comments: '', req: {}, updatedAt: 1766300000000 },
+    { name: 'LJA Engineering', aka: 'LJA', asset: 'Office', updated: 1766300000000 });
+  await putBlob('settings/emailtemplates.json', { v: 1, updatedAt: 1766300000000,
+    general: [Object.assign({ id: 'g1', type: 'Office', body: 'Hello NAME,\n\nThe team\u2019s own office email, for {sf} SF on the {floor} floor.\n\nWe are interested in:\nADDRESS', fields: [{ key: 'sf', label: 'Approx. SF', blank: '____' }, { key: 'floor', label: 'Floor', blank: 'first', options: [{ label: 'First', value: 'first' }, { label: 'Any', value: 'any' }] }] }, stamp),
+      Object.assign({ id: 'g2', type: 'Land', body: 'Hello NAME,\n\nLand:\nADDRESS', fields: [] }, stamp)],
+    clients: { northwinddental: { name: 'Northwind Dental', templates: [Object.assign({ id: 'n1', type: 'Market Survey', body: 'Hi NAME,\n\nA dental group is looking for {sf} SF.\n\nADDRESS', fields: [{ key: 'sf', label: 'Approx. SF', blank: '____' }] }, stamp),
+        Object.assign({ id: 'n2', type: 'Fair Market Value', body: 'Hi NAME,\n\nFair market value:\nADDRESS', fields: [] }, stamp)] },
+      kellyservices: { name: 'Kelly Services', templates: [Object.assign({ id: 'k1', type: 'Market Survey', body: 'Hi NAME,\n\nThe team\u2019s own Kelly email.\n\nADDRESS', fields: [] }, stamp)] },
+      ljaengineering: { name: 'LJA Engineering', templates: [Object.assign({ id: 'j1', type: 'Abbreviated Market Survey', body: 'Hi NAME,\n\nShort survey:\nADDRESS', fields: [] }, stamp)] } } });
+  s = await open(4380, { signedIn: ME });
+  page = s.page.raw || s.page;
+  await page.waitForFunction(() => TPLS.loaded && CLIENTS.loaded && document.querySelectorAll('#tplByIndustry option').length === 7);
+  l = await listed(page);
+  eq(l.industry, ['Office', 'Land', 'Office-Medical', 'Retail', 'Retail-Medical', 'Retail-Restaurant', 'Industrial'], 'By industry lists the team\'s general templates, then the ones written here for the industries it has none for');
+  eq([l.client.filter(n => /Northwind|Kelly|LJA/.test(n)), l.client.length, l.client.join() === l.client.slice().sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })).join()],
+    [['Kelly Services', 'LJA Engineering \u00b7 Abbreviated Market Survey', 'Northwind Dental \u00b7 Fair Market Value', 'Northwind Dental \u00b7 Market Survey'], 17, true],
+    'By client lists each client\'s saved templates, A to Z: one for a Market Survey by the client\'s name, others with their project type; a client written here gives way to its saved one, under its profile\'s name too');
+  await page.selectOption('#tplSelect', 'industry:Office');
+  eq([await page.inputValue('#genericText'), await page.locator('#fieldsGrid label').allTextContents(), await page.locator('#fieldsGrid select option').allTextContents(), /Office template loaded/.test(await text(page, '#genericStatus'))],
+    ['Hello NAME,\n\nThe team\u2019s own office email, for ____ SF on the first floor.\n\nWe are interested in:\nADDRESS', ['Approx. SF', 'Floor'], ['Not confirmed yet', 'First', 'Any'], true],
+    'a saved template is used as the ones written here are: its text with its blanks, and its fill-in fields');
+  await page.fill('#fld_sf', '6,000');
+  await page.selectOption('#fld_floor', '1');
+  ok(/for 6,000 SF on the any floor/.test(await page.inputValue('#genericText')), 'filling a field in fills the email');
+  await page.selectOption('#tplSelect', 'client:Northwind Dental \u00b7 Fair Market Value');
+  eq(await page.inputValue('#genericText'), 'Hi NAME,\n\nFair market value:\nADDRESS', 'a client\'s template for another project type is chosen the same way');
+  await page.selectOption('#tplSelect', 'client:Kelly Services');
+  ok(/The team\u2019s own Kelly email/.test(await page.inputValue('#genericText')), 'the saved one is what a client written here now gives');
+  await page.selectOption('#tplSelect', 'industry:Retail');
+  ok(/^Hello NAME,\n\nWe have a .* client who is looking for/.test(await page.inputValue('#genericText')), 'an industry the team has saved none for still gives the one written here');
+
+  // ---- Generate from a saved template: nothing is asked, and the project keeps which one. ----
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await nameProject(page, 'Northwind');
+  await page.selectOption('#tplSelect', 'client:Northwind Dental \u00b7 Market Survey');
+  const before = (await mails()).length;
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
+  eq([await asked(page), (await projects()).map(p => p.template), (await mails()).length - before], [false, [{ source: 'saved', kind: 'client', name: 'Northwind Dental \u00b7 Market Survey', type: '', saved: false }], 0],
+    'Generate from a saved template asks nothing; the project keeps which template it was, and nobody is emailed');
+
+  // ---- An email pasted in: asked at Generate, before anything is made. ----
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  const PASTED = 'Hi NAME,\n\nA pasted email of my own.\n\nADDRESS\n\nThanks';
+  await page.fill('#pasteText', PASTED);
+  await page.fill('#surveyMarket', 'Plano, TX');           // (another project: a new one is started with the pasted email)
+  await page.locator('#surveyMarket').blur();
+  await page.evaluate(() => { document.getElementById('resultList').dataset.was = String(document.querySelectorAll('#resultList .draft-row').length); });
+  const saves = [];
+  page.on('request', q => { if (/\/api\/templates$/.test(q.url()) && q.method() === 'POST') saves.push(JSON.parse(q.postData())); });
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.getElementById('tplSaveDialog').open);
+  eq([await page.textContent('#tsH'), await text(page, '#tsSay'), await text(page, '#tsSaveLabel'), await text(page, '#tsSaveNote'), await page.isChecked('input[name="tsChoice"][value="save"]'), await page.locator('#tsTypes option').evaluateAll(os => os.map(o => o.value))],
+    ['Save this email as a template?', 'This email is not from a saved template. Northwind Dental already has one for Market Survey.', 'Replace Northwind Dental\u2019s Market Survey template', 'The one it replaces is kept, so an admin can bring it back.', true, ['Abbreviated Market Survey', 'Fair Market Value']],
+    'Generate asks first whether to keep a pasted email as the client\'s template: under the profile\'s name, for the project\'s type, saying it has one already');
+  eq(await page.locator('.ts-opt b').allTextContents(), ['Replace Northwind Dental\u2019s Market Survey template', 'Save for a different project type', 'Don\u2019t save'], 'the three answers: replace it, save it for another project type, or not at all');
+  await shot(page, 'template-save-ask');
+  if (SHOTS) await page.locator('#tplSaveDialog .card').screenshot({ path: path.join(SHOTS, 'template-save.png') });
+  await page.click('#tplSaveDialog [data-close="tplSaveDialog"].pr-btn');
+  eq([await asked(page), saves.length, (await projects()).length, /saved/.test(await text(page, '#genStatus'))], [false, 0, 1, false], 'Cancel closes the box: nothing is saved and nothing is generated');
+  // Don't save
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.getElementById('tplSaveDialog').open);
+  await page.check('input[name="tsChoice"][value="none"]');
+  await page.click('#tsGo');
+  await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
+  let sent = await mails();
+  eq([await asked(page), saves.length, (await projects()).map(p => p.template && p.template.source + ':' + p.template.saved), sent.length - before, /Saved as a template<\/td><td[^>]*>No</.test(sent[sent.length - 1].html), sent[sent.length - 1].html.includes('A pasted email of my own')],
+    [false, 0, ['saved:false', 'pasted:false'], 1, true, false], 'Don\'t save goes on to the drafts: the new project keeps that it was started from a pasted email, not saved, and the admins are emailed, without the email\'s words');
+  ok((await page.locator('#resultList .draft-row').count()) > 0 && /A pasted email of my own/.test(await page.locator('#resultList .dr-body').first().inputValue().catch(() => PASTED)), 'the drafts are made from the pasted email');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /updated|saved/.test(document.getElementById('genStatus').textContent));
+  eq([await asked(page), (await mails()).length - before], [false, 1], 'generated again from the same email, it is not asked a second time, and nobody is emailed again');
+
+  // ---- Another email: saved for a different project type, one the client has already. ----
+  const SECOND = 'Hi NAME,\n\nA second pasted email.\n\nADDRESS';
+  await page.fill('#pasteText', SECOND);
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.getElementById('tplSaveDialog').open);
+  await page.click('#tsGo');                                // (Save for a different project type, with none typed, is not the choice yet: the first answer is)
+  await page.waitForFunction(() => !document.getElementById('tplSaveDialog').open);
+  await page.waitForFunction(() => /Saved as Northwind Dental\u2019s Market Survey template/.test(document.getElementById('toastText').textContent));
+  let doc = await storedDoc();
+  eq([saves[saves.length - 1], doc.clients.northwinddental.templates[0].body, doc.clients.northwinddental.templates[0].prev.body, doc.clients.northwinddental.templates[0].source, doc.clients.northwinddental.templates[0].updatedBy],
+    [{ client: 'Northwind Dental', type: 'Market Survey', body: SECOND, replace: true }, SECOND, 'Hi NAME,\n\nA dental group is looking for {sf} SF.\n\nADDRESS', 'outreach', ME],
+    'Replace saves the email as the client\'s template for the project\'s type; the one it replaces is kept with it, and it says who saved it from Outreach');
+  await page.waitForFunction(() => /updated|saved/.test(document.getElementById('genStatus').textContent));
+  eq((await projects())[1].template, { source: 'pasted', kind: '', name: '', type: 'Market Survey', saved: true }, 'the project keeps that its email was saved, and for which project type');
+  const THIRD = 'Hi NAME,\n\nA third, for fair market value.\n\nADDRESS';
+  await page.fill('#pasteText', THIRD);
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.getElementById('tplSaveDialog').open);
+  await page.click('#tsOtherType');
+  eq(await page.isChecked('input[name="tsChoice"][value="other"]'), true, 'typing another project type chooses that answer');
+  await page.click('#tsGo');
+  ok(/Enter the project type/.test(await text(page, '#tsStatus')) && await asked(page), 'with no type typed, it asks for one');
+  await page.fill('#tsOtherType', 'fair market value');
+  await page.click('#tsGo');
+  await page.waitForFunction(() => /already has a template for Fair Market Value/.test(document.getElementById('tsStatus').textContent));
+  ok(await asked(page) && /Continue again to replace it/.test(await text(page, '#tsStatus')) && (await storedDoc()).clients.northwinddental.templates[1].body === 'Hi NAME,\n\nFair market value:\nADDRESS', 'a type the client has a template for is said, and nothing is replaced until Continue is pressed again');
+  await page.click('#tsGo');
+  await page.waitForFunction(() => !document.getElementById('tplSaveDialog').open);
+  doc = await storedDoc();
+  eq([doc.clients.northwinddental.templates.map(t => t.type), doc.clients.northwinddental.templates[1].body, doc.clients.northwinddental.templates[1].prev.body], [['Market Survey', 'Fair Market Value'], THIRD, 'Hi NAME,\n\nFair market value:\nADDRESS'],
+    'pressed again, it is saved for that type, the earlier one kept');
+  await page.waitForFunction(() => /updated|saved/.test(document.getElementById('genStatus').textContent));
+  // the list has the saved ones at once
+  await page.click('#templateCard .option[data-tmode="generic"] .option-title');
+  await page.selectOption('#tplSelect', 'client:Northwind Dental \u00b7 Fair Market Value');
+  eq(await page.inputValue('#genericText'), THIRD, 'a template saved a moment ago is in the Template list, under By client');
+  // an email that is one of the client's saved templates, pasted back, is not asked about
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  await page.fill('#pasteText', SECOND);
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /updated|saved/.test(document.getElementById('genStatus').textContent));
+  ok(!(await asked(page)), 'an email that is already the client\'s saved template is not asked about');
+
+  // ---- A client with no profile: saved under the name typed. ----
+  await page.fill('#surveyClient', 'Acme Labs');
+  await page.locator('#surveyClient').blur();
+  await page.fill('#pasteText', 'Hi NAME,\n\nFor a client with no profile.\n\nADDRESS');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.getElementById('tplSaveDialog').open);
+  eq([await text(page, '#tsSay'), await text(page, '#tsSaveLabel'), await text(page, '#tsSaveNote')], ['This email is not from a saved template. Acme Labs has no saved template yet.', 'Save as Acme Labs\u2019s Market Survey template', 'It is offered under By client from then on.'],
+    'for a client with no template the first answer is to save it, under the client\'s name as typed');
+  await page.click('#tsGo');
+  await page.waitForFunction(() => !document.getElementById('tplSaveDialog').open);
+  await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
+  doc = await storedDoc();
+  sent = await mails();
+  eq([doc.clients.acmelabs.name, doc.clients.acmelabs.templates.map(t => t.type + ':' + t.source), (await listed(page)).client.includes('Acme Labs'), /Yes, as the client’s Market Survey template/.test(sent[sent.length - 1].html), /Acme Labs \| Plano, TX \| Market Survey/.test(sent[sent.length - 1].subject)],
+    ['Acme Labs', ['Market Survey:outreach'], true, true, true], 'it is kept under that name and listed under By client; the admins\' email for the new project says it was saved');
+
+  // ---- The save is refused: said in the box, and Don't save still goes on. ----
+  await fetch(base(4380) + '/mock/survey?readonly=1');
+  await page.fill('#pasteText', 'Hi NAME,\n\nWhile the storage refuses.\n\nADDRESS');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.getElementById('tplSaveDialog').open);
+  await page.click('#tsGo');
+  await page.waitForFunction(() => /may only read/.test(document.getElementById('tsStatus').textContent));
+  ok(await asked(page) && /Choose Don\u2019t save to go on without saving it/.test(await text(page, '#tsStatus')), 'a save the storage refuses is said in the box, with the way on');
+  await page.check('input[name="tsChoice"][value="none"]');
+  await page.click('#tsGo');
+  await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
+  ok(!(await asked(page)), 'and Don\'t save goes on to the drafts');
+  await fetch(base(4380) + '/mock/survey?readonly=0');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+
+  // ---- A site whose connection may only read: nothing is asked, and Generate is as it was. ----
+  await fetch(base(4380) + '/mock/survey?sas=ro');
+  s = await open(4380, { signedIn: ME });
+  page = s.page.raw || s.page;
+  await page.waitForFunction(() => TPLS.loaded);
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await nameProject(page, 'Read Only Co');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  await page.fill('#pasteText', 'Hi NAME,\n\nRead only.\n\nADDRESS');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
+  eq([await asked(page), await page.evaluate(() => TPLS.canSave), (await listed(page)).industry[0]], [false, false, 'Office'], 'where the site cannot save a template, the saved ones are still listed and Generate asks nothing');
+  await s.close();
+  await fetch(base(4380) + '/mock/survey?sas=key');
+  // signed out: nothing is asked
+  s = await open(4380, {});
+  page = s.page.raw || s.page;
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await nameProject(page, 'Signed Out Co');
+  await page.click('#templateCard .option[data-tmode="paste"] .option-title');
+  await page.fill('#pasteText', 'Hi NAME,\n\nSigned out.\n\nADDRESS');
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#resultList .draft-row').length > 0);
+  ok(!(await asked(page)), 'signed out, Generate asks nothing and makes the drafts as before');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

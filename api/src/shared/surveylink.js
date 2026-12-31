@@ -19,6 +19,12 @@
  *                                 (name, aka: its other spellings parted by "|", asset, updated), and opened
  *                                 one at a time for the client's cheat sheet. The layout is set out in that
  *                                 tool's api/src/shared/profiles.js.
+ *   settings/emailtemplates.json  the team's outreach email templates, general and by client (shared/emailtemplates.js,
+ *                                 the same file in both tools). Read for Start Outreach.
+ *
+ * One thing is written there, and only when the connection may write (an account key, or a SAS that grants
+ * Write): a template a person saves from Start Outreach is added to settings/emailtemplates.json. Nothing else is
+ * ever written, and with a read-only connection nothing at all.
  */
 
 const CONTAINER = () => process.env.SURVEY_CONTAINER || 'market-surveys';
@@ -28,6 +34,15 @@ const INDUSTRIES = ['office', 'retail', 'industrial', 'healthcare', 'land'];
 const MAX_TEMPLATES = 2000;
 
 const isConfigured = () => !!(process.env.SURVEY_STORAGE_CONNECTION_STRING || '').trim();
+/** Whether the connection may write: an account key, or a shared access signature whose permissions include Write. */
+function canWrite() {
+  const conn = (process.env.SURVEY_STORAGE_CONNECTION_STRING || '').trim();
+  if (!conn) return false;
+  if (/(^|;)\s*AccountKey=/i.test(conn)) return true;
+  const sas = /(^|;)\s*SharedAccessSignature=([^;]+)/i.exec(conn);
+  const sp = sas && /(^|[?&])sp=([a-z]+)/i.exec(sas[2]);
+  return !!sp && /w/i.test(sp[2]);
+}
 
 let containerClient = null;
 function container() {
@@ -148,4 +163,64 @@ async function profile(id) {
   };
 }
 
-module.exports = { isConfigured, templates, people, profiles, profile, INDUSTRIES };
+/* ── The outreach email templates ── */
+const et = require('./emailtemplates');
+
+/** A blob's JSON and its version in one read: { doc, etag }, `doc` null when there is none or it is not JSON. */
+async function readJson(path) {
+  try {
+    const res = await container().getBlockBlobClient(path).download();
+    const chunks = [];
+    for await (const part of res.readableStreamBody) chunks.push(part);
+    let doc = null;
+    try { doc = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { /* read as empty */ }
+    return { doc, etag: res.etag || '' };
+  } catch (err) {
+    if (err && (err.statusCode === 404 || err.code === 'BlobNotFound')) return { doc: null, etag: '' };
+    throw err;
+  }
+}
+
+/** Every email template: { general: [template], clients: [{ key, name, templates }] }, the clients A to Z. */
+async function emailTemplates() {
+  const doc = et.read((await readJson(et.PATH)).doc);
+  return {
+    general: doc.general,
+    clients: Object.entries(doc.clients).map(([key, c]) => ({ key, name: c.name, templates: c.templates }))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+  };
+}
+
+/**
+ * Keep an email as a client's template, for a project type: added under the client's name (its profile's name,
+ * when it has a profile, whichever spelling was given). A template the client already has for that type is
+ * refused (409, code `exists`) unless `replace` is set, when the new one takes its place and the old one is kept
+ * as its earlier version. The document is read, changed and written so that two saves at once cannot lose one
+ * another. Returns { template, client: { key, name } }.
+ */
+async function saveEmailTemplate({ client, template, replace, by }) {
+  if (!canWrite()) throw et.refuse(409, 'This site can read the Market Survey tool’s storage but not write to it, so the template was not saved. An admin can allow it: SURVEY_STORAGE_CONNECTION_STRING needs a connection that may write.', 'readonly');
+  const incoming = et.cleanTemplate(template);
+  const key = et.keyOf(client);
+  if (!key) throw et.refuse(400, 'Say which client the template is for.', 'client');
+  const profile = (await profiles()).find(p => et.keyOf(p.name) === key || p.aka.some(a => et.keyOf(a) === key)) || null;
+  const blob = container().getBlockBlobClient(et.PATH);
+  for (let attempt = 0; ; attempt++) {
+    const { doc: stored, etag } = await readJson(et.PATH);
+    const doc = et.read(stored);
+    const scope = et.clientScope(doc, client, profile);
+    const saved = et.save(scope.templates, incoming, { by, source: 'outreach', replace: replace === true, now: Date.now() });
+    if (Object.keys(doc.clients).length > et.LIMITS.clients) throw et.refuse(409, 'Too many clients have templates. An admin can remove some.', 'full');
+    const body = Buffer.from(JSON.stringify(et.tidy(doc, Date.now())), 'utf8');
+    try {
+      await blob.uploadData(body, { blobHTTPHeaders: { blobContentType: 'application/json; charset=utf-8' }, conditions: etag ? { ifMatch: etag } : { ifNoneMatch: '*' } });
+      return { template: saved, client: { key: scope.key, name: scope.name } };
+    } catch (err) {
+      const status = err && err.statusCode;
+      if (status === 403) throw et.refuse(409, 'The Market Survey tool’s storage refused the save: this site’s connection to it may only read. An admin can allow it: SURVEY_STORAGE_CONNECTION_STRING needs a connection that may write.', 'readonly');
+      if (!(status === 412 || status === 409) || attempt >= 5) throw err;       // someone else saved at the same moment: read again and add to theirs
+    }
+  }
+}
+
+module.exports = { isConfigured, canWrite, templates, people, profiles, profile, emailTemplates, saveEmailTemplate, INDUSTRIES };
