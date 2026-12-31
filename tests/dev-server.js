@@ -144,7 +144,9 @@ function surveyFresh() {
     comments: 'Northwind Dental is interested in the type of space, total SF and the co-tenants that share the lot.', updatedAt: 1766000000000, updatedBy: 'admin@tsgnational.com', secret: 'not passed on',
     req: { files: ['flyer', 'floorplan', 'photos'], filesNote: '', current: 'current', currentNote: 'existing Northwind offices', comp: 'yes', national: ['Bright Smile Dental', 'Oak Dental'], local: 'independent dental offices', unmet: 'yes', unmetNote: '', pages: ['financial'] } });
   profile('22222222-2222-4222-8222-222222222222', { name: 'Harbor Coffee', aka: ['Harbor Roasters'], asset: 'Retail', notes: ['Regional coffee roaster'], comments: 'Harbor Coffee is interested in delivery timing and the TI allowance.', updatedAt: 1766100000000,
-    req: { files: ['flyer', 'photos'], current: 'current', comp: 'yes', national: [], local: 'independent coffee shops', unmet: 'yes', pages: [] } });
+    req: { files: ['flyer', 'photos'], current: 'current', comp: 'yes', national: [], local: 'independent coffee shops', unmet: 'yes', pages: [] },
+    // what a new outreach project for this client starts with
+    outreach: { anon: 'yes', anonNames: ['Harbor Coffee', 'HC Roasters'], anonDescribe: 'a regional coffee roaster', size: '1,800 - 2,400 SF', brokers: [{ name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }], secret: 'not passed on' } });
   profile('33333333-3333-4333-8333-333333333333', { name: 'Quill Labs', aka: [], asset: '', notes: ['Looking at expansion, not relocation'], comments: '', updatedAt: 1766200000000, req: {} });
   put('profiles/not-a-profile.json', { name: 'Not listed' }, { name: 'Not listed' });
   put('profiles/44444444-4444-4444-8444-444444444444.json', { asset: 'No name: not listed' }, { asset: 'x' });

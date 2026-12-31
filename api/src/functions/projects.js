@@ -310,6 +310,7 @@ async function getProject(id) {
         survey: parseJson(e.surveyJson, null),
         anonymous: parseJson(e.anonymousJson, null),
         template: parseJson(e.templateJson, null),
+        profile: parseJson(e.profileJson, null),
         followups: parseJson(e.followupsJson, {}),
         offReply: parseJson(e.offReplyJson, {}),
         removedReplies: parseJson(e.removedRepliesJson, {}),
@@ -356,6 +357,7 @@ async function readProjectBody(request, user) {
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
   if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
+  if ('profile' in body) planOf.profile = plan.cleanProfileUse(body.profile);
   if ('template' in body) planOf.template = plan.cleanTemplateUse(body.template);
 
   // Collected from a mailbox: where and when the emails were found, and one draft per thread.
@@ -381,6 +383,7 @@ function planColumns(p) {
   if (p && 'survey' in p) out.surveyJson = p.survey ? JSON.stringify(p.survey) : '';
   if (p && 'anonymous' in p) out.anonymousJson = p.anonymous ? JSON.stringify(p.anonymous) : '';
   if (p && 'template' in p) out.templateJson = p.template ? JSON.stringify(p.template) : '';      // (this tool's own: the Market Survey tool does not read it)
+  if (p && 'profile' in p) out.profileJson = p.profile ? JSON.stringify(p.profile) : '';         // what it took from its client's profile (this tool's own too)
   return out;
 }
 
@@ -589,6 +592,7 @@ async function patchProject(request, id, user) {
   if (Array.isArray(body.checklist)) planOf.checklist = plan.cleanChecklist(body.checklist);
   if ('survey' in body) planOf.survey = plan.cleanSurvey(body.survey);
   if ('anonymous' in body) planOf.anonymous = plan.cleanAnonymous(body.anonymous);
+  if ('profile' in body) planOf.profile = plan.cleanProfileUse(body.profile);
   // The files the client wants, changed on their own (from a property card or the Project Report): the rest of
   // the project's details stay as they are. null clears it.
   const filesWant = 'surveyFiles' in body && !('survey' in body) ? { files: plan.cleanFiles(body.surveyFiles) } : null;

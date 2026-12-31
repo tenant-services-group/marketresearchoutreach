@@ -140,6 +140,7 @@ async function profile(id) {
   }
   if (!doc || typeof doc !== 'object' || !text(doc.name, 120)) return null;
   const r = doc.req && typeof doc.req === 'object' ? doc.req : {};
+  const o = doc.outreach && typeof doc.outreach === 'object' ? doc.outreach : {};
   return {
     id,
     name: text(doc.name, 120),
@@ -158,6 +159,15 @@ async function profile(id) {
       unmet: r.unmet === 'yes' || r.unmet === 'no' ? r.unmet : '',
       unmetNote: text(r.unmetNote, 200),
       pages: PAGES.filter(k => Array.isArray(r.pages) && r.pages.includes(k)),
+    },
+    // what a new outreach project for the client starts with: anonymous or not, its size requirement, its broker
+    outreach: {
+      anon: o.anon === 'yes' || o.anon === 'no' ? o.anon : '',
+      anonNames: listOf(o.anonNames, 10, 80),
+      anonDescribe: text(o.anonDescribe, 160),
+      size: text(o.size, 120),
+      brokers: (Array.isArray(o.brokers) ? o.brokers : []).filter(b => b && typeof b === 'object' && text(b.name, 120))
+        .map(b => ({ name: text(b.name, 120), title: text(b.title, 120), phone: text(b.phone, 40), email: text(b.email, 254).toLowerCase() })).slice(0, 6),
     },
     updatedAt: Number(doc.updatedAt) || 0,
   };

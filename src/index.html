@@ -1762,6 +1762,18 @@
   .cp-body p.cp-aka{margin:3px 0 0;}
   .cp-req{margin:0;}
   .corner-btn[hidden]{display:none;}
+  .profile-notes{ display:flex; flex-direction:column; gap:8px; margin:0 0 var(--sp-3); }
+  .profile-notes[hidden]{ display:none; }
+  .pn-line{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 12px; padding:12px 16px; border:1px solid var(--glass-line); border-left:3px solid var(--accent); border-radius:12px; background:var(--glass-3); box-shadow:var(--sh-1); }
+  .pn-line p{ margin:0; flex:1 1 360px; min-width:0; font-size:13.5px; line-height:1.5; color:var(--text-soft); }
+  .pn-line b{ color:var(--text); }
+  #surveyProfileNote[hidden], #collectProfileNote[hidden], #tplProfileHint[hidden]{ display:none; }
+  #collectProfileNote{ grid-column:1 / -1; margin:0; }
+  .cp-out{display:grid;grid-template-columns:132px 1fr;gap:7px 12px;margin:0;font-size:.86rem;line-height:1.4;}
+  .cp-out dt{color:var(--text-soft);}
+  .cp-out dd{margin:0;font-weight:600;}
+  .cp-out dd span{font-weight:400;color:var(--text-soft);}
+  .cp.max .cp-out{font-size:.92rem;}
   .ts-opt{ display:flex; gap:10px; align-items:flex-start; margin-top:8px; padding:10px 12px; border:1px solid var(--glass-line); border-radius:10px; cursor:pointer; }
   .ts-opt:has(input:checked){ border-color:var(--accent); background:var(--accent-50); }
   .ts-opt input[type=radio]{ margin-top:3px; accent-color:var(--primary); }
@@ -2259,6 +2271,8 @@
   <p><b>Project Details needed</b><span id="detailsAskText"></span></p>
   <button type="button" class="hm-btn" id="detailsAskBtn">Add Project Details</button>
 </div>
+<!-- A client's profile changed since a project was started: said above the project's pages, with the way to undo it or to take it. -->
+<div class="profile-notes" id="profileNotes" hidden></div>
 <!-- The same boxes as where a project starts (Start Outreach, New project from my mailbox), for a project that has none. -->
 <dialog class="pop mail" id="fillDialog" aria-labelledby="fillH">
 <div class="card">
@@ -2316,6 +2330,7 @@
     </div>
     <div class="details-box" id="surveyBox">
       <p class="plan-note" id="surveyNote">Saved with the project, so the Market Survey tool can start its survey from the same details.</p>
+      <p class="plan-note" id="surveyProfileNote" hidden></p>
       <div class="fields-grid">
         <div class="field-item"><label for="surveyClient">Client <span class="req" aria-hidden="true">*</span></label><input type="text" id="surveyClient" maxlength="160" placeholder="e.g. Kelly Services" list="detClients" autocomplete="off" aria-required="true"></div>
         <div class="field-item"><label for="surveyMarket">Market <span class="req" aria-hidden="true">*</span></label><input type="text" id="surveyMarket" maxlength="160" placeholder="e.g. Dallas, TX" list="detMarkets" autocomplete="off" aria-required="true"></div>
@@ -2523,6 +2538,7 @@
               <optgroup label="By industry" id="tplByIndustry"></optgroup>
               <optgroup label="By client" id="tplByClient"></optgroup>
             </select>
+            <p class="plan-note" id="tplProfileHint" hidden></p>
           </div>
           <div id="genericEditor" style="display:none;">
             <p class="fields-note" id="fieldsNote">Fill in the blanks below &mdash; the template updates as you type. Anything left empty stays as a visible blank.</p>
@@ -2718,6 +2734,7 @@
       </div>
       <div class="field-item"><label for="collectCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="collectCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
       <div class="field-item"><label for="collectFiles">Files the client wants <span class="plan-opt">Optional</span></label><select id="collectFiles" class="files-want"></select><input type="text" id="collectFilesNote" maxlength="160" placeholder="Anything else about files, e.g. site plan too when there is one" aria-label="Anything else about the files the client wants" style="margin-top:6px;"></div>
+      <p class="plan-note" id="collectProfileNote" hidden></p>
       <div class="project-named" id="collectNamed" aria-live="polite"><span class="pn-l">Project name</span><b id="collectName"></b><span class="pn-note" id="collectNamedNote"></span></div>
     </div>
     <div class="field-item" style="margin-bottom:12px;">
@@ -3320,9 +3337,13 @@ const COLLECT_DETAILS = { client: 'collectClient', market: 'collectMarket', titl
 // separate files, some one file, some photos only. It is asked with the Project Details, kept with them (the
 // survey's `files`: { want, note }), and said wherever a property's files are attached or their pages taken out,
 // so a file is saved the way the client wants it while it is being collected.
-const FILE_WANTS = [['', 'No preference'], ['flyer', 'Full flyer'], ['floorplan', 'Floor plan only'], ['both', 'Flyer and floor plan, as separate files'], ['photos', 'Photos only']];
-const FILE_WANT_SAYS = { flyer: 'the full flyer, as one file', floorplan: 'the floor plan only, as a file of its own', both: 'the flyer and the floor plan, as separate files', photos: 'photos only' };
-const FILE_WANT_HOW = { floorplan: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', both: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', photos: 'Attach the building photo and leave the flyer unselected.' };
+const FILE_WANTS = [['', 'No preference'], ['flyer', 'Full flyer'], ['floorplan', 'Floor plan only'], ['both', 'Flyer and floor plan, as separate files'], ['photos', 'Photos only'],
+  ['flyerphotos', 'Flyer and photos'], ['floorplanphotos', 'Floor plan and photos'], ['all', 'Flyer, floor plan and photos']];      // (the last three: what a client's profile can also say)
+const FILE_WANT_SAYS = { flyer: 'the full flyer, as one file', floorplan: 'the floor plan only, as a file of its own', both: 'the flyer and the floor plan, as separate files', photos: 'photos only',
+  flyerphotos: 'the full flyer, as one file, and photos', floorplanphotos: 'the floor plan, as a file of its own, and photos', all: 'the flyer and the floor plan, as separate files, and photos' };
+const FILE_WANT_HOW = { floorplan: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', both: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', photos: 'Attach the building photo and leave the flyer unselected.',
+  flyerphotos: 'Attach the building photo as well as the flyer.', floorplanphotos: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own. Attach the building photo too.',
+  all: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own. Attach the building photo too.' };
 const DETAIL_TYPES = ['Market Survey', 'Abbreviated Market Survey', 'Fair Market Value'];     // the Market Survey tool's own survey types
 const DETAIL_TYPE = DETAIL_TYPES[0];     // the type a project starts with
 let knownDetails = { client: [], market: [] };
@@ -5348,7 +5369,7 @@ function pageClient(){
 }
 /** A profile set out to be read. */
 function clientHtml(d){
-  const r = d.req || {};
+  const r = d.req || {}, o = d.outreach || {};
   const said = (text, note) => (text ? escapeHtml(text) + (note ? ' <span>(' + escapeHtml(note) + ')</span>' : '') : escapeHtml(note || ''));
   const row = (label, html) => '<dt>' + label + '</dt>' + (html ? '<dd>' + html + '</dd>' : '<dd class="cp-unset">Not set</dd>');
   const files = (r.files || []).map(k => CP_FILES[k]).filter(Boolean);
@@ -5366,6 +5387,10 @@ function clientHtml(d){
       row('Competitors', comp ? escapeHtml(comp) : r.comp === 'none' ? 'None' : '') +
       row('Not Meeting Requirements page', said(r.unmet === 'yes' ? 'Yes' : r.unmet === 'no' ? 'No' : '', r.unmetNote)) +
       (pages.length ? row('Additional pages', escapeHtml(pages.join(', '))) : '') +
+    '</dl><div class="cp-h">Outreach</div><dl class="cp-out">' +
+      row('Anonymous', o.anon === 'yes' ? 'Yes' + ((o.anonNames || []).length ? ' <span>(keep out: ' + escapeHtml(o.anonNames.join(', ')) + ')</span>' : '') + (o.anonDescribe ? ' <span>Described as ' + escapeHtml(o.anonDescribe) + '.</span>' : '') : o.anon === 'no' ? 'No' : '') +
+      row('Size requirement', escapeHtml(o.size || '')) +
+      row('Broker', escapeHtml((o.brokers || []).map(b => b.name).join(', '))) +
     '</dl></div></div>';
 }
 
@@ -5546,6 +5571,7 @@ function clientsArrived(){
   if (detailsReady) syncDetailLists();
   placeGuides();
   if (cpBox.open) paintClientBox();
+  if (detailsReady){ applyProfileStart(DETAILS); if (document.getElementById('collectDialog').open) applyProfileStart(COLLECT_DETAILS); profileFollowSync(); }
 }
 /** Signed in, or the site's settings read: the button shows when both are so, and the profiles are listed. */
 function clientsReady(){
@@ -5617,6 +5643,7 @@ function fillTplPicker(){
     document.getElementById(selectedTpl.kind === 'client' ? 'tplByClient' : 'tplByIndustry').appendChild(o);
   }
   if (was) tplSelect.value = was;
+  if (detailsReady) syncTplHint();
 }
 
 // ---- an email pasted or uploaded is offered to be kept as the client's template ----
@@ -5705,6 +5732,282 @@ function templateUse(text){
   if (kept && !said) return { source: 'saved', kind: 'client', name: (clientFor(client) || {}).name || client, type: kept.type };
   return { source: mode === 'docx' ? 'uploaded' : 'pasted', saved: !!(said && said.saved), type: (said && said.type) || '' };
 }
+
+// ================= A project starts from its client's profile, and follows it =================
+// A client's profile says what an outreach for the client starts with: the files the client prefers, its usual
+// size requirement, its broker, and whether it is kept anonymous (with the names to keep out and how to describe
+// it). Where a project starts (Project Details on Start Outreach, and New project from my mailbox), those fill
+// the boxes nobody has typed in, as soon as the client is one with a profile. Whatever is typed stays.
+// The project keeps what the profile said then (`profile`: { id, at, took }). When the profile is changed later,
+// a project that is opened again follows it in what nobody changed by hand (the value is still what was taken),
+// and says so, with Undo; where the project's own value was set by hand it is kept, and the profile's is
+// offered. Anonymous outreach is never taken off a project by itself, and names the profile adds to keep out
+// are always added. A project marked complete is left as it is. Emails already written or sent are never touched.
+const PV_ITEMS = ['files', 'size', 'brokers', 'anon'];
+const PV_NAME = { files: 'Files the client wants', size: 'Size requirement', brokers: 'Broker', anon: 'Anonymous outreach' };
+/** The one choice of Files the client wants that a profile's ticks (flyer, floor plan, photos) come to. */
+function wantOf(files){
+  const has = k => (files || []).indexOf(k) !== -1;
+  return has('flyer') && has('floorplan') && has('photos') ? 'all' : has('flyer') && has('floorplan') ? 'both' : has('flyer') && has('photos') ? 'flyerphotos'
+    : has('floorplan') && has('photos') ? 'floorplanphotos' : has('flyer') ? 'flyer' : has('floorplan') ? 'floorplan' : has('photos') ? 'photos' : '';
+}
+/** A name to keep out that is only the client's own name (as typed, as its profile has it, or another of its spellings) says nothing more than the project's client does. */
+function ownName(n, client){
+  const k = clientKey(n), p = clientFor(client);
+  return !!k && (k === clientKey(client) || (!!p && (k === clientKey(p.name) || (p.aka || []).some(a => clientKey(a) === k))));
+}
+/** What a profile gives a project of `client`, in the project's own terms. */
+function profileValues(doc, client){
+  const r = doc.req || {}, o = doc.outreach || {};
+  const want = wantOf(r.files), note = r.filesNote || '';
+  return {
+    files: want || note ? { want, note } : null,
+    size: o.size || '',
+    brokers: (o.brokers || []).map(b => ({ name: b.name, title: b.title || '', phone: b.phone || '', email: b.email || '' })),
+    anon: o.anon === 'yes' ? { names: (o.anonNames || []).filter(n => !ownName(n, client)), describe: o.anonDescribe || '' } : null,
+  };
+}
+/** The same four of a saved project. */
+function projectValues(pr){
+  const s = pr.survey || {};
+  return { files: s.files || null, size: s.size || '', brokers: s.brokers || [],
+    anon: pr.anonymous ? { names: (pr.anonymous.names || []).filter(n => !ownName(n, s.client)), describe: pr.anonymous.describe || '' } : null };
+}
+const pvKey = {
+  files: v => (v ? (v.want || '') + '|' + (v.note || '') : ''),
+  size: v => String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(),
+  brokers: v => (v || []).map(b => String(b.email || b.name || '').toLowerCase()).sort().join(','),
+  anon: v => (v ? 'yes|' + (v.names || []).map(n => n.toLowerCase()).sort().join(',') + '|' + (v.describe || '') : ''),
+};
+const pvSame = (item, a, b) => pvKey[item](a) === pvKey[item](b);
+const pvSay = {
+  files: v => (v ? [(FILE_WANTS.find(w => w[0] === v.want && w[0]) || [])[1], v.note].filter(Boolean).join('; ') || 'No preference' : 'No preference'),
+  size: v => v || 'none given',
+  brokers: v => ((v || []).length ? v.map(b => b.name).join(', ') : 'nobody'),
+  anon: v => (v ? 'Anonymous' + ((v.names || []).length ? ', keeping out ' + v.names.join(', ') : '') : 'Not anonymous'),
+};
+
+// ---- where a project starts: the boxes nobody has typed in take the profile's values ----
+const profileStart = {};         // by form (the id of its Client box): { id, at, took }, what the profile gave
+/** A box that still holds what was put there (or nothing) takes the new value; one that was typed in is left. */
+function suggestValue(id, value){
+  const el = document.getElementById(id);
+  if (!el) return;
+  const cur = el.value, was = el.dataset.suggested;
+  if (cur.trim() && was !== cur) return;
+  if (!value && was === undefined) return;
+  el.value = value || '';
+  el.dataset.suggested = el.value;
+}
+/** The brokers ticked (or typed, with no Team Directory): the profile's, unless a person has chosen. */
+function suggestBrokers(ids, brokers){
+  const picks = document.getElementById(ids.picks), typed = document.getElementById(ids.typed);
+  const people = surveyOptions && surveyOptions.people ? surveyOptions.people : [];
+  if (!people.length){ suggestValue(ids.typed, brokers.map(b => b.name).join(', ')); return; }
+  if (picks.dataset.touched) return;
+  const want = brokers.map(b => people.findIndex(p => (b.email && String(p.email || '').toLowerCase() === b.email.toLowerCase()) || String(p.name || '').toLowerCase() === b.name.toLowerCase())).filter(i => i !== -1);
+  if (!want.length && !picks.dataset.suggested) return;                      // the profile names nobody in the directory: the person signed in stays ticked
+  const me = msalAccount ? String(msalAccount.username || '').toLowerCase() : '';
+  picks.querySelectorAll('input[type=checkbox]').forEach(box => {
+    const i = Number(box.value), on = want.length ? want.indexOf(i) !== -1 : !!me && people[i] && people[i].email === me;
+    box.checked = on;
+    box.closest('.broker-pick').classList.toggle('on', on);
+  });
+  if (want.length) picks.dataset.suggested = '1'; else delete picks.dataset.suggested;
+}
+/** Start Outreach's Anonymous box: ticked from the profile unless a person has ticked or unticked it. */
+function suggestAnon(anon){
+  const on = document.getElementById('anonOn');
+  if (!on.dataset.touched && (anon || on.dataset.suggested)){
+    on.checked = !!anon;
+    if (anon) on.dataset.suggested = '1'; else delete on.dataset.suggested;
+    document.getElementById('anonMore').hidden = !on.checked;
+    document.getElementById('anonBox').classList.toggle('on', on.checked);
+  }
+  suggestValue('anonNames', anon ? anon.names.join(', ') : '');
+  suggestValue('anonDescribe', anon ? anon.describe : '');
+}
+async function applyProfileStart(ids){
+  const box = document.getElementById(ids.client), note = document.getElementById(ids === COLLECT_DETAILS ? 'collectProfileNote' : 'surveyProfileNote');
+  const client = detailText(box.value), row = clientsOn() ? clientFor(client) : null;
+  let doc = null;
+  if (row){ try { doc = await clientDoc(row.id); } catch (err) { doc = null; } }
+  if (clientKey(box.value) !== clientKey(client)) return;                    // the client was changed while its profile was read (its spelling may have been tidied)
+  const took = doc ? profileValues(doc, client) : { files: null, size: '', brokers: [], anon: null };
+  const el = document.getElementById(ids.files);
+  if (el && (el.value === '' || el.dataset.suggested === el.value) && (took.files || el.dataset.suggested !== undefined)){ el.value = took.files ? took.files.want : ''; el.dataset.suggested = el.value; }
+  suggestValue(ids.filesNote, took.files ? took.files.note : '');
+  if (took.size || document.getElementById(ids.size).dataset.profile){ suggestValue(ids.size, took.size); document.getElementById(ids.size).dataset.profile = took.size ? '1' : ''; }
+  suggestBrokers(ids, took.brokers);
+  if (ids === DETAILS) suggestAnon(took.anon);
+  if (doc) profileStart[ids.client] = { id: row.id, at: doc.updatedAt, took }; else delete profileStart[ids.client];
+  if (note){
+    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()) : [];
+    note.hidden = !gave.length;
+    note.innerHTML = gave.length ? 'From ' + escapeHtml(doc.name) + '\u2019s profile: ' + escapeHtml(gave.join(', ')) + '. Change any of them for this project. <button type="button" class="link-btn ps-open" data-cp="' + escapeHtml(row.id) + '">Open profile</button>' : '';
+  }
+  if (ids === DETAILS){ detailsChanged(); checkReady(); syncTplHint(); }
+}
+/** What the project saved from a form keeps of the profile it started from: null when its client has none. */
+function profileUse(ids){
+  const start = profileStart[ids.client], row = clientFor(detailText(document.getElementById(ids.client).value));
+  return start && row && row.id === start.id ? { id: start.id, at: start.at, took: start.took } : null;
+}
+[DETAILS, COLLECT_DETAILS].forEach(ids => {
+  document.getElementById(ids.client).addEventListener('change', () => applyProfileStart(ids));
+  document.getElementById(ids.picks).addEventListener('change', function(){ this.dataset.touched = '1'; });
+});
+document.addEventListener('click', function(e){ const b = e.target.closest('.ps-open'); if (b){ e.preventDefault(); openClientBox(b.dataset.cp); } });
+
+// ---- a project opened again: it follows its client's profile where nobody changed it by hand ----
+const profFollow = { id: '', at: 0, busy: false, pr: null };
+/** One change to the project in hand, saved: its details, its anonymous setting, and what it holds of the profile. */
+async function saveFollow(pr, change){
+  const body = {};
+  if (change.survey) body.survey = change.survey;
+  if ('anonymous' in change) body.anonymous = change.anonymous;
+  body.profile = change.profile;
+  const data = await readApiJson(await apiFetch('/api/projects/' + encodeURIComponent(pr.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+  if (!data.ok) throw new Error(data.error || 'The project could not be updated.');
+  if (change.survey) pr.survey = change.survey;
+  if ('anonymous' in change) pr.anonymous = change.anonymous;
+  pr.profile = change.profile;
+  // what the page already shows of the project follows: the size in the project row, the files line, the Anonymous note
+  const listed = allProjects.find(p => p.id === pr.id);
+  if (listed && listed.survey && change.survey){ listed.survey.size = change.survey.size; if (change.survey.files) listed.survey.files = change.survey.files; else delete listed.survey.files; }
+  if (listed && 'anonymous' in change) listed.anonymous = !!change.anonymous;
+  if (respProjectDetail && respProjectDetail.id === pr.id){ respProjectDetail.survey = pr.survey; respProjectDetail.anonymous = pr.anonymous; respProjectDetail.profile = pr.profile; showRespAnon(); }
+  fileWantChanged(pr.id);
+  respSizeSync();
+}
+/** The project's details with one of the four set to `value`. */
+function withValue(pr, item, value){
+  const out = {};
+  if (item === 'anon'){
+    // (the client's own name stays among the names kept out, as the page puts it there)
+    const own = ((pr.anonymous && pr.anonymous.names) || []).filter(n => ownName(n, (pr.survey || {}).client));
+    out.anonymous = value ? { names: Array.from(new Set(own.concat(value.names || []))), describe: value.describe || '' } : null;
+    return out;
+  }
+  const survey = Object.assign({}, pr.survey || {});
+  if (item === 'files'){ if (value) survey.files = value; else delete survey.files; }
+  if (item === 'size') survey.size = value || '';
+  if (item === 'brokers') survey.brokers = value || [];
+  out.survey = survey;
+  return out;
+}
+async function followProfile(pr){
+  if (!pr || !pr.profile || !pr.profile.id || pr.outreachCompletedAt || !clientsOn()) return;
+  await loadClients();
+  const row = CLIENTS.list.find(p => p.id === pr.profile.id);
+  if (!row || row.updatedAt === pr.profile.at) return;                       // the profile is gone, or is as the project last took it
+  let doc;
+  try { doc = await clientDoc(row.id); } catch (err) { return; }
+  if (!doc) return;
+  const client = (pr.survey || {}).client || '', now = profileValues(doc, client), took = pr.profile.took || {}, mine = projectValues(pr);
+  let said = (pr.profile.said || []).slice(), change = {};
+  const work = Object.assign({}, pr, { survey: pr.survey, anonymous: pr.anonymous });
+  for (const item of PV_ITEMS){
+    if (pvSame(item, now[item], took[item]) || pvSame(item, mine[item], now[item])) continue;       // the profile did not change this, or the project already has it
+    said = said.filter(s => s.item !== item);
+    const untouched = pvSame(item, mine[item], took[item]);
+    let to = null, kind = 'offer';
+    if (item === 'anon' && mine.anon && now.anon){
+      // an anonymous project: names the profile adds to keep out are always added; the description follows where nobody changed it
+      const names = Array.from(new Set(mine.anon.names.concat(now.anon.names)));
+      to = { names, describe: untouched || !mine.anon.describe ? now.anon.describe : mine.anon.describe };
+      kind = 'followed';
+    } else if (untouched && !(item === 'anon' && mine.anon && !now.anon)){     // (anonymous outreach is never taken off by itself)
+      to = now[item];
+      kind = 'followed';
+    }
+    if (kind === 'followed'){
+      if (pvSame(item, to, mine[item])) continue;
+      const part = withValue(work, item, to);
+      if (part.survey){ change.survey = part.survey; work.survey = part.survey; }
+      if ('anonymous' in part){ change.anonymous = part.anonymous; work.anonymous = part.anonymous; }
+      said.push({ item, kind, was: mine[item], now: to, at: doc.updatedAt });
+    } else said.push({ item, kind, was: mine[item], now: now[item], at: doc.updatedAt });
+  }
+  change.profile = { id: pr.profile.id, at: doc.updatedAt, took: now, said };
+  try { await saveFollow(pr, change); } catch (err) { /* said the next time the project is opened */ }
+}
+/** What is said above a project's pages of its client's profile having changed. */
+function paintProfileNotes(){
+  const box = document.getElementById('profileNotes'), pr = profFollow.pr;
+  const onPage = ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'));
+  const said = onPage && pr && pr.id === document.getElementById('respProject').value && pr.profile ? pr.profile.said || [] : [];
+  box.hidden = !said.length;
+  box.innerHTML = '';
+  if (!said.length) return;
+  const row = CLIENTS.list.find(p => p.id === pr.profile.id), name = row ? row.name : (pr.survey || {}).client || 'The client';
+  const day = at => (at ? new Date(at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '');
+  said.forEach(s => {
+    const line = document.createElement('div');
+    line.className = 'pn-line';
+    line.dataset.item = s.item;
+    line.dataset.kind = s.kind;
+    const text = document.createElement('p');
+    const head = document.createElement('b');
+    head.textContent = name + '\u2019s profile changed' + (day(s.at) ? ' on ' + day(s.at) : '') + '.';
+    const say = document.createElement('span');
+    say.textContent = s.kind === 'followed'
+      ? ' ' + PV_NAME[s.item] + ' on this project now follows it: ' + pvSay[s.item](s.now) + '. It was: ' + pvSay[s.item](s.was) + '.'
+      : ' ' + PV_NAME[s.item] + ' on the profile is now: ' + pvSay[s.item](s.now) + '. This project has its own, set here: ' + pvSay[s.item](s.was) + '.';
+    text.appendChild(head); text.appendChild(say);
+    line.appendChild(text);
+    const act = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = label; b.addEventListener('click', () => answerProfileNote(s.item, fn, b)); line.appendChild(b); };
+    if (s.kind === 'followed'){ act('Undo', 'pr-btn', 'back'); act('OK', 'pr-btn solid', 'keep'); }
+    else { act('Use the profile\u2019s', 'pr-btn', 'take'); act('Keep this project\u2019s', 'pr-btn solid', 'keep'); }
+    box.appendChild(line);
+  });
+}
+/** A note answered: Undo puts back what the project had; Use the profile's takes it; OK and Keep leave things as they are. */
+async function answerProfileNote(item, how, btn){
+  const pr = profFollow.pr;
+  if (!pr || !pr.profile) return;
+  const s = (pr.profile.said || []).find(x => x.item === item);
+  if (!s) return;
+  const change = how === 'back' ? withValue(pr, item, s.was) : how === 'take' ? withValue(pr, item, s.now) : {};
+  change.profile = Object.assign({}, pr.profile, { said: pr.profile.said.filter(x => x.item !== item) });
+  setBusy(btn, true, 'Saving\u2026');
+  try {
+    await saveFollow(pr, change);
+    paintProfileNotes();
+  } catch (err) {
+    setBusy(btn, false);
+    showToast('Not saved \u2014 ' + err.message);
+  }
+}
+/** The project in hand on Review Emails, Project Reports and Share: read once when it is chosen, and followed. */
+function profileFollowSync(){
+  const onPage = ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'));
+  const id = onPage && clientsOn() ? document.getElementById('respProject').value : '';
+  if (!id){ paintProfileNotes(); return; }
+  if (profFollow.busy || (profFollow.id === id && Date.now() - profFollow.at < 60000)){ paintProfileNotes(); return; }
+  profFollow.id = id; profFollow.at = Date.now(); profFollow.busy = true;
+  if (!profFollow.pr || profFollow.pr.id !== id) profFollow.pr = null;
+  paintProfileNotes();
+  apiFetch('/api/projects/' + encodeURIComponent(id)).then(readApiJson)
+    .then(d => { if (!d.ok || !d.project) return null; const pr = Object.assign({ id }, d.project); profFollow.pr = pr; return followProfile(pr); })
+    .catch(() => {})
+    .then(() => { profFollow.busy = false; paintProfileNotes(); });
+}
+
+// ---- the client's saved email template is offered where the Template is chosen ----
+function syncTplHint(){
+  const hint = document.getElementById('tplProfileHint');
+  if (!hint) return;
+  const client = listKind === 'people' ? '' : pageClient(), type = client ? templateType() || DETAIL_TYPE : '';
+  const p = client ? clientFor(client) : null, name = p ? p.name : client;
+  const t = client && currentTplMode() === 'generic' ? clientTemplates(client).find(x => clientKey(x.type) === clientKey(type)) : null;
+  const value = t ? Object.keys(TPL_MAP).find(k => k.indexOf('client:') === 0 && TPL_MAP[k].client && clientKey(TPL_MAP[k].client) === clientKey(name) && clientKey(TPL_MAP[k].type) === clientKey(t.type)) : '';
+  hint.hidden = !value || tplSelect.value === value;
+  hint.innerHTML = hint.hidden ? '' : escapeHtml(name) + ' has a saved template for ' + escapeHtml(t.type) + '. <button type="button" class="link-btn" id="tplProfileUse">Use it</button>';
+  if (!hint.hidden) document.getElementById('tplProfileUse').addEventListener('click', function(){ tplSelect.value = value; tplSelect.dispatchEvent(new Event('change')); syncTplHint(); });
+}
+document.getElementById('surveyTitle').addEventListener('change', syncTplHint);
+document.getElementById('tplSelect').addEventListener('change', syncTplHint);
 
 // ================= Generic templates (Market Research - Email Templates) =================
 const GENERIC_TEMPLATES = {
@@ -6699,6 +7002,7 @@ function renderSurveyOptions(){
   renderBrokerPicks(FILL_DETAILS);
   fillTemplates();
   detailsChanged();
+  if (CLIENTS.loaded){ applyProfileStart(DETAILS); applyProfileStart(COLLECT_DETAILS); }
 }
 // The Team Directory, when there is one; otherwise the names are typed.
 function renderBrokerPicks(ids){
@@ -6759,7 +7063,7 @@ function setSuggested(id, value){
 function suggestSurveySize(){
   const v = k => String(fieldValues[k] || '').trim();
   const size = v('sf') ? v('sf') + ' SF' : (v('minsf') && v('maxsf') ? v('minsf') + ' - ' + v('maxsf') + ' SF' : '');
-  if (size || document.getElementById('surveySize').dataset.suggested) setSuggested('surveySize', size);
+  if (!document.getElementById('surveySize').dataset.profile && (size || document.getElementById('surveySize').dataset.suggested)) setSuggested('surveySize', size);      // (the size a client's profile gave is not replaced by the template's)
 }
 
 // ---- Anonymous outreach: the names the emails must not contain ----
@@ -7054,6 +7358,7 @@ function respSizeSync(){
 }
 function detailsAskSync(){
   respSizeSync();
+  profileFollowSync();
   const note = document.getElementById('detailsAsk');
   const onPage = ['viewFollowup', 'viewReports', 'viewSharing'].some(v => document.getElementById(v).classList.contains('active'));
   const id = document.getElementById('respProject').value;
@@ -7330,6 +7635,9 @@ async function saveProject(){
     // which email the drafts were made from (a saved template, or one pasted or uploaded): never its words
     const used = templateUse(draftFill ? draftFill.tpl : currentTemplateText());
     if (used) payload.template = used;
+    // what the project took from its client's profile, so that a later change to the profile is followed where nobody changed it by hand
+    const start = profileUse(DETAILS);
+    if (start) payload.profile = start;
   }
   // Anonymous: sent when ticked, and when it was unticked in this visit (so a project that was
   // anonymous stops being so); left out otherwise, so a regenerate keeps what was saved.
@@ -9652,6 +9960,7 @@ function openCollect(){
   collectFilterSync(true);
   // The brokers to choose from are the Market Survey tool's Team Directory, listed for someone signed in.
   if (!surveyOptions && msalAccount && !signInExpired) loadSurveyOptions(false);
+  if (CLIENTS.loaded) applyProfileStart(COLLECT_DETAILS);
   openPop('collectDialog');
 }
 function closeCollect(){
@@ -9919,7 +10228,8 @@ document.getElementById('collectSaveBtn').addEventListener('click', async functi
       const data = await send('/api/projects', 'POST', {
         name, subjects: [], drafts: threads,
         survey: Object.assign({ template: null, title: details.title, market: details.market, client: details.client, size: details.size, brokers: details.brokers }, details.current ? { current: details.current } : {}, details.files ? { files: details.files } : {}),
-        collect: { since, until: collectState.until, folder: collectState.folderName, words: collectState.words }
+        collect: { since, until: collectState.until, folder: collectState.folderName, words: collectState.words },
+        profile: profileUse(COLLECT_DETAILS) || undefined          // what the project took from its client's profile
       });
       id = data.id;
       said = 'Project “' + name + '” saved with ' + threads.length + ' email thread' + (threads.length === 1 ? '' : 's');
