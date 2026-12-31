@@ -136,6 +136,16 @@ function surveyFresh() {
   put('templates/bad owner/tpl.json', { name: 'Not listed' });
   put('templates/a1b2c3/readme.txt', { name: 'Not a template' });
   put('surveys/a1b2c3/s1.json', { title: 'A survey, not a template' });
+  // Client Profiles, as the Market Survey tool writes them: the list reads the metadata, the cheat sheet the document
+  const profile = (id, d) => put('profiles/' + id + '.json', { name: d.name, aka: (d.aka || []).join('|'), asset: d.asset || '', updated: d.updatedAt }, Object.assign({ v: 1, id }, d));
+  profile('11111111-1111-4111-8111-111111111111', { name: 'Northwind Dental', aka: ['Northwind'], asset: 'Retail with occasional office', notes: ['National dental group', 'Typically looking for 2,500-3,500 SF on a 10-year lease', 'Build-out is plumbing intensive'],
+    comments: 'Northwind Dental is interested in the type of space, total SF and the co-tenants that share the lot.', updatedAt: 1766000000000, updatedBy: 'admin@tsgnational.com', secret: 'not passed on',
+    req: { files: ['flyer', 'floorplan', 'photos'], filesNote: '', current: 'current', currentNote: 'existing Northwind offices', comp: 'yes', national: ['Bright Smile Dental', 'Oak Dental'], local: 'independent dental offices', unmet: 'yes', unmetNote: '', pages: ['financial'] } });
+  profile('22222222-2222-4222-8222-222222222222', { name: 'Harbor Coffee', aka: ['Harbor Roasters'], asset: 'Retail', notes: ['Regional coffee roaster'], comments: 'Harbor Coffee is interested in delivery timing and the TI allowance.', updatedAt: 1766100000000,
+    req: { files: ['flyer', 'photos'], current: 'current', comp: 'yes', national: [], local: 'independent coffee shops', unmet: 'yes', pages: [] } });
+  profile('33333333-3333-4333-8333-333333333333', { name: 'Quill Labs', aka: [], asset: '', notes: ['Looking at expansion, not relocation'], comments: '', updatedAt: 1766200000000, req: {} });
+  put('profiles/not-a-profile.json', { name: 'Not listed' }, { name: 'Not listed' });
+  put('profiles/44444444-4444-4444-8444-444444444444.json', { asset: 'No name: not listed' }, { asset: 'x' });
   put('settings/people.json', null, { people: [
     { name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'Dana.Broker@tsgnational.com' },
     { name: 'Alex Lead', phone: '214-555-0102', email: 'alex.lead@tsgnational.com' },

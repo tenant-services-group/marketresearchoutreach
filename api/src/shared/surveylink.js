@@ -15,6 +15,10 @@
  *                                 updated), values URI-encoded as that tool writes them; the template
  *                                 itself is not opened
  *   settings/people.json          { people: [{ name, title?, phone, email }] }
+ *   profiles/{id}.json            a Client Profile, kept by an admin of that tool: listed with its metadata
+ *                                 (name, aka: its other spellings parted by "|", asset, updated), and opened
+ *                                 one at a time for the client's cheat sheet. The layout is set out in that
+ *                                 tool's api/src/shared/profiles.js.
  */
 
 const CONTAINER = () => process.env.SURVEY_CONTAINER || 'market-surveys';
@@ -81,4 +85,67 @@ async function people() {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
 
-module.exports = { isConfigured, templates, people, INDUSTRIES };
+/* ── Client Profiles ── */
+const PROFILE_RE = /^profiles\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
+const MAX_PROFILES = 600;
+const FILES = ['flyer', 'floorplan', 'photos'], CURRENT = ['none', 'current', 'subject'], PAGES = ['financial', 'demographics', 'selections'];
+const listOf = (v, max, each) => (Array.isArray(v) ? v : []).map(x => text(x, each)).filter(Boolean).slice(0, max);
+
+/** Every client profile, by name: { id, name, aka, asset, updatedAt }. The profiles themselves are not opened. */
+async function profiles() {
+  const out = [];
+  for await (const b of container().listBlobsFlat({ prefix: 'profiles/', includeMetadata: true })) {
+    const m = PROFILE_RE.exec(b.name || '');
+    if (!m) continue;
+    const meta = b.metadata || {};
+    const name = text(decode(meta.name), 120);
+    if (!name) continue;
+    out.push({
+      id: m[1],
+      name,
+      aka: decode(meta.aka).split('|').map(s => text(s, 120)).filter(Boolean).slice(0, 12),
+      asset: text(decode(meta.asset), 160),
+      updatedAt: parseInt(decode(meta.updated), 10) || (b.properties && b.properties.lastModified ? new Date(b.properties.lastModified).getTime() : 0),
+    });
+    if (out.length >= MAX_PROFILES) break;
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+/** One client profile as the cheat sheet shows it, or null when there is none under that id. Only what is known is passed on. */
+async function profile(id) {
+  if (!PROFILE_RE.test(`profiles/${id}.json`)) return null;
+  let doc;
+  try {
+    doc = JSON.parse((await container().getBlockBlobClient(`profiles/${id}.json`).downloadToBuffer()).toString('utf8'));
+  } catch (err) {
+    if (err && (err.statusCode === 404 || err.code === 'BlobNotFound')) return null;
+    if (err instanceof SyntaxError) return null;
+    throw err;
+  }
+  if (!doc || typeof doc !== 'object' || !text(doc.name, 120)) return null;
+  const r = doc.req && typeof doc.req === 'object' ? doc.req : {};
+  return {
+    id,
+    name: text(doc.name, 120),
+    aka: listOf(doc.aka, 12, 120),
+    asset: text(doc.asset, 160),
+    notes: listOf(doc.notes, 40, 400),
+    comments: String(doc.comments == null ? '' : doc.comments).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, 2000),
+    req: {
+      files: FILES.filter(k => Array.isArray(r.files) && r.files.includes(k)),
+      filesNote: text(r.filesNote, 200),
+      current: CURRENT.includes(r.current) ? r.current : '',
+      currentNote: text(r.currentNote, 200),
+      comp: r.comp === 'none' || r.comp === 'yes' ? r.comp : '',
+      national: listOf(r.national, 30, 120),
+      local: text(r.local, 300),
+      unmet: r.unmet === 'yes' || r.unmet === 'no' ? r.unmet : '',
+      unmetNote: text(r.unmetNote, 200),
+      pages: PAGES.filter(k => Array.isArray(r.pages) && r.pages.includes(k)),
+    },
+    updatedAt: Number(doc.updatedAt) || 0,
+  };
+}
+
+module.exports = { isConfigured, templates, people, profiles, profile, INDUSTRIES };
