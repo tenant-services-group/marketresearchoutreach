@@ -163,6 +163,35 @@ async function readDocument(file, name, token) {
     const offCfg = await (await fetch(off + '/api/config')).json();
     eq([offOpts.ok, offOpts.connected, offOpts.templates, offCfg.features.surveyLink], [true, false, [], false], 'where the Market Survey tool is not connected, the options say so and list nothing');
 
+    // The Client Profiles, read from the same storage: the list from each blob's metadata, a profile opened one at a time.
+    ok((await api('GET', '/api/clients', null, { token: null })).status === 401 && (await api('GET', '/api/clients/11111111-1111-4111-8111-111111111111', null, { token: null })).status === 401, 'the client profiles need sign-in');
+    let cl = await api('GET', '/api/clients');
+    eq([cl.status, cl.data.connected, cl.data.clients], [200, true, [
+      { id: '22222222-2222-4222-8222-222222222222', name: 'Harbor Coffee', aka: ['Harbor Roasters'], asset: 'Retail', updatedAt: 1766100000000 },
+      { id: '11111111-1111-4111-8111-111111111111', name: 'Northwind Dental', aka: ['Northwind'], asset: 'Retail with occasional office', updatedAt: 1766000000000 },
+      { id: '33333333-3333-4333-8333-333333333333', name: 'Quill Labs', aka: [], asset: '', updatedAt: 1766200000000 },
+    ]], 'client profiles are listed A to Z with their other spellings and asset type, read as that tool writes them; a file that is not a profile and a profile with no name are left out');
+    cl = await api('GET', '/api/clients/11111111-1111-4111-8111-111111111111');
+    eq([cl.status, cl.data.client], [200, { id: '11111111-1111-4111-8111-111111111111', name: 'Northwind Dental', aka: ['Northwind'], asset: 'Retail with occasional office',
+      notes: ['National dental group', 'Typically looking for 2,500-3,500 SF on a 10-year lease', 'Build-out is plumbing intensive'], comments: 'Northwind Dental is interested in the type of space, total SF and the co-tenants that share the lot.',
+      req: { files: ['flyer', 'floorplan', 'photos'], filesNote: '', current: 'current', currentNote: 'existing Northwind offices', comp: 'yes', national: ['Bright Smile Dental', 'Oak Dental'], local: 'independent dental offices', unmet: 'yes', unmetNote: '', pages: ['financial'] },
+      updatedAt: 1766000000000 }], 'a profile is opened as the cheat sheet shows it: only what is known is passed on, not who saved it');
+    cl = await api('GET', '/api/clients/33333333-3333-4333-8333-333333333333');
+    eq([cl.data.client.comments, cl.data.client.req], ['', { files: [], filesNote: '', current: '', currentNote: '', comp: '', national: [], local: '', unmet: '', unmetNote: '', pages: [] }], 'a profile with little on it is read with the rest empty');
+    eq([(await api('GET', '/api/clients/99999999-9999-4999-8999-999999999999')).status, (await api('GET', '/api/clients/not-a-profile')).status, (await api('GET', '/api/clients/44444444-4444-4444-8444-444444444444')).status], [404, 404, 404],
+      'an id with no profile, an id that is not one, and a file with no name under one are all not found');
+    ok((await api('POST', '/api/clients', { name: 'X' })).status >= 400 && (await api('PUT', '/api/clients/11111111-1111-4111-8111-111111111111', { name: 'X' })).status >= 400 && (await api('DELETE', '/api/clients/11111111-1111-4111-8111-111111111111')).status >= 400,
+      'nothing is written to a profile from here: there is no route that changes one');
+    await fetch(BASE + '/mock/survey?broken=1');
+    cl = await api('GET', '/api/clients');
+    ok(cl.status === 502 && /client profiles could not be read/.test(cl.data.error) && /SURVEY_STORAGE_CONNECTION_STRING/.test(cl.data.error) && (await api('GET', '/api/clients/11111111-1111-4111-8111-111111111111')).status === 502, 'storage that refuses says which setting to check', cl);
+    await fetch(BASE + '/mock/survey?broken=0&empty=1');
+    cl = await api('GET', '/api/clients');
+    eq([cl.status, cl.data.connected, cl.data.clients], [200, true, []], 'an empty container: no client profiles');
+    await fetch(BASE + '/mock/survey?fresh=1');
+    const offClients = await (await fetch(off + '/api/clients', { headers: { 'X-TSG-Auth': offMe } })).json();
+    eq([offClients.ok, offClients.connected, offClients.clients, (await fetch(off + '/api/clients/11111111-1111-4111-8111-111111111111', { headers: { 'X-TSG-Auth': offMe } })).status], [true, false, [], 404], 'where the Market Survey tool is not connected, there are no client profiles');
+
     // What the email asked for, and the survey, kept with the project.
     const drafts = [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy' }];
     const checklist = [

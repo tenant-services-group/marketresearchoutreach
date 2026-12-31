@@ -9370,13 +9370,237 @@ async function notesAndFileWants() {
   await reset(4380);
 }
 
+async function clientProfiles() {
+  console.log('Client Profile: the cheat sheet from the corner, on the project\'s client or any client, and what the client wants noted over a property\'s Notes');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const NORTH = '11111111-1111-4111-8111-111111111111', WANTS = 'Northwind Dental is interested in the type of space, total SF and the co-tenants that share the lot.';
+  // One project whose client is written in another spelling of a profile's name, one whose client has no profile.
+  const pr = (await call('POST', '/api/projects', { name: 'Northwind | Plano, TX | Market Survey', subjects: ['5700 Granite Pkwy, 1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '5700 Granite Pkwy, 1 Main St' }],
+    survey: { title: 'Market Survey', market: 'Plano, TX', client: 'Northwind', size: '5,000 SF', brokers: [{ name: 'Ben Ortiz' }] } })).id;
+  await call('PUT', `/api/projects/${pr}/properties`, { properties: [
+    { row: { address: '5700 Granite Pkwy', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Plano', state: 'TX', zip: '75024' }, data: { notes: 'Corner suite.' }, source: { kind: 'layout', file: 'r.pdf' } },
+    { row: { address: '1 Main St', leasingCompany: 'C&W', firstName: 'Jane', lastName: 'Smith', email: 'jane@cw.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } },
+  ] });
+  const pr2 = (await call('POST', '/api/projects', { name: 'Kelly Services | Dallas, TX | Market Survey', subjects: ['9 Elm St'], drafts: [{ email: 'sam@else.example', name: 'Sam', subject: '9 Elm St' }],
+    survey: { title: 'Market Survey', market: 'Dallas, TX', client: 'Kelly Services', size: '5,000 SF', brokers: [{ name: 'Ben Ortiz' }] } })).id;
+  await call('PUT', `/api/projects/${pr2}/properties`, { properties: [{ row: { address: '9 Elm St', leasingCompany: 'Else', firstName: 'Sam', lastName: 'Else', email: 'sam@else.example', city: 'Dallas', state: 'TX', zip: '75201' }, source: { kind: 'layout', file: 'r.pdf' } }] });
+  const person = (address, name) => ({ emailAddress: { address, name } });
+  const messages = [
+    { id: 'm1', from: person('jane@cw.example', 'Jane Smith'), subject: 'RE: 5700 Granite Pkwy, 1 Main St', receivedDateTime: '2026-12-02T15:00:00Z', hasAttachments: false, webLink: '', body: { content: 'Hi,\n5700 Granite Pkwy has a suite open. 1 Main St is fully leased.\nJane' } },
+    { id: 'm2', from: person('sam@else.example', 'Sam Else'), subject: 'RE: 9 Elm St', receivedDateTime: '2026-12-03T10:00:00Z', hasAttachments: false, webLink: '', body: { content: '9 Elm St is open.' } },
+  ];
+  const corner = page => page.evaluate(() => Array.from(document.querySelectorAll('.corner-tools .corner-btn')).filter(b => !b.hidden).map(b => b.id));
+  const sheet = page => page.evaluate(() => { const el = document.getElementById('cpBody'), t = x => (x ? x.textContent : '');
+    return { name: t(el.querySelector('.cp-name')), aka: t(el.querySelector('.cp-aka')), asset: t(el.querySelector('.cp-asset')), notes: Array.from(el.querySelectorAll('ul li')).map(t), com: t(el.querySelector('.cp-com')),
+      req: Object.fromEntries(Array.from(el.querySelectorAll('.cp-req dt')).map(dt => [dt.textContent, dt.nextElementSibling.textContent])) }; });
+  const named = (page, name) => page.waitForFunction(n => (document.querySelector('#cpBody .cp-name') || {}).textContent === n, name);
+
+  // ---- Signed out, and on a site not connected to the Market Survey tool: no button. ----
+  let s = await open(4380, {});
+  let page = s.page.raw || s.page;
+  await page.waitForFunction(() => window.appConfig || typeof appConfig === 'object' && appConfig);
+  eq([await corner(page), await page.locator('#btnProfile').isHidden()], [['btnFocus', 'btnTheme'], true], 'signed out, the corner has focus mode and dark mode and no Client Profile button');
+  eq(s.errors, [], 'no script errors signed out');
+  await s.close();
+  s = await open(4381, { signedIn: ME });
+  page = s.page.raw || s.page;
+  await page.waitForFunction(() => document.body.classList.contains('signed-in'));
+  await page.waitForTimeout(500);
+  eq([await corner(page), s.requests.filter(u => /\/api\/clients/.test(u))], [['btnFocus', 'btnTheme'], []], 'on a site not connected to the Market Survey tool there is no button, and the profiles are not asked for');
+  await s.close();
+
+  // ---- Signed in: the button, before focus mode and dark mode. ----
+  s = await open(4380, { signedIn: ME, hash: '#/generate' });
+  page = s.page.raw || s.page;
+  await s.context.route('https://graph.microsoft.com/**', route => {
+    const u = route.request().url();
+    if (/\/attachments/.test(u) || /\/mailFolders\/sentitems\/messages/.test(u)) return route.fulfill({ json: { value: [] } });
+    return route.fulfill({ json: mailAnswer(u, messages) });
+  });
+  await page.waitForFunction(() => !document.getElementById('btnProfile').hidden && CLIENTS.loaded, null, { timeout: 20000 });
+  eq([await corner(page), await page.getAttribute('#btnProfile', 'title'), await page.getAttribute('#btnProfile', 'aria-pressed')], [['btnProfile', 'btnFocus', 'btnTheme'], 'Client Profile', 'false'],
+    'signed in, Client Profile is the first of the corner\'s three buttons');
+
+  // ---- Start Outreach: the Client box knows the profiles' names; the box opens on the client typed. ----
+  eq(await page.evaluate(() => Array.from(document.querySelectorAll('#detClients option')).map(o => o.value).filter(v => /^(Harbor Coffee|Northwind Dental|Quill Labs)$/.test(v))), ['Harbor Coffee', 'Northwind Dental', 'Quill Labs'],
+    'the Client box of Project Details offers the clients that have a profile');
+  await page.fill('#surveyClient', ' northwind  dental ');
+  await page.locator('#surveyClient').blur();
+  eq(await page.inputValue('#surveyClient'), 'Northwind Dental', 'a client typed is put in the spelling its profile has');
+  await page.click('#btnProfile');
+  await named(page, 'Northwind Dental');
+  let sh = await sheet(page);
+  eq([sh.name, sh.aka, sh.asset, sh.notes, sh.com], ['Northwind Dental', 'Also known as Northwind', 'Retail with occasional office', ['National dental group', 'Typically looking for 2,500-3,500 SF on a 10-year lease', 'Build-out is plumbing intensive'], WANTS],
+    'the button opens the client\'s cheat sheet: name, other spellings, asset type, Notes, Comments');
+  eq(sh.req, { 'Files preferred': 'Flyer, floor plan, photos', 'Current location': 'Current Location (existing Northwind offices)', 'Competitors': 'National: Bright Smile Dental, Oak Dental. Local: independent dental offices', 'Not Meeting Requirements page': 'Yes', 'Additional pages': 'Financial Summary' },
+    'and Survey Requirements: files, current location, competitors, the pages');
+  eq([(await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), await page.locator('#cpHere .cp-chip').evaluate(c => c.classList.contains('on')), await page.getAttribute('#btnProfile', 'aria-pressed'), /Read-only/i.test(await page.locator('#cpBox .cp-head').innerText()),
+    await page.evaluate(() => Array.from(document.querySelectorAll('#cpBox input, #cpBox textarea, #cpBox select')).map(e => e.id)), /^Updated .*Kept in the Market Survey tool$/.test((await page.locator('#cpFoot').innerText()).replace(/\s+/g, ' '))],
+    ['This project: Northwind Dental', true, 'true', true, ['cpQ'], true], 'it is marked as this project\'s client, the button is pressed, and it is read-only: nothing to type in but the search');
+  const size = () => page.evaluate(() => { const el = document.getElementById('cpBox'), b = el.getBoundingClientRect(), c = document.getElementById('btnProfile').getBoundingClientRect();
+    return { w: Math.round(b.width), right: Math.round(innerWidth - b.right), bottom: Math.round(innerHeight - b.bottom), max: el.classList.contains('max'), above: b.bottom <= c.top }; });
+  eq(await size(), { w: 410, right: 16, bottom: 72, max: false, above: true }, 'the box sits over the corner, above its button, like a chat box');
+  await shot(page, 'client-profile-box');
+  if (SHOTS){                                                                // the guide's pictures: the box over the page, and the corner's three buttons
+    await page.screenshot({ path: path.join(SHOTS, 'client-profile.png') });
+    const c = await page.locator('.corner-tools').boundingBox();
+    await page.click('#cpClose');
+    await page.screenshot({ path: path.join(SHOTS, 'corner-tools.png'), clip: { x: c.x - 24, y: c.y - 16, width: c.width + 40, height: c.height + 32 } });
+    await page.click('#btnProfile');
+    await named(page, 'Northwind Dental');
+  }
+  // search, another client, and back
+  await page.fill('#cpQ', 'roast');
+  eq([await page.locator('#cpList button b').allTextContents(), await page.locator('#cpList').isVisible()], [['Harbor Coffee'], true], 'the search finds a client by another spelling of its name');
+  await page.fill('#cpQ', 'qqq');
+  ok(/No client by that name/.test(await page.locator('#cpList').innerText()), 'and says when no client has the words');
+  await page.fill('#cpQ', 'harbor');
+  await page.click('#cpList [data-cp]');
+  await named(page, 'Harbor Coffee');
+  eq([await page.inputValue('#cpQ'), await page.locator('#cpList').isHidden(), await page.locator('#cpHere .cp-chip').evaluate(c => c.classList.contains('on')), (await sheet(page)).req['Competitors']], ['', true, false, 'Local: independent coffee shops'],
+    'another client is opened from the search, and this project\'s client stays one press away');
+  await page.click('#cpHere .cp-chip');
+  await named(page, 'Northwind Dental');
+  // enlarge, remembered
+  await page.click('#cpMax');
+  eq([(await size()).max, (await size()).w, await page.getAttribute('#cpMax', 'title'), await page.evaluate(() => getComputedStyle(document.querySelector('#cpBody .cp-cols')).display), await page.evaluate(() => localStorage.getItem('tsg_outreach_profile_max'))],
+    [true, 980, 'Make Smaller', 'grid', '1'], 'Enlarge makes the box large, with Notes beside the rest');
+  await page.click('#cpClose');
+  eq([await page.locator('#cpBox').isHidden(), await page.getAttribute('#btnProfile', 'aria-pressed')], [true, 'false'], 'Close puts it away');
+  await page.click('#btnProfile');
+  await named(page, 'Northwind Dental');
+  ok((await size()).max, 'opened again, it is the size it was left');
+  await page.click('#cpMax');
+  eq([(await size()).max, (await size()).w, await page.getAttribute('#cpMax', 'title')], [false, 410, 'Enlarge'], 'and Make Smaller puts it back in the corner');
+  await page.focus('#cpQ');
+  await page.keyboard.press('Escape');
+  eq([await page.locator('#cpList').isHidden(), await page.locator('#cpBox').isVisible()], [true, true], 'Escape closes the list of clients first');
+  await page.keyboard.press('Escape');
+  ok(await page.locator('#cpBox').isHidden(), 'and then the box');
+  // a client with no profile, and no client
+  await page.click('#btnProfile');
+  await named(page, 'Northwind Dental');
+  await page.fill('#surveyClient', 'Acme Labs');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => /has no profile yet/.test(document.getElementById('cpHere').textContent));
+  eq([(await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), await page.locator('#cpBody .cp-name').textContent()], ['This project\u2019s client, Acme Labs, has no profile yet.', 'Northwind Dental'], 'when the client typed has no profile the box says so, and keeps what it was showing');
+  await page.click('#btnProfile'); await page.click('#btnProfile');
+  await page.waitForSelector('#cpBody .cp-pick');
+  eq(await page.locator('#cpBody .cp-pick button b').allTextContents(), ['Harbor Coffee', 'Northwind Dental', 'Quill Labs'], 'opened for a client with no profile, the box lists the clients there are');
+  await page.click('#cpBody [data-cp="33333333-3333-4333-8333-333333333333"]');
+  await named(page, 'Quill Labs');
+  sh = await sheet(page);
+  eq([sh.asset, sh.com, sh.req, await page.locator('#cpBody .cp-unset').count() >= 5], ['', '', { 'Files preferred': 'Not set', 'Current location': 'Not set', 'Competitors': 'Not set', 'Not Meeting Requirements page': 'Not set' }, true],
+    'a profile with little on it says Not set where nothing has been said');
+  await page.click('#cpClose');
+  // focus mode and dark mode are as they were
+  await page.click('#btnFocus');
+  eq([await page.evaluate(() => document.body.classList.contains('focus')), await page.locator('#btnProfile').isVisible()], [true, true], 'focus mode works as before beside it');
+  await page.click('#btnFocus');
+
+  // ---- Review Emails: what the client wants noted, over each card's Notes. ----
+  await page.evaluate(() => { location.hash = '#/followup'; });
+  await page.waitForFunction(id => Array.from(document.querySelectorAll('#respProject option')).some(o => o.value === id), pr);
+  await page.selectOption('#respProject', pr);
+  const check = async n => {
+    await page.click('#respFetchBtn');
+    await page.waitForFunction(k => document.querySelectorAll('#respList .result-row').length === k && !document.getElementById('respFetchBtn').disabled && !document.querySelector('#respList .att-wait'), n, { timeout: 30000 });
+  };
+  await check(1);
+  const row = name => page.locator('#respList .result-row', { hasText: name });
+  const openRow = async name => { if (!(await row(name).evaluate(x => x.classList.contains('open')))) await row(name).locator('.reply-head').click(); };
+  await openRow('Jane Smith');
+  await row('Jane Smith').locator('.resp-notes-open').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row .rr-prop').length === 2 && document.querySelectorAll('#respList .rr-prop .client-guide').length === 2, null, { timeout: 20000 });
+  const guides = () => page.evaluate(() => Array.from(document.querySelectorAll('#respList .rr-prop')).map(card => Array.from(card.querySelectorAll('.client-guide')).map(g => ({ head: g.querySelector('b').textContent, text: g.querySelector('span').textContent,
+    next: g.nextElementSibling.querySelector('[data-standing="notes"], [data-detail="notes"]') ? 'notes' : g.nextElementSibling.className, open: g.querySelector('.cg-open').textContent }))));
+  eq(await guides(), [[{ head: 'What Northwind Dental wants noted', text: WANTS, next: 'notes', open: 'Open profile' }], [{ head: 'What Northwind Dental wants noted', text: WANTS, next: 'notes', open: 'Open profile' }]],
+    'each property card says what the client wants noted, straight over its Notes, for a project whose client is another spelling of the profile\'s name');
+  await shot(page, 'client-guide-card');
+  if (SHOTS) await row('Jane Smith').locator('.rr-prop', { hasText: '5700 Granite Pkwy' }).screenshot({ path: path.join(SHOTS, 'client-guide.png') });
+  const main = row('Jane Smith').locator('.rr-prop', { hasText: '1 Main St' });
+  await main.locator('[data-standing="notes"]').fill('Fully leased. Co-tenants: a grocer.');
+  eq([await main.locator('[data-detail="notes"]').inputValue(), (await guides()).map(g => g.length), (await guides())[1][0].next], ['Fully leased. Co-tenants: a grocer.', [1, 1], 'notes'],
+    'it is guidance, not what the box holds: what is typed is the note, and the guidance stays once over it as the card is drawn again');
+  await main.locator('.cg-open').click();
+  await named(page, 'Northwind Dental');
+  eq([(await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), await page.locator('#cpHere .cp-chip').evaluate(c => c.classList.contains('on')), await page.evaluate(() => document.getElementById('cpBox').parentNode === document.body)], ['This project: Northwind Dental', true, true],
+    'Open profile opens the cheat sheet on that client, as this project\'s');
+  await page.click('#cpClose');
+  // a project whose client has no profile
+  await page.selectOption('#respProject', pr2);
+  await check(1);
+  await openRow('Sam Else');
+  await row('Sam Else').locator('.resp-notes-open').click();
+  await page.waitForFunction(() => document.querySelectorAll('#respList .result-row .rr-prop').length === 1, null, { timeout: 20000 });
+  await page.waitForTimeout(400);
+  eq([await page.locator('.client-guide').count(), await row('Sam Else').locator('.rr-prop [data-standing="notes"]').count()], [0, 1], 'a project whose client has no profile has the Notes box and no guidance');
+  await page.click('#btnProfile');
+  await page.waitForSelector('#cpBody .cp-pick');
+  eq((await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), 'This project\u2019s client, Kelly Services, has no profile yet.', 'and the box says that client has no profile yet');
+  await page.click('#cpClose');
+
+  // ---- Project Reports: over Notes in a property's panel, and the box in front of the panel. ----
+  await page.evaluate(id => { location.hash = '#/reports?project=' + id; }, pr);
+  await page.waitForFunction(prCount(2), null, { timeout: 20000 });
+  const panel = await prOpen(page, '5700 Granite Pkwy');
+  await panel.locator('.client-guide').waitFor();
+  eq(await panel.locator('.client-guide').evaluateAll(gs => gs.map(g => [g.querySelector('b').textContent, g.querySelector('span').textContent, g.parentElement.className.split(' ')[0], g.previousElementSibling.tagName, g.nextElementSibling.dataset.key, g.nextElementSibling.value])),
+    [['What Northwind Dental wants noted', WANTS, 'pd-field', 'LABEL', 'notes', 'Corner suite.']], 'a property\'s panel says it too, between the name of Notes and its box');
+  await shot(page, 'client-guide-panel');
+  await panel.locator('.cg-open').click();
+  await named(page, 'Northwind Dental');
+  eq([await page.evaluate(() => document.getElementById('cpBox').parentNode.id), await page.locator('#cpBox').isVisible(), await page.locator('#propsPanel').evaluate(d => d.open)], ['propsPanel', true, true], 'from the panel, the box opens in front of it');
+  await page.fill('#cpQ', 'harbor');
+  await page.click('#cpList [data-cp]');
+  await named(page, 'Harbor Coffee');
+  ok(await page.locator('#cpBody .cp-name').textContent() === 'Harbor Coffee', 'and is used there: another client is searched for and opened');
+  await page.focus('#cpQ');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  eq([await page.locator('#cpBox').isHidden(), await page.locator('#propsPanel').evaluate(d => d.open)], [true, true], 'Escape closes the box and leaves the panel open');
+  await panel.locator('.cg-open').click();
+  await named(page, 'Northwind Dental');
+  await page.click('#cpClose');
+  await page.click('#propsPanelClose');
+  await page.waitForFunction(() => document.getElementById('cpBox').parentNode === document.body, null, { timeout: 5000 }).catch(() => {});
+  eq([await page.locator('#propsPanel').evaluate(d => d.open), await page.evaluate(() => document.getElementById('cpBox').parentNode === document.body)], [false, true], 'when the panel is closed the box is the page\'s again');
+  await page.click('#btnProfile');
+  await named(page, 'Northwind Dental');
+  eq((await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), 'This project: Northwind Dental', 'on Project Reports the button opens the box on the client of the project chosen');
+  await page.click('#cpClose');
+
+  // ---- Nothing of a profile is kept here, and nothing is written there. ----
+  const t = await tables(4380);
+  const kept = JSON.stringify([t.OutreachProjects, t.OutreachProperties]);
+  eq([kept.includes('Fully leased') || kept.includes('Corner suite.'), kept.includes('co-tenants that share the lot'), kept.includes('dental group')], [true, false, false], 'nothing of a profile is saved with a project or its properties');
+  const asked = s.requests.filter(u => /\/api\/clients/.test(u)).map(u => u.replace(/^.*\/api\/clients/, '/api/clients'));
+  eq([asked.includes('/api/clients'), asked.filter(u => u === '/api/clients/' + NORTH).length, asked.every(u => /^\/api\/clients(\/[0-9a-f-]{36})?$/.test(u))], [true, 1, true], 'the profiles are listed, and one is read once however many cards show it');
+
+  // ---- The Market Survey tool's storage does not answer: the box says so; the page is as it was. ----
+  await fetch(base(4380) + '/mock/survey?broken=1');
+  const s2 = await open(4380, { signedIn: ME, hash: '#/generate' });
+  const p2 = s2.page.raw || s2.page;
+  await p2.waitForFunction(() => !document.getElementById('btnProfile').hidden, null, { timeout: 20000 });
+  await p2.click('#btnProfile');
+  await p2.waitForFunction(() => /could not be read/.test(document.getElementById('cpBody').textContent), null, { timeout: 20000 });
+  ok(/client profiles could not be read/.test(await p2.locator('#cpBody').innerText()) && await p2.locator('#surveyClient').isVisible(), 'when the profiles cannot be read the box says so, and Start Outreach is as it was');
+  await s2.close();
+  await fetch(base(4380) + '/mock/survey?broken=0&fresh=1');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

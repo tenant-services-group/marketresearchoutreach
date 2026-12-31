@@ -1708,6 +1708,72 @@
   .mm-sep{height:1px;background:var(--glass-line);margin:10px 4px;flex:none;}
   .mm-group{margin:10px 10px 2px;font-family:var(--display);font-weight:700;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--text-soft);}
 
+  /* ── Client Profile: the client's cheat sheet, a box over the page opened from the corner beside focus mode and dark
+     mode, and the client's guidance over a property's Notes. The profiles are the Market Survey tool's. ── */
+  .cp{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:60;width:410px;max-width:calc(100vw - 32px);height:min(600px,calc(100vh - 104px));display:flex;flex-direction:column;overflow:hidden;border-radius:18px;border:1px solid var(--line-strong);background:var(--bg);color:var(--text);box-shadow:var(--sh-3);font-family:var(--body);}
+  .cp[hidden]{display:none;}
+  .cp.max{right:50%;bottom:50%;transform:translate(50%,50%);width:min(980px,calc(100vw - 48px));height:min(800px,calc(100vh - 48px));}
+  .cp-head{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;background:#074A75;color:#fff;}
+  .cp-head b{font-family:var(--display);font-size:.95rem;font-weight:700;}
+  .cp-head .cp-ro{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600;opacity:.78;}
+  .cp-head .spacer{margin-left:auto;}
+  .cp-ib{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;}
+  .cp-ib:hover{background:rgba(255,255,255,.28);}
+  .cp-search{position:relative;padding:12px 14px 10px;border-bottom:1px solid var(--glass-line);}
+  .cp-search input{width:100%;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;font:inherit;font-size:.9rem;color:var(--text);background:var(--bg);outline:none;}
+  .cp-search input:focus{border-color:var(--accent);box-shadow:var(--focus-ring);}
+  .cp-here{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:.78rem;color:var(--text-soft);}
+  .cp-here[hidden]{display:none;}
+  .cp-chip{border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--bg);color:var(--primary);font:inherit;font-size:.78rem;font-weight:600;padding:3px 10px;cursor:pointer;}
+  .cp-chip.on{background:var(--primary-100);}
+  .cp-list{position:absolute;left:14px;right:14px;top:54px;z-index:2;max-height:300px;overflow:auto;border:1px solid var(--line-strong);border-radius:10px;background:var(--bg);box-shadow:var(--sh-3);}
+  .cp-list[hidden]{display:none;}
+  .cp-list button,.cp-pick button{display:flex;align-items:baseline;gap:8px;width:100%;border:0;border-bottom:1px solid var(--glass-line);background:var(--bg);color:var(--text);padding:10px 12px;text-align:left;font:inherit;cursor:pointer;}
+  .cp-list button:last-child,.cp-pick button:last-child{border-bottom:0;}
+  .cp-list button:hover,.cp-pick button:hover{background:var(--accent-50);}
+  .cp-list b,.cp-pick b{font-size:.9rem;color:var(--primary);}
+  .cp-list small,.cp-pick small{font-size:.78rem;color:var(--text-soft);}
+  .cp-none{padding:14px 12px;font-size:.86rem;color:var(--text-soft);}
+  .cp-body{flex:1;overflow:auto;padding:16px 18px 18px;}
+  .cp-pick{border:1px solid var(--glass-line);border-radius:10px;overflow:hidden;}
+  .cp-name{font-family:var(--display);font-size:1.4rem;font-weight:700;line-height:1.15;color:var(--primary);}
+  .cp-aka{margin-top:3px;font-size:.8rem;color:var(--text-soft);}
+  .cp-asset{display:inline-block;margin-top:9px;border-radius:var(--r-pill);padding:4px 11px;background:var(--primary-100);color:var(--primary);font-size:.8rem;font-weight:600;}
+  .cp-h{display:flex;align-items:center;gap:8px;margin:18px 0 7px;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--primary);}
+  .cp-h::after{content:"";flex:1;height:1px;background:var(--glass-line);}
+  .cp-body ul{margin:0;padding:0 0 0 17px;}
+  .cp-body li{margin:0 0 5px;font-size:.86rem;line-height:1.45;}
+  .cp-body li::marker{color:var(--accent);}
+  .cp-com{border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:10px 12px;background:var(--accent-50);color:var(--text-soft);font-size:.86rem;line-height:1.5;white-space:pre-line;}
+  .cp-req{display:grid;grid-template-columns:132px 1fr;gap:7px 12px;font-size:.86rem;line-height:1.4;}
+  .cp-req dt{color:var(--text-soft);}
+  .cp-req dd{margin:0;font-weight:600;}
+  .cp-req dd span{font-weight:400;color:var(--text-soft);}
+  .cp-unset{font-weight:400 !important;font-style:italic;color:var(--text-soft);opacity:.8;}
+  .cp-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:8px 16px;border-top:1px solid var(--glass-line);font-size:.74rem;color:var(--text-soft);}
+  .cp-foot a{color:var(--primary);font-weight:600;white-space:nowrap;}
+  .cp.max .cp-cols{display:grid;grid-template-columns:1.15fr 1fr;gap:0 34px;}
+  .cp.max .cp-body{padding:22px 28px;}
+  .cp.max .cp-name{font-size:1.75rem;}
+  .cp.max .cp-body li,.cp.max .cp-com,.cp.max .cp-req{font-size:.92rem;}
+  .cp-head svg{flex:none;}
+  .cp-body h2.cp-name{margin:0;}
+  .cp-body p{margin:0;}
+  .cp-body p.cp-aka{margin:3px 0 0;}
+  .cp-req{margin:0;}
+  .corner-btn[hidden]{display:none;}
+  .client-guide{ margin:8px 0 2px; padding:8px 10px; border-left:3px solid var(--accent); border-radius:0 8px 8px 0; background:var(--accent-50); color:var(--text-soft); font-size:12.5px; line-height:1.45; }
+  .client-guide b{ display:block; margin-bottom:2px; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--accent-text); }
+  .client-guide span{ white-space:pre-line; }
+  .client-guide .cg-open{ border:0; background:none; padding:0; color:var(--primary); font:inherit; font-weight:600; white-space:nowrap; cursor:pointer; }
+  .client-guide .cg-open:hover{ text-decoration:underline; }
+  .pd-field .client-guide{ margin:0 0 6px; }
+  @media (max-width:900px){
+    .cp,.cp.max{right:8px;left:8px;bottom:calc(72px + env(safe-area-inset-bottom));transform:none;width:auto;max-width:none;height:min(600px,calc(100vh - 150px));}
+    .cp.max .cp-cols{display:block;}
+  }
+  @media print{.cp{display:none !important;}}
+
   /* ── the bottom right corner: focus mode and dark mode ── */
   .corner-tools{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:8px;}
   .corner-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 11px;border-radius:var(--r-pill);border:1px solid var(--line-strong);background:var(--glass-3);color:var(--primary);box-shadow:var(--sh-1);font-family:var(--body);font-weight:600;font-size:.875rem;white-space:nowrap;cursor:pointer;}
@@ -3128,6 +3194,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastText"></span><button type="button" class="toast-undo" id="toastUndo" hidden>Undo</button><button type="button" class="toast-x" id="toastClose" aria-label="Dismiss">&times;</button></div>
 
 <div class="corner-tools">
+  <button class="corner-btn" type="button" id="btnProfile" aria-pressed="false" title="Client Profile" aria-label="Client Profile" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M5.8 16c.7-1.7 5.7-1.7 6.4 0M15 10h3M15 13.5h3"/></svg></button>
   <button class="corner-btn" type="button" id="btnFocus" aria-pressed="false" title="Focus mode" aria-label="Focus mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg><span class="corner-l">Exit focus mode</span></button>
   <button class="corner-btn" type="button" id="btnTheme" aria-pressed="false" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
 </div>
@@ -5201,6 +5268,271 @@ document.getElementById('mondayGoBtn').addEventListener('click', async function(
   }
 });
 
+// ================= Client Profile: the client's cheat sheet =================
+// One profile for each client is kept by an admin in the Market Survey tool (its Client Profiles page) and read
+// here through /api/clients, read-only: the client's name and other spellings, its asset type, what it needs
+// (Notes), what its survey Comments should include, and what its surveys ask for. Anyone signed in opens it
+// from the corner, beside focus mode and dark mode: a box over the page, on the client of the project in hand
+// (Project Details on Start Outreach; the project chosen on Review Emails and Project Reports) or any client
+// searched for. What the profile says of Comments is shown over a property's Notes, where the notes a survey's
+// Comments are made from are typed. Nothing of a profile is saved with a project.
+const CLIENTS = { list: [], loaded: false, at: 0, docs: {}, wait: {}, loading: null };
+const CP_FILES = { flyer: 'Flyer', floorplan: 'Floor plan', photos: 'Photos' };
+const CP_CURRENT = { none: 'None', current: 'Current Location', subject: 'Subject Location' };
+const CP_PAGES = { financial: 'Financial Summary', demographics: 'Demographics Comparison', selections: 'Property Selection Summary' };
+const CP_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M5.8 16c.7-1.7 5.7-1.7 6.4 0M15 10h3M15 13.5h3"/></svg>';
+const CP_MAX = 'tsg_outreach_profile_max';
+/** Two spellings of a client are one name when they differ only by capitals, spaces and punctuation. */
+const clientKey = v => String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** The profiles are for someone signed in, on a site connected to the Market Survey tool. */
+const clientsOn = () => !!(msalAccount && !signInExpired && appConfig && appConfig.features && appConfig.features.surveyLink);
+function loadClients(force){
+  if (!clientsOn()) return Promise.resolve(CLIENTS.list);
+  if (CLIENTS.loading) return CLIENTS.loading;
+  if (CLIENTS.loaded && !force && Date.now() - CLIENTS.at < 60000) return Promise.resolve(CLIENTS.list);
+  CLIENTS.loading = apiFetch('/api/clients').then(readApiJson)
+    .then(d => { if (!d.ok) throw new Error(d.error || 'The client profiles could not be read.'); CLIENTS.list = d.clients || []; CLIENTS.loaded = true; CLIENTS.at = Date.now(); CLIENTS.error = ''; })
+    .catch(err => { CLIENTS.error = (err && err.message) || 'The client profiles could not be read.'; })
+    .then(() => { CLIENTS.loading = null; clientsArrived(); return CLIENTS.list; });
+  return CLIENTS.loading;
+}
+/** The profile a client's name belongs to, by its name or one of its other spellings. */
+function clientFor(name){
+  const k = clientKey(name);
+  return k ? CLIENTS.list.find(p => clientKey(p.name) === k || (p.aka || []).some(a => clientKey(a) === k)) || null : null;
+}
+/** A profile opened: read once for each saved version of it. */
+function clientDoc(id){
+  const row = CLIENTS.list.find(p => p.id === id), stamp = row ? row.updatedAt : 0, kept = CLIENTS.docs[id];
+  if (kept && kept.stamp === stamp) return Promise.resolve(kept.doc);
+  if (CLIENTS.wait[id]) return CLIENTS.wait[id];
+  CLIENTS.wait[id] = apiFetch('/api/clients/' + encodeURIComponent(id)).then(readApiJson)
+    .then(d => { if (!d.ok) throw new Error(d.error || 'The client profile could not be read.'); CLIENTS.docs[id] = { stamp, doc: d.client }; delete CLIENTS.wait[id]; return d.client; },
+      err => { CLIENTS.docs[id] = { stamp, doc: null, error: (err && err.message) || 'The client profile could not be read.' }; delete CLIENTS.wait[id]; throw err; });
+  return CLIENTS.wait[id];
+}
+/** The client of a saved project, from its Project Details. */
+function projectClient(id){
+  const pr = allProjects.find(p => p.id === id);
+  return (pr && pr.survey && pr.survey.client) || (respProjectDetail && respProjectDetail.id === id && respProjectDetail.survey && respProjectDetail.survey.client) || '';
+}
+/** The client of what is in hand on this page. */
+function pageClient(){
+  const page = currentPageName();
+  if (page === 'generate'){
+    if (nameTyped()) return '';                                              // a list of people from Pipedrive has no client behind it
+    return saveMode() === 'existing' ? projectClient(projectTargetId()) : detailText(document.getElementById('surveyClient').value);
+  }
+  if (page === 'followup') return respProjectDetail ? projectClient(respProjectDetail.id) : '';
+  if (page === 'reports') return propsProject ? projectClient(propsProject.id) : '';
+  return '';
+}
+/** A profile set out to be read. */
+function clientHtml(d){
+  const r = d.req || {};
+  const said = (text, note) => (text ? escapeHtml(text) + (note ? ' <span>(' + escapeHtml(note) + ')</span>' : '') : escapeHtml(note || ''));
+  const row = (label, html) => '<dt>' + label + '</dt>' + (html ? '<dd>' + html + '</dd>' : '<dd class="cp-unset">Not set</dd>');
+  const files = (r.files || []).map(k => CP_FILES[k]).filter(Boolean);
+  const comp = [(r.national || []).length ? 'National: ' + r.national.join(', ') : '', r.local ? 'Local: ' + r.local : ''].filter(Boolean).join('. ');
+  const pages = (r.pages || []).map(k => CP_PAGES[k]).filter(Boolean);
+  const notes = d.notes || [];
+  return '<h2 class="cp-name">' + escapeHtml(d.name) + '</h2>' +
+    ((d.aka || []).length ? '<p class="cp-aka">Also known as ' + escapeHtml(d.aka.join(', ')) + '</p>' : '') +
+    (d.asset ? '<span class="cp-asset">' + escapeHtml(d.asset) + '</span>' : '') +
+    '<div class="cp-cols"><div><div class="cp-h">Notes</div>' + (notes.length ? '<ul>' + notes.map(n => '<li>' + escapeHtml(n) + '</li>').join('') + '</ul>' : '<p class="cp-unset">Not set</p>') + '</div>' +
+    '<div><div class="cp-h">Comments</div>' + (String(d.comments || '').trim() ? '<div class="cp-com">' + escapeHtml(d.comments) + '</div>' : '<p class="cp-unset">Not set</p>') +
+    '<div class="cp-h">Survey Requirements</div><dl class="cp-req">' +
+      row('Files preferred', said(files.length ? files[0] + files.slice(1).map(f => ', ' + f.toLowerCase()).join('') : '', r.filesNote)) +
+      row('Current location', said(CP_CURRENT[r.current] || '', r.currentNote)) +
+      row('Competitors', comp ? escapeHtml(comp) : r.comp === 'none' ? 'None' : '') +
+      row('Not Meeting Requirements page', said(r.unmet === 'yes' ? 'Yes' : r.unmet === 'no' ? 'No' : '', r.unmetNote)) +
+      (pages.length ? row('Additional pages', escapeHtml(pages.join(', '))) : '') +
+    '</dl></div></div>';
+}
+
+// ---- the box ----
+const cpBox = { open: false, id: '' };
+function clientBox(){
+  let el = document.getElementById('cpBox');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'cpBox'; el.className = 'cp'; el.hidden = true;
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Client Profile');
+  el.innerHTML = '<div class="cp-head">' + CP_ICON + '<b>Client Profile</b><span class="cp-ro">Read-only</span><span class="spacer"></span>' +
+      '<button class="cp-ib" type="button" id="cpMax" title="Enlarge" aria-label="Enlarge"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg></button>' +
+      '<button class="cp-ib" type="button" id="cpClose" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+    '<div class="cp-search"><input type="search" id="cpQ" placeholder="Search a client" aria-label="Search a client" autocomplete="off"><div class="cp-list" id="cpList" hidden></div><div class="cp-here" id="cpHere" hidden></div></div>' +
+    '<div class="cp-body" id="cpBody"></div><div class="cp-foot" id="cpFoot"></div>';
+  document.body.appendChild(el);
+  const q = el.querySelector('#cpQ');
+  q.addEventListener('input', paintClientHits);
+  q.addEventListener('focus', paintClientHits);
+  el.querySelector('#cpMax').addEventListener('click', function(){
+    try { localStorage.setItem(CP_MAX, el.classList.toggle('max') ? '1' : '0'); } catch (err) { /* the size is still changed for this visit */ }
+    syncClientMax();
+  });
+  el.querySelector('#cpClose').addEventListener('click', closeClientBox);
+  el.addEventListener('click', function(e){
+    const pick = e.target.closest('[data-cp]');
+    if (pick){ cpBox.id = pick.dataset.cp; q.value = ''; paintClientBox(); return; }
+    if (!e.target.closest('.cp-search')) document.getElementById('cpList').hidden = true;
+  });
+  el.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    e.stopPropagation(); e.preventDefault();                                 // (the box over an open panel closes; the panel stays)
+    const list = document.getElementById('cpList');
+    if (!list.hidden) list.hidden = true; else closeClientBox();
+  });
+  return el;
+}
+const clientRows = list => list.map(p => '<button type="button" data-cp="' + escapeHtml(p.id) + '"><b>' + escapeHtml(p.name) + '</b><small>' + escapeHtml(p.asset || '') + '</small></button>').join('');
+function paintClientHits(){
+  const q = document.getElementById('cpQ').value.trim().toLowerCase(), list = document.getElementById('cpList');
+  const hits = CLIENTS.list.filter(p => !q || [p.name, p.asset].concat(p.aka || []).join(' ').toLowerCase().includes(q));
+  list.innerHTML = hits.length ? clientRows(hits) : '<div class="cp-none">' + (CLIENTS.list.length ? 'No client by that name.' : 'No client profiles yet.') + '</div>';
+  list.hidden = false;
+}
+function paintClientBox(){
+  clientBox();
+  const body = document.getElementById('cpBody'), here = document.getElementById('cpHere'), foot = document.getElementById('cpFoot');
+  document.getElementById('cpList').hidden = true;
+  const client = pageClient(), mine = clientFor(client);
+  here.innerHTML = mine ? '<span>This project:</span><button type="button" class="cp-chip' + (cpBox.id === mine.id ? ' on' : '') + '" data-cp="' + escapeHtml(mine.id) + '">' + escapeHtml(mine.name) + '</button>'
+    : client ? '<span>This project\u2019s client, ' + escapeHtml(client) + ', has no profile yet.</span>' : '';
+  here.hidden = !here.innerHTML;
+  foot.innerHTML = '';
+  const id = cpBox.id;
+  if (!id){
+    body.innerHTML = CLIENTS.error && !CLIENTS.loaded ? '<div class="cp-none">' + escapeHtml(CLIENTS.error) + '</div>'
+      : CLIENTS.list.length ? '<div class="cp-h">Clients</div><div class="cp-pick">' + clientRows(CLIENTS.list) + '</div>'
+      : '<div class="cp-none">' + (CLIENTS.loaded ? 'No client profiles yet. An admin adds them in the Market Survey tool, under Client Profiles.' : 'Loading\u2026') + '</div>';
+    return;
+  }
+  const row = CLIENTS.list.find(p => p.id === id), kept = CLIENTS.docs[id];
+  if (!(kept && kept.doc && row && kept.stamp === row.updatedAt)) body.innerHTML = '<div class="cp-none">Loading\u2026</div>';
+  clientDoc(id).then(d => {
+    if (cpBox.id !== id || !d) return;                                       // another client was chosen while this one was read
+    body.innerHTML = clientHtml(d);
+    body.scrollTop = 0;
+    foot.innerHTML = '<span>' + (d.updatedAt ? 'Updated ' + escapeHtml(new Date(d.updatedAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) : '') + '</span><span>Kept in the Market Survey tool</span>';
+  }, err => { if (cpBox.id === id) body.innerHTML = '<div class="cp-none">' + escapeHtml((err && err.message) || 'The client profile could not be read.') + '</div>'; });
+}
+function syncClientMax(){
+  const b = document.getElementById('cpMax'), on = document.getElementById('cpBox').classList.contains('max');
+  b.title = on ? 'Make Smaller' : 'Enlarge';
+  b.setAttribute('aria-label', b.title);
+}
+function syncClientBtn(){
+  const b = document.getElementById('btnProfile');
+  if (!b) return;
+  b.hidden = !clientsOn();
+  b.setAttribute('aria-pressed', cpBox.open ? 'true' : 'false');
+  if (b.hidden && cpBox.open) closeClientBox();
+}
+/** Open the box: on the client named (`id`), or on the client of what is in hand, or on the list of clients. */
+function openClientBox(id){
+  if (!clientsOn()) return;
+  const el = clientBox();
+  // Over a panel that is open in front of the page (a property's panel in Project Reports), the box goes in front of it.
+  const fronts = Array.from(document.querySelectorAll('dialog[open]')).filter(d => d.matches(':modal'));
+  const host = fronts.length ? fronts[fronts.length - 1] : document.body;
+  if (el.parentNode !== host){
+    host.appendChild(el);
+    if (host !== document.body) host.addEventListener('close', function(){ if (el.parentNode === host) document.body.appendChild(el); }, { once: true });
+  }
+  cpBox.open = true;
+  el.hidden = false;
+  let max = false;
+  try { max = localStorage.getItem(CP_MAX) === '1'; } catch (err) { /* the usual size */ }
+  el.classList.toggle('max', max);
+  syncClientMax();
+  syncClientBtn();
+  const mine = clientFor(pageClient());
+  cpBox.id = id || (mine && mine.id) || '';
+  paintClientBox();
+  loadClients().then(() => {
+    if (!cpBox.open) return;
+    if (!id && !cpBox.id){ const now = clientFor(pageClient()); if (now) cpBox.id = now.id; }
+    paintClientBox();
+  });
+}
+function closeClientBox(){
+  cpBox.open = false;
+  const el = document.getElementById('cpBox');
+  if (el) el.hidden = true;
+  const b = document.getElementById('btnProfile');
+  if (b) b.setAttribute('aria-pressed', 'false');
+}
+document.getElementById('btnProfile').addEventListener('click', function(){ if (cpBox.open) closeClientBox(); else openClientBox(); });
+// The box follows the page: another page, or another client typed in Project Details, is another "This project".
+window.addEventListener('hashchange', function(){ if (cpBox.open) setTimeout(paintClientBox, 0); });
+document.getElementById('surveyClient').addEventListener('change', function(){ if (cpBox.open) setTimeout(paintClientBox, 0); });
+
+// ---- what the client wants noted, over a property's Notes ----
+/** { id, name, text } for a project's client, or null: from the profiles already read. One not read yet is read, and the Notes boxes on the page are given it when it arrives. */
+function clientGuide(projectId){
+  if (!clientsOn()) return null;
+  if (!CLIENTS.loaded){ loadClients(); return null; }
+  const row = clientFor(projectClient(projectId));
+  if (!row) return null;
+  const kept = CLIENTS.docs[row.id];
+  if (!kept || kept.stamp !== row.updatedAt){ clientDoc(row.id).then(placeGuides, () => {}); return null; }
+  const text = kept.doc ? String(kept.doc.comments || '').trim() : '';
+  return text ? { id: row.id, name: kept.doc.name, text } : null;
+}
+function clientGuideEl(projectId){
+  const g = clientGuide(projectId);
+  if (!g) return null;
+  const el = document.createElement('div');
+  el.className = 'client-guide';
+  el.dataset.guide = g.id;
+  const head = document.createElement('b');
+  head.textContent = 'What ' + g.name + ' wants noted';
+  const say = document.createElement('span');
+  say.textContent = g.text;
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'cg-open';
+  open.textContent = 'Open profile';
+  open.addEventListener('click', function(e){ e.preventDefault(); openClientBox(g.id); });
+  el.appendChild(head); el.appendChild(say); el.appendChild(document.createTextNode(' ')); el.appendChild(open);
+  return el;
+}
+/** …on a reply's property card, over its Notes (the Notes box, or the notes the reply gave). */
+function guideOnCard(card, projectId){
+  if (!card || !projectId || card.querySelector('.client-guide')) return;
+  const f = card.querySelector('[data-standing="notes"], [data-detail="notes"]');
+  const row = f && (f.closest('.rr-notes') || f.closest('.rr-val'));
+  if (!row || !row.parentNode) return;
+  const el = clientGuideEl(projectId);
+  if (el) row.parentNode.insertBefore(el, row);
+}
+/** …and in a property's panel in Project Reports, over its Notes. */
+function guideOnField(input, projectId){
+  const wrap = input && input.closest('.pd-field');
+  if (!wrap || !projectId || wrap.querySelector('.client-guide')) return;
+  const el = clientGuideEl(projectId);
+  if (el) wrap.insertBefore(el, input);
+}
+/** Every Notes box on the page, given its client's guidance afresh: when a profile arrives, or the project's client changes. */
+function placeGuides(){
+  document.querySelectorAll('.client-guide').forEach(el => el.remove());
+  if (respProjectDetail) document.querySelectorAll('.rr-prop').forEach(card => guideOnCard(card, respProjectDetail.id));
+  if (propsProject) document.querySelectorAll('#propsPanel .pd-field [data-key="notes"]').forEach(input => guideOnField(input, propsProject.id));
+}
+/** The profiles have been read (or could not be): the button, the Client box's suggestions, the Notes boxes and the open box follow. */
+function clientsArrived(){
+  syncClientBtn();
+  if (detailsReady) syncDetailLists();
+  placeGuides();
+  if (cpBox.open) paintClientBox();
+}
+/** Signed in, or the site's settings read: the button shows when both are so, and the profiles are listed. */
+function clientsReady(){
+  syncClientBtn();
+  if (clientsOn() && !CLIENTS.loaded) loadClients();
+}
+
 // ================= Generic templates (Market Research - Email Templates) =================
 const GENERIC_TEMPLATES = {
   "Office": {
@@ -6335,7 +6667,8 @@ function syncDetailLists(){
   const uniq = list => { const seen = new Set(); return list.map(detailText).filter(v => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase())).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })); };
   const tpls = surveyOptions && surveyOptions.templates ? surveyOptions.templates : [];
   const saved = allProjects.map(pr => pr.survey).filter(Boolean);
-  knownDetails = { client: uniq(tpls.map(t => t.client).concat(saved.map(v => v.client))), market: uniq(saved.map(v => v.market)) };
+  // (a client with a profile is offered as its profile spells it)
+  knownDetails = { client: uniq(CLIENTS.list.map(p => p.name).concat(tpls.map(t => t.client), saved.map(v => v.client))), market: uniq(saved.map(v => v.market)) };
   const fill = (id, list) => { const el = document.getElementById(id); if (el) el.innerHTML = list.map(v => '<option value="' + escapeHtml(v) + '"></option>').join(''); };
   fill('detClients', knownDetails.client);
   fill('detMarkets', knownDetails.market);
@@ -6353,7 +6686,7 @@ function bindDetails(ids, changed){
     if (v !== this.value) this.value = v;
     changed();
   });
-  tidy('client', () => knownDetails.client);
+  tidy('client', () => CLIENTS.list.map(p => p.name).concat(knownDetails.client));
   tidy('market', () => knownDetails.market);
   tidy('title', () => DETAIL_TYPES);
   tidy('size'); tidy('current');
@@ -7708,6 +8041,7 @@ function loadConfig(){
       .then(data => {
         if (!data || !data.ok) throw new Error('config');
         appConfig = data;
+        setTimeout(clientsReady, 0);                  // the Client Profile button, for someone signed in on a connected site
         return data;
       })
       .catch(() => { configPromise = null; return null; });
@@ -7788,6 +8122,7 @@ function renderSignIn(){
   document.getElementById('acctMail').textContent = ok ? who : 'Sign-in expired' + (who ? ': ' + who : '');
   document.getElementById('mmSignOut').hidden = !msalAccount;
   document.body.classList.toggle('signed-in', ok);   // the locks on what needs the sign-in go
+  clientsReady();                                    // the Client Profile button comes and goes with the sign-in
   renderMailboxNotes();
   if (!ok) document.getElementById('respSignInHint').textContent = msalAccount ? 'Your sign-in has expired. Sign in again.' : RESP_HINT;
   // Home lists the signed-in person's projects, and a project an address asked for waits for the sign-in.
@@ -12457,6 +12792,8 @@ function drawReplyAi(idx){
       !!(x.pid && ((onFileHere.find(p => p.pid === x.pid) || {}).files || []).some(f => f.name === name && (f.src !== 'reply' || !f.from || f.from === r.fromEmail)));
     const away = (e.keep || []).filter(k => !k.saved && !k.tick && entries.some(x => x !== e && heldBy(x, k.name)));
     // What the client wants of each property, over the card's files: said when it is set, and offered to be set when the card has files.
+    // What the client wants noted, over the card's Notes: from the client's profile.
+    guideOnCard(card, respProjectDetail && respProjectDetail.id);
     if (respProjectDetail && filesReady() && (fileWantOf(respProjectDetail.id) || (e.keep || []).some(k => !k.photo))) card.appendChild(fileWantLine(respProjectDetail.id, 'rr-want'));
     (e.keep || []).forEach(k => {
       if (k.saved){
@@ -17143,6 +17480,7 @@ function propField(rec, part, key, label, value, type, item){
   input.addEventListener('change', function(){ savePropValue(rec, part, key, input, mark, item); });
   wrap.appendChild(lab);
   wrap.appendChild(input);
+  if (part === 'data' && key === 'notes' && propsProject) guideOnField(input, propsProject.id);      // what the client wants noted, from its profile
   return wrap;
 }
 async function savePropValue(rec, part, key, input, mark, item){
