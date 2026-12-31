@@ -1013,7 +1013,7 @@ function renderSend(stage){
     '<div class="card"><h2><span class="step-num">3</span> Choose your email template</h2>' +
     '<p class="hint">Use <b>NAME</b> where the contact’s first name goes and <b>ADDRESS</b> where the address list goes. Both are replaced for each contact; everything else is kept exactly as written.</p>' +
     '<div class="field-item" style="margin-bottom:12px;"><label for="sendTplPick">Template</label><select id="sendTplPick" disabled><optgroup label="By industry"><option selected>Office</option></optgroup><optgroup label="By client"></optgroup></select>' +
-    '<p class="field-note">In the tool this one dropdown lists the saved templates in two groups, <b>By industry</b> and <b>By client</b>. The practice copy uses Office.</p></div>' +
+    '<p class="field-note">In the tool this one dropdown lists the saved templates in two groups, <b>By industry</b> and <b>By client</b>. They are the team&rsquo;s: an admin keeps them with the Client Profiles in the Market Survey tool. When you paste or upload an email of your own, Generate asks first whether to save it as the client&rsquo;s template. The practice copy uses Office.</p></div>' +
     '<div class="tpl-view" id="sendTpl">' + esc(TEMPLATE).replace(/\b(NAME|ADDRESS)\b/g, '<span class="ph">$1</span>') + '</div></div>' +
     '<div class="card" id="sendSubj"><h2><span class="step-num">4</span> Choose what goes in the subject line</h2><p class="hint">Brokers reply to the subject, so the addresses in it are what tie a reply back to its properties.</p>' +
     SUBJ.map(o => '<label class="option' + (st.subj === o[0] ? ' active' : '') + '" data-subj="' + o[0] + '"><input type="radio" name="sendSubjMode" value="' + o[0] + '"' + (st.subj === o[0] ? ' checked' : '') + '>' +
@@ -1558,8 +1558,10 @@ const CONNS = [
     note: 'The records are the team’s: any signed-in TSG user can read and correct them. Kept files sit in a private container and are handed out only through the tool: a PDF or a picture is shown in a preview over the page, with Download beside it.' },
   { id: 'survey', name: 'Market Survey tool', sub: 'Reads the outreach board; lends its client templates and Client Profiles', dir: '⇄',
     what: 'In the Market Survey tool, Sync from Outreach Board brings the outreach results into a survey. At Generate, this tool lists the survey tool’s client templates, so the survey can be chosen with the send. The Client Profile button, in the corner of every page of the tool once you are signed in, opens the client’s cheat sheet, which an admin keeps there.',
-    out: ['From each board row: the address with City, State and Zip, Property Name, Leasing Company Name, the contact’s name and email, the Affirmatives status and the Elimination Reason.'],
-    inn: ['The names of the client templates (client, survey title, industry) and the Team Directory (name, title, phone, email), read only. Nothing is written to the survey tool.',
+    out: ['From each board row: the address with City, State and Zip, Property Name, Leasing Company Name, the contact’s name and email, the Affirmatives status and the Elimination Reason.',
+          'An email you choose to save as a client’s template, when Generate asks: its text, the client, the project type and who saved it. Nothing else is written to the survey tool.'],
+    inn: ['The names of the client templates (client, survey title, industry) and the Team Directory (name, title, phone, email), read only.',
+          'The team’s email templates for Start Outreach: the general ones, by industry, and each client’s, by project type.',
           'The Client Profiles, read only: each client’s name and other spellings, asset type, Notes, what its survey Comments should include, and its Survey Requirements. Shown in the Client Profile box and, for Comments, over a property’s Notes. Nothing of a profile is saved with a project.'],
     note: 'This is why Affirmatives matters: Affirmative and Possible Affirmative properties go to the survey’s comparison. Property records here are stored under the survey tool’s own field names.' },
 ];

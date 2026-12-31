@@ -20,6 +20,10 @@
    Emails, and before that a Follow-ups card under the replies.) A reply is still a folded row until it
    is opened, so a check that works in one opens it first, as before.
 
+   Generate now asks, of an email that was pasted or uploaded, whether to keep it as the client's template
+   (a box over the page) before it makes the drafts. The checks written before that generate from pasted
+   text and are about what follows, so they go on as someone who answers Don't save and continues.
+
    This takes a check to the place its control moved to, so each check still says what it is checking.
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses
    nothing but the page's own controls (the menu's links, the buttons that open a box, a reply's line).
@@ -92,6 +96,16 @@ function wrapLocator(raw, loc, place, sel) {
   });
 }
 
+/** After Generate is pressed: the box that asks about a pasted or uploaded email is answered Don't save, as a person
+    who wants the drafts and nothing more would. Nothing is done when the page did not ask. */
+async function pastTemplateAsk(raw) {
+  const open = await raw.evaluate(() => { const d = document.getElementById('tplSaveDialog'); return !!d && d.open; }).catch(() => false);
+  if (!open) return;
+  await raw.check('#tplSaveDialog input[name="tsChoice"][value="none"]');
+  await raw.click('#tsGo');
+  await raw.waitForFunction(() => !document.getElementById('tplSaveDialog').open);
+}
+
 /** The page, with every control found where it now lives. `page.raw` is the page itself. */
 function wrap(raw) {
   return new Proxy(raw, {
@@ -104,6 +118,7 @@ function wrap(raw) {
         return async (sel, ...rest) => {
           const place = placeOf(sel);
           if (needs(place, prop) || (place && (prop === '$' || prop === '$$') && place === 'replies')) await goTo(target, place, sel);
+          if (prop === 'click' && sel === '#generateBtn') { const out = await v.call(target, sel, ...rest); await pastTemplateAsk(target); return out; }
           return v.call(target, sel, ...rest);
         };
       }
@@ -112,4 +127,4 @@ function wrap(raw) {
   });
 }
 
-module.exports = { wrap, placeOf };
+module.exports = { wrap, placeOf, pastTemplateAsk };

@@ -1762,6 +1762,13 @@
   .cp-body p.cp-aka{margin:3px 0 0;}
   .cp-req{margin:0;}
   .corner-btn[hidden]{display:none;}
+  .ts-opt{ display:flex; gap:10px; align-items:flex-start; margin-top:8px; padding:10px 12px; border:1px solid var(--glass-line); border-radius:10px; cursor:pointer; }
+  .ts-opt:has(input:checked){ border-color:var(--accent); background:var(--accent-50); }
+  .ts-opt input[type=radio]{ margin-top:3px; accent-color:var(--primary); }
+  .ts-opt > span{ flex:1; min-width:0; }
+  .ts-opt b{ display:block; color:var(--primary); font-size:14px; }
+  .ts-opt small{ display:block; margin-top:2px; font-size:12.5px; color:var(--text-soft); }
+  .ts-opt input[type=text]{ width:100%; margin-top:6px; }
   .client-guide{ margin:8px 0 2px; padding:8px 10px; border-left:3px solid var(--accent); border-radius:0 8px 8px 0; background:var(--accent-50); color:var(--text-soft); font-size:12.5px; line-height:1.45; }
   .client-guide b{ display:block; margin-bottom:2px; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--accent-text); }
   .client-guide span{ white-space:pre-line; }
@@ -2194,6 +2201,18 @@
 </div>
 </dialog>
 <!-- The files the client of a project wants of each property: changed from where files are attached. -->
+<!-- Start Outreach: an email that is pasted or uploaded is offered, at Generate, to be kept as the client's template. -->
+<dialog class="pop mail" id="tplSaveDialog" aria-labelledby="tsH">
+<div class="card">
+  <div class="pop-head"><h2 id="tsH">Save this email as a template?</h2><button type="button" class="pop-x" data-close="tplSaveDialog" aria-label="Close">&times;</button></div>
+  <p class="hint" id="tsSay" style="margin:0 0 10px;"></p>
+  <label class="ts-opt"><input type="radio" name="tsChoice" value="save" checked><span><b id="tsSaveLabel"></b><small id="tsSaveNote"></small></span></label>
+  <label class="ts-opt"><input type="radio" name="tsChoice" value="other"><span><b>Save for a different project type</b><input type="text" id="tsOtherType" list="tsTypes" maxlength="80" placeholder="e.g. Fair Market Value" aria-label="The other project type" autocomplete="off"><datalist id="tsTypes"></datalist></span></label>
+  <label class="ts-opt"><input type="radio" name="tsChoice" value="none"><span><b>Don&rsquo;t save</b><small>Use it for this project only.</small></span></label>
+  <div class="status" id="tsStatus"></div>
+  <div class="pg-foot"><span class="pg-acts"><button type="button" class="pr-btn" data-close="tplSaveDialog">Cancel</button><button type="button" class="pr-btn solid" id="tsGo">Continue</button></span></div>
+</div>
+</dialog>
 <dialog class="pop mail" id="fileWantDialog" aria-labelledby="fwH">
 <div class="card">
   <div class="pop-head"><h2 id="fwH">Files the client wants</h2><button type="button" class="pop-x" data-close="fileWantDialog" aria-label="Close">&times;</button></div>
@@ -5523,6 +5542,7 @@ function placeGuides(){
 /** The profiles have been read (or could not be): the button, the Client box's suggestions, the Notes boxes and the open box follow. */
 function clientsArrived(){
   syncClientBtn();
+  fillTplPicker();                                   // (which of the templates written here a saved one stands in for goes by the profiles' spellings)
   if (detailsReady) syncDetailLists();
   placeGuides();
   if (cpBox.open) paintClientBox();
@@ -5531,6 +5551,159 @@ function clientsArrived(){
 function clientsReady(){
   syncClientBtn();
   if (clientsOn() && !CLIENTS.loaded) loadClients();
+  if (clientsOn() && !TPLS.loaded) loadTemplates();
+}
+
+// ================= Email templates: the team's, kept with the Client Profiles =================
+// The saved templates of step 3 are the team's own: an admin keeps them in the Market Survey tool, on its
+// Client Profiles page (the general ones, by industry, and each client's, by project type), and they are read
+// here through /api/templates. They fill the Template list in its two groups, By industry and By client.
+// The templates written into this page are what the list holds signed out, on a site not connected to that
+// tool, and for any industry or client the team has not saved one for; a saved one takes the place of the
+// one written here for the same industry or client.
+// An email that is pasted or uploaded is offered, at Generate, to be kept as the client's template for the
+// project's type (POST /api/templates): the one thing this tool saves there. The project keeps which email it
+// was started from (never the email's words), and the admins are told of a new project started without a
+// saved template.
+const TPLS = { loaded: false, general: [], clients: [], canSave: false, loading: null };
+let TPL_MAP = {};                  // the Template list as it stands: 'industry:Office' or 'client:Name' → { name, tpl: { fields, body } }
+function loadTemplates(force){
+  if (!clientsOn()) return Promise.resolve(TPLS);
+  if (TPLS.loading) return TPLS.loading;
+  if (TPLS.loaded && !force) return Promise.resolve(TPLS);
+  TPLS.loading = apiFetch('/api/templates').then(readApiJson)
+    .then(d => { if (!d.ok) throw new Error(d.error || 'The email templates could not be read.'); TPLS.general = d.general || []; TPLS.clients = d.clients || []; TPLS.canSave = !!d.canSave; TPLS.loaded = true; })
+    .catch(() => { /* the templates written into the page are offered */ })
+    .then(() => { TPLS.loading = null; fillTplPicker(); return TPLS; });
+  return TPLS.loading;
+}
+/** The two groups of the Template list: the team's saved templates, then what is written here for the rest. */
+function tplLists(){
+  const tplOf = t => ({ fields: t.fields || [], body: t.body });
+  const industry = TPLS.general.map(t => ({ name: t.type, tpl: tplOf(t) }));
+  INDUSTRY_ORDER.forEach(n => { if (!industry.some(x => clientKey(x.name) === clientKey(n))) industry.push({ name: n, tpl: GENERIC_TEMPLATES[n] }); });
+  const client = [];
+  // a client with one template, for a Market Survey, is listed by its name alone; otherwise each says its project type
+  TPLS.clients.forEach(c => c.templates.forEach(t => client.push({ name: c.templates.length > 1 || clientKey(t.type) !== 'marketsurvey' ? c.name + ' \u00b7 ' + t.type : c.name, client: c.name, type: t.type, tpl: tplOf(t) })));
+  const kept = new Set(TPLS.clients.map(c => c.key));
+  CLIENT_ORDER.forEach(n => {
+    const p = clientFor(n);                                                  // (the client may be saved under its profile's name: Sola for Sola Salons)
+    if (kept.has(clientKey(n)) || (p && kept.has(clientKey(p.name))) || client.some(x => x.name === n)) return;
+    client.push({ name: n, tpl: CLIENT_TEMPLATES[n] });
+  });
+  client.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  return { industry, client };
+}
+function fillTplPicker(){
+  const lists = tplLists(), was = tplSelect.value;
+  TPL_MAP = {};
+  [['tplByIndustry', 'industry', lists.industry], ['tplByClient', 'client', lists.client]].forEach(([groupId, kind, list]) => {
+    const group = document.getElementById(groupId);
+    group.innerHTML = '';
+    list.forEach(x => {
+      TPL_MAP[kind + ':' + x.name] = x;
+      const o = document.createElement('option');
+      o.value = kind + ':' + x.name;
+      o.textContent = x.name;
+      group.appendChild(o);
+    });
+  });
+  // The template in the editor stays chosen. One that has left the list (the team saved its own in its place) stays
+  // as it is in the editor, and in the list until another is chosen.
+  if (was && !TPL_MAP[was] && selectedTpl){
+    const o = document.createElement('option');
+    o.value = was;
+    o.textContent = selectedTpl.name;
+    document.getElementById(selectedTpl.kind === 'client' ? 'tplByClient' : 'tplByIndustry').appendChild(o);
+  }
+  if (was) tplSelect.value = was;
+}
+
+// ---- an email pasted or uploaded is offered to be kept as the client's template ----
+const tplAsk = { answered: {}, pending: null };       // answered: what was said of an email for a client, by client and text: { saved, type }
+const tplAskKey = (client, text) => clientKey(client) + '|' + text;
+/** The project type of what is in hand: the Type of Project Details, or the type of the project being added to. */
+function templateType(){
+  if (saveMode() === 'existing'){ const pr = allProjects.find(p => p.id === projectTargetId()); return (pr && pr.survey && pr.survey.title) || ''; }
+  return detailText(document.getElementById('surveyTitle').value);
+}
+/** The templates the team has saved for a client, under its name or another of its spellings. */
+function clientTemplates(client){
+  const p = clientFor(client), keys = new Set([client].concat(p ? [p.name].concat(p.aka || []) : []).map(clientKey)), out = [];
+  TPLS.clients.forEach(c => { if (keys.has(c.key)) c.templates.forEach(t => out.push(t)); });
+  return out;
+}
+function shouldAskTemplate(text){
+  if (listKind === 'people' || !clientsOn() || !TPLS.loaded || !TPLS.canSave) return false;      // (a list of people from Pipedrive has no client behind it)
+  const mode = currentTplMode();
+  if (mode !== 'paste' && mode !== 'docx') return false;
+  const client = pageClient();
+  if (!client || !String(text || '').trim()) return false;
+  if (tplAsk.answered[tplAskKey(client, text)]) return false;                // asked of this email already
+  return !clientTemplates(client).some(t => t.body === text);               // one of the client's saved templates, pasted back, is not asked about
+}
+function openTplSave(text, then){
+  const client = pageClient(), p = clientFor(client), name = p ? p.name : client, type = templateType() || DETAIL_TYPE;
+  const have = clientTemplates(client), same = have.find(t => clientKey(t.type) === clientKey(type));
+  tplAsk.pending = { text, then, asked: client, client: name, type, same: !!same, replaceOther: '' };
+  document.getElementById('tsSay').textContent = 'This email is not from a saved template. ' + (same ? name + ' already has one for ' + type + '.'
+    : have.length ? name + ' has one for ' + have.map(t => t.type).join(', ') + ', and none for ' + type + '.' : name + ' has no saved template yet.');
+  document.getElementById('tsSaveLabel').textContent = (same ? 'Replace ' : 'Save as ') + name + '\u2019s ' + type + ' template';
+  document.getElementById('tsSaveNote').textContent = same ? 'The one it replaces is kept, so an admin can bring it back.' : 'It is offered under By client from then on.';
+  document.getElementById('tsTypes').innerHTML = DETAIL_TYPES.filter(t => clientKey(t) !== clientKey(type)).map(t => '<option value="' + escapeHtml(t) + '"></option>').join('');
+  document.getElementById('tsOtherType').value = '';
+  document.querySelector('input[name="tsChoice"][value="save"]').checked = true;
+  setStatus('tsStatus', '', '');
+  openPop('tplSaveDialog');
+}
+document.getElementById('tsOtherType').addEventListener('focus', function(){ document.querySelector('input[name="tsChoice"][value="other"]').checked = true; });
+document.getElementById('tplSaveDialog').addEventListener('close', function(){ tplAsk.pending = null; });
+document.getElementById('tsGo').addEventListener('click', async function(){
+  const pend = tplAsk.pending;
+  if (!pend) return;
+  const choice = document.querySelector('input[name="tsChoice"]:checked').value;
+  const done = (saved, type) => {
+    tplAsk.answered[tplAskKey(pend.asked, pend.text)] = { saved, type: type || '' };
+    const then = pend.then;
+    document.getElementById('tplSaveDialog').close();
+    then();
+  };
+  if (choice === 'none'){ done(false, ''); return; }
+  const type = choice === 'other' ? detailText(document.getElementById('tsOtherType').value) : pend.type;
+  if (!type){ setStatus('tsStatus', 'Enter the project type to save it for.', 'error'); document.getElementById('tsOtherType').focus(); return; }
+  const replace = choice === 'save' ? pend.same : pend.replaceOther === clientKey(type);
+  const btn = this;
+  setBusy(btn, true, 'Saving\u2026');
+  try {
+    const res = await apiFetch('/api/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client: pend.client, type, body: pend.text, replace }) });
+    const data = await readApiJson(res);
+    if (!data.ok){
+      if (data.code === 'exists'){
+        pend.replaceOther = clientKey(type);
+        const has = clientTemplates(pend.asked).find(t => clientKey(t.type) === clientKey(type));
+        setStatus('tsStatus', pend.client + ' already has a template for ' + (has ? has.type : type) + '. Select Continue again to replace it; the one it replaces is kept.', 'warn');
+        return;
+      }
+      throw new Error(data.error || 'The template was not saved.');
+    }
+    await loadTemplates(true);
+    showToast('Saved as ' + data.client.name + '\u2019s ' + data.template.type + ' template.');
+    done(true, data.template.type);
+  } catch (err) {
+    setStatus('tsStatus', err.message + ' Choose Don\u2019t save to go on without saving it.', 'error');
+  } finally {
+    setBusy(btn, false);
+  }
+});
+/** The email a project's drafts are made from, for the project to keep: which one, never its words. */
+function templateUse(text){
+  if (listKind === 'people') return null;
+  const mode = currentTplMode();
+  if (mode === 'generic') return selectedTpl ? { source: 'saved', kind: selectedTpl.kind, name: selectedTpl.name } : null;
+  const client = pageClient(), said = tplAsk.answered[tplAskKey(client, text)];
+  const kept = client && clientTemplates(client).find(t => t.body === text);
+  if (kept && !said) return { source: 'saved', kind: 'client', name: (clientFor(client) || {}).name || client, type: kept.type };
+  return { source: mode === 'docx' ? 'uploaded' : 'pasted', saved: !!(said && said.saved), type: (said && said.type) || '' };
 }
 
 // ================= Generic templates (Market Research - Email Templates) =================
@@ -5761,17 +5934,7 @@ document.querySelector('#templateCard .option[data-tmode="generic"]').classList.
 // One list, in two groups. A value is its group and its name ("industry:Office", "client:LJA"),
 // so a name that is in both groups still picks the right template.
 const tplSelect = document.getElementById('tplSelect');
-function fillTplGroup(groupId, kind, names){
-  const group = document.getElementById(groupId);
-  names.forEach(name => {
-    const o = document.createElement('option');
-    o.value = kind + ':' + name;
-    o.textContent = name;
-    group.appendChild(o);
-  });
-}
-fillTplGroup('tplByIndustry', 'industry', INDUSTRY_ORDER);
-fillTplGroup('tplByClient', 'client', CLIENT_ORDER);
+fillTplPicker();
 tplSelect.addEventListener('change', function(){
   const cut = this.value.indexOf(':');
   if (cut === -1) selectTemplate('', '');
@@ -5844,7 +6007,8 @@ renderPlaceholderHints();
 
 function activeTpl(){
   if (!selectedTpl) return null;
-  return (selectedTpl.kind === 'client' ? CLIENT_TEMPLATES : GENERIC_TEMPLATES)[selectedTpl.name] || null;
+  const listed = TPL_MAP[selectedTpl.kind + ':' + selectedTpl.name];
+  return (listed && listed.tpl) || (selectedTpl.kind === 'client' ? CLIENT_TEMPLATES : GENERIC_TEMPLATES)[selectedTpl.name] || null;
 }
 
 function selectTemplate(kind, name){
@@ -6176,7 +6340,9 @@ syncReviewPending();
 renderSubjectPreview();
 
 // ================= Generate =================
-document.getElementById('generateBtn').addEventListener('click', function(){
+document.getElementById('generateBtn').addEventListener('click', function(){ generateNow(false); });
+/** Generate. `asked`: the person has been asked whether to keep a pasted or uploaded email as the client's template. */
+function generateNow(asked){
   setStatus('genStatus','','');
   if (saveMode() === 'existing' && !projectTargetId()){
     setStatus('genStatus', 'Choose the project to add these emails to.', 'error');
@@ -6226,6 +6392,9 @@ document.getElementById('generateBtn').addEventListener('click', function(){
     setStatus('genStatus', 'Heads up: the template is missing "NAME" and/or "ADDRESS" placeholders, so those values won\u2019t be filled in per contact. Drafts were still generated.', 'warn');
   }
 
+  // An email of the person's own, pasted or uploaded: asked once whether to keep it as the client's template. Generate goes on from the answer.
+  if (!asked && shouldAskTemplate(templateText)){ openTplSave(templateText, () => generateNow(true)); return; }
+
   // group by email
   const map = new Map();
   contacts.forEach(c => {
@@ -6253,7 +6422,7 @@ document.getElementById('generateBtn').addEventListener('click', function(){
   renderResults(true);
   persistSession();
   saveProject();
-});
+}
 
 // ================= What to collect from each landlord, and the survey it is for =================
 // Both are saved with the project at Generate (POST/PUT /api/projects: checklist, survey).
@@ -7158,6 +7327,9 @@ async function saveProject(){
     payload.checklist = checklistForSave();
     const survey = surveyForSave();
     if (survey) payload.survey = survey;
+    // which email the drafts were made from (a saved template, or one pasted or uploaded): never its words
+    const used = templateUse(draftFill ? draftFill.tpl : currentTemplateText());
+    if (used) payload.template = used;
   }
   // Anonymous: sent when ticked, and when it was unticked in this visit (so a project that was
   // anonymous stops being so); left out otherwise, so a regenerate keeps what was saved.

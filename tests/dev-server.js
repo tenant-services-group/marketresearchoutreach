@@ -54,7 +54,9 @@ if (!process.env.NO_PD) {
 
 // The Market Survey tool's storage (its client templates and Team Directory), read for the Survey box at
 // Generate. Stood in for below; NO_SURVEY=1 leaves it unconfigured.
-const SURVEY_CONN = 'SurveyStandIn=true';
+// (an account key, as a connection that may write has; /mock/survey?sas=ro makes it a read-only shared access signature)
+const SURVEY_CONN = 'SurveyStandIn=true;AccountKey=stand-in';
+const SURVEY_CONN_RO = 'SurveyStandIn=true;SharedAccessSignature=sv=2024-11-04&ss=b&srt=co&sp=rl&sig=stand-in';
 if (!process.env.NO_SURVEY) process.env.SURVEY_STORAGE_CONNECTION_STRING = SURVEY_CONN;
 
 // Monday.com is stood in for at /mock/monday. It stays "not set up" (no token) until a check
@@ -155,6 +157,8 @@ function surveyFresh() {
 }
 let surveyBlobs = surveyFresh();
 let surveyBroken = false;
+let surveyRefusesWrites = false;      // the storage answers a write as it does a connection that may only read
+let surveyEtag = 0;
 const surveyContainer = () => ({
   listBlobsFlat: ({ prefix }) => (async function* () {
     if (surveyBroken) throw fail(403, 'AuthorizationPermissionMismatch');
@@ -162,13 +166,23 @@ const surveyContainer = () => ({
   })(),
   getBlockBlobClient: name => ({
     downloadToBuffer: async () => { if (surveyBroken) throw fail(403, 'AuthorizationPermissionMismatch'); const b = surveyBlobs.get(name); if (!b) throw Object.assign(fail(404, 'BlobNotFound'), { code: 'BlobNotFound' }); return b.buffer; },
+    // one read with the blob's version, and a write that goes through only against that version: what a template saved from Start Outreach uses
+    download: async () => { if (surveyBroken) throw fail(403, 'AuthorizationPermissionMismatch'); const b = surveyBlobs.get(name); if (!b) throw Object.assign(fail(404, 'BlobNotFound'), { code: 'BlobNotFound' });
+      return { etag: b.etag || '"0"', readableStreamBody: require('stream').Readable.from([b.buffer]) }; },
+    uploadData: async (buf, o) => {
+      if (surveyBroken || surveyRefusesWrites) throw fail(403, 'AuthorizationPermissionMismatch');
+      const b = surveyBlobs.get(name), c = (o && o.conditions) || {};
+      if (c.ifNoneMatch === '*' && b) throw fail(409, 'BlobAlreadyExists');
+      if (c.ifMatch && (!b || (b.etag || '"0"') !== c.ifMatch)) throw fail(412, 'ConditionNotMet');
+      surveyBlobs.set(name, { buffer: Buffer.from(buf), metadata: (b && b.metadata) || {}, lastModified: new Date(), etag: '"' + (++surveyEtag) + '"' });
+    },
   }),
 });
 
 /* ── Blob Storage, in memory: the calls shared/files.js makes ── */
 const blobs = new Map();   // name → { buffer, contentType }
 const BlobServiceClient = {
-  fromConnectionString: conn => conn === SURVEY_CONN ? { getContainerClient: () => surveyContainer() } : ({
+  fromConnectionString: conn => String(conn).startsWith('SurveyStandIn=true') ? { getContainerClient: () => surveyContainer() } : ({
     getContainerClient: () => ({
       createIfNotExists: async () => {},
       getBlockBlobClient: name => ({
@@ -789,11 +803,17 @@ const server = http.createServer((req, res) => {
         if (url.searchParams.get('empty')) surveyBlobs = new Map();
         if (url.searchParams.get('fresh')) surveyBlobs = surveyFresh();
         if (url.searchParams.get('broken')) surveyBroken = url.searchParams.get('broken') === '1';
+        if (url.searchParams.get('readonly')) surveyRefusesWrites = url.searchParams.get('readonly') === '1';
+        if (url.searchParams.get('sas') && !process.env.NO_SURVEY) process.env.SURVEY_STORAGE_CONNECTION_STRING = url.searchParams.get('sas') === 'ro' ? SURVEY_CONN_RO : SURVEY_CONN;
+        // ?put=<blob name> with a JSON body writes a blob as the Market Survey tool would (its email templates, say), with &meta=<JSON> beside it; ?get=<blob name> reads one
+        if (url.searchParams.get('put')) surveyBlobs.set(url.searchParams.get('put'), { buffer: body, metadata: url.searchParams.get('meta') ? enc(JSON.parse(url.searchParams.get('meta'))) : {}, lastModified: new Date(), etag: '"' + (++surveyEtag) + '"' });
+        if (url.searchParams.get('get')) { const b = surveyBlobs.get(url.searchParams.get('get')); res.writeHead(b ? 200 : 404, { 'content-type': 'application/json' }); return res.end(b ? b.buffer : 'null'); }
         res.writeHead(200, { 'content-type': 'application/json' });
         return res.end(JSON.stringify(Array.from(surveyBlobs.keys())));
       }
       if (url.pathname === '/mock/reset') {
-        surveyBlobs = surveyFresh(); surveyBroken = false;
+        surveyBlobs = surveyFresh(); surveyBroken = false; surveyRefusesWrites = false;
+        if (!process.env.NO_SURVEY) process.env.SURVEY_STORAGE_CONNECTION_STRING = SURVEY_CONN;
         for (const t of tables.values()) t.clear(); blobs.clear(); mockLog.length = 0; pd = pdFresh();
         mondayState = mondayFresh(); delete process.env.MONDAY_API_TOKEN; require(path.join(ROOT, 'api/src/functions/shares.js'))._resetBoards();
         broken.clear(); mailFails = false; require(path.join(ROOT, 'api/src/shared/errorlog'))._reset();

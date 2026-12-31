@@ -89,6 +89,12 @@ module.exports = {
   // ── Error tracking ───────────────────────────────────────────────────────
   // Every error message a person runs into is kept (shared/errorlog.js). The people named in
   // ADMIN_EMAILS (sign-in emails, comma-separated) can open the Errors list and are the ones emailed.
+  // The people told when an outreach is started with an email that is not from a saved template: the admins who
+  // keep the Client Profiles (PROFILE_ADMIN_EMAILS, sign-in emails, comma-separated), or ADMIN_EMAILS when that is not set.
+  templates: {
+    admins: csv(process.env.PROFILE_ADMIN_EMAILS).length ? csv(process.env.PROFILE_ADMIN_EMAILS) : csv(process.env.ADMIN_EMAILS),
+  },
+
   errors: {
     admins: csv(process.env.ADMIN_EMAILS),
     reportsPerHour: int(process.env.ERROR_REPORTS_PER_HOUR, 40),       // from one person (or one address, signed out)
