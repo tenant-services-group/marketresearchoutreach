@@ -175,9 +175,12 @@ async function readDocument(file, name, token) {
     eq([cl.status, cl.data.client], [200, { id: '11111111-1111-4111-8111-111111111111', name: 'Northwind Dental', aka: ['Northwind'], asset: 'Retail with occasional office',
       notes: ['National dental group', 'Typically looking for 2,500-3,500 SF on a 10-year lease', 'Build-out is plumbing intensive'], comments: 'Northwind Dental is interested in the type of space, total SF and the co-tenants that share the lot.',
       req: { files: ['flyer', 'floorplan', 'photos'], filesNote: '', current: 'current', currentNote: 'existing Northwind offices', comp: 'yes', national: ['Bright Smile Dental', 'Oak Dental'], local: 'independent dental offices', unmet: 'yes', unmetNote: '', pages: ['financial'] },
-      updatedAt: 1766000000000 }], 'a profile is opened as the cheat sheet shows it: only what is known is passed on, not who saved it');
+      outreach: { anon: '', anonNames: [], anonDescribe: '', size: '', brokers: [] }, updatedAt: 1766000000000 }], 'a profile is opened as the cheat sheet shows it: only what is known is passed on, not who saved it');
+    cl = await api('GET', '/api/clients/22222222-2222-4222-8222-222222222222');
+    eq(cl.data.client.outreach, { anon: 'yes', anonNames: ['Harbor Coffee', 'HC Roasters'], anonDescribe: 'a regional coffee roaster', size: '1,800 - 2,400 SF', brokers: [{ name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }] },
+      'and with what a new outreach project for the client starts with: anonymous and the names to keep out, its size requirement, its broker');
     cl = await api('GET', '/api/clients/33333333-3333-4333-8333-333333333333');
-    eq([cl.data.client.comments, cl.data.client.req], ['', { files: [], filesNote: '', current: '', currentNote: '', comp: '', national: [], local: '', unmet: '', unmetNote: '', pages: [] }], 'a profile with little on it is read with the rest empty');
+    eq([cl.data.client.comments, cl.data.client.req, cl.data.client.outreach], ['', { files: [], filesNote: '', current: '', currentNote: '', comp: '', national: [], local: '', unmet: '', unmetNote: '', pages: [] }, { anon: '', anonNames: [], anonDescribe: '', size: '', brokers: [] }], 'a profile with little on it is read with the rest empty');
     eq([(await api('GET', '/api/clients/99999999-9999-4999-8999-999999999999')).status, (await api('GET', '/api/clients/not-a-profile')).status, (await api('GET', '/api/clients/44444444-4444-4444-8444-444444444444')).status], [404, 404, 404],
       'an id with no profile, an id that is not one, and a file with no name under one are all not found');
     ok((await api('POST', '/api/clients', { name: 'X' })).status >= 400 && (await api('PUT', '/api/clients/11111111-1111-4111-8111-111111111111', { name: 'X' })).status >= 400 && (await api('DELETE', '/api/clients/11111111-1111-4111-8111-111111111111')).status >= 400,
@@ -241,6 +244,25 @@ async function readDocument(file, name, token) {
     const offTpl = await (await fetch(off + '/api/templates', { headers: { 'X-TSG-Auth': offMe } })).json();
     const offSave = await fetch(off + '/api/templates', { method: 'POST', headers: { 'X-TSG-Auth': offMe, 'Content-Type': 'application/json' }, body: JSON.stringify({ client: 'X', type: 'Market Survey', body: 'Hi' }) });
     eq([offTpl.connected, offTpl.canSave, offTpl.general, offTpl.clients, offSave.status, (await (await fetch(off + '/api/config')).json()).features.templateSave], [false, false, [], [], 409, false], 'where the Market Survey tool is not connected there are no saved templates and none can be saved');
+
+    // What a project took from its client's profile is kept with it, tidied, and changed with the project.
+    {
+      const P = '22222222-2222-4222-8222-222222222222';
+      const took = { files: { want: 'flyerphotos', note: ' site plan too ' }, size: ' 1,800 - 2,400 SF ', brokers: [{ name: 'Dana Broker', email: 'Dana.Broker@tsgnational.com', extra: 1 }, { title: 'no name' }], anon: { names: ['HC Roasters', 'hc roasters', 'x'], describe: 'a regional coffee roaster' }, other: 1 };
+      const c = await api('POST', '/api/projects', { name: 'Started From A Profile', subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }], survey: { title: 'Market Survey', market: 'Dallas, TX', client: 'Harbor Coffee', size: '1,800 - 2,400 SF', files: { want: 'flyerphotos' } },
+        profile: { id: P, at: 1766100000000, took, said: [{ item: 'size', kind: 'offer', was: '5,000 SF', now: '2,000 SF', at: 5 }, { item: 'size', kind: 'followed' }, { item: 'made up' }], extra: 1 } });
+      let pj = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+      eq([pj.profile, pj.survey.files], [{ id: P, at: 1766100000000, took: { files: { want: 'flyerphotos', note: 'site plan too' }, size: '1,800 - 2,400 SF', brokers: [{ name: 'Dana Broker', title: '', phone: '', email: 'dana.broker@tsgnational.com' }], anon: { names: ['HC Roasters'], describe: 'a regional coffee roaster' } },
+        said: [{ item: 'size', kind: 'offer', was: '5,000 SF', now: '2,000 SF', at: 5 }] }, { want: 'flyerphotos', note: '' }], 'a project keeps what it took from its client\'s profile, tidied, and what is still to be said of a change to it; a client may want the flyer with photos');
+      let up = await api('PATCH', '/api/projects/' + c.data.id, { profile: { id: P, at: 1766200000000, took: { files: null, size: '', brokers: [], anon: null }, said: [] } });
+      pj = (await api('GET', '/api/projects/' + c.data.id)).data.project;
+      eq([up.data.ok, pj.profile, pj.survey.client], [true, { id: P, at: 1766200000000, took: { files: null, size: '', brokers: [], anon: null }, said: [] }, 'Harbor Coffee'], 'it is changed on its own, and the project\'s details stay as they are');
+      up = await api('PUT', '/api/projects/' + c.data.id, { name: 'Started From A Profile', subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }] });
+      eq([(await api('GET', '/api/projects/' + c.data.id)).data.project.profile.at, (await api('PATCH', '/api/projects/' + c.data.id, { profile: { id: 'not-a-profile' } })).data.ok, (await api('GET', '/api/projects/' + c.data.id)).data.project.profile], [1766200000000, true, null],
+        'generated again without it, it is kept; one that names no profile clears it');
+      eq(['flyerphotos', 'floorplanphotos', 'all', 'everything'].map(w => require('../api/src/shared/plan').cleanFiles({ want: w })), [{ want: 'flyerphotos', note: '' }, { want: 'floorplanphotos', note: '' }, { want: 'all', note: '' }, null], 'the files a client wants can be the flyer with photos, the floor plan with photos, or all three');
+      await api('DELETE', '/api/projects/' + c.data.id);
+    }
 
     // Which email a project was started from is kept with it, and the admins are told of a new one started without a saved template.
     {

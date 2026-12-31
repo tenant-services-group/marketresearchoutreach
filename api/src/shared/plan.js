@@ -33,7 +33,8 @@ const INDUSTRIES = ['office', 'retail', 'industrial', 'healthcare', 'land'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{1,80}$/;
 // The files a client wants of each property: the whole flyer, the floor plan alone, the two as separate files,
 // or photos only. Asked with the Project Details, and shown where files are attached and their pages taken out.
-const FILE_WANTS = ['flyer', 'floorplan', 'both', 'photos'];
+// (and, since a client's profile says which of the three it prefers: the flyer with photos, the floor plan with photos, all three)
+const FILE_WANTS = ['flyer', 'floorplan', 'both', 'photos', 'flyerphotos', 'floorplanphotos', 'all'];
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -149,4 +150,35 @@ function cleanTemplateUse(input) {
     type: clean(input.type, 80), saved: !saved && input.saved === true };
 }
 
-module.exports = { cleanChecklist, cleanSurvey, cleanFiles, cleanAnonymous, cleanTemplateUse, priorities, PRIORITY_KEYS, LIMITS, FILE_WANTS };
+/**
+ * What a project took from its client's profile (the Market Survey tool's Client Profiles), as the page sent it:
+ *   { id, at, took: { files, size, brokers, anon }, said: [{ item, kind, was, now, at }] }, or null.
+ *   id, at   the profile, and the time it was last saved when the project last took from it
+ *   took     what the profile said then, in the project's own terms: the files the client wants ({ want, note } or
+ *            null), the size requirement, the brokers, and anonymous outreach ({ names, describe } or null). A
+ *            value of the project that is still what was taken has not been changed by hand, and follows the profile.
+ *   said     what the person opening the project is told of a change to the profile: an item that followed it
+ *            (`followed`, with what it was, to undo) or one changed by hand that the profile now differs from
+ *            (`offer`). Kept until it is answered.
+ */
+const PROFILE_ITEMS = ['files', 'size', 'brokers', 'anon'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function cleanStart(item, v) {
+  if (item === 'files') return cleanFiles(v);
+  if (item === 'size') return clean(v, LIMITS.size);
+  if (item === 'brokers') return (Array.isArray(v) ? v : []).map(cleanBroker).filter(Boolean).slice(0, LIMITS.brokers);
+  return v ? cleanAnonymous(v) : null;
+}
+function cleanProfileUse(input) {
+  if (!isObj(input) || !UUID_RE.test(String(input.id || ''))) return null;
+  const took = {};
+  for (const item of PROFILE_ITEMS) took[item] = cleanStart(item, isObj(input.took) ? input.took[item] : undefined);
+  const said = [];
+  for (const raw of Array.isArray(input.said) ? input.said : []) {
+    if (!isObj(raw) || !PROFILE_ITEMS.includes(raw.item) || said.some(s => s.item === raw.item)) continue;
+    said.push({ item: raw.item, kind: raw.kind === 'offer' ? 'offer' : 'followed', was: cleanStart(raw.item, raw.was), now: cleanStart(raw.item, raw.now), at: Number(raw.at) || 0 });
+  }
+  return { id: String(input.id), at: Number(input.at) || 0, took, said };
+}
+
+module.exports = { cleanChecklist, cleanSurvey, cleanFiles, cleanAnonymous, cleanTemplateUse, cleanProfileUse, priorities, PRIORITY_KEYS, LIMITS, FILE_WANTS };

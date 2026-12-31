@@ -1562,7 +1562,7 @@ const CONNS = [
           'An email you choose to save as a client’s template, when Generate asks: its text, the client, the project type and who saved it. Nothing else is written to the survey tool.'],
     inn: ['The names of the client templates (client, survey title, industry) and the Team Directory (name, title, phone, email), read only.',
           'The team’s email templates for Start Outreach: the general ones, by industry, and each client’s, by project type.',
-          'The Client Profiles, read only: each client’s name and other spellings, asset type, Notes, what its survey Comments should include, and its Survey Requirements. Shown in the Client Profile box and, for Comments, over a property’s Notes. Nothing of a profile is saved with a project.'],
+          'The Client Profiles, read only: each client’s name and other spellings, asset type, Notes, what its survey Comments should include, its Survey Requirements, and what an outreach for it starts with (files wanted, size requirement, broker, anonymous or not). Shown in the Client Profile box and, for Comments, over a property’s Notes. A new project’s details start from them, and a project opened after its client’s profile changed follows the change where nobody changed it by hand, with a note.'],
     note: 'This is why Affirmatives matters: Affirmative and Possible Affirmative properties go to the survey’s comparison. Property records here are stored under the survey tool’s own field names.' },
 ];
 function renderConn(stage){

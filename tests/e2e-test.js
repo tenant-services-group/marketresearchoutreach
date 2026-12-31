@@ -9329,7 +9329,8 @@ async function notesAndFileWants() {
 
   // ---- The files the client wants: asked with the Project Details, said over a card's files, and changed from there. ----
   eq(await page.evaluate(() => ['surveyFiles', 'fillFiles', 'collectFiles', 'fwWant'].map(id => Array.from(document.getElementById(id).options).map(o => o.textContent).join('|'))),
-    Array(4).fill('No preference|Full flyer|Floor plan only|Flyer and floor plan, as separate files|Photos only'), 'each Project Details form asks which files the client wants, and so does the box that changes it');
+    Array(4).fill('No preference|Full flyer|Floor plan only|Flyer and floor plan, as separate files|Photos only|Flyer and photos|Floor plan and photos|Flyer, floor plan and photos'),
+    'each Project Details form asks which files the client wants, and so does the box that changes it (with the three choices a client\'s profile can also say)');
   const line = granite.locator('.files-want-line');
   eq([(await line.locator('.fw-text').textContent()), await line.locator('.files-want-set').textContent(), await line.evaluate(x => x.classList.contains('unset'))], ['No file preference is set for this client.', 'Set', true],
     'a card with files to attach says that no preference is set for the client, and offers to set one');
@@ -9802,13 +9803,197 @@ async function emailTemplates() {
   await reset(4380);
 }
 
+async function profileStart() {
+  console.log('A project starts from its client\'s profile, and one opened again follows the profile where nobody changed it by hand');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com', HARBOR = '22222222-2222-4222-8222-222222222222';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  const call = (method, url, body) => fetch(base(4380) + url, { method, headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
+  const putBlob = (name, doc, meta) => fetch(base(4380) + '/mock/survey?put=' + encodeURIComponent(name) + (meta ? '&meta=' + encodeURIComponent(JSON.stringify(meta)) : ''), { method: 'POST', body: JSON.stringify(doc) });
+  const harbor = (at, req, outreach) => putBlob('profiles/' + HARBOR + '.json', { v: 1, id: HARBOR, name: 'Harbor Coffee', aka: ['Harbor Roasters'], asset: 'Retail', notes: ['Regional coffee roaster'], comments: '', updatedAt: at, req, outreach },
+    { name: 'Harbor Coffee', aka: 'Harbor Roasters', asset: 'Retail', updated: at });
+  const DANA = { name: 'Dana Broker', title: 'Senior Associate', phone: '214-555-0101', email: 'dana.broker@tsgnational.com' }, ALEX = { name: 'Alex Lead', title: '', phone: '214-555-0102', email: 'alex.lead@tsgnational.com' };
+  const row = async () => { const e = ((await tables(4380)).OutreachProjects || []).find(x => /Harbor Coffee/.test(x.name)); const j = k => (e && e[k] ? JSON.parse(e[k]) : null); return e ? { id: e.rowKey, survey: j('surveyJson'), anonymous: j('anonymousJson'), profile: j('profileJson') } : null; };
+  const form = page => page.evaluate(() => ({ files: document.getElementById('surveyFiles').value, filesNote: document.getElementById('surveyFilesNote').value, size: document.getElementById('surveySize').value,
+    brokers: Array.from(document.querySelectorAll('#surveyBrokers .broker-pick')).filter(l => l.querySelector('input').checked).map(l => l.textContent.trim()), anon: document.getElementById('anonOn').checked,
+    names: document.getElementById('anonNames').value, describe: document.getElementById('anonDescribe').value, note: document.getElementById('surveyProfileNote').hidden ? '' : document.getElementById('surveyProfileNote').textContent }));
+  const notes = page => page.evaluate(() => Array.from(document.querySelectorAll('#profileNotes .pn-line')).map(l => ({ item: l.dataset.item, kind: l.dataset.kind, text: l.querySelector('p').textContent, acts: Array.from(l.querySelectorAll('button')).map(b => b.textContent) })));
+  const openPage = async hash => { const s = await open(4380, { signedIn: ME, hash }); const page = s.page.raw || s.page; return { s, page }; };
+
+  // ---- Where a project starts: the boxes nobody has typed in take the profile's values. ----
+  let { s, page } = await openPage('#/generate');
+  await page.waitForFunction(() => CLIENTS.loaded && TPLS.loaded && surveyOptions && surveyOptions.people.length === 2);
+  eq(await form(page), { files: '', filesNote: '', size: '', brokers: [], anon: false, names: '', describe: '', note: '' }, 'before a client is typed, the details are empty');
+  await page.fill('#surveyClient', 'harbor coffee');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('surveyFiles').value === 'flyerphotos');
+  eq(await form(page), { files: 'flyerphotos', filesNote: '', size: '1,800 - 2,400 SF', brokers: ['Dana Broker'], anon: true, names: 'HC Roasters', describe: 'a regional coffee roaster',
+    note: 'From Harbor Coffee\u2019s profile: files the client wants, size requirement, broker, anonymous outreach. Change any of them for this project. Open profile' },
+    'a client with a profile fills the boxes nobody has typed in: the files it wants, its size requirement, its broker, and anonymous outreach with the names to keep out; the page says where they came from');
+  eq(await page.locator('#surveyFiles option').allTextContents(), ['No preference', 'Full flyer', 'Floor plan only', 'Flyer and floor plan, as separate files', 'Photos only', 'Flyer and photos', 'Floor plan and photos', 'Flyer, floor plan and photos'],
+    'Files the client wants can be the flyer with photos, the floor plan with photos, or all three, as a profile can say');
+  if (SHOTS) await page.locator('#projectCard').screenshot({ path: path.join(SHOTS, 'profile-start.png') });
+  await page.click('#surveyProfileNote .ps-open');
+  await page.waitForFunction(() => (document.querySelector('#cpBody .cp-name') || {}).textContent === 'Harbor Coffee');
+  eq(await page.evaluate(() => Object.fromEntries(Array.from(document.querySelectorAll('#cpBody .cp-out dt')).map(dt => [dt.textContent, dt.nextElementSibling.textContent]))),
+    { Anonymous: 'Yes (keep out: Harbor Coffee, HC Roasters) Described as a regional coffee roaster.', 'Size requirement': '1,800 - 2,400 SF', Broker: 'Dana Broker' }, 'Open profile opens the cheat sheet, which has what an outreach starts with under Outreach');
+  await page.click('#cpClose');
+  // another client: what was not typed over follows it; what was typed stays
+  await page.fill('#surveySize', '3,000 SF');
+  await page.fill('#surveyClient', 'Northwind Dental');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('surveyFiles').value === 'all');
+  eq(await form(page), { files: 'all', filesNote: '', size: '3,000 SF', brokers: [], anon: false, names: '', describe: '', note: 'From Northwind Dental\u2019s profile: files the client wants. Change any of them for this project. Open profile' },
+    'another client: the boxes still as the profile left them take the new profile\'s values or are emptied; a size that was typed stays');
+  await page.fill('#surveyClient', 'A Client With No Profile');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('surveyFiles').value === '');
+  eq(await form(page), { files: '', filesNote: '', size: '3,000 SF', brokers: [], anon: false, names: '', describe: '', note: '' }, 'a client with no profile: the boxes the profile filled are emptied, and nothing is said');
+  // what a person chose stays, whatever the profile says
+  await page.selectOption('#surveyFiles', 'floorplan');
+  await page.locator('#surveyBrokers .broker-pick', { hasText: 'Alex Lead' }).locator('input').check();
+  await page.check('#anonOn'); await page.uncheck('#anonOn');
+  await page.fill('#surveySize', '');
+  await page.fill('#surveyClient', 'Harbor Coffee');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('surveySize').value === '1,800 - 2,400 SF');
+  eq(await form(page), { files: 'floorplan', filesNote: '', size: '1,800 - 2,400 SF', brokers: ['Alex Lead'], anon: false, names: 'A Client With No Profile', describe: 'a regional coffee roaster',
+    note: 'From Harbor Coffee\u2019s profile: files the client wants, size requirement, broker, anonymous outreach. Change any of them for this project. Open profile' },
+    'what a person chose is kept: the files, the broker and the Anonymous box they set stay as they set them (with the names the box held when it was ticked), and an empty box is filled');
+  await s.close();
+
+  // ---- New project from my mailbox starts from the profile the same way (it has no Anonymous box). ----
+  ({ s, page } = await openPage('#/followup'));
+  await page.waitForFunction(() => CLIENTS.loaded && surveyOptions && surveyOptions.people.length === 2);
+  await page.evaluate(() => openCollect());
+  await page.fill('#collectClient', 'Harbor Roasters');
+  await page.locator('#collectClient').blur();
+  await page.waitForFunction(() => document.getElementById('collectFiles').value === 'flyerphotos');
+  eq(await page.evaluate(() => ({ client: document.getElementById('collectClient').value, files: document.getElementById('collectFiles').value, size: document.getElementById('collectSize').value,
+    brokers: Array.from(document.querySelectorAll('#collectBrokers .broker-pick')).filter(l => l.querySelector('input').checked).map(l => l.textContent.trim()), note: document.getElementById('collectProfileNote').textContent, use: profileUse(COLLECT_DETAILS) })),
+    { client: 'Harbor Roasters', files: 'flyerphotos', size: '1,800 - 2,400 SF', brokers: ['Dana Broker'], note: 'From Harbor Coffee\u2019s profile: files the client wants, size requirement, broker. Change any of them for this project. Open profile',
+      use: { id: HARBOR, at: 1766100000000, took: { files: { want: 'flyerphotos', note: '' }, size: '1,800 - 2,400 SF', brokers: [DANA], anon: { names: ['HC Roasters'], describe: 'a regional coffee roaster' } } } },
+    'New project from my mailbox: a client typed by another of its spellings is found, and the files, size and broker start from its profile; the project it saves keeps what the profile said');
+  await s.close();
+
+  // ---- The client's saved email template is offered where the Template is chosen. ----
+  await putBlob('settings/emailtemplates.json', { v: 1, updatedAt: 1766300000000, general: [], clients: { harborcoffee: { name: 'Harbor Coffee', templates: [
+    { id: 'h1', type: 'Market Survey', body: 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', fields: [], source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com' }] } } });
+  ({ s, page } = await openPage('#/generate'));
+  await page.waitForFunction(() => CLIENTS.loaded && TPLS.loaded && surveyOptions && surveyOptions.people.length === 2);
+  ok(await page.locator('#tplProfileHint').isHidden(), 'with no client typed, no template is offered');
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  await page.fill('#surveyClient', 'Harbor Coffee');
+  await page.locator('#surveyClient').blur();
+  await page.fill('#surveyMarket', 'Dallas, TX');
+  await page.waitForFunction(() => !document.getElementById('tplProfileHint').hidden);
+  eq((await page.locator('#tplProfileHint').innerText()).replace(/\s+/g, ' '), 'Harbor Coffee has a saved template for Market Survey. Use it', 'the client\'s saved template for the project\'s type is offered under the Template list');
+  await page.click('#tplProfileUse');
+  eq([await page.inputValue('#tplSelect'), await page.inputValue('#genericText'), await page.locator('#tplProfileHint').isHidden()], ['client:Harbor Coffee', 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', true], 'Use it chooses it, and the offer goes');
+  eq(await page.inputValue('#surveySize'), '1,800 - 2,400 SF', 'a template with no size of its own leaves the size the profile gave');
+  await page.fill('#surveyTitle', 'Fair Market Value');
+  await page.locator('#surveyTitle').blur();
+  ok(await page.locator('#tplProfileHint').isHidden(), 'a project type the client has no template for is offered none');
+  await page.fill('#surveyTitle', 'Market Survey');
+  await page.locator('#surveyTitle').blur();
+
+  // ---- Generate: the project keeps what it took from the profile. ----
+  await page.waitForFunction(() => document.getElementById('surveyFiles').value === 'flyerphotos' && document.getElementById('anonOn').checked);
+  await page.click('#generateBtn');
+  await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
+  let pr = await row();
+  eq([pr.survey.files, pr.survey.size, pr.survey.brokers.map(b => b.name), pr.anonymous.names.slice().sort(), pr.anonymous.describe, pr.profile.id, pr.profile.at, pr.profile.took, pr.profile.said],
+    [{ want: 'flyerphotos', note: '' }, '1,800 - 2,400 SF', ['Dana Broker'], ['HC Roasters', 'Harbor Coffee'], 'a regional coffee roaster', HARBOR, 1766100000000,
+      { files: { want: 'flyerphotos', note: '' }, size: '1,800 - 2,400 SF', brokers: [DANA], anon: { names: ['HC Roasters'], describe: 'a regional coffee roaster' } }, []],
+    'the project is saved with the profile\'s starting values, anonymous with the names kept out, and keeps what the profile said when it started');
+  await s.close();
+  const id = pr.id;
+
+  // ---- Opened again with the profile as it was: nothing is said, and nothing changes. ----
+  ({ s, page } = await openPage('#/review?project=' + id));
+  await page.waitForFunction(i => document.getElementById('respProject').value === i && profFollow.pr && !profFollow.busy, id);
+  eq([await notes(page), (await row()).profile.at], [[], 1766100000000], 'opened again while the profile is as it was, the project is as it was and nothing is said');
+  await s.close();
+
+  // ---- The size is changed by hand; then the admin changes the profile. ----
+  await call('PATCH', '/api/projects/' + id, { survey: Object.assign({}, pr.survey, { size: '5,000 SF' }) });
+  await harbor(1766500000000, { files: ['photos'], filesNote: 'site plan too', current: 'current', comp: 'yes', national: [], local: 'independent coffee shops', unmet: 'yes', pages: [] },
+    { anon: 'yes', anonNames: ['Harbor Coffee', 'HC Roasters', 'Harbor'], anonDescribe: 'a regional coffee roaster', size: '2,000 SF', brokers: [ALEX] });
+  ({ s, page } = await openPage('#/review?project=' + id));
+  await page.waitForFunction(() => document.querySelectorAll('#profileNotes .pn-line').length === 4, null, { timeout: 20000 });
+  let said = await notes(page);
+  eq(said.map(n => [n.item, n.kind, n.acts]), [['files', 'followed', ['Undo', 'OK']], ['size', 'offer', ['Use the profile\u2019s', 'Keep this project\u2019s']], ['brokers', 'followed', ['Undo', 'OK']], ['anon', 'followed', ['Undo', 'OK']]],
+    'opened after the profile changed: what nobody changed by hand follows it, with Undo; the size, set by hand, is kept, and the profile\'s is offered');
+  ok(/^Harbor Coffee\u2019s profile changed on .*\. Files the client wants on this project now follows it: Photos only; site plan too\. It was: Flyer and photos\.$/.test(said[0].text)
+    && /Size requirement on the profile is now: 2,000 SF\. This project has its own, set here: 5,000 SF\.$/.test(said[1].text) && /Broker on this project now follows it: Alex Lead\. It was: Dana Broker\.$/.test(said[2].text)
+    && /Anonymous outreach on this project now follows it: Anonymous, keeping out HC Roasters, Harbor\. It was: Anonymous, keeping out HC Roasters\.$/.test(said[3].text), 'each note says what changed, from what to what', said.map(n => n.text));
+  pr = await row();
+  eq([pr.survey.files, pr.survey.size, pr.survey.brokers.map(b => b.name), pr.anonymous.names.slice().sort(), pr.profile.at, pr.profile.said.map(x => x.item + ':' + x.kind), pr.survey.client, pr.survey.market],
+    [{ want: 'photos', note: 'site plan too' }, '5,000 SF', ['Alex Lead'], ['HC Roasters', 'Harbor', 'Harbor Coffee'], 1766500000000, ['files:followed', 'size:offer', 'brokers:followed', 'anon:followed'], 'Harbor Coffee', 'Dallas, TX'],
+    'the project is saved that way: the files, the broker and the names to keep out are the profile\'s, the size is still the one set by hand, and the rest of its details are untouched');
+  eq([await text(page, '#respSizeText'), /HC Roasters, Harbor/.test(await page.locator('#respAnon').innerText())], ['5,000 SF', true], 'the page shows the project as it now is');
+  if (SHOTS) await page.locator('#profileNotes').screenshot({ path: path.join(SHOTS, 'profile-notes.png') });
+  await shot(page, 'profile-notes-page');
+  // Undo, Use the profile's, OK
+  await page.locator('#profileNotes .pn-line[data-item="files"] button', { hasText: 'Undo' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('#profileNotes .pn-line').length === 3);
+  await page.locator('#profileNotes .pn-line[data-item="size"] button', { hasText: 'Use the profile' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('#profileNotes .pn-line').length === 2);
+  await page.locator('#profileNotes .pn-line[data-item="brokers"] button', { hasText: 'OK' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('#profileNotes .pn-line').length === 1);
+  pr = await row();
+  eq([pr.survey.files, pr.survey.size, pr.survey.brokers.map(b => b.name), pr.profile.said.map(x => x.item), await text(page, '#respSizeText')], [{ want: 'flyerphotos', note: '' }, '2,000 SF', ['Alex Lead'], ['anon'], '2,000 SF'],
+    'Undo puts back what the project had; Use the profile\'s takes the profile\'s value; OK leaves the change in place; each note goes as it is answered');
+  await s.close();
+  ({ s, page } = await openPage('#/reports?project=' + id));
+  await page.waitForFunction(() => document.querySelectorAll('#profileNotes .pn-line').length === 1, null, { timeout: 20000 });
+  eq((await notes(page)).map(n => n.item), ['anon'], 'a note not answered yet is still there the next time, on the project\'s other pages too, and the ones answered are not');
+  await page.locator('#profileNotes .pn-line[data-item="anon"] button', { hasText: 'OK' }).click();
+  await page.waitForFunction(() => document.getElementById('profileNotes').hidden);
+  pr = await row();
+  eq([pr.survey.files.want, pr.profile.said, pr.profile.at], ['flyerphotos', [], 1766500000000], 'opened again, files that were put back by hand are left alone: the profile has not changed since');
+  await s.close();
+
+  // ---- The profile stops being anonymous: the project is never taken off anonymous by itself. ----
+  await harbor(1766600000000, { files: ['photos'], filesNote: 'site plan too' }, { anon: 'no', anonNames: [], anonDescribe: '', size: '2,000 SF', brokers: [ALEX] });
+  ({ s, page } = await openPage('#/review?project=' + id));
+  await page.waitForFunction(() => document.querySelectorAll('#profileNotes .pn-line').length === 1, null, { timeout: 20000 });
+  said = await notes(page);
+  pr = await row();
+  eq([said.map(n => [n.item, n.kind]), /Anonymous outreach on the profile is now: Not anonymous\. This project has its own, set here: Anonymous, keeping out HC Roasters, Harbor\.$/.test(said[0].text), !!pr.anonymous, pr.survey.files.want],
+    [[['anon', 'offer']], true, true, 'flyerphotos'], 'a profile that stops being anonymous does not take anonymous outreach off a project: it is offered, and the project stays anonymous; files set back by hand stay too');
+  await page.locator('#profileNotes .pn-line[data-item="anon"] button', { hasText: 'Keep this project' }).click();
+  await page.waitForFunction(() => document.getElementById('profileNotes').hidden);
+  ok(!!(await row()).anonymous, 'Keep this project\'s leaves it anonymous');
+  await s.close();
+
+  // ---- A project marked complete, and one that took nothing from a profile, are left as they are. ----
+  await call('PATCH', '/api/projects/' + id, { outreachCompletedAt: true });
+  const old = (await call('POST', '/api/projects', { name: 'Harbor Roasters | Plano, TX | Market Survey', subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }],
+    survey: { title: 'Market Survey', market: 'Plano, TX', client: 'Harbor Roasters', size: '9,000 SF', brokers: [DANA] } })).id;
+  await harbor(1766700000000, { files: ['flyer'] }, { anon: 'yes', anonNames: ['Harbor'], anonDescribe: '', size: '4,000 SF', brokers: [DANA] });
+  ({ s, page } = await openPage('#/review?project=' + id));
+  await page.waitForFunction(i => document.getElementById('respProject').value === i && profFollow.pr && !profFollow.busy, id);
+  pr = await row();
+  eq([await notes(page), pr.survey.size, pr.survey.files.want, pr.profile.at], [[], '2,000 SF', 'flyerphotos', 1766600000000], 'a project marked complete is left as it is when its client\'s profile changes');
+  await s.close();
+  ({ s, page } = await openPage('#/review?project=' + old));
+  await page.waitForFunction(i => document.getElementById('respProject').value === i && profFollow.pr && !profFollow.busy, old);
+  const oldRow = ((await tables(4380)).OutreachProjects || []).find(x => x.rowKey === old);
+  eq([await notes(page), JSON.parse(oldRow.surveyJson).size, oldRow.profileJson || ''], [[], '9,000 SF', ''], 'a project that took nothing from a profile (one saved before this, or started some other way) is never changed');
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, profileStart, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
