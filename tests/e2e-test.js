@@ -9879,9 +9879,13 @@ async function profileStart() {
   // ---- The client's saved email template is offered where the Template is chosen. ----
   await putBlob('settings/emailtemplates.json', { v: 1, updatedAt: 1766300000000, general: [], clients: { harborcoffee: { name: 'Harbor Coffee', templates: [
     { id: 'h1', type: 'Market Survey', body: 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', fields: [], source: 'admin', updatedAt: 1766300000000, updatedBy: 'admin@tsgnational.com' }] } } });
+  // (and the client's survey templates, kept in the Market Survey tool under another of its spellings)
+  await putBlob('templates/a1b2c3/tpl-harbor.json', {}, { name: 'Harbor Roasters | Market Survey', title: 'Market Survey', client: 'Harbor Roasters', industry: 'retail', owner: 'Dev User', fields: 12, updated: 1766300000000 });
+  await putBlob('templates/a1b2c3/tpl-harbor-fmv.json', {}, { name: 'Harbor Roasters | Fair Market Value', title: 'Fair Market Value', client: 'Harbor Roasters', industry: 'retail', owner: 'Dev User', fields: 9, updated: 1766300000000 });
   ({ s, page } = await openPage('#/generate'));
   await page.waitForFunction(() => CLIENTS.loaded && TPLS.loaded && surveyOptions && surveyOptions.people.length === 2);
   ok(await page.locator('#tplProfileHint').isHidden(), 'with no client typed, no template is offered');
+  eq(await page.inputValue('#surveyTpl'), '', 'and no client template is chosen');
   await layoutExtract(page, 'layout.pdf', 3);
   await page.click('#finalizeBtn');
   await page.fill('#surveyClient', 'Harbor Coffee');
@@ -9892,21 +9896,32 @@ async function profileStart() {
   await page.click('#tplProfileUse');
   eq([await page.inputValue('#tplSelect'), await page.inputValue('#genericText'), await page.locator('#tplProfileHint').isHidden()], ['client:Harbor Coffee', 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', true], 'Use it chooses it, and the offer goes');
   eq(await page.inputValue('#surveySize'), '1,800 - 2,400 SF', 'a template with no size of its own leaves the size the profile gave');
+  // The Client template of Project Details: the client's own for the project's type, unless a person has chosen.
+  eq([await page.inputValue('#surveyTpl'), /, client template\. Change any of them/.test(await page.locator('#surveyProfileNote').innerText()), await page.inputValue('#surveyClient')], ['a1b2c3/tpl-harbor', true, 'Harbor Coffee'],
+    'the Client template is the client\'s own for the project\'s type, found by another of its spellings; the line says so, and the client typed is left as it is');
   await page.fill('#surveyTitle', 'Fair Market Value');
   await page.locator('#surveyTitle').blur();
   ok(await page.locator('#tplProfileHint').isHidden(), 'a project type the client has no template for is offered none');
+  await page.waitForFunction(() => document.getElementById('surveyTpl').value === 'a1b2c3/tpl-harbor-fmv');
+  ok(true, 'another project type: the Client template follows to the client\'s template for it');
+  await page.fill('#surveyTitle', 'Abbreviated Market Survey');
+  await page.locator('#surveyTitle').blur();
+  await page.waitForFunction(() => document.getElementById('surveyTpl').value === '');
+  ok(true, 'a project type the client has no survey template for: none is chosen');
   await page.fill('#surveyTitle', 'Market Survey');
   await page.locator('#surveyTitle').blur();
+  await page.waitForFunction(() => document.getElementById('surveyTpl').value === 'a1b2c3/tpl-harbor');
 
   // ---- Generate: the project keeps what it took from the profile. ----
   await page.waitForFunction(() => document.getElementById('surveyFiles').value === 'flyerphotos' && document.getElementById('anonOn').checked);
   await page.click('#generateBtn');
   await page.waitForFunction(() => /saved|updated/.test(document.getElementById('genStatus').textContent));
   let pr = await row();
+  eq([pr.survey.template && pr.survey.template.id, pr.survey.client], ['tpl-harbor', 'Harbor Coffee'], 'the project is saved with that client template, under the client as typed');
   eq([pr.survey.files, pr.survey.size, pr.survey.brokers.map(b => b.name), pr.anonymous.names.slice().sort(), pr.anonymous.describe, pr.profile.id, pr.profile.at, pr.profile.took, pr.profile.said],
-    [{ want: 'flyerphotos', note: '' }, '1,800 - 2,400 SF', ['Dana Broker'], ['HC Roasters', 'Harbor Coffee'], 'a regional coffee roaster', HARBOR, 1766100000000,
+    [{ want: 'flyerphotos', note: '' }, '1,800 - 2,400 SF', ['Dana Broker'], ['HC Roasters', 'Harbor Coffee', 'Harbor Roasters'], 'a regional coffee roaster', HARBOR, 1766100000000,
       { files: { want: 'flyerphotos', note: '' }, size: '1,800 - 2,400 SF', brokers: [DANA], anon: { names: ['HC Roasters'], describe: 'a regional coffee roaster' } }, []],
-    'the project is saved with the profile\'s starting values, anonymous with the names kept out, and keeps what the profile said when it started');
+    'the project is saved with the profile\'s starting values, anonymous with the names kept out (the client\'s own, as typed and as its survey template has it, among them), and keeps what the profile said when it started');
   await s.close();
   const id = pr.id;
 
@@ -9930,7 +9945,7 @@ async function profileStart() {
     && /Anonymous outreach on this project now follows it: Anonymous, keeping out HC Roasters, Harbor\. It was: Anonymous, keeping out HC Roasters\.$/.test(said[3].text), 'each note says what changed, from what to what', said.map(n => n.text));
   pr = await row();
   eq([pr.survey.files, pr.survey.size, pr.survey.brokers.map(b => b.name), pr.anonymous.names.slice().sort(), pr.profile.at, pr.profile.said.map(x => x.item + ':' + x.kind), pr.survey.client, pr.survey.market],
-    [{ want: 'photos', note: 'site plan too' }, '5,000 SF', ['Alex Lead'], ['HC Roasters', 'Harbor', 'Harbor Coffee'], 1766500000000, ['files:followed', 'size:offer', 'brokers:followed', 'anon:followed'], 'Harbor Coffee', 'Dallas, TX'],
+    [{ want: 'photos', note: 'site plan too' }, '5,000 SF', ['Alex Lead'], ['HC Roasters', 'Harbor', 'Harbor Coffee', 'Harbor Roasters'], 1766500000000, ['files:followed', 'size:offer', 'brokers:followed', 'anon:followed'], 'Harbor Coffee', 'Dallas, TX'],
     'the project is saved that way: the files, the broker and the names to keep out are the profile\'s, the size is still the one set by hand, and the rest of its details are untouched');
   eq([await text(page, '#respSizeText'), /HC Roasters, Harbor/.test(await page.locator('#respAnon').innerText())], ['5,000 SF', true], 'the page shows the project as it now is');
   if (SHOTS) await page.locator('#profileNotes').screenshot({ path: path.join(SHOTS, 'profile-notes.png') });

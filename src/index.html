@@ -5827,6 +5827,22 @@ function suggestAnon(anon){
   suggestValue('anonNames', anon ? anon.names.join(', ') : '');
   suggestValue('anonDescribe', anon ? anon.describe : '');
 }
+/** Start Outreach's Client template: the client's own for the project's type, found by the profile's name or another of
+    its spellings, unless a person has chosen in that list. Nothing else is changed by it: the details stay as typed. */
+function suggestSurveyTpl(){
+  const sel = document.getElementById('surveyTpl');
+  if (!surveyOptions || sel.dataset.touched) return false;
+  const client = detailText(document.getElementById('surveyClient').value), row = client && clientsOn() ? clientFor(client) : null;
+  const names = row ? [row.name].concat(row.aka || []).map(clientKey) : [], type = clientKey(detailText(document.getElementById('surveyTitle').value) || DETAIL_TYPE);
+  const t = names.length ? (surveyOptions.templates || []).find(x => names.indexOf(clientKey(x.client)) !== -1 && clientKey(x.title || DETAIL_TYPE) === type) : null;
+  const v = t ? t.owner + '/' + t.id : '';
+  if (sel.value && sel.dataset.suggested !== sel.value) return false;      // one put there some other way (a draft brought back)
+  if (!v && !sel.dataset.suggested) return false;
+  if (v && !Array.from(sel.options).some(o => o.value === v)){ document.getElementById('surveyTplFilter').value = ''; renderSurveyTemplates(); }
+  sel.value = v;
+  sel.dataset.suggested = v;
+  return !!v;
+}
 async function applyProfileStart(ids){
   const box = document.getElementById(ids.client), note = document.getElementById(ids === COLLECT_DETAILS ? 'collectProfileNote' : 'surveyProfileNote');
   const client = detailText(box.value), row = clientsOn() ? clientFor(client) : null;
@@ -5840,9 +5856,10 @@ async function applyProfileStart(ids){
   if (took.size || document.getElementById(ids.size).dataset.profile){ suggestValue(ids.size, took.size); document.getElementById(ids.size).dataset.profile = took.size ? '1' : ''; }
   suggestBrokers(ids, took.brokers);
   if (ids === DETAILS) suggestAnon(took.anon);
+  const tplGiven = ids === DETAILS && suggestSurveyTpl();
   if (doc) profileStart[ids.client] = { id: row.id, at: doc.updatedAt, took }; else delete profileStart[ids.client];
   if (note){
-    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()) : [];
+    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()).concat(tplGiven ? ['client template'] : []) : [];
     note.hidden = !gave.length;
     note.innerHTML = gave.length ? 'From ' + escapeHtml(doc.name) + '\u2019s profile: ' + escapeHtml(gave.join(', ')) + '. Change any of them for this project. <button type="button" class="link-btn ps-open" data-cp="' + escapeHtml(row.id) + '">Open profile</button>' : '';
   }
@@ -6007,6 +6024,8 @@ function syncTplHint(){
   if (!hint.hidden) document.getElementById('tplProfileUse').addEventListener('click', function(){ tplSelect.value = value; tplSelect.dispatchEvent(new Event('change')); syncTplHint(); });
 }
 document.getElementById('surveyTitle').addEventListener('change', syncTplHint);
+document.getElementById('surveyTitle').addEventListener('change', () => applyProfileStart(DETAILS));           // another project type: the client's template for it
+document.getElementById('surveyTpl').addEventListener('change', function(){ this.dataset.touched = '1'; });      // chosen by a person: left as chosen
 document.getElementById('tplSelect').addEventListener('change', syncTplHint);
 
 // ================= Generic templates (Market Research - Email Templates) =================
