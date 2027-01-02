@@ -565,6 +565,9 @@
   select:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
   /* A project picker: a button that opens the list of projects under a search box. The dropdown it stands for stays in the page, unseen. */
   .pp{ position:relative; }
+  /* A list that opens from a card reaches past the card's foot. Each card is drawn in the order it comes on the page, so
+     the card after it would cover the list: while a list is open, its card is drawn over the ones that follow. */
+  .card.list-open{ position:relative; z-index:35; }
   .pp select.pp-native{ position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
   .pp-btn{ display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; margin:0; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r); font:inherit; font-size:14px; line-height:1.3; min-height:39px; box-sizing:border-box; background:var(--glass-3); color:var(--text); text-align:left; cursor:pointer; }   /* (as tall as the dropdown it stands for, so nothing under it moves) */
   .pp-btn .pp-val{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -5850,12 +5853,14 @@ function brokerListOpen(id){
   BROKER_BOXES.forEach(x => { if (x !== id) brokerListClose(x); });
   list.classList.add('open');
   box.setAttribute('aria-expanded', 'true');
+  cardListOpen(list, true);
 }
 function brokerListClose(id){
   const list = document.getElementById(id), box = document.getElementById(id + 'Search');
   if (!list || !list.classList.contains('open')) return;
   list.classList.remove('open');
   if (box) box.setAttribute('aria-expanded', 'false');
+  cardListOpen(list, false);
 }
 /** The list narrowed to what is typed: every word, anywhere in the name. */
 function brokerListFilter(id){
@@ -9299,6 +9304,13 @@ document.getElementById('sharingPicked').addEventListener('click', function(e){
 // (its first line, "Add field…", is its name and is not offered), `opts.noun` what its lines are called when
 // none matches, `opts.cls` a class for how it is drawn. Such a dropdown is made again each time its card is
 // drawn, so it needs no id, and what it listens for on the page is let go once it has left the page.
+/** A card is drawn over the cards after it while a list that opens from it is open (see .card.list-open). */
+function cardListOpen(el, open){
+  const card = el.closest('.card');
+  if (!card) return;
+  if (open) card.classList.add('list-open');
+  else if (!card.querySelector('.pp.open, .broker-picks.open')) card.classList.remove('list-open');
+}
 let searchPickSeq = 0;
 function searchPick(sel, hint, opts){
   opts = opts || {};
@@ -9380,6 +9392,7 @@ function searchPick(sel, hint, opts){
     sel.dispatchEvent(new Event('focus'));
     pop.hidden = false;
     wrap.classList.add('open');
+    cardListOpen(wrap, true);
     btn.setAttribute('aria-expanded', 'true');
     search.value = typed || '';
     draw();
@@ -9389,6 +9402,7 @@ function searchPick(sel, hint, opts){
     if (pop.hidden) return;
     pop.hidden = true;
     wrap.classList.remove('open');
+    cardListOpen(wrap, false);
     btn.setAttribute('aria-expanded', 'false');
     if (refocus) btn.focus();
   }
@@ -9435,6 +9449,21 @@ function searchPick(sel, hint, opts){
   paint();
 }
 ['respProject', 'reportsProject', 'sharingProject', 'projectTarget'].forEach(id => searchPick(document.getElementById(id), 'Search projects'));
+// The rule for the tool's dropdowns: one that lists more than five things is searched by typing, as the project pickers
+// and the broker are. Start Outreach's own: the Template of step 3 (by industry and by client), and Files the client
+// wants wherever it is asked. A dropdown of five or fewer stays a plain one.
+const SEARCH_OVER = 5;
+function searchLong(id, hint, noun){
+  const sel = document.getElementById(id);
+  if (!sel || sel.classList.contains('pp-native')) return;
+  const long = () => Array.from(sel.options).filter(o => o.value !== '').length > SEARCH_OVER;
+  if (long()){ searchPick(sel, hint, { noun }); return; }
+  // (a list that is filled later becomes one once it is long enough)
+  const watch = new MutationObserver(() => { if (long()){ watch.disconnect(); searchPick(sel, hint, { noun }); } });
+  watch.observe(sel, { childList: true, subtree: true });
+}
+searchLong('tplSelect', 'Search templates: type a client or an industry', 'template');
+['surveyFiles', 'fillFiles', 'collectFiles', 'fwWant'].forEach(id => searchLong(id, 'Search the file choices', 'choice'));
 
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;

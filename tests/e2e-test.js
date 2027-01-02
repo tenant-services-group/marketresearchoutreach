@@ -7110,7 +7110,7 @@ async function generateClarity() {
     'a loaded list comes off it; for an Excel list step 2 says there is nothing to review');
 
   // ---- Step 3: one list of saved templates in two groups, and a preview that grows. ----
-  eq([await page.locator('#tplSelect optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length > 3])), await page.locator('#industrySelect, #clientSelect').count(), await text(page, 'label[for="tplSelect"]')],
+  eq([await page.locator('#tplSelect optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length > 3])), await page.locator('#industrySelect, #clientSelect').count(), await text(page, '#tplPickers label')],
     [[['By industry', true], ['By client', true]], 0, 'Template'], 'industry and client are one dropdown, grouped By industry and By client');
   await page.selectOption('#tplSelect', 'client:Kelly Services');
   ok(/national staffing and workforce solutions/.test(await page.inputValue('#genericText')), 'a client picks its template');
@@ -10118,13 +10118,73 @@ async function profileStart() {
   await reset(4380);
 }
 
+async function longLists() {
+  console.log('Dropdowns: a list that opens from a card is drawn over the card after it, and a dropdown of more than five is searched by typing');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  for (const name of ['Acme Co | Dallas, TX | Market Survey', 'Zephyr Labs | Plano, TX | Market Survey', 'Quill Labs | Frisco, TX | Fair Market Value'])
+    await fetch(base(4380) + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: JSON.stringify({ name, subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }] }) });
+  const s = await open(4380, { signedIn: ME, hash: '#/generate' });
+  const page = s.page.raw || s.page;
+  await page.waitForFunction(() => TPLS.loaded, null, { timeout: 20000 });
+  // where the middle of an open list is, and what is drawn there
+  const onTop = sel => page.evaluate(q => { const pop = document.querySelector(q); pop.scrollIntoView({ block: 'nearest' }); const r = pop.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, Math.min(r.bottom - 12, innerHeight - 6));
+    return { open: !pop.hidden && r.height > 40, inList: !!(at && at.closest(q)), raised: pop.closest('.card').classList.contains('list-open') }; }, sel);
+  const shown = sel => page.locator(sel + ' .pp-opt').allInnerTexts();
+
+  // ---- Add to existing project: its list is not hidden behind the next card. ----
+  await page.check('input[name="saveMode"][value="existing"]');
+  await page.click('#projectTargetBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#projectTargetField .pp-opt').length === 4, null, { timeout: 20000 });      // (the projects are read when the list is first opened)
+  eq([await onTop('#projectTargetField .pp-pop'), (await shown('#projectTargetField')).length], [{ open: true, inList: true, raised: true }, 4],
+    'the list of projects opens over the card under it: what is drawn where the list is, is the list');
+  await page.fill('#projectTargetField .pp-search', 'zeph');
+  eq((await shown('#projectTargetField')).map(x => x.replace(/ \(\d+ drafts?\)$/, '')), ['Zephyr Labs | Plano, TX | Market Survey'], 'typing narrows it to the project named');
+  await page.keyboard.press('Enter');
+  eq([(await page.locator('#projectTargetVal').innerText()).replace(/ \(\d+ drafts?\)$/, ''), await page.locator('#projectTargetField .pp-pop').isHidden(), await page.evaluate(() => document.getElementById('projectCard').classList.contains('list-open'))],
+    ['Zephyr Labs | Plano, TX | Market Survey', true, false], 'Enter chooses it, the list closes, and the card is drawn in its own place again');
+  await page.check('input[name="saveMode"][value="new"]');
+
+  // ---- The Template of step 3: more than five, so it is searched by typing. ----
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  ok(await page.locator('#tplSelectBtn').isVisible(), 'the Template list is a box that opens a list with a search box');
+  await page.click('#tplSelectBtn');
+  const heads = await page.locator('#tplPickers .pp-group').allInnerTexts();
+  eq([heads.map(h => h.toUpperCase()), (await onTop('#tplPickers .pp-pop')).inList, await page.getAttribute('#tplPickers .pp-search', 'placeholder')], [['BY INDUSTRY', 'BY CLIENT'], true, 'Search templates: type a client or an industry'],
+    'opened, it lists the templates under By industry and By client, over whatever is under it');
+  const first = await page.evaluate(() => Object.keys(TPL_MAP).find(k => k.indexOf('client:') === 0));
+  const client = first.slice('client:'.length);
+  await page.fill('#tplPickers .pp-search', client.slice(0, 4).toLowerCase());
+  ok((await shown('#tplPickers')).indexOf(client) !== -1 && (await shown('#tplPickers')).length < 8, 'typing part of a client\'s name finds its template', await shown('#tplPickers'));
+  await page.locator('#tplPickers .pp-opt', { hasText: client }).first().click();
+  eq([await page.inputValue('#tplSelect'), await page.locator('#tplSelectVal').innerText(), await page.locator('#tplPickers .pp-pop').isHidden(), (await page.inputValue('#genericText')).length > 20], [first, client, true, true],
+    'choosing it is choosing it in the dropdown: the email is the client\'s template');
+  await page.click('#tplSelectBtn');
+  await page.fill('#tplPickers .pp-search', 'zzzz');
+  eq(await page.locator('#tplPickers .pp-none').innerText(), 'No template matches \u201Czzzz\u201D.', 'a name no template has says so');
+  await page.keyboard.press('Escape');
+
+  // ---- Files the client wants: more than five too. A dropdown of five or fewer stays a plain one. ----
+  await page.click('#surveyFilesBtn');
+  await page.fill('#surveyFiles ~ .pp-pop .pp-search, #projectCard .pp:has(#surveyFiles) .pp-search', 'floor plan only');
+  await page.keyboard.press('Enter');
+  eq([await page.inputValue('#surveyFiles'), await page.locator('#surveyFilesVal').innerText()], ['floorplan', 'Floor plan only'], 'Files the client wants is searched the same way');
+  const plain = await page.evaluate(() => Array.from(document.querySelectorAll('select[id]')).filter(x => !/Project$|^projectTarget$/.test(x.id) && x.options.length && Array.from(x.options).filter(o => o.value !== '').length <= 5).map(x => [x.id, x.classList.contains('pp-native')]));
+  ok(plain.length > 0 && plain.every(x => x[1] === false), 'a dropdown with five things or fewer is a plain dropdown, as before', plain);
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, profileStart, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, profileStart, longLists, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;
