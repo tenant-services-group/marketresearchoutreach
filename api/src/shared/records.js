@@ -20,6 +20,9 @@
  *   source  where the record came from: { kind, file, page, by, at }
  *   status  how the property stands (empty until replies are worked)
  *   elimination  why a Non-affirmative property is out (one of ELIMINATIONS, or empty); cleared when the status moves on
+ *   statusNote   a note a person typed about a Non-affirmative or a Possible property's status, in their own words
+ *           (or empty); cleared when the status moves to any other. The Project Report shows it under the status,
+ *           and the Market Survey tool puts it on a survey as the property's reason in place of `elimination`.
  *   reviewed  what a reading of a reply offered for the property and a person has dealt with
  *           already, by leaving it unticked or by saving their own wording in its place:
  *           { key: [text] }, a line an entry for the suites and the notes, '#files' for the
@@ -60,6 +63,11 @@ const PID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const JSON_BUDGET = 30000;          // Table Storage holds about 32,000 characters in one text property
 const SOURCE_KINDS = ['layout', 'ai-document', 'ai-sheet', 'costar-sheet', 'excel', 'manual', 'reply'];
 const STATUSES = ['', 'affirmative', 'possible', 'pending', 'non-affirmative'];
+// A note on a status is kept for the two a person explains: why a property is out, or what makes it only possible.
+const NOTED = ['non-affirmative', 'possible'];
+const STATUS_NOTE_MAX = 300;
+const noteText = v => sanitizeText(String(v == null ? '' : v).replace(/\s+/g, ' '), STATUS_NOTE_MAX);      // one line, as typed
+const statusNoteOf = (status, v) => (NOTED.includes(status) ? noteText(v) : '');
 const KEEP = new Set(['edit', 'reply']);     // sources a re-send does not overwrite
 
 const newPid = () => crypto.randomBytes(9).toString('base64url');
@@ -233,6 +241,7 @@ function toRecord(e) {
     source: parse(e.sourceJson, {}),
     status: e.status || '',
     elimination: e.status === 'non-affirmative' ? eliminationOf(e.elimination) : '',
+    statusNote: statusNoteOf(e.status || '', e.statusNote),
     reviewed: cleanReviewed(parse(e.reviewedJson, {})),
     broker: cleanBroker(parse(e.brokerJson, {})),
     contact: cleanContact(parse(e.contactJson, {})),
@@ -261,6 +270,7 @@ function toEntity(projectId, rec) {
     reviewedJson: JSON.stringify(rec.reviewed || {}),
     status: rec.status || '',
     elimination: rec.status === 'non-affirmative' ? rec.elimination || '' : '',
+    statusNote: statusNoteOf(rec.status || '', rec.statusNote),
     createdAt: rec.createdAt,
     createdBy: rec.createdBy,
     updatedAt: rec.updatedAt,
@@ -346,7 +356,7 @@ async function saveSet(projectId, incoming, user) {
         pid, row: mergedRow, data: fit(mergedData),
         extra: Object.keys(extra).length ? extra : old.extra,
         meta, source: raw.source ? cleanSource(raw.source, user, now) : old.source,
-        status: old.status, elimination: old.elimination, reviewed: old.reviewed, files: old.files, broker: old.broker, contact: old.contact, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
+        status: old.status, elimination: old.elimination, statusNote: old.statusNote, reviewed: old.reviewed, files: old.files, broker: old.broker, contact: old.contact, createdAt: old.createdAt || now, createdBy: old.createdBy || user.email,
         updatedAt: now, updatedBy: user.email,
       };
     } else {
@@ -404,7 +414,7 @@ async function addSet(projectId, incoming, user) {
 
 /* ── correcting one record ────────────────────────────────────────────────── */
 /**
- * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination?, confirmContact? }.
+ * Change values on one record. `change`: { row?: { column: text }, data?: { key: text }, status?, elimination?, statusNote?, confirmContact? }.
  * An empty text clears the value. Every key changed is marked as edited by hand, with who and when.
  * `confirmContact: true` says the person has checked who to reach about the property (the row's
  * name, company and email, and data.brokerphone, as they stand after this change): it is noted
@@ -458,6 +468,14 @@ async function patch(projectId, pid, change, user) {
     if (rec.elimination) { rec.elimination = ''; delete rec.meta.elimination; changed++; }
   } else if (change && typeof change.elimination === 'string' && (change.elimination === '' || eliminationOf(change.elimination)) && eliminationOf(change.elimination) !== (rec.elimination || '')) {
     rec.elimination = eliminationOf(change.elimination); rec.meta.elimination = mark; changed++;
+  }
+  // A note on the status belongs to Non-affirmative and Possible: it goes when the status moves to any other.
+  if (!NOTED.includes(rec.status)) {
+    if (rec.statusNote) { rec.statusNote = ''; delete rec.meta.statusNote; changed++; }
+  } else if (change && typeof change.statusNote === 'string' && noteText(change.statusNote) !== (rec.statusNote || '')) {
+    rec.statusNote = noteText(change.statusNote);
+    if (rec.statusNote) rec.meta.statusNote = mark; else delete rec.meta.statusNote;
+    changed++;
   }
   if (change && change.confirmContact === true) {
     if (!rec.row.firstName && !rec.row.lastName) throw new HttpError(400, 'Type the contact\u2019s name before confirming.');
@@ -585,6 +603,7 @@ async function applyReply(projectId, items, source, user) {
         if (rec.meta.status && rec.meta.status.src === 'edit' && !force.has('status')) kept.push('status');
         else { rec.status = item.status; rec.meta.status = mark; applied.push('status'); }
       }
+      if (!NOTED.includes(rec.status) && rec.statusNote) { rec.statusNote = ''; delete rec.meta.statusNote; if (!applied.includes('status')) applied.push('status'); }
       if (rec.status !== 'non-affirmative') {
         if (rec.elimination) { rec.elimination = ''; delete rec.meta.elimination; if (!applied.includes('status')) applied.push('status'); }
       } else if (typeof item.elimination === 'string' && eliminationOf(item.elimination) && eliminationOf(item.elimination) !== (rec.elimination || '')) {

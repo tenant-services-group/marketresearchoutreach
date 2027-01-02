@@ -1441,8 +1441,32 @@ async function propertyTable() {
   eq([await noReason.innerText(), await inBox()], ['No reason for now', true], 'with no reason on file the same button reads No reason for now');
   await noReason.click();
   eq([await page.locator('#propsElimPop').isVisible(), (await rec('1780 Commerce Row')).elimination || '', await st.locator('.pr-reason').innerText()], [false, '', 'Add a reason'], 'and closes the box with nothing saved');
+  // A note on the status, under it in the same cell: for Non-affirmative and Possible.
+  eq([await st.locator('.pr-note').innerText(), await st.locator('.pr-note').evaluate(b => b.classList.contains('none'))], ['Add a note', true], 'under a Non-affirmative status the cell offers Add a note');
+  await st.locator('.pr-note').click();
+  await st.locator('.pr-note-in').fill('Landlord will not split the floor');
+  await st.locator('.pr-note-in').press('Enter');
+  await st.locator('.pr-note', { hasText: 'Landlord will not split the floor' }).waitFor();
+  r1 = await rec('1780 Commerce Row');
+  eq([r1.statusNote, r1.status, await st.locator('select').count(), await st.evaluate(td => Array.from(td.children).map(c => c.className.split(' ')[0]).join())], ['Landlord will not split the floor', 'non-affirmative', 1, 'pr-status,pr-reason,pr-note'],
+    'the note typed there is saved with the property and shows under the status and its reason, in the same cell');
+  await st.locator('.pr-note').click();
+  await st.locator('.pr-note-in').fill('something else');
+  await st.locator('.pr-note-in').press('Escape');
+  eq([await st.locator('.pr-note').innerText(), (await rec('1780 Commerce Row')).statusNote], ['Landlord will not split the floor', 'Landlord will not split the floor'], 'Escape leaves the note as it was');
+  await st.locator('select').selectOption('possible');
+  for (let i = 0; i < 60 && (await rec('1780 Commerce Row')).status !== 'possible'; i++) await page.waitForTimeout(100);
+  await st.locator('.pr-note', { hasText: 'Landlord will not split the floor' }).waitFor();
+  r1 = await rec('1780 Commerce Row');
+  eq([r1.statusNote, await st.locator('.pr-reason').count(), await st.locator('.pr-note').count()], ['Landlord will not split the floor', 0, 1], 'moved to Possible, the note stays under the status; there is no reason to give');
+  await st.locator('select').selectOption('non-affirmative');
+  await page.locator('#propsElimPop:not([hidden])').waitFor();
+  await page.locator('#propsElimPop button.no-reason').click();
+  for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'non-affirmative'; i++) await page.waitForTimeout(100);
   await st.locator('select').selectOption('affirmative');
   await page.waitForFunction(() => /Affirmative 3/.test(document.getElementById('propsChips').textContent));
+  for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'affirmative'; i++) await page.waitForTimeout(100);
+  eq([(await rec('1780 Commerce Row')).statusNote || '', await st.locator('.pr-note').count()], ['', 0], 'another status takes the note away with it, and shows none');
   r1 = await rec('1780 Commerce Row');
   eq([r1.status, await st.locator('.pr-reason').count(), await page.locator('#propsElimPop').isVisible(), await st.locator('select').getAttribute('class')], ['affirmative', 0, false, 'pr-status affirmative'], 'another status asks nothing and shows no reason');
   await st.locator('select').selectOption('pending');
@@ -4215,6 +4239,19 @@ async function openWithoutCheck() {
   await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled);
   eq([(await rows()).sort(), / · 1 new$/.test(await text(page, '#respSummary'))], [[['Ann Lee', true], ['Omar Reyes', false]], true], 'the reply the last check did not have is marked New, and the summary counts it');
+  // The New box: after Emailed, outlined in green, counting the replies marked New; selecting it shows those alone.
+  await page.waitForFunction(() => !!document.querySelector('#trkChips .trk-chip[data-f="new"]'), null, { timeout: 30000 });
+  const boxes = () => page.locator('#trkChips .trk-chip').evaluateAll(cs => cs.map(c => c.dataset.f + ':' + c.querySelector('b').textContent));
+  const newBox = page.locator('#trkChips .trk-chip[data-f="new"]');
+  eq([(await boxes()).slice(0, 2), await newBox.locator('span').innerText(), await newBox.evaluate(b => getComputedStyle(b).borderTopColor)], [[(await boxes())[0], 'new:1'], 'New', 'rgb(46, 139, 87)'],
+    'New is the box after Emailed, outlined in green, and counts the replies marked New');
+  ok(/^all:/.test((await boxes())[0]), 'Emailed is still the first box', await boxes());
+  await newBox.click();
+  await page.waitForFunction(() => document.querySelector('#trkChips .trk-chip[data-f="new"]').getAttribute('aria-pressed') === 'true');
+  eq([await page.locator('#respList .result-row').evaluateAll(rs => rs.filter(r => r.offsetParent !== null).map(r => r.querySelector('.name').firstChild.textContent)), await page.locator('#trkChips .trk-chip[data-f="new"]').evaluate(b => getComputedStyle(b).borderTopColor)],
+    [['Ann Lee'], 'rgb(46, 139, 87)'], 'selecting New shows the replies marked New alone; its outline stays green');
+  await page.locator('#trkChips .trk-chip[data-f="all"]').click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .result-row')).filter(r => r.offsetParent !== null).length === 2);
 
   // Opened again, the badge is still there; the next check clears it, with nothing to press.
   await page.reload();
@@ -6153,8 +6190,30 @@ async function teamHandoff() {
   await page.waitForFunction(() => /Reason saved/.test(document.querySelectorAll('#respList .rr-prop')[1].textContent));
   let recs = (await tables(4380)).OutreachProperties;
   eq([recs.find(e => e.address === '1 Main St').status, recs.find(e => e.address === '1 Main St').elimination, await main.locator('.rr-elim-sel').inputValue(), await main.locator('.rr-use-elim').isVisible()], ['non-affirmative', 'Availability Issues', 'Availability Issues', false], 'Use takes the suggested reason, and it is saved on the property at once');
+  // A note on the status, in the person's own words, beside the reason: for a Non-affirmative or a Possible property.
+  eq([await main.locator('.rr-snote').isVisible(), await main.locator('.rr-snote .st-l').innerText(), await main.locator('.rr-note-in').inputValue(), await granite.locator('.rr-snote').isVisible()], [true, 'NOTE', '', false],
+    'a Non-affirmative property has a Note box under its reason, empty to begin with; a property with no status has none');
+  await main.locator('.rr-note-in').fill('  Owner is   taking the building off the market  ');
+  await main.locator('.rr-note-in').blur();
+  await page.waitForFunction(() => /Note saved/.test(document.querySelectorAll('#respList .rr-prop')[1].textContent));
+  recs = (await tables(4380)).OutreachProperties;
+  eq([recs.find(e => e.address === '1 Main St').statusNote, recs.find(e => e.address === '1 Main St').elimination, recs.find(e => e.address === '1 Main St').status], ['Owner is taking the building off the market', 'Availability Issues', 'non-affirmative'],
+    'what is typed is saved with the property as soon as the box is left, tidied; the reason and the status are as they were');
   await granite.locator('.rr-suggest .rr-use').first().click();
   await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .rr-prop')[0].textContent));
+  eq([await granite.locator('.rr-elim').isVisible(), await granite.locator('.rr-snote').isVisible()], [false, false], 'an Affirmative property is asked for no reason, and has no Note box');
+  // Possible has the Note box and no reason; another status takes the note away with it.
+  await granite.locator('.rr-status').selectOption('possible');
+  await page.waitForFunction(() => { const c = document.querySelectorAll('#respList .rr-prop')[0], n = c.querySelector('.rr-snote'); return n && n.style.display !== 'none'; });
+  for (let i = 0; i < 40 && (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status !== 'possible'; i++) await page.waitForTimeout(100);
+  eq([await granite.locator('.rr-snote').isVisible(), await granite.locator('.rr-elim').isVisible()], [true, false], 'a Possible property has the Note box, and is asked for no reason');
+  await granite.locator('.rr-note-in').fill('Space may come up in June');
+  await granite.locator('.rr-note-in').blur();
+  for (let i = 0; i < 40 && (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').statusNote !== 'Space may come up in June'; i++) await page.waitForTimeout(100);
+  eq((await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').statusNote, 'Space may come up in June', 'its note is saved too');
+  await granite.locator('.rr-status').selectOption('affirmative');
+  for (let i = 0; i < 40 && (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status !== 'affirmative'; i++) await page.waitForTimeout(100);
+  eq([(await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').statusNote || '', await granite.locator('.rr-snote').isVisible()], ['', false], 'moved to Affirmative, the note goes with the status it was about, and the box with it');
   eq(await granite.locator('.rr-elim').isVisible(), false, 'an Affirmative property is asked for no reason');
   await row.locator('.rr-save').click();
   const dataOf = addr => parse(recs.find(e => e.address === addr), 'dataJson');
@@ -9329,8 +9388,8 @@ async function notesAndFileWants() {
 
   // ---- The files the client wants: asked with the Project Details, said over a card's files, and changed from there. ----
   eq(await page.evaluate(() => ['surveyFiles', 'fillFiles', 'collectFiles', 'fwWant'].map(id => Array.from(document.getElementById(id).options).map(o => o.textContent).join('|'))),
-    Array(4).fill('No preference|Full flyer|Floor plan only|Flyer and floor plan, as separate files|Photos only|Flyer and photos|Floor plan and photos|Flyer, floor plan and photos'),
-    'each Project Details form asks which files the client wants, and so does the box that changes it (with the three choices a client\'s profile can also say)');
+    Array(4).fill('No preference|Full flyer|Floor plan only|Flyer and floor plan, as separate files|Photos only|Flyer, floor plan (one file is fine)|Flyer, photos (one file is fine)|Floor plan, photos (one file is fine)|Flyer, floor plan, photos (one file is fine)'),
+    'each Project Details form asks which files the client wants, and so does the box that changes it (with the four choices that more than one tick on a client\'s profile comes to)');
   const line = granite.locator('.files-want-line');
   eq([(await line.locator('.fw-text').textContent()), await line.locator('.files-want-set').textContent(), await line.evaluate(x => x.classList.contains('unset'))], ['No file preference is set for this client.', 'Set', true],
     'a card with files to attach says that no preference is set for the client, and offers to set one');
@@ -9437,8 +9496,8 @@ async function clientProfiles() {
   let sh = await sheet(page);
   eq([sh.name, sh.aka, sh.asset, sh.notes, sh.com], ['Northwind Dental', 'Also known as Northwind', 'Retail with occasional office', ['National dental group', 'Typically looking for 2,500-3,500 SF on a 10-year lease', 'Build-out is plumbing intensive'], WANTS],
     'the button opens the client\'s cheat sheet: name, other spellings, asset type, Notes, Comments');
-  eq(sh.req, { 'Files preferred': 'Flyer, floor plan, photos', 'Current location': 'Current Location (existing Northwind offices)', 'Competitors': 'National: Bright Smile Dental, Oak Dental. Local: independent dental offices', 'Not Meeting Requirements page': 'Yes', 'Additional pages': 'Financial Summary' },
-    'and Survey Requirements: files, current location, competitors, the pages');
+  eq(sh.req, { 'Files preferred': 'Flyer, floor plan, photos Not each required: one file can cover them.', 'Current location': 'Current Location (existing Northwind offices)', 'Competitors': 'National: Bright Smile Dental, Oak Dental. Local: independent dental offices', 'Not Meeting Requirements page': 'Yes', 'Additional pages': 'Financial Summary' },
+    'and Survey Requirements: files (with more than one ticked, that they are not each required), current location, competitors, the pages');
   eq([(await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), await page.locator('#cpHere .cp-chip').evaluate(c => c.classList.contains('on')), await page.getAttribute('#btnProfile', 'aria-pressed'), /Read-only/i.test(await page.locator('#cpBox .cp-head').innerText()),
     await page.evaluate(() => Array.from(document.querySelectorAll('#cpBox input, #cpBox textarea, #cpBox select')).map(e => e.id)), /^Updated .*Kept in the Market Survey tool$/.test((await page.locator('#cpFoot').innerText()).replace(/\s+/g, ' '))],
     ['This project: Northwind Dental', true, 'true', true, ['cpQ'], true], 'it is marked as this project\'s client, the button is pressed, and it is read-only: nothing to type in but the search');
@@ -9830,8 +9889,19 @@ async function profileStart() {
   eq(await form(page), { files: 'flyerphotos', filesNote: '', size: '1,800 - 2,400 SF', brokers: ['Dana Broker'], anon: true, names: 'HC Roasters', describe: 'a regional coffee roaster',
     note: 'From Harbor Coffee\u2019s profile: files the client wants, size requirement, broker, anonymous outreach. Change any of them for this project. Open profile' },
     'a client with a profile fills the boxes nobody has typed in: the files it wants, its size requirement, its broker, and anonymous outreach with the names to keep out; the page says where they came from');
-  eq(await page.locator('#surveyFiles option').allTextContents(), ['No preference', 'Full flyer', 'Floor plan only', 'Flyer and floor plan, as separate files', 'Photos only', 'Flyer and photos', 'Floor plan and photos', 'Flyer, floor plan and photos'],
-    'Files the client wants can be the flyer with photos, the floor plan with photos, or all three, as a profile can say');
+  eq(await page.locator('#surveyFiles option').allTextContents(), ['No preference', 'Full flyer', 'Floor plan only', 'Flyer and floor plan, as separate files', 'Photos only', 'Flyer, floor plan (one file is fine)', 'Flyer, photos (one file is fine)', 'Floor plan, photos (one file is fine)', 'Flyer, floor plan, photos (one file is fine)'],
+    'Files the client wants has a choice for each pair, and all three, that a profile can tick: each says one file is fine');
+  // More than one tick on a profile is what the client likes to see, not a list of files each required.
+  eq(await page.evaluate(() => [fileWantText({ want: 'all', note: '' }), fileWantText({ want: 'flyerphotos', note: '' }), fileWantText({ want: 'flyerfloorplan', note: '' }), fileWantText({ want: 'floorplanphotos', note: '' }), wantOf(['flyer', 'floorplan']), wantOf(['floorplan'])]),
+    ['Client likes to see the flyer, floor plan and photos. They are not each required as a file of their own: a flyer that shows the floor plan and photos covers them.',
+      'Client likes to see the flyer and photos. They are not each required as a file of their own: a flyer that shows the photos covers it.',
+      'Client likes to see the flyer and floor plan. They are not each required as a file of their own: a flyer that shows the floor plan covers it.',
+      'Client likes to see the floor plan and photos. They are not each required as a file of their own: one file that shows both is enough.',
+      'flyerfloorplan', 'floorplan'],
+    'where a property\'s files are attached, more than one tick says what the client likes to see and that one file can cover it, never that each is required; flyer and floor plan ticked is not "as separate files"');
+  eq(await page.evaluate(() => [fileWantText({ want: 'floorplan', note: '' }), fileWantText({ want: 'both', note: '' })]),
+    ['Client wants the floor plan only, as a file of its own. Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', 'Client wants the flyer and the floor plan, as separate files. Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.'],
+    'one tick alone, and a choice a person makes by hand, still ask for a file of their own');
   if (SHOTS) await page.locator('#projectCard').screenshot({ path: path.join(SHOTS, 'profile-start.png') });
   await page.click('#surveyProfileNote .ps-open');
   await page.waitForFunction(() => (document.querySelector('#cpBody .cp-name') || {}).textContent === 'Harbor Coffee');
@@ -9940,7 +10010,7 @@ async function profileStart() {
   let said = await notes(page);
   eq(said.map(n => [n.item, n.kind, n.acts]), [['files', 'followed', ['Undo', 'OK']], ['size', 'offer', ['Use the profile\u2019s', 'Keep this project\u2019s']], ['brokers', 'followed', ['Undo', 'OK']], ['anon', 'followed', ['Undo', 'OK']]],
     'opened after the profile changed: what nobody changed by hand follows it, with Undo; the size, set by hand, is kept, and the profile\'s is offered');
-  ok(/^Harbor Coffee\u2019s profile changed on .*\. Files the client wants on this project now follows it: Photos only; site plan too\. It was: Flyer and photos\.$/.test(said[0].text)
+  ok(/^Harbor Coffee\u2019s profile changed on .*\. Files the client wants on this project now follows it: Photos only; site plan too\. It was: Flyer, photos \(one file is fine\)\.$/.test(said[0].text)
     && /Size requirement on the profile is now: 2,000 SF\. This project has its own, set here: 5,000 SF\.$/.test(said[1].text) && /Broker on this project now follows it: Alex Lead\. It was: Dana Broker\.$/.test(said[2].text)
     && /Anonymous outreach on this project now follows it: Anonymous, keeping out HC Roasters, Harbor\. It was: Anonymous, keeping out HC Roasters\.$/.test(said[3].text), 'each note says what changed, from what to what', said.map(n => n.text));
   pr = await row();
