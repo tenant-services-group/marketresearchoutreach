@@ -839,7 +839,7 @@
   details.adv{ margin:0 0 12px; }
   details.adv > summary{ cursor:pointer; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); margin:2px 0 8px; }
   details.adv > summary:hover{ color:var(--primary); }
-  /* What a client's profile supplies (the files the client wants, the client template, anonymous outreach) is one line
+  /* What a client's profile supplies (the files the client wants, the survey template, anonymous outreach) is one line
      for a client that has a profile, opened with "Change for this project". A client without one sees the boxes (.plain). */
   details.pf-fold.plain > summary{ display:none; }
   details.pf-fold > summary{ list-style:none; margin:0; padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg);
@@ -2333,7 +2333,7 @@
     </div>
     <div class="field-item"><label for="fillCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="fillCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
     <div class="field-item"><label for="fillFiles">Files the client wants <span class="plan-opt">Optional</span></label><select id="fillFiles" class="files-want"></select><input type="text" id="fillFilesNote" maxlength="160" placeholder="Anything else about files, e.g. site plan too when there is one" aria-label="Anything else about the files the client wants" style="margin-top:6px;"></div>
-    <div class="field-item" id="fillTplRow"><label for="fillTpl">Client template <span class="plan-opt">Optional</span></label><select id="fillTpl"><option value="">Choose it later in the Market Survey tool</option></select></div>
+    <div class="field-item" id="fillTplRow"><label for="fillTpl">Survey template <span class="plan-opt">Optional</span></label><select id="fillTpl"><option value="">Choose it later in the Market Survey tool</option></select></div>
     <div class="project-named" aria-live="polite"><span class="pn-l">Project name</span><b id="fillName"></b><span class="pn-note">The project keeps its name.</span></div>
     <div class="status" id="fillStatus"></div>
   </div>
@@ -2388,15 +2388,15 @@
       <div class="field-item"><label for="surveyFiles">Files the client wants <span class="plan-opt">Optional</span></label><select id="surveyFiles" class="files-want"></select><input type="text" id="surveyFilesNote" maxlength="160" placeholder="Anything else about files, e.g. site plan too when there is one" aria-label="Anything else about the files the client wants" style="margin-top:6px;"></div>
       <div class="fields-grid" id="surveyTplRow">
         <div class="field-item">
-          <label for="surveyTplFilter">Search client templates <span class="plan-opt">Optional</span></label>
+          <label for="surveyTplFilter">Search survey templates <span class="plan-opt">Optional</span></label>
           <input type="text" id="surveyTplFilter" placeholder="Client or survey name&hellip;" maxlength="80">
         </div>
         <div class="field-item">
-          <label for="surveyTpl">Client template</label>
+          <label for="surveyTpl">Survey template</label>
           <select id="surveyTpl"><option value="">Choose it later in the Market Survey tool</option></select>
         </div>
       </div>
-      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
+      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the survey templates</button></div>
       </details>
       <div class="project-named" id="projectNamed" aria-live="polite"><span class="pn-l">Project name</span><b id="projectNamedText"></b><span class="pn-note" id="projectNamedNote"></span></div>
       <div class="status" id="surveyStatus"></div>
@@ -5960,7 +5960,7 @@ function suggestAnon(anon){
   suggestValue('anonNames', anon ? anon.names.join(', ') : '');
   suggestValue('anonDescribe', anon ? anon.describe : '');
 }
-/** Start Outreach's Client template: the client's own for the project's type, found by the profile's name or another of
+/** Start Outreach's Survey template (the Market Survey tool's client template for the survey): the client's own for the project's type, found by the profile's name or another of
     its spellings, unless a person has chosen in that list. Nothing else is changed by it: the details stay as typed. */
 function suggestSurveyTpl(){
   const sel = document.getElementById('surveyTpl');
@@ -5997,7 +5997,7 @@ function profileFoldSay(){
   const note = document.getElementById('surveyFilesNote').value.trim();
   const tplShown = document.getElementById('surveyTplRow').style.display !== 'none';
   document.getElementById('surveyFoldSay').innerHTML = '<b>' + escapeHtml(profileFoldName) + '</b> &middot; Files the client wants: ' + escapeHtml(picked('surveyFiles') || 'No preference') + (note ? ' (' + escapeHtml(note) + ')' : '') +
-    (tplShown ? ' &middot; Client template: ' + escapeHtml(picked('surveyTpl')) : '') + ' ' + change(f);
+    (tplShown ? ' &middot; Survey template: ' + escapeHtml(picked('surveyTpl')) : '') + ' ' + change(f);
   const on = document.getElementById('anonOn').checked, names = on ? anonNames() : [];
   a.classList.toggle('on', on);
   document.getElementById('anonFoldSay').innerHTML = (on ? '<b>Anonymous outreach is on.</b> ' + escapeHtml(profileFoldName) + ' is not named in any email.' + (names.length ? ' Names kept out: ' + escapeHtml(names.join(', ')) + '.' : ' No name to keep out is entered yet.')
@@ -6023,7 +6023,7 @@ async function applyProfileStart(ids){
   const tplGiven = ids === DETAILS && suggestSurveyTpl();
   if (doc) profileStart[ids.client] = { id: row.id, at: doc.updatedAt, took }; else delete profileStart[ids.client];
   if (note){
-    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()).concat(tplGiven ? ['client template'] : []) : [];
+    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()).concat(tplGiven ? ['survey template'] : []) : [];
     note.hidden = !gave.length;
     note.innerHTML = gave.length ? 'From ' + escapeHtml(doc.name) + '\u2019s profile: ' + escapeHtml(gave.join(', ')) + '. Change any of them for this project. <button type="button" class="link-btn ps-open" data-cp="' + escapeHtml(row.id) + '">Open profile</button>' : '';
   }
@@ -7168,7 +7168,7 @@ function loadSurveyOptions(interactive){
       return surveyOptions;
     }
     if ((!msalAccount || signInExpired) && !(await ensureSignedIn())) return null;
-    setStatus('surveyStatus', 'Listing the client templates…', '');
+    setStatus('surveyStatus', 'Listing the survey templates…', '');
     renderSurveyTemplates();
     const data = await readApiJson(await apiFetch('/api/survey/options'));
     if (!data.ok) throw new Error(data.error || 'unknown error');
@@ -7176,7 +7176,7 @@ function loadSurveyOptions(interactive){
     setStatus('surveyStatus', '', '');
     return data;
   })().catch(err => {
-    setStatus('surveyStatus', 'The client templates could not be listed: ' + err.message, 'error');
+    setStatus('surveyStatus', 'The survey templates could not be listed: ' + err.message, 'error');
     return null;
   }).then(result => {
     surveyLoading = null;
@@ -7192,7 +7192,7 @@ function renderSurveyOptions(){
   document.getElementById('surveyTplRow').style.display = notConnected ? 'none' : '';
   document.getElementById('surveyLoadRow').style.display = o ? 'none' : '';
   document.getElementById('surveyNote').textContent = notConnected
-    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its survey template is chosen there.'
     : 'Saved with the project, so the Market Survey tool can start its survey from the same details.';
   renderSurveyTemplates();
   renderBrokerPicks(DETAILS);
@@ -7240,7 +7240,7 @@ function renderSurveyTemplates(){
   // Drawn once before the sign-in part of the script has run, when nobody is signed in yet.
   let signedIn = false;
   try { signedIn = !!msalAccount && !signInExpired; } catch (e) {}
-  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the client templates…' : signedIn ? 'Click to list the client templates' : 'Sign in to list the client templates') + '</option>' +
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the survey templates…' : signedIn ? 'Click to list the survey templates' : 'Sign in to list the survey templates') + '</option>' +
     shown.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
     (q && !shown.length && list.length ? '<option value="" disabled>No template matches “' + escapeHtml(q) + '”</option>' : '');
   if (was && shown.some(t => t.owner + '/' + t.id === was)) sel.value = was;
@@ -7423,7 +7423,7 @@ function projectNameNow(){
 
 (function initSurveyBox(){
   document.getElementById('surveyLoadBtn').addEventListener('click', function(){ setBusy(this, true, 'Listing…'); loadSurveyOptions(true).then(() => setBusy(this, false)); });
-  // The box says "Sign in to list the client templates": pressing it does that, like the button under it.
+  // The box says "Sign in to list the survey templates": pressing it does that, like the button under it.
   ['mousedown', 'keydown'].forEach(ev => document.getElementById('surveyTpl').addEventListener(ev, function(e){
     if (surveyOptions || surveyLoading || (ev === 'keydown' && [' ', 'Enter', 'ArrowDown', 'ArrowUp'].indexOf(e.key) === -1)) return;
     e.preventDefault();
@@ -7532,10 +7532,10 @@ function fillTemplates(){
   const was = sel.value || (fillKept ? fillKept.owner + '/' + fillKept.id : '');
   document.getElementById('fillTplRow').style.display = surveyOptions && !surveyOptions.connected ? 'none' : '';
   document.getElementById('fillNote').textContent = surveyOptions && !surveyOptions.connected
-    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its survey template is chosen there.'
     : 'Saved with the project, so the Market Survey tool can start its survey from the same details.';
   const label = t => t.name + (t.industry ? ' \u00b7 ' + t.industry.charAt(0).toUpperCase() + t.industry.slice(1) : '');
-  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the client templates\u2026' : 'Choose it later in the Market Survey tool') + '</option>' +
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the survey templates\u2026' : 'Choose it later in the Market Survey tool') + '</option>' +
     list.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
     (fillKept && !list.some(t => t.owner === fillKept.owner && t.id === fillKept.id) ? '<option value="' + escapeHtml(fillKept.owner + '/' + fillKept.id) + '">' + escapeHtml(fillKept.name || 'The template chosen earlier') + '</option>' : '');
   if (was && Array.from(sel.options).some(o => o.value === was)) sel.value = was;

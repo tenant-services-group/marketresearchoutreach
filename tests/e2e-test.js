@@ -494,7 +494,7 @@ async function collectPlan() {
   s = await open(4380, { login: 'ana@tsgtest.com' });
   page = s.page;
   ok(await page.locator('#surveyLoadBtn').isVisible(), 'signed out: a button lists the client templates');
-  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the client templates'], 'signed out: the template list says to sign in');
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the survey templates'], 'signed out: the template list says to sign in');
   await layoutExtract(page, 'layout.pdf', 3);
   await page.click('#finalizeBtn');
   eq(await page.evaluate(() => window.__msal.logins), 0, 'signed out: getting the list ready does not open the sign-in window');
@@ -6339,7 +6339,7 @@ async function teamHandoff() {
   page = s.page.raw || s.page;
   await layoutExtract(s.page, 'layout.pdf', 3);
   await s.page.click('#finalizeBtn');
-  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the client templates'], 'signed out: the list says to sign in');
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the survey templates'], 'signed out: the list says to sign in');
   await page.locator('#surveyTpl').dispatchEvent('mousedown');
   await page.waitForFunction(() => document.querySelectorAll('#surveyTpl option').length === 4, null, { timeout: 20000 });
   eq([await page.evaluate(() => window.__msal.logins), await text(page, '#signedAs')], [1, 'Signed in as ana@tsgtest.com'], 'clicking the list itself signs in and lists the templates: no second button to find');
@@ -7084,7 +7084,7 @@ async function generateClarity() {
   // ---- Project Details: the first card. A new project is named from its details, not typed. ----
   eq([await page.locator('#viewGenerate > .card').first().getAttribute('id'), await page.locator('#projectCard h2').textContent(), await page.locator('#projectNameField').isVisible(), await page.locator('#viewGenerate .step-num:visible').count(),
     (await page.locator('#surveyBox .field-item > label').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), await page.inputValue('#surveyTitle'), await text(page, '#projectNamedText')],
-    ['projectCard', 'Project Details', false, 5, ['Client *', 'Market *', 'Type *', 'Size requirement *', 'Broker *', 'Current location Optional', 'Files the client wants Optional', 'Search client templates Optional', 'Client template'], 'Market Survey', 'Client | Market | Type'],
+    ['projectCard', 'Project Details', false, 5, ['Client *', 'Market *', 'Type *', 'Size requirement *', 'Broker *', 'Current location Optional', 'Files the client wants Optional', 'Search survey templates Optional', 'Survey template'], 'Market Survey', 'Client | Market | Type'],
     'Project Details is the first card, above the five steps: client, market, type, size requirement and broker are required, the current location is not; there is no name to type, and the type starts as Market Survey');
   await page.fill('#surveyClient', '  acme   robotics | west ');
   await page.locator('#surveyClient').blur();
@@ -9009,7 +9009,7 @@ async function projectDetailsAsk() {
     ['PROJECT DETAILS', 'Dallas Retail - Jul 2026', '', '', 'Market Survey', '', ''], 'a project saved without its details asks its owner for them when it is opened: the boxes a new project has, empty, under the project\'s own name');
   ok(/saved before its details were asked for/.test(await page.locator('#fillHint').innerText()) && /keeps its name/.test(await page.locator('#fillDialog .project-named').innerText()), 'the box says why it asks, and that the project keeps its name');
   eq(await page.locator('#fillDialog .details-box label').evaluateAll(ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().toUpperCase())),
-    ['CLIENT *', 'MARKET *', 'TYPE *', 'SIZE REQUIREMENT *', 'BROKER *', 'ALEX LEAD', 'DANA BROKER', 'CURRENT LOCATION OPTIONAL', 'FILES THE CLIENT WANTS OPTIONAL', 'CLIENT TEMPLATE OPTIONAL'], 'the details are the ones asked for where a project starts, in the same order, with the Team Directory\'s brokers and the client templates');
+    ['CLIENT *', 'MARKET *', 'TYPE *', 'SIZE REQUIREMENT *', 'BROKER *', 'ALEX LEAD', 'DANA BROKER', 'CURRENT LOCATION OPTIONAL', 'FILES THE CLIENT WANTS OPTIONAL', 'SURVEY TEMPLATE OPTIONAL'], 'the details are the ones asked for where a project starts, in the same order, with the Team Directory\'s brokers and the client templates');
   await page.click('#fillLaterBtn');
   ok(!(await box()) && /^Project Details needed .Dallas Retail - Jul 2026. was saved before its details were asked for\. The Market Survey tool starts this project.s survey from them\. Add Project Details$/.test(await note()), 'Not now closes the box; the project still says above its pages that its details are needed', await note());
   eq((await call('GET', '/api/projects/' + old)).project.survey, null, 'nothing is saved by looking');
@@ -9911,7 +9911,7 @@ async function profileStart() {
     await fp.fill('#surveyClient', 'harbor coffee');
     await fp.locator('#surveyClient').blur();
     await fp.waitForFunction(() => document.getElementById('surveyFiles').value === 'flyerphotos' && !document.getElementById('surveyFold').open);
-    eq(await fold(), { details: ['Harbor Coffee \u00B7 Files the client wants: Flyer, photos (one file is fine) \u00B7 Client template: Choose it later in the Market Survey tool Change for this project', false, false, false],
+    eq(await fold(), { details: ['Harbor Coffee \u00B7 Files the client wants: Flyer, photos (one file is fine) \u00B7 Survey template: Choose it later in the Market Survey tool Change for this project', false, false, false],
       step5: ['Anonymous outreach is on. Harbor Coffee is not named in any email. Names kept out: HC Roasters, Harbor Coffee. Change for this project', false], kept: [true, true, true, true, true] },
       'a client with a profile: the files, the client template and anonymous outreach are one line each that says what is set; the client, market, type, size, broker and current location stay as boxes');
     eq(await fp.evaluate(() => [document.getElementById('surveyFiles').value, document.getElementById('anonOn').checked, anonNames()]), ['flyerphotos', true, ['HC Roasters', 'Harbor Coffee']], 'what is folded is still what the project is saved with');
@@ -9925,11 +9925,11 @@ async function profileStart() {
     await fp.fill('#surveyTitle', 'Fair Market Value');
     await fp.locator('#surveyTitle').blur();
     await fp.waitForTimeout(400);
-    eq([(await fold()).details, await fp.evaluate(() => document.getElementById('surveyFold').open)], [['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Client template: Choose it later in the Market Survey tool Hide', true, true, true], true],
+    eq([(await fold()).details, await fp.evaluate(() => document.getElementById('surveyFold').open)], [['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Survey template: Choose it later in the Market Survey tool Hide', true, true, true], true],
       'a choice made there is said on the line, is kept, and the boxes stay open while the client is the same');
     await fp.locator('#surveyFoldSay').click();
     await fp.waitForFunction(() => !document.getElementById('surveyFold').open && /Change for this project$/.test(document.getElementById('surveyFoldSay').textContent));
-    eq((await fold()).details, ['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Client template: Choose it later in the Market Survey tool Change for this project', false, false, false], 'Hide folds them again, with the choice said');
+    eq((await fold()).details, ['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Survey template: Choose it later in the Market Survey tool Change for this project', false, false, false], 'Hide folds them again, with the choice said');
     await fp.locator('#anonFoldSay').click();
     await fp.waitForFunction(() => document.getElementById('anonFold').open && /Hide$/.test(document.getElementById('anonFoldSay').textContent));
     await fp.locator('#anonOn').uncheck();
@@ -10053,14 +10053,14 @@ async function profileStart() {
   await page.locator('#surveyClient').blur();
   await page.waitForFunction(() => document.getElementById('tplSelect').value === 'client:Harbor Coffee');
   eq(await page.inputValue('#surveySize'), '1,800 - 2,400 SF', 'a template with no size of its own leaves the size the profile gave');
-  // The Client template of Project Details: the client's own for the project's type, unless a person has chosen.
-  eq([await page.inputValue('#surveyTpl'), /, client template\. Change any of them/.test(await page.locator('#surveyProfileNote').innerText()), await page.inputValue('#surveyClient')], ['a1b2c3/tpl-harbor', true, 'Harbor Coffee'],
-    'the Client template is the client\'s own for the project\'s type, found by another of its spellings; the line says so, and the client typed is left as it is');
+  // The Survey template of Project Details: the client's own for the project's type, unless a person has chosen.
+  eq([await page.inputValue('#surveyTpl'), /, survey template\. Change any of them/.test(await page.locator('#surveyProfileNote').innerText()), await page.inputValue('#surveyClient')], ['a1b2c3/tpl-harbor', true, 'Harbor Coffee'],
+    'the Survey template is the client\'s own for the project\'s type, found by another of its spellings; the line says so, and the client typed is left as it is');
   await page.fill('#surveyTitle', 'Fair Market Value');
   await page.locator('#surveyTitle').blur();
   ok(await page.locator('#tplProfileHint').isHidden(), 'a project type the client has no template for is offered none');
   await page.waitForFunction(() => document.getElementById('surveyTpl').value === 'a1b2c3/tpl-harbor-fmv');
-  ok(true, 'another project type: the Client template follows to the client\'s template for it');
+  ok(true, 'another project type: the Survey template follows to the client\'s template for it');
   await page.fill('#surveyTitle', 'Abbreviated Market Survey');
   await page.locator('#surveyTitle').blur();
   await page.waitForFunction(() => document.getElementById('surveyTpl').value === '');
