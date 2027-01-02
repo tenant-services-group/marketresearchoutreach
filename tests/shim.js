@@ -24,6 +24,9 @@
    (a box over the page) before it makes the drafts. The checks written before that generate from pasted
    text and are about what follows, so they go on as someone who answers Don't save and continues.
 
+   The broker of Project Details is chosen from a list that opens under a search box (it was a row of ticks always in
+   view). The ticks are the same ones; the list is opened, as a click in the search box does, before a check uses one.
+
    This takes a check to the place its control moved to, so each check still says what it is checking.
    What a check checks is never changed here: only where the thing is clicked, typed or read. It uses
    nothing but the page's own controls (the menu's links, the buttons that open a box, a reply's line).
@@ -83,6 +86,15 @@ async function goTo(raw, place, sel) {
   }, { place, keep: place === 'props' ? keepOf(sel) : [], picker: place === 'props' && typeof sel === 'string' && /#reportsProject\b/.test(sel) });
 }
 const needs = (place, method) => !!place && (ACTS.includes(method) || (place === 'replies' && READS.includes(method)));
+// the broker's list opens under its search box: it is opened before one of its ticks is used
+const BROKERS = /#(surveyBrokers|collectBrokers|fillBrokers)\b/;
+async function brokersOpen(raw, sel, method) {
+  const m = typeof sel === 'string' && ACTS.includes(method) && BROKERS.exec(sel);
+  if (!m) return;
+  // a check that waits for the names waits for the Team Directory to be listed; the list is then opened for it
+  if (/^waitFor/.test(method)) await raw.waitForSelector('#' + m[1] + ' .broker-pick', { state: 'attached' }).catch(() => {});
+  await raw.evaluate(id => { if (typeof brokerListOpen === 'function') brokerListOpen(id); }, m[1]).catch(() => {});
+}
 
 function wrapLocator(raw, loc, place, sel) {
   return new Proxy(loc, {
@@ -90,7 +102,8 @@ function wrapLocator(raw, loc, place, sel) {
       const v = target[prop];
       if (typeof v !== 'function') return v;
       if (MAKES.includes(prop)) return (...args) => wrapLocator(raw, v.apply(target, args), place, sel);
-      if (needs(place, prop)) return async (...args) => { await goTo(raw, place, sel); return v.apply(target, args); };
+      if (needs(place, prop)) return async (...args) => { await goTo(raw, place, sel); await brokersOpen(raw, sel, prop); return v.apply(target, args); };
+      if (typeof sel === 'string' && BROKERS.test(sel) && ACTS.includes(prop)) return async (...args) => { await brokersOpen(raw, sel, prop); return v.apply(target, args); };
       return v.bind(target);
     },
   });
@@ -118,6 +131,7 @@ function wrap(raw) {
         return async (sel, ...rest) => {
           const place = placeOf(sel);
           if (needs(place, prop) || (place && (prop === '$' || prop === '$$') && place === 'replies')) await goTo(target, place, sel);
+          await brokersOpen(target, sel, prop);
           if (prop === 'click' && sel === '#generateBtn') { const out = await v.call(target, sel, ...rest); await pastTemplateAsk(target); return out; }
           return v.call(target, sel, ...rest);
         };

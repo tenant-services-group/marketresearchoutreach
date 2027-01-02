@@ -565,6 +565,9 @@
   select:focus{ outline:none; border-color:rgba(244,125,72,.65); box-shadow:var(--focus-ring); }
   /* A project picker: a button that opens the list of projects under a search box. The dropdown it stands for stays in the page, unseen. */
   .pp{ position:relative; }
+  /* A list that opens from a card reaches past the card's foot. Each card is drawn in the order it comes on the page, so
+     the card after it would cover the list: while a list is open, its card is drawn over the ones that follow. */
+  .card.list-open{ position:relative; z-index:35; }
   .pp select.pp-native{ position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
   .pp-btn{ display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; margin:0; padding:9px 11px; border:1px solid var(--line-strong); border-radius:var(--r); font:inherit; font-size:14px; line-height:1.3; min-height:39px; box-sizing:border-box; background:var(--glass-3); color:var(--text); text-align:left; cursor:pointer; }   /* (as tall as the dropdown it stands for, so nothing under it moves) */
   .pp-btn .pp-val{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -836,6 +839,16 @@
   details.adv{ margin:0 0 12px; }
   details.adv > summary{ cursor:pointer; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); margin:2px 0 8px; }
   details.adv > summary:hover{ color:var(--primary); }
+  /* What a client's profile supplies (the files the client wants, the survey template, anonymous outreach) is one line
+     for a client that has a profile, opened with "Change for this project". A client without one sees the boxes (.plain). */
+  details.pf-fold.plain > summary{ display:none; }
+  details.pf-fold > summary{ list-style:none; margin:0; padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg);
+    font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; line-height:1.55; color:var(--text); }
+  details.pf-fold > summary::-webkit-details-marker{ display:none; }
+  details.pf-fold > summary:hover{ color:var(--text); }
+  details.pf-fold > summary .pf-change{ margin-left:6px; font-weight:600; color:var(--primary); text-decoration:underline; white-space:nowrap; }
+  details.pf-fold[open]:not(.plain) > summary{ margin-bottom:12px; }
+  #anonFold.on > summary{ border-left-color:var(--orange, #F47D48); }
   .rn-item{ display:block; width:100%; text-align:left; border:0; border-left:3px solid transparent; background:transparent; color:inherit; font:inherit; padding:7px 8px; border-radius:0 6px 6px 0; cursor:pointer; }
   .rn-item:hover{ background:var(--inset-bg); }
   .rn-item[aria-current="true"]{ border-left-color:var(--orange); background:var(--inset-bg); }
@@ -940,6 +953,11 @@
   .rr-elim-pick{ display:flex; align-items:center; gap:8px; }
   .rr-elim .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
   .rr-elim select{ width:auto; padding:5px 9px; font-size:13px; }
+  /* the note on the status, under the reason: set as the reason's line is */
+  .rr-snote{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; padding:8px 10px; border-radius:var(--r); background:var(--inset-bg); }
+  .rr-snote-pick{ display:flex; align-items:center; gap:8px; flex:1 1 320px; min-width:0; }
+  .rr-snote .st-l{ font-family:var(--display); font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
+  .rr-snote input{ flex:1 1 auto; min-width:0; width:auto; padding:5px 9px; font-size:13px; }
   .rr-elim .link-btn{ padding:3px 10px; font-size:12px; }
   .rr-suggest .link-btn{ padding:3px 10px; font-size:12px; }
   /* The contact of a property, confirmed once it is Affirmative: on a reply card, and in the Project Report's panel. */
@@ -1048,7 +1066,21 @@
   .ck-key{ padding:1px 8px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font-weight:600; }
   .ck-key.none{ color:var(--text-soft); font-weight:500; border-style:dashed; }
   .ck-auto{ font-size:11.5px; color:var(--text-soft); font-style:italic; }
-  .broker-picks{ display:flex; gap:6px; flex-wrap:wrap; }
+  /* The broker: a box that is typed in to search the Team Directory, with the list under it. The names chosen show as
+     chips over the box. The list is the same ticks it always was (.broker-pick), so what reads them reads them still. */
+  .bk-combo{ position:relative; }
+  .bk-chosen{ display:flex; flex-wrap:wrap; gap:6px; }
+  .bk-chosen:not(:empty){ margin-bottom:6px; }
+  .bk-chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 6px 4px 11px; border:1px solid var(--navy); border-radius:var(--r-pill); background:var(--glass-3); font-size:13px; font-weight:500; color:var(--text); }
+  .bk-chip button{ display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:none; color:var(--text-soft); font:inherit; font-size:14px; line-height:1; cursor:pointer; }
+  .bk-chip button:hover{ background:var(--inset-bg); color:var(--err-t); }
+  .broker-picks{ display:none; position:absolute; left:0; right:0; top:100%; z-index:30; flex-direction:column; gap:2px; max-height:240px; overflow:auto; margin-top:4px; padding:6px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--bg); box-shadow:var(--sh-2, 0 8px 24px rgba(0,0,0,.14)); }
+  .broker-picks.open{ display:flex; }
+  .field-item .broker-picks .broker-pick{ display:flex; border-radius:var(--r); border-color:transparent; background:none; box-shadow:none; }
+  .field-item .broker-picks .broker-pick:hover, .field-item .broker-picks .broker-pick:focus-within{ background:var(--inset-bg); }
+  .field-item .broker-picks .broker-pick.on{ background:var(--accent-50, var(--inset-bg)); }
+  .broker-picks .broker-pick[hidden]{ display:none; }
+  .bk-none{ padding:8px 10px; font-size:13px; color:var(--text-soft); }
   .field-item .broker-pick{ display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border:1px solid var(--line-strong); border-radius:var(--r-pill); font-size:13px; cursor:pointer; background:var(--glass-3); text-transform:none; letter-spacing:normal; font-weight:500; color:var(--text, inherit); margin:0; }
   .broker-pick input{ accent-color:var(--orange); }
   .broker-pick.on{ border-color:var(--navy); box-shadow:inset 0 0 0 1px var(--navy); }
@@ -1425,6 +1457,8 @@
   .trk-chip b{ font-size:20px; line-height:1.1; color:var(--primary); }
   .trk-chip span{ font-size:12px; color:var(--text-soft); white-space:nowrap; }
   .trk-chip.hot b{ color:var(--accent-text); }
+  .trk-chip.new{ border-color:#2e8b57; box-shadow:0 0 0 1px rgba(46,139,87,.32); }     /* New: outlined in green */
+  .trk-chip.new:hover, .trk-chip.new[aria-pressed="true"]{ border-color:#2e8b57; }
   .trk-chip.items:not([aria-pressed="true"]){ border-color:rgba(244,125,72,.6); box-shadow:0 0 0 1px rgba(244,125,72,.22); }     /* counted from the checklist */
   .trk-chip:hover{ border-color:rgba(244,125,72,.55); }
   .trk-chip[aria-pressed="true"]{ border-color:var(--navy); background:var(--navy); }
@@ -2054,6 +2088,12 @@
   :root[data-theme="dark"] select.pr-status.possible{ background-color:var(--accent-50); }
   .pr-reason{ display:block; max-width:100%; margin:4px 0 0 12px; padding:0; background:none; border:0; font:inherit; font-size:11.5px; color:var(--text-soft); text-align:left; text-decoration:underline; text-decoration-style:dotted; cursor:pointer; }
   .pr-reason:hover{ color:var(--accent-text); }
+  /* the note under the status, in the same cell: the person's own words */
+  .pr-note{ display:block; max-width:100%; margin:3px 0 0 12px; padding:0; background:none; border:0; font:inherit; font-size:11.5px; font-style:italic; color:var(--text); text-align:left; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+  .pr-note.none{ font-style:normal; color:var(--text-soft); text-decoration:underline; text-decoration-style:dotted; }
+  .pr-note:hover{ color:var(--accent-text); }
+  .pr-note.unsaved{ color:var(--err-t); }
+  .pr-note-in{ display:block; width:100%; min-width:150px; margin-top:4px; padding:4px 7px; font-size:12px; }
   .pr-file{ display:block; max-width:100%; background:none; border:0; padding:0; margin:0 0 3px; font:inherit; color:var(--accent-text); text-align:left; text-decoration:underline; overflow-wrap:anywhere; cursor:pointer; }
   table.pr tr.pr-grp td{ padding:0; max-width:none; background:color-mix(in srgb, var(--bg) 93%, #6b6058); }
   .pr-grp-l{ position:sticky; left:0; display:inline-block; padding:7px 14px; font-family:var(--display); font-size:12.5px; font-weight:700; color:var(--primary); }
@@ -2293,7 +2333,7 @@
     </div>
     <div class="field-item"><label for="fillCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="fillCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
     <div class="field-item"><label for="fillFiles">Files the client wants <span class="plan-opt">Optional</span></label><select id="fillFiles" class="files-want"></select><input type="text" id="fillFilesNote" maxlength="160" placeholder="Anything else about files, e.g. site plan too when there is one" aria-label="Anything else about the files the client wants" style="margin-top:6px;"></div>
-    <div class="field-item" id="fillTplRow"><label for="fillTpl">Client template <span class="plan-opt">Optional</span></label><select id="fillTpl"><option value="">Choose it later in the Market Survey tool</option></select></div>
+    <div class="field-item" id="fillTplRow"><label for="fillTpl">Survey template <span class="plan-opt">Optional</span></label><select id="fillTpl"><option value="">Choose it later in the Market Survey tool</option></select></div>
     <div class="project-named" aria-live="polite"><span class="pn-l">Project name</span><b id="fillName"></b><span class="pn-note">The project keeps its name.</span></div>
     <div class="status" id="fillStatus"></div>
   </div>
@@ -2343,18 +2383,21 @@
         <input type="text" id="surveyBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
       </div>
       <div class="field-item"><label for="surveyCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="surveyCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
+      <details class="adv pf-fold plain" id="surveyFold" open>
+      <summary id="surveyFoldSay"></summary>
       <div class="field-item"><label for="surveyFiles">Files the client wants <span class="plan-opt">Optional</span></label><select id="surveyFiles" class="files-want"></select><input type="text" id="surveyFilesNote" maxlength="160" placeholder="Anything else about files, e.g. site plan too when there is one" aria-label="Anything else about the files the client wants" style="margin-top:6px;"></div>
       <div class="fields-grid" id="surveyTplRow">
         <div class="field-item">
-          <label for="surveyTplFilter">Search client templates <span class="plan-opt">Optional</span></label>
+          <label for="surveyTplFilter">Search survey templates <span class="plan-opt">Optional</span></label>
           <input type="text" id="surveyTplFilter" placeholder="Client or survey name&hellip;" maxlength="80">
         </div>
         <div class="field-item">
-          <label for="surveyTpl">Client template</label>
+          <label for="surveyTpl">Survey template</label>
           <select id="surveyTpl"><option value="">Choose it later in the Market Survey tool</option></select>
         </div>
       </div>
-      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
+      <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the survey templates</button></div>
+      </details>
       <div class="project-named" id="projectNamed" aria-live="polite"><span class="pn-l">Project name</span><b id="projectNamedText"></b><span class="pn-note" id="projectNamedNote"></span></div>
       <div class="status" id="surveyStatus"></div>
     </div>
@@ -2622,6 +2665,8 @@
   <div class="card" id="generateCard">
     <h2><span class="step-num">5</span> Generate</h2>
     <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
+    <details class="adv pf-fold plain" id="anonFold" open>
+    <summary id="anonFoldSay"></summary>
     <div class="plan-box anon-box" id="anonBox">
       <label class="anon-pick"><input type="checkbox" id="anonOn"> <span><b>Anonymous outreach</b> &mdash; the client is not named in any email</span></label>
       <div id="anonMore" hidden>
@@ -2630,6 +2675,7 @@
         <div class="field-item"><label for="anonDescribe">When a contact asks who the client is, describe them as (optional)</label><input type="text" id="anonDescribe" maxlength="160" placeholder="e.g. a national discount clothing retailer"></div>
       </div>
     </div>
+    </details>
     <div class="plan-box" id="planBox">
       <div class="plan-title">What to collect from each contact</div>
       <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each contact for whatever is still missing. <b>Priority</b> items are always confirmed, however little a contact says: the rate, the size of the space, the expenses, and a flyer or floor plan.</p>
@@ -3337,13 +3383,25 @@ const COLLECT_DETAILS = { client: 'collectClient', market: 'collectMarket', titl
 // separate files, some one file, some photos only. It is asked with the Project Details, kept with them (the
 // survey's `files`: { want, note }), and said wherever a property's files are attached or their pages taken out,
 // so a file is saved the way the client wants it while it is being collected.
+// A client's profile ticks what the client likes to see (flyer, floor plan, photos). More than one ticked is not a
+// list of files that are each required: a flyer can hold the floor plan and the photos. Those choices (the last four)
+// say what the client likes to see and that one file can cover it; only a single tick, or a choice a person makes
+// here by hand, asks for a file of its own.
 const FILE_WANTS = [['', 'No preference'], ['flyer', 'Full flyer'], ['floorplan', 'Floor plan only'], ['both', 'Flyer and floor plan, as separate files'], ['photos', 'Photos only'],
-  ['flyerphotos', 'Flyer and photos'], ['floorplanphotos', 'Floor plan and photos'], ['all', 'Flyer, floor plan and photos']];      // (the last three: what a client's profile can also say)
-const FILE_WANT_SAYS = { flyer: 'the full flyer, as one file', floorplan: 'the floor plan only, as a file of its own', both: 'the flyer and the floor plan, as separate files', photos: 'photos only',
-  flyerphotos: 'the full flyer, as one file, and photos', floorplanphotos: 'the floor plan, as a file of its own, and photos', all: 'the flyer and the floor plan, as separate files, and photos' };
-const FILE_WANT_HOW = { floorplan: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', both: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', photos: 'Attach the building photo and leave the flyer unselected.',
-  flyerphotos: 'Attach the building photo as well as the flyer.', floorplanphotos: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own. Attach the building photo too.',
-  all: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own. Attach the building photo too.' };
+  ['flyerfloorplan', 'Flyer, floor plan (one file is fine)'], ['flyerphotos', 'Flyer, photos (one file is fine)'], ['floorplanphotos', 'Floor plan, photos (one file is fine)'], ['all', 'Flyer, floor plan, photos (one file is fine)']];
+const FILE_WANT_SAYS = { flyer: 'the full flyer, as one file', floorplan: 'the floor plan only, as a file of its own', both: 'the flyer and the floor plan, as separate files', photos: 'photos only' };
+const FILE_WANT_LIKES = { flyerfloorplan: ['flyer', 'floor plan'], flyerphotos: ['flyer', 'photos'], floorplanphotos: ['floor plan', 'photos'], all: ['flyer', 'floor plan', 'photos'] };
+const FILE_WANT_HOW = { floorplan: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', both: 'Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', photos: 'Attach the building photo and leave the flyer unselected.' };
+const fileWantKnown = want => !!(FILE_WANT_SAYS[want] || FILE_WANT_LIKES[want]);
+/** "Client likes to see the flyer, floor plan and photos. They are not each required…": what more than one tick on a profile says. */
+function fileLikesText(want){
+  const l = FILE_WANT_LIKES[want];
+  if (!l) return '';
+  const list = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]);
+  const rest = l.filter(x => x !== 'flyer');
+  return 'Client likes to see the ' + list(l) + '. They are not each required as a file of their own: ' +
+    (l.indexOf('flyer') !== -1 ? 'a flyer that shows the ' + list(rest) + ' covers ' + (rest.length > 1 ? 'them' : 'it') + '.' : 'one file that shows both is enough.');
+}
 const DETAIL_TYPES = ['Market Survey', 'Abbreviated Market Survey', 'Fair Market Value'];     // the Market Survey tool's own survey types
 const DETAIL_TYPE = DETAIL_TYPES[0];     // the type a project starts with
 let knownDetails = { client: [], market: [] };
@@ -5382,7 +5440,8 @@ function clientHtml(d){
     '<div class="cp-cols"><div><div class="cp-h">Notes</div>' + (notes.length ? '<ul>' + notes.map(n => '<li>' + escapeHtml(n) + '</li>').join('') + '</ul>' : '<p class="cp-unset">Not set</p>') + '</div>' +
     '<div><div class="cp-h">Comments</div>' + (String(d.comments || '').trim() ? '<div class="cp-com">' + escapeHtml(d.comments) + '</div>' : '<p class="cp-unset">Not set</p>') +
     '<div class="cp-h">Survey Requirements</div><dl class="cp-req">' +
-      row('Files preferred', said(files.length ? files[0] + files.slice(1).map(f => ', ' + f.toLowerCase()).join('') : '', r.filesNote)) +
+      // (more than one ticked is what the client likes to see, not a list of files each required: a flyer can hold the floor plan and photos)
+      row('Files preferred', said(files.length ? files[0] + files.slice(1).map(f => ', ' + f.toLowerCase()).join('') : '', r.filesNote) + (files.length > 1 ? ' <span>Not each required: one file can cover them.</span>' : '')) +
       row('Current location', said(CP_CURRENT[r.current] || '', r.currentNote)) +
       row('Competitors', comp ? escapeHtml(comp) : r.comp === 'none' ? 'None' : '') +
       row('Not Meeting Requirements page', said(r.unmet === 'yes' ? 'Yes' : r.unmet === 'no' ? 'No' : '', r.unmetNote)) +
@@ -5748,7 +5807,7 @@ const PV_NAME = { files: 'Files the client wants', size: 'Size requirement', bro
 /** The one choice of Files the client wants that a profile's ticks (flyer, floor plan, photos) come to. */
 function wantOf(files){
   const has = k => (files || []).indexOf(k) !== -1;
-  return has('flyer') && has('floorplan') && has('photos') ? 'all' : has('flyer') && has('floorplan') ? 'both' : has('flyer') && has('photos') ? 'flyerphotos'
+  return has('flyer') && has('floorplan') && has('photos') ? 'all' : has('flyer') && has('floorplan') ? 'flyerfloorplan' : has('flyer') && has('photos') ? 'flyerphotos'
     : has('floorplan') && has('photos') ? 'floorplanphotos' : has('flyer') ? 'flyer' : has('floorplan') ? 'floorplan' : has('photos') ? 'photos' : '';
 }
 /** A name to keep out that is only the client's own name (as typed, as its profile has it, or another of its spellings) says nothing more than the project's client does. */
@@ -5799,6 +5858,79 @@ function suggestValue(id, value){
   el.value = value || '';
   el.dataset.suggested = el.value;
 }
+// ---- the broker: a dropdown that is typed in to search ----
+// Each Project Details form lists the Team Directory under a search box. Typing narrows the list; a name is ticked
+// to choose it (more than one can be) and shows as a chip over the box, with × to take it off. The ticks are the
+// form's own, as before: everything that reads or sets the broker reads and sets them.
+const BROKER_BOXES = ['surveyBrokers', 'fillBrokers', 'collectBrokers'];
+function brokerListOpen(id){
+  const list = document.getElementById(id), box = document.getElementById(id + 'Search');
+  if (!list || !box || list.classList.contains('open') || !list.querySelector('.broker-pick')) return;
+  BROKER_BOXES.forEach(x => { if (x !== id) brokerListClose(x); });
+  list.classList.add('open');
+  box.setAttribute('aria-expanded', 'true');
+  cardListOpen(list, true);
+}
+function brokerListClose(id){
+  const list = document.getElementById(id), box = document.getElementById(id + 'Search');
+  if (!list || !list.classList.contains('open')) return;
+  list.classList.remove('open');
+  if (box) box.setAttribute('aria-expanded', 'false');
+  cardListOpen(list, false);
+}
+/** The list narrowed to what is typed: every word, anywhere in the name. */
+function brokerListFilter(id){
+  const list = document.getElementById(id), box = document.getElementById(id + 'Search');
+  if (!list || !box) return;
+  const words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  list.querySelectorAll('.broker-pick').forEach(l => { const hit = words.every(w => l.textContent.toLowerCase().indexOf(w) !== -1); l.hidden = !hit; if (hit) shown++; });
+  let none = list.querySelector('.bk-none');
+  if (!shown && list.querySelector('.broker-pick')){
+    if (!none){ none = document.createElement('div'); none.className = 'bk-none'; list.appendChild(none); }
+    none.textContent = 'Nobody in the Team Directory matches \u201c' + box.value.trim() + '\u201d.';
+  } else if (none) none.remove();
+}
+/** The names chosen, as chips over the search box. */
+function syncBrokerChips(id){
+  const list = document.getElementById(id), host = document.getElementById(id + 'Chosen'), box = document.getElementById(id + 'Search');
+  if (!list || !host) return;
+  const on = Array.from(list.querySelectorAll('.broker-pick')).filter(l => l.querySelector('input').checked);
+  host.innerHTML = on.map(l => '<span class="bk-chip">' + escapeHtml(l.textContent.trim()) + '<button type="button" data-off="' + escapeHtml(l.querySelector('input').value) + '" aria-label="' + escapeHtml('Remove ' + l.textContent.trim()) + '">\u00d7</button></span>').join('');
+  if (box) box.placeholder = on.length ? 'Search to add another broker' : 'Search the Team Directory';
+}
+const syncBrokerChipsAll = () => BROKER_BOXES.forEach(syncBrokerChips);
+BROKER_BOXES.forEach(id => {
+  const list = document.getElementById(id);
+  const combo = document.createElement('div');
+  combo.className = 'bk-combo';
+  combo.id = id + 'Combo';
+  combo.style.display = 'none';                                    // shown once the Team Directory is listed (renderBrokerPicks)
+  combo.innerHTML = '<div class="bk-chosen" id="' + id + 'Chosen"></div>' +
+    '<input type="text" class="bk-search" id="' + id + 'Search" maxlength="80" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="' + id + '" aria-label="Broker: type to search the Team Directory" placeholder="Search the Team Directory">';
+  list.parentNode.insertBefore(combo, list);
+  combo.appendChild(list);                                         // the list opens under the box
+  const box = combo.querySelector('.bk-search');
+  box.addEventListener('focus', () => brokerListOpen(id));
+  box.addEventListener('click', () => brokerListOpen(id));
+  box.addEventListener('input', () => { brokerListOpen(id); brokerListFilter(id); });
+  box.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){ if (list.classList.contains('open')){ e.preventDefault(); e.stopPropagation(); brokerListClose(id); } return; }
+    const rows = Array.from(list.querySelectorAll('.broker-pick:not([hidden])'));
+    if (e.key === 'ArrowDown' && rows.length){ e.preventDefault(); brokerListOpen(id); rows[0].querySelector('input').focus(); }
+    if (e.key === 'Enter'){ e.preventDefault(); if (rows.length && box.value.trim()){ rows[0].querySelector('input').click(); box.value = ''; brokerListFilter(id); } }
+  });
+  list.addEventListener('change', () => syncBrokerChips(id));
+  combo.querySelector('.bk-chosen').addEventListener('click', function(e){
+    const b = e.target.closest('button[data-off]');
+    const tick = b && Array.from(list.querySelectorAll('input[type=checkbox]')).find(i => i.value === b.dataset.off);
+    if (tick && tick.checked) tick.click();                        // as unticking it in the list does
+  });
+});
+document.addEventListener('mousedown', function(e){ BROKER_BOXES.forEach(id => { if (!e.target.closest('#' + id + 'Combo')) brokerListClose(id); }); });
+// (pressing a name in the list can put the keyboard on the card that holds the form: that is not leaving the list)
+document.addEventListener('focusin', function(e){ BROKER_BOXES.forEach(id => { const combo = document.getElementById(id + 'Combo'); if (!e.target.closest('#' + id + 'Combo') && !e.target.contains(combo)) brokerListClose(id); }); });
+
 /** The brokers ticked (or typed, with no Team Directory): the profile's, unless a person has chosen. */
 function suggestBrokers(ids, brokers){
   const picks = document.getElementById(ids.picks), typed = document.getElementById(ids.typed);
@@ -5814,6 +5946,7 @@ function suggestBrokers(ids, brokers){
     box.closest('.broker-pick').classList.toggle('on', on);
   });
   if (want.length) picks.dataset.suggested = '1'; else delete picks.dataset.suggested;
+  syncBrokerChips(ids.picks);
 }
 /** Start Outreach's Anonymous box: ticked from the profile unless a person has ticked or unticked it. */
 function suggestAnon(anon){
@@ -5827,7 +5960,7 @@ function suggestAnon(anon){
   suggestValue('anonNames', anon ? anon.names.join(', ') : '');
   suggestValue('anonDescribe', anon ? anon.describe : '');
 }
-/** Start Outreach's Client template: the client's own for the project's type, found by the profile's name or another of
+/** Start Outreach's Survey template (the Market Survey tool's client template for the survey): the client's own for the project's type, found by the profile's name or another of
     its spellings, unless a person has chosen in that list. Nothing else is changed by it: the details stay as typed. */
 function suggestSurveyTpl(){
   const sel = document.getElementById('surveyTpl');
@@ -5843,6 +5976,37 @@ function suggestSurveyTpl(){
   sel.dataset.suggested = v;
   return !!v;
 }
+/* A client with a profile: what the profile supplies on Start Outreach (the files the client wants and the client
+   template in Project Details, anonymous outreach in step 5) is folded to one line each. The line says what is set,
+   and "Change for this project" opens the boxes as they always were: nothing about them or what is saved changed.
+   A client without a profile sees the boxes, as before. A line a person opened stays open while the client is the same. */
+let profileFoldId = '', profileFoldName = '';
+function profileFold(doc, id){
+  const folds = [document.getElementById('surveyFold'), document.getElementById('anonFold')];
+  folds.forEach(d => d.classList.toggle('plain', !doc));
+  if (!doc){ folds.forEach(d => { d.open = true; }); profileFoldId = ''; return; }
+  profileFoldName = doc.name;
+  if (profileFoldId !== id){ profileFoldId = id; folds.forEach(d => { d.open = false; }); }
+  profileFoldSay();
+}
+function profileFoldSay(){
+  const f = document.getElementById('surveyFold'), a = document.getElementById('anonFold');
+  if (f.classList.contains('plain')) return;
+  const change = d => '<span class="pf-change">' + (d.open ? 'Hide' : 'Change for this project') + '</span>';
+  const picked = id => { const s = document.getElementById(id), o = s.options[s.selectedIndex]; return o ? o.textContent.trim() : ''; };
+  const note = document.getElementById('surveyFilesNote').value.trim();
+  const tplShown = document.getElementById('surveyTplRow').style.display !== 'none';
+  document.getElementById('surveyFoldSay').innerHTML = '<b>' + escapeHtml(profileFoldName) + '</b> &middot; Files the client wants: ' + escapeHtml(picked('surveyFiles') || 'No preference') + (note ? ' (' + escapeHtml(note) + ')' : '') +
+    (tplShown ? ' &middot; Survey template: ' + escapeHtml(picked('surveyTpl')) : '') + ' ' + change(f);
+  const on = document.getElementById('anonOn').checked, names = on ? anonNames() : [];
+  a.classList.toggle('on', on);
+  document.getElementById('anonFoldSay').innerHTML = (on ? '<b>Anonymous outreach is on.</b> ' + escapeHtml(profileFoldName) + ' is not named in any email.' + (names.length ? ' Names kept out: ' + escapeHtml(names.join(', ')) + '.' : ' No name to keep out is entered yet.')
+    : '<b>Not anonymous.</b> ' + escapeHtml(profileFoldName) + ' can be named in the email.') + ' ' + change(a);
+}
+['surveyFold', 'anonFold'].forEach(id => document.getElementById(id).addEventListener('toggle', profileFoldSay));
+['surveyFiles', 'surveyFilesNote', 'surveyTpl', 'anonOn', 'anonNames', 'anonDescribe'].forEach(id => ['change', 'input'].forEach(ev => document.getElementById(id).addEventListener(ev, profileFoldSay)));
+// (a list filled again, or a choice the page made, is said too)
+['surveyFiles', 'surveyTpl'].forEach(id => new MutationObserver(profileFoldSay).observe(document.getElementById(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['selected'] }));
 async function applyProfileStart(ids){
   const box = document.getElementById(ids.client), note = document.getElementById(ids === COLLECT_DETAILS ? 'collectProfileNote' : 'surveyProfileNote');
   const client = detailText(box.value), row = clientsOn() ? clientFor(client) : null;
@@ -5859,11 +6023,11 @@ async function applyProfileStart(ids){
   const tplGiven = ids === DETAILS && suggestSurveyTpl();
   if (doc) profileStart[ids.client] = { id: row.id, at: doc.updatedAt, took }; else delete profileStart[ids.client];
   if (note){
-    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()).concat(tplGiven ? ['client template'] : []) : [];
+    const gave = doc ? PV_ITEMS.filter(k => (k !== 'anon' || ids === DETAILS) && pvKey[k](took[k])).map(k => PV_NAME[k].toLowerCase()).concat(tplGiven ? ['survey template'] : []) : [];
     note.hidden = !gave.length;
     note.innerHTML = gave.length ? 'From ' + escapeHtml(doc.name) + '\u2019s profile: ' + escapeHtml(gave.join(', ')) + '. Change any of them for this project. <button type="button" class="link-btn ps-open" data-cp="' + escapeHtml(row.id) + '">Open profile</button>' : '';
   }
-  if (ids === DETAILS){ detailsChanged(); checkReady(); syncTplHint(); }
+  if (ids === DETAILS){ profileFold(doc, row ? row.id : ''); detailsChanged(); checkReady(); syncTplHint(); }
 }
 /** What the project saved from a form keeps of the profile it started from: null when its client has none. */
 function profileUse(ids){
@@ -6019,10 +6183,24 @@ function syncTplHint(){
   const p = client ? clientFor(client) : null, name = p ? p.name : client;
   const t = client && currentTplMode() === 'generic' ? clientTemplates(client).find(x => clientKey(x.type) === clientKey(type)) : null;
   const value = t ? Object.keys(TPL_MAP).find(k => k.indexOf('client:') === 0 && TPL_MAP[k].client && clientKey(TPL_MAP[k].client) === clientKey(name) && clientKey(TPL_MAP[k].type) === clientKey(t.type)) : '';
+  // The client typed in Project Details chooses its own template here, for the project's type, until a person chooses
+  // in this list (or has edited the email by hand): then it is only offered, below, and never chosen over theirs.
+  const auto = tplSelect.dataset.auto || '';
+  if (!tplSelect.dataset.touched && !manualMode && currentTplMode() === 'generic' && (tplSelect.value === '' || tplSelect.value === auto)){
+    if (value && tplSelect.value !== value){ tplPick(value); tplSelect.dataset.auto = value; }
+    else if (!value && auto && tplSelect.value === auto){ tplPick(''); delete tplSelect.dataset.auto; }
+  }
   hint.hidden = !value || tplSelect.value === value;
   hint.innerHTML = hint.hidden ? '' : escapeHtml(name) + ' has a saved template for ' + escapeHtml(t.type) + '. <button type="button" class="link-btn" id="tplProfileUse">Use it</button>';
-  if (!hint.hidden) document.getElementById('tplProfileUse').addEventListener('click', function(){ tplSelect.value = value; tplSelect.dispatchEvent(new Event('change')); syncTplHint(); });
+  if (!hint.hidden) document.getElementById('tplProfileUse').addEventListener('click', function(){ tplPick(value); tplSelect.dataset.auto = value; delete tplSelect.dataset.touched; syncTplHint(); });
 }
+/** The Template list set by the page, as choosing it there does, without counting as the person's own choice. */
+let tplPicking = false;
+function tplPick(value){
+  tplPicking = true;
+  try { tplSelect.value = value; tplSelect.dispatchEvent(new Event('change')); } finally { tplPicking = false; }
+}
+document.getElementById('tplSelect').addEventListener('change', function(){ if (!tplPicking){ if (this.value) this.dataset.touched = '1'; else delete this.dataset.touched; delete this.dataset.auto; } });
 document.getElementById('surveyTitle').addEventListener('change', syncTplHint);
 document.getElementById('surveyTitle').addEventListener('change', () => applyProfileStart(DETAILS));           // another project type: the client's template for it
 document.getElementById('surveyTpl').addEventListener('change', function(){ this.dataset.touched = '1'; });      // chosen by a person: left as chosen
@@ -6695,6 +6873,7 @@ function generateNow(asked){
     const names = anonNames();
     if (!names.length){
       setStatus('genStatus', 'Anonymous outreach: add the client’s name under Names to keep out, so the email can be checked for it.', 'error');
+      document.getElementById('anonFold').open = true;                 // (its line is opened, so the box to fill is there)
       document.getElementById('anonNames').focus();
       return;
     }
@@ -6989,7 +7168,7 @@ function loadSurveyOptions(interactive){
       return surveyOptions;
     }
     if ((!msalAccount || signInExpired) && !(await ensureSignedIn())) return null;
-    setStatus('surveyStatus', 'Listing the client templates…', '');
+    setStatus('surveyStatus', 'Listing the survey templates…', '');
     renderSurveyTemplates();
     const data = await readApiJson(await apiFetch('/api/survey/options'));
     if (!data.ok) throw new Error(data.error || 'unknown error');
@@ -6997,7 +7176,7 @@ function loadSurveyOptions(interactive){
     setStatus('surveyStatus', '', '');
     return data;
   })().catch(err => {
-    setStatus('surveyStatus', 'The client templates could not be listed: ' + err.message, 'error');
+    setStatus('surveyStatus', 'The survey templates could not be listed: ' + err.message, 'error');
     return null;
   }).then(result => {
     surveyLoading = null;
@@ -7013,7 +7192,7 @@ function renderSurveyOptions(){
   document.getElementById('surveyTplRow').style.display = notConnected ? 'none' : '';
   document.getElementById('surveyLoadRow').style.display = o ? 'none' : '';
   document.getElementById('surveyNote').textContent = notConnected
-    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its survey template is chosen there.'
     : 'Saved with the project, so the Market Survey tool can start its survey from the same details.';
   renderSurveyTemplates();
   renderBrokerPicks(DETAILS);
@@ -7047,6 +7226,8 @@ function renderBrokerPicks(ids){
     picks.style.display = 'none';
     typed.style.display = '';
   }
+  const combo = document.getElementById(ids.picks + 'Combo');
+  if (combo){ combo.style.display = people.length ? '' : 'none'; brokerListFilter(ids.picks); syncBrokerChips(ids.picks); }
 }
 
 function renderSurveyTemplates(){
@@ -7059,7 +7240,7 @@ function renderSurveyTemplates(){
   // Drawn once before the sign-in part of the script has run, when nobody is signed in yet.
   let signedIn = false;
   try { signedIn = !!msalAccount && !signInExpired; } catch (e) {}
-  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the client templates…' : signedIn ? 'Click to list the client templates' : 'Sign in to list the client templates') + '</option>' +
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the survey templates…' : signedIn ? 'Click to list the survey templates' : 'Sign in to list the survey templates') + '</option>' +
     shown.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
     (q && !shown.length && list.length ? '<option value="" disabled>No template matches “' + escapeHtml(q) + '”</option>' : '');
   if (was && shown.some(t => t.owner + '/' + t.id === was)) sel.value = was;
@@ -7144,7 +7325,7 @@ function detailsMissing(ids, d){
   if (!d.market) need.push({ text: 'Enter the market', go: ids.market });
   if (!d.title) need.push({ text: 'Enter the type', go: ids.title });
   if (!d.size) need.push({ text: 'Enter the size requirement', go: ids.size });
-  if (!d.brokers.length) need.push({ text: 'Choose the broker', go: document.getElementById(ids.typed).style.display === 'none' ? ids.picks : ids.typed });
+  if (!d.brokers.length) need.push({ text: 'Choose the broker', go: document.getElementById(ids.typed).style.display === 'none' ? ids.picks + 'Search' : ids.typed });
   return need;
 }
 /** A saved project that already has this name (not the one these drafts are saved as), or null. */
@@ -7195,12 +7376,13 @@ function bindDetails(ids, changed){
 function detailsFill(ids, d){
   if (!d) return;
   ['client', 'market', 'title', 'size', 'current'].forEach(k => { if (d[k]) document.getElementById(ids[k]).value = d[k]; });
-  if (d.files){ document.getElementById(ids.files).value = FILE_WANT_SAYS[d.files.want] ? d.files.want : ''; document.getElementById(ids.filesNote).value = d.files.note || ''; }
+  if (d.files){ document.getElementById(ids.files).value = fileWantKnown(d.files.want) ? d.files.want : ''; document.getElementById(ids.filesNote).value = d.files.note || ''; }
   const names = (d.brokers || []).map(b => String(b.name || '')).filter(Boolean);
   const people = surveyOptions && surveyOptions.people ? surveyOptions.people : [];
   if (people.length) document.querySelectorAll('#' + ids.picks + ' input').forEach(i => { const on = names.some(n => n.toLowerCase() === String((people[+i.value] || {}).name || '').toLowerCase()); i.checked = on; i.closest('.broker-pick').classList.toggle('on', on); });
   else document.getElementById(ids.typed).value = names.join(', ');
   brokerKept[ids.picks] = names.map(n => n.toLowerCase());     // selected once the Team Directory is listed, if it is not yet
+  syncBrokerChips(ids.picks);
 }
 /** After the details change, or what they are checked against does: the lists of known spellings, the name, and what is missing. */
 function detailsChanged(){
@@ -7241,7 +7423,7 @@ function projectNameNow(){
 
 (function initSurveyBox(){
   document.getElementById('surveyLoadBtn').addEventListener('click', function(){ setBusy(this, true, 'Listing…'); loadSurveyOptions(true).then(() => setBusy(this, false)); });
-  // The box says "Sign in to list the client templates": pressing it does that, like the button under it.
+  // The box says "Sign in to list the survey templates": pressing it does that, like the button under it.
   ['mousedown', 'keydown'].forEach(ev => document.getElementById('surveyTpl').addEventListener(ev, function(e){
     if (surveyOptions || surveyLoading || (ev === 'keydown' && [' ', 'Enter', 'ArrowDown', 'ArrowUp'].indexOf(e.key) === -1)) return;
     e.preventDefault();
@@ -7272,12 +7454,12 @@ const FILL_ASKED = 'tsg_outreach_details_asked', FILL_QUIET = 'tsg_outreach_deta
 function fileWantOf(projectId){
   const pr = allProjects.find(p => p.id === projectId);
   const f = (pr && pr.survey && pr.survey.files) || (respProjectDetail && respProjectDetail.id === projectId && respProjectDetail.survey && respProjectDetail.survey.files) || null;
-  return f && (FILE_WANT_SAYS[f.want] || f.note) ? f : null;
+  return f && (fileWantKnown(f.want) || f.note) ? f : null;
 }
 /** …in a sentence: what the client wants, anything else that was typed about it, and how it is done here. */
 function fileWantText(f){
   const stop = t => (/[.!?]$/.test(t) ? t : t + '.');
-  const what = FILE_WANT_SAYS[f.want] ? 'Client wants ' + FILE_WANT_SAYS[f.want] + '.' : '';
+  const what = FILE_WANT_SAYS[f.want] ? 'Client wants ' + FILE_WANT_SAYS[f.want] + '.' : fileLikesText(f.want);
   return [what, f.note ? stop((what ? '' : 'Client files: ') + f.note) : '', FILE_WANT_HOW[f.want] || ''].filter(Boolean).join(' ');
 }
 /** A line that says it, with a way to change it: on a property card, and over a property's files in the Project Report. */
@@ -7312,7 +7494,7 @@ let fileWantFor = '';
 function openFileWant(projectId){
   const f = fileWantOf(projectId) || { want: '', note: '' };
   fileWantFor = projectId;
-  document.getElementById('fwWant').value = FILE_WANT_SAYS[f.want] ? f.want : '';
+  document.getElementById('fwWant').value = fileWantKnown(f.want) ? f.want : '';
   document.getElementById('fwNote').value = f.note || '';
   setStatus('fwStatus', '', '');
   openPop('fileWantDialog');
@@ -7350,10 +7532,10 @@ function fillTemplates(){
   const was = sel.value || (fillKept ? fillKept.owner + '/' + fillKept.id : '');
   document.getElementById('fillTplRow').style.display = surveyOptions && !surveyOptions.connected ? 'none' : '';
   document.getElementById('fillNote').textContent = surveyOptions && !surveyOptions.connected
-    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its client template is chosen there.'
+    ? 'Saved with the project. The Market Survey tool is not connected to this site, so its survey template is chosen there.'
     : 'Saved with the project, so the Market Survey tool can start its survey from the same details.';
   const label = t => t.name + (t.industry ? ' \u00b7 ' + t.industry.charAt(0).toUpperCase() + t.industry.slice(1) : '');
-  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the client templates\u2026' : 'Choose it later in the Market Survey tool') + '</option>' +
+  sel.innerHTML = '<option value="">' + (surveyOptions ? 'Choose it later in the Market Survey tool' : surveyLoading ? 'Listing the survey templates\u2026' : 'Choose it later in the Market Survey tool') + '</option>' +
     list.map(t => '<option value="' + escapeHtml(t.owner + '/' + t.id) + '">' + escapeHtml(label(t)) + '</option>').join('') +
     (fillKept && !list.some(t => t.owner === fillKept.owner && t.id === fillKept.id) ? '<option value="' + escapeHtml(fillKept.owner + '/' + fillKept.id) + '">' + escapeHtml(fillKept.name || 'The template chosen earlier') + '</option>' : '');
   if (was && Array.from(sel.options).some(o => o.value === was)) sel.value = was;
@@ -7403,6 +7585,7 @@ async function openFill(id){
   const type = document.getElementById('fillType');
   type.value = DETAIL_TYPE; type.dataset.suggested = DETAIL_TYPE;
   document.querySelectorAll('#fillBrokers input').forEach(i => { i.checked = false; i.closest('.broker-pick').classList.remove('on'); });
+  syncBrokerChips('fillBrokers');
   delete brokerKept.fillBrokers;
   document.getElementById('fillTpl').value = '';
   document.getElementById('fillName').textContent = pr.name;
@@ -7423,6 +7606,7 @@ async function openFill(id){
       // The person signed in is the broker offered; one the project names is chosen in their place.
       if ((sv.brokers || []).length) document.querySelectorAll('#fillBrokers input').forEach(i => { i.checked = false; i.closest('.broker-pick').classList.remove('on'); });
       detailsFill(FILL_DETAILS, sv);
+      syncBrokerChips('fillBrokers');
       if (sv.title) delete type.dataset.suggested;
       fillKept = sv.template || null;
       fillTemplates();
@@ -9168,6 +9352,13 @@ document.getElementById('sharingPicked').addEventListener('click', function(e){
 // (its first line, "Add field…", is its name and is not offered), `opts.noun` what its lines are called when
 // none matches, `opts.cls` a class for how it is drawn. Such a dropdown is made again each time its card is
 // drawn, so it needs no id, and what it listens for on the page is let go once it has left the page.
+/** A card is drawn over the cards after it while a list that opens from it is open (see .card.list-open). */
+function cardListOpen(el, open){
+  const card = el.closest('.card');
+  if (!card) return;
+  if (open) card.classList.add('list-open');
+  else if (!card.querySelector('.pp.open, .broker-picks.open')) card.classList.remove('list-open');
+}
 let searchPickSeq = 0;
 function searchPick(sel, hint, opts){
   opts = opts || {};
@@ -9249,6 +9440,7 @@ function searchPick(sel, hint, opts){
     sel.dispatchEvent(new Event('focus'));
     pop.hidden = false;
     wrap.classList.add('open');
+    cardListOpen(wrap, true);
     btn.setAttribute('aria-expanded', 'true');
     search.value = typed || '';
     draw();
@@ -9258,6 +9450,7 @@ function searchPick(sel, hint, opts){
     if (pop.hidden) return;
     pop.hidden = true;
     wrap.classList.remove('open');
+    cardListOpen(wrap, false);
     btn.setAttribute('aria-expanded', 'false');
     if (refocus) btn.focus();
   }
@@ -9304,6 +9497,21 @@ function searchPick(sel, hint, opts){
   paint();
 }
 ['respProject', 'reportsProject', 'sharingProject', 'projectTarget'].forEach(id => searchPick(document.getElementById(id), 'Search projects'));
+// The rule for the tool's dropdowns: one that lists more than five things is searched by typing, as the project pickers
+// and the broker are. Start Outreach's own: the Template of step 3 (by industry and by client), and Files the client
+// wants wherever it is asked. A dropdown of five or fewer stays a plain one.
+const SEARCH_OVER = 5;
+function searchLong(id, hint, noun){
+  const sel = document.getElementById(id);
+  if (!sel || sel.classList.contains('pp-native')) return;
+  const long = () => Array.from(sel.options).filter(o => o.value !== '').length > SEARCH_OVER;
+  if (long()){ searchPick(sel, hint, { noun }); return; }
+  // (a list that is filled later becomes one once it is long enough)
+  const watch = new MutationObserver(() => { if (long()){ watch.disconnect(); searchPick(sel, hint, { noun }); } });
+  watch.observe(sel, { childList: true, subtree: true });
+}
+searchLong('tplSelect', 'Search templates: type a client or an industry', 'template');
+['surveyFiles', 'fillFiles', 'collectFiles', 'fwWant'].forEach(id => searchLong(id, 'Search the file choices', 'choice'));
 
 function updateRespReady(){
   const picked = !!document.getElementById('respProject').value;
@@ -11121,6 +11329,8 @@ async function fetchReplies(projectId, opts){
 const respAi = {};            // by reply key: { state, msg, entries, unassigned, notes, fields, addAddresses }
 let respAiProject = '';
 const STATUS_LABELS = { 'affirmative': 'Affirmative', 'possible': 'Possible', 'pending': 'Pending', 'non-affirmative': 'Non-affirmative' };
+// The statuses a person can put a note on, in their own words (the record's `statusNote`), and how long it can be.
+const STATUS_NOTED = ['non-affirmative', 'possible'], STATUS_NOTE_MAX = 300;
 
 function replyReaderReady(){
   return !!(appConfig && appConfig.features && appConfig.features.sheetAi);
@@ -12836,12 +13046,14 @@ function drawReplyAi(idx){
     statusInds.set(e, stInd);
     if (statusWaiting.has(e)){ stInd.textContent = SAVE_WAIT_TEXT; stInd.className = 'note-save error wait'; }
     let showElim = () => {};
+    let showNote = () => {};
     let showContact = () => {};
     const choose = value => {
       e.pick = value; e.pickedByHand = true;
       sel.value = value;
       sel.classList.toggle('set', !!value);
       showElim();
+      showNote();
       showContact();
       renderRespMeta();
       cardView(respReplies.indexOf(r));
@@ -13055,6 +13267,55 @@ function drawReplyAi(idx){
       line.appendChild(ind);
       showElim = () => { line.style.display = e.pick === 'non-affirmative' && reasons.length ? '' : 'none'; };
       showElim();
+      card.appendChild(line);
+    }
+    // A note on the status, in the person's own words, beside the reason: for a property that is Non-affirmative or
+    // Possible. It is saved with the property as soon as it is typed, shows under the status in the Project Report,
+    // and is what a survey says of a property not meeting requirements, in place of the reason chosen above.
+    {
+      const line = document.createElement('div');
+      line.className = 'rr-snote';              // (a line of its own kind: the reason's line is .rr-elim, and stays the only one)
+      const lab = document.createElement('label');
+      lab.className = 'rr-snote-pick';
+      const l = document.createElement('span');
+      l.className = 'st-l';
+      l.textContent = 'Note';
+      const box = document.createElement('input');
+      box.type = 'text';
+      box.className = 'rr-note-in';
+      box.maxLength = STATUS_NOTE_MAX;
+      box.placeholder = 'Optional, in your own words';
+      box.setAttribute('aria-label', 'Note on the status of ' + rowLine(e.row));
+      const ind = document.createElement('span');
+      ind.className = 'note-save';
+      const onFile = () => (e.pid && !e.isNew && respProjectDetail && respProps.list && respProps.id === respProjectDetail.id ? respProps.list.find(x => x.pid === e.pid) : null);
+      const had = onFile();
+      box.value = e.noteTyped !== undefined ? e.noteTyped : (had && had.statusNote) || '';
+      box.addEventListener('input', function(){ e.noteTyped = this.value; });
+      box.addEventListener('change', async function(){
+        const rec = onFile(), text = this.value.replace(/\s+/g, ' ').trim();
+        if (!rec || text === (rec.statusNote || '')) return;
+        ind.textContent = 'Saving\u2026'; ind.className = 'note-save';
+        try {
+          await propPatch(rec, { statusNote: text }, null, respProjectDetail);
+          delete e.noteTyped;
+          ind.textContent = 'Note saved'; ind.className = 'note-save ok';
+          if (propsProject && propsProject.id === respProjectDetail.id) loadProps();
+        } catch (err) {
+          ind.textContent = err.waits ? SAVE_WAIT_TEXT : 'Not saved \u2014 ' + (err.message || 'no response') + '. Try again.';
+          ind.className = 'note-save error' + (err.waits ? ' wait' : '');
+        }
+      });
+      lab.appendChild(l);
+      lab.appendChild(box);
+      line.appendChild(lab);
+      line.appendChild(ind);
+      // (a property that is not on file yet is added with its status first; its note is asked for once it is)
+      showNote = () => {
+        line.style.display = STATUS_NOTED.indexOf(e.pick) !== -1 && e.pid && !e.isNew ? '' : 'none';
+        if (e.noteTyped === undefined && document.activeElement !== box) box.value = (onFile() || {}).statusNote || '';
+      };
+      showNote();
       card.appendChild(line);
     }
     // Who to reach about the property, asked for once it is Affirmative: what the reply gives (the
@@ -16177,6 +16438,8 @@ async function fuFoundAdd(){
 // (#/responses), then a tab beside the emails, and before that a card of stacked landlords under them.
 const TRK_FILTERS = [
   { id: 'all', label: 'Emailed', hint: 'Everyone this project emailed', is: () => true },
+  // the replies marked New: the ones the last Check for replies found for the first time
+  { id: 'new', label: 'New', hint: 'Replies the last Check for replies found for the first time: the ones marked New', is: t => !!(t.reply && t.reply.newCheck) },
   { id: 'replied', label: 'Replied', hint: 'Sent a reply (an automatic reply does not count)', is: t => !!t.state.theirAt },
   { id: 'noreply', label: 'No reply', hint: 'Has not answered yet', is: t => !t.state.theirAt },
   { id: 'answer', label: 'Needs reply', hint: 'Asked a question, asked for a call, or passed it to someone else', is: t => ['question', 'callreq'].includes(t.state.code) || (t.state.code === 'referral' && !t.state.quiet) },
@@ -16188,6 +16451,7 @@ const TRK_FILTERS = [
   { id: 'auto', label: 'Automatic reply', hint: 'Their latest email is an automatic reply', is: t => !!(t.reply && t.state.read && t.state.read.ooo) },
   { id: 'drafted', label: 'Drafted', hint: 'A draft is waiting to be sent', is: t => !!t.draft },
 ];
+const TRK_ALWAYS = ['all', 'new', 'replied', 'noreply'];       // the boxes that are there with nobody in them
 /** How a landlord answered, in a few words, for their line. */
 function trkAnswer(t){
   const s = t.state;
@@ -16294,11 +16558,11 @@ function trkRender(){
   const q = trk.q.trim().toLowerCase();
   const hide = document.getElementById('fuHideQuiet').checked;
   if (ready && all.length){
-    // The boxes: how many landlords each kind of response holds. One with none is left out, but for the first three and the one chosen.
+    // The boxes: how many landlords each kind of response holds. One with none is left out, but for Emailed, New, Replied, No reply and the one chosen.
     document.getElementById('trkChips').innerHTML = TRK_FILTERS.map((x, i) => {
       const n = all.filter(x.is).length;
-      if (!n && i > 2 && trk.filter !== x.id) return '';
-      return '<button type="button" class="trk-chip' + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + (x.id === 'missing' || x.id === 'complete' ? ' items' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
+      if (!n && TRK_ALWAYS.indexOf(x.id) === -1 && trk.filter !== x.id) return '';
+      return '<button type="button" class="trk-chip' + (x.id === 'new' ? ' new' : '') + (x.id === 'answer' || x.id === 'due' ? ' hot' : '') + (x.id === 'missing' || x.id === 'complete' ? ' items' : '') + '" data-f="' + x.id + '" aria-pressed="' + (trk.filter === x.id ? 'true' : 'false') + '" title="' + escapeHtml(x.hint) + '">' +
         '<b>' + n + '</b><span>' + escapeHtml(x.label) + '</span></button>';
     }).join('');
   }
@@ -17003,10 +17267,13 @@ function propCellHtml(rec, c){
     // A status or a reason the server has not answered for yet shows as it was chosen.
     const sw = propsUnsaved.get(rec.pid + '|status'), ew = propsUnsaved.get(rec.pid + '|elimination');
     const st = sw ? sw.text : rec.status || '', why = ew ? ew.text : rec.elimination || '';
+    const nw = propsUnsaved.get(rec.pid + '|statusNote'), note = nw ? nw.text : rec.statusNote || '';
     return '<select class="pr-status ' + escapeHtml(st) + (sw ? ' unsaved' : '') + '"' + (sw ? ' title="' + escapeHtml(sw.why) + '"' : '') + ' aria-label="' + escapeHtml('Our status for ' + street) + '"><option value="">No status</option>' +
       Object.keys(STATUS_LABELS).map(k => '<option value="' + k + '"' + (st === k ? ' selected' : '') + '>' + STATUS_LABELS[k] + '</option>').join('') + '</select>' +
       (st === 'non-affirmative' && reasons.length ? '<button type="button" class="pr-reason' + (ew ? ' unsaved' : '') + '" title="' + escapeHtml(ew ? ew.why : 'Why this property is out. Click to change it.') + '">' + escapeHtml(why || 'Add a reason') + '</button>' : '') +
-      (sw || ew ? '<span class="pr-wait" role="status">Not saved yet</span>' : '');
+      // a note on the status, in the person's own words: for a Non-affirmative or a Possible property
+      (STATUS_NOTED.indexOf(st) !== -1 ? '<button type="button" class="pr-note' + (note ? '' : ' none') + (nw ? ' unsaved' : '') + '" title="' + escapeHtml(nw ? nw.why : note ? 'A note on this status. Click to change it.' : 'Add a note on this status, in your own words.') + '">' + escapeHtml(note || 'Add a note') + '</button>' : '') +
+      (sw || ew || nw ? '<span class="pr-wait" role="status">Not saved yet</span>' : '');
   }
   if (c.kind === 'team'){
     const v = propText(rec, c);
@@ -17316,6 +17583,32 @@ function propStatusPaint(pid){
   const ct = propTd(pid, '~contact');
   if (ct && !ct.querySelector('.pr-form')) propCellPaint(pid, '~contact');
 }
+/** The note under a property's status, typed where it shows: Enter or leaving the box saves it, Escape leaves it as it was. */
+function propNoteEdit(rec, btn){
+  const box = document.createElement('input');
+  box.type = 'text';
+  box.className = 'pr-note-in';
+  box.maxLength = STATUS_NOTE_MAX;
+  box.value = rec.statusNote || '';
+  box.placeholder = 'A note, in your own words';
+  box.setAttribute('aria-label', 'Note on the status of ' + propStreet(rec));
+  btn.replaceWith(box);
+  box.focus();
+  box.select();
+  let done = false;
+  const paint = () => { if (propTd(rec.pid, 'status')) propCellPaint(rec.pid, 'status'); };
+  const finish = save => {
+    if (done) return;
+    done = true;
+    const text = box.value.replace(/\s+/g, ' ').trim(), id = rec.pid + '|statusNote';
+    if (!save || text === (rec.statusNote || '')){ paint(); return; }
+    propsUnsaved.delete(id);
+    propPatch(rec, { statusNote: text }, err => { propsUnsaved.delete(id); if (err) showToast('Not saved \u2014 ' + err.message); paint(); propConflict(err); })
+      .then(paint, err => { propHeld(id, { text }, err); paint(); });
+  };
+  box.addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); finish(true); } else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); finish(false); } });
+  box.addEventListener('blur', function(){ finish(true); });
+}
 function propElimAsk(rec, anchor){
   const pop = document.getElementById('propsElimPop');
   const reasons = (appConfig && appConfig.eliminations) || [];
@@ -17378,6 +17671,7 @@ document.getElementById('propsTable').addEventListener('click', async function(e
   if (hit('.pr-read')){ openPropMail(rec); return; }
   if (hit('.pr-addr') || hit('.pr-open-btn')){ openPropPanel(rec.pid); return; }
   if (hit('.pr-reason')){ propElimAsk(rec, hit('.pr-reason')); return; }
+  if (hit('.pr-note')){ propNoteEdit(rec, hit('.pr-note')); return; }
   if (hit('button.pr-conf')){
     // The contact is confirmed in the property's panel, where what a reply gave is set against what is on file.
     openPropPanel(rec.pid);
@@ -17989,16 +18283,23 @@ async function savePropValue(rec, part, key, input, mark, item){
   const change = {};
   if (part === 'status') change.status = input.value;
   else if (part === 'elimination') change.elimination = input.value;
+  else if (part === 'statusNote') change.statusNote = input.value.replace(/\s+/g, ' ').trim();
   else { change[part] = {}; change[part][key] = input.value; }
   const saved = () => {
     // Show the value as it was stored (a rate or a date is tidied on the way in).
-    const stored = (part === 'status' ? rec.status : part === 'elimination' ? rec.elimination : part === 'row' ? rec.row[key] : rec.data[key]) || '';
+    const stored = (part === 'status' ? rec.status : part === 'elimination' ? rec.elimination : part === 'statusNote' ? rec.statusNote : part === 'row' ? rec.row[key] : rec.data[key]) || '';
     if (document.activeElement !== input) input.value = stored;
     // The reason is asked for a Non-affirmative property only, and goes when the status moves on.
     const elim = item.querySelector('.pd-elim');
     if (elim){
       elim.style.display = rec.status === 'non-affirmative' && elim.querySelector('option:nth-child(2)') ? '' : 'none';
       if (part === 'status') elim.querySelector('select').value = rec.elimination || '';
+    }
+    // The note is for a Non-affirmative or a Possible property, and goes when the status moves to any other.
+    const noteBox = item.querySelector('.pd-status-note');
+    if (noteBox){
+      noteBox.style.display = STATUS_NOTED.indexOf(rec.status) !== -1 ? '' : 'none';
+      if (part === 'status') noteBox.querySelector('input').value = rec.statusNote || '';
     }
     setPropMark(rec, key, mark);
     ind.textContent = 'Saved';
@@ -18094,6 +18395,27 @@ function buildPropBody(rec, item){
   ew.appendChild(es);
   ew.style.display = rec.status === 'non-affirmative' && reasons.length ? '' : 'none';
   gs.appendChild(ew);
+  // A note on the status, in the person's own words: for a Non-affirmative or a Possible property.
+  const nwrap = document.createElement('div');
+  nwrap.className = 'pd-field pd-status-note';
+  const nl = document.createElement('label');
+  nl.textContent = 'Note on the status';
+  const nm = document.createElement('span');
+  nm.className = 'pd-mark';
+  setPropMark(rec, 'statusNote', nm);
+  nl.appendChild(nm);
+  const nbox = document.createElement('input');
+  nbox.type = 'text';
+  nbox.maxLength = STATUS_NOTE_MAX;
+  nbox.placeholder = 'Optional, in your own words';
+  nbox.setAttribute('aria-label', 'Note on the status');
+  nbox.dataset.key = 'statusNote';
+  nbox.value = rec.statusNote || '';
+  nbox.addEventListener('change', function(){ savePropValue(rec, 'statusNote', 'statusNote', nbox, nm, item); });
+  nwrap.appendChild(nl);
+  nwrap.appendChild(nbox);
+  nwrap.style.display = STATUS_NOTED.indexOf(rec.status) !== -1 ? '' : 'none';
+  gs.appendChild(nwrap);
 
   // Who to reach about the property and to schedule a tour: asked for once it is Affirmative,
   // and shown from then on. What the latest reply read for the property gives is offered beside

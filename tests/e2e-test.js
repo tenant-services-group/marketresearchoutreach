@@ -111,12 +111,19 @@ let browser;
     serves it, not the stand-in), noMsal / noPdf (that library does not download). */
 /** The ways to respond to a landlord, and an email's status, are under menus (Respond, Email status). A check that
     presses an item of one opens the menu first, as a person does: the menu's own opening and closing is checked on
-    its own, with real clicks (`responding`). */
+    its own, with real clicks (`responding`). The broker of Project Details is the same: its ticks are in a list that
+    opens under a search box, opened here for a check that uses one; the box, the search and the chips are checked on
+    their own, with real clicks (`profileStart`). */
 let menusPatched = false;
 function menusOpen(page) {
   if (menusPatched) return;
   menusPatched = true;
-  const openIt = els => els.forEach(el => { for (let d = el.closest && el.closest('details.row-menu, details.adv'); d; d = d.parentElement && d.parentElement.closest('details.row-menu, details.adv')) if (!d.open && !el.closest('summary')) d.open = true; });
+  const openIt = els => els.forEach(el => {
+    for (let d = el.closest && el.closest('details.row-menu, details.adv'); d; d = d.parentElement && d.parentElement.closest('details.row-menu, details.adv')) if (!d.open && !el.closest('summary')) d.open = true;
+    // a broker's tick is in the list that opens under the broker's search box: the list is opened, as a click in that box does
+    const list = el.closest && el.closest('.broker-picks');
+    if (list && !list.classList.contains('open') && typeof brokerListOpen === 'function') brokerListOpen(list.id);
+  });
   const loc = Object.getPrototypeOf(page.locator('body'));
   ['click', 'check', 'uncheck', 'fill', 'selectOption', 'hover', 'focus', 'innerText', 'allInnerTexts', 'isVisible'].forEach(m => {
     const was = loc[m];
@@ -228,6 +235,8 @@ async function ensureTemplate(page) {
 // The checks name a project by its client: `named('Kelly')` is the name that makes.
 const MARKET = 'Dallas, TX', TYPE = 'Market Survey';
 const named = client => client + ' | ' + MARKET + ' | ' + TYPE;
+/** The broker's list, opened as a click in its search box opens it (a page the shim does not wrap is given this). */
+const brokerList = (page, id) => (page.raw || page).evaluate(i => brokerListOpen(i), id);
 /** Fills the project's details (or its typed name, for a Pipedrive list) and gives the project's name. */
 async function nameProject(page, client) {
   if (await page.locator('#projectNameField').isVisible()) { await page.fill('#projectName', client); return client; }
@@ -235,7 +244,7 @@ async function nameProject(page, client) {
   if (!(await page.inputValue('#surveyMarket'))) await page.fill('#surveyMarket', MARKET);
   if (!(await page.inputValue('#surveySize'))) await page.fill('#surveySize', '5,000 SF');
   if (await page.locator('#surveyBrokerText').isVisible()) { if (!(await page.inputValue('#surveyBrokerText'))) await page.fill('#surveyBrokerText', 'Ana Broker'); }
-  else if (!(await page.locator('#surveyBrokers input:checked').count())) await page.locator('#surveyBrokers input').first().check();
+  else if (!(await page.locator('#surveyBrokers input:checked').count())) { await brokerList(page, 'surveyBrokers'); await page.locator('#surveyBrokers input').first().check(); }
   return page.inputValue('#projectName');
 }
 /** The same in New project from my mailbox. */
@@ -244,7 +253,7 @@ async function nameCollect(page, client) {
   if (!(await page.inputValue('#collectMarket'))) await page.fill('#collectMarket', MARKET);
   if (!(await page.inputValue('#collectSize'))) await page.fill('#collectSize', '5,000 SF');
   if (await page.locator('#collectBrokerText').isVisible()) { if (!(await page.inputValue('#collectBrokerText'))) await page.fill('#collectBrokerText', 'Ana Broker'); }
-  else if (!(await page.locator('#collectBrokers input:checked').count())) await page.locator('#collectBrokers input').first().check();
+  else if (!(await page.locator('#collectBrokers input:checked').count())) { await brokerList(page, 'collectBrokers'); await page.locator('#collectBrokers input').first().check(); }
 }
 async function generate(page, name) {
   await ensureTemplate(page);
@@ -485,7 +494,7 @@ async function collectPlan() {
   s = await open(4380, { login: 'ana@tsgtest.com' });
   page = s.page;
   ok(await page.locator('#surveyLoadBtn').isVisible(), 'signed out: a button lists the client templates');
-  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the client templates'], 'signed out: the template list says to sign in');
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the survey templates'], 'signed out: the template list says to sign in');
   await layoutExtract(page, 'layout.pdf', 3);
   await page.click('#finalizeBtn');
   eq(await page.evaluate(() => window.__msal.logins), 0, 'signed out: getting the list ready does not open the sign-in window');
@@ -1441,8 +1450,32 @@ async function propertyTable() {
   eq([await noReason.innerText(), await inBox()], ['No reason for now', true], 'with no reason on file the same button reads No reason for now');
   await noReason.click();
   eq([await page.locator('#propsElimPop').isVisible(), (await rec('1780 Commerce Row')).elimination || '', await st.locator('.pr-reason').innerText()], [false, '', 'Add a reason'], 'and closes the box with nothing saved');
+  // A note on the status, under it in the same cell: for Non-affirmative and Possible.
+  eq([await st.locator('.pr-note').innerText(), await st.locator('.pr-note').evaluate(b => b.classList.contains('none'))], ['Add a note', true], 'under a Non-affirmative status the cell offers Add a note');
+  await st.locator('.pr-note').click();
+  await st.locator('.pr-note-in').fill('Landlord will not split the floor');
+  await st.locator('.pr-note-in').press('Enter');
+  await st.locator('.pr-note', { hasText: 'Landlord will not split the floor' }).waitFor();
+  r1 = await rec('1780 Commerce Row');
+  eq([r1.statusNote, r1.status, await st.locator('select').count(), await st.evaluate(td => Array.from(td.children).map(c => c.className.split(' ')[0]).join())], ['Landlord will not split the floor', 'non-affirmative', 1, 'pr-status,pr-reason,pr-note'],
+    'the note typed there is saved with the property and shows under the status and its reason, in the same cell');
+  await st.locator('.pr-note').click();
+  await st.locator('.pr-note-in').fill('something else');
+  await st.locator('.pr-note-in').press('Escape');
+  eq([await st.locator('.pr-note').innerText(), (await rec('1780 Commerce Row')).statusNote], ['Landlord will not split the floor', 'Landlord will not split the floor'], 'Escape leaves the note as it was');
+  await st.locator('select').selectOption('possible');
+  for (let i = 0; i < 60 && (await rec('1780 Commerce Row')).status !== 'possible'; i++) await page.waitForTimeout(100);
+  await st.locator('.pr-note', { hasText: 'Landlord will not split the floor' }).waitFor();
+  r1 = await rec('1780 Commerce Row');
+  eq([r1.statusNote, await st.locator('.pr-reason').count(), await st.locator('.pr-note').count()], ['Landlord will not split the floor', 0, 1], 'moved to Possible, the note stays under the status; there is no reason to give');
+  await st.locator('select').selectOption('non-affirmative');
+  await page.locator('#propsElimPop:not([hidden])').waitFor();
+  await page.locator('#propsElimPop button.no-reason').click();
+  for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'non-affirmative'; i++) await page.waitForTimeout(100);
   await st.locator('select').selectOption('affirmative');
   await page.waitForFunction(() => /Affirmative 3/.test(document.getElementById('propsChips').textContent));
+  for (let i = 0; i < 40 && (await rec('1780 Commerce Row')).status !== 'affirmative'; i++) await page.waitForTimeout(100);
+  eq([(await rec('1780 Commerce Row')).statusNote || '', await st.locator('.pr-note').count()], ['', 0], 'another status takes the note away with it, and shows none');
   r1 = await rec('1780 Commerce Row');
   eq([r1.status, await st.locator('.pr-reason').count(), await page.locator('#propsElimPop').isVisible(), await st.locator('select').getAttribute('class')], ['affirmative', 0, false, 'pr-status affirmative'], 'another status asks nothing and shows no reason');
   await st.locator('select').selectOption('pending');
@@ -4215,6 +4248,19 @@ async function openWithoutCheck() {
   await page.click('#respFetchBtn');
   await page.waitForFunction(() => document.querySelectorAll('#respList .result-row').length === 2 && !document.getElementById('respFetchBtn').disabled);
   eq([(await rows()).sort(), / · 1 new$/.test(await text(page, '#respSummary'))], [[['Ann Lee', true], ['Omar Reyes', false]], true], 'the reply the last check did not have is marked New, and the summary counts it');
+  // The New box: after Emailed, outlined in green, counting the replies marked New; selecting it shows those alone.
+  await page.waitForFunction(() => !!document.querySelector('#trkChips .trk-chip[data-f="new"]'), null, { timeout: 30000 });
+  const boxes = () => page.locator('#trkChips .trk-chip').evaluateAll(cs => cs.map(c => c.dataset.f + ':' + c.querySelector('b').textContent));
+  const newBox = page.locator('#trkChips .trk-chip[data-f="new"]');
+  eq([(await boxes()).slice(0, 2), await newBox.locator('span').innerText(), await newBox.evaluate(b => getComputedStyle(b).borderTopColor)], [[(await boxes())[0], 'new:1'], 'New', 'rgb(46, 139, 87)'],
+    'New is the box after Emailed, outlined in green, and counts the replies marked New');
+  ok(/^all:/.test((await boxes())[0]), 'Emailed is still the first box', await boxes());
+  await newBox.click();
+  await page.waitForFunction(() => document.querySelector('#trkChips .trk-chip[data-f="new"]').getAttribute('aria-pressed') === 'true');
+  eq([await page.locator('#respList .result-row').evaluateAll(rs => rs.filter(r => r.offsetParent !== null).map(r => r.querySelector('.name').firstChild.textContent)), await page.locator('#trkChips .trk-chip[data-f="new"]').evaluate(b => getComputedStyle(b).borderTopColor)],
+    [['Ann Lee'], 'rgb(46, 139, 87)'], 'selecting New shows the replies marked New alone; its outline stays green');
+  await page.locator('#trkChips .trk-chip[data-f="all"]').click();
+  await page.waitForFunction(() => Array.from(document.querySelectorAll('#respList .result-row')).filter(r => r.offsetParent !== null).length === 2);
 
   // Opened again, the badge is still there; the next check clears it, with nothing to press.
   await page.reload();
@@ -6153,8 +6199,30 @@ async function teamHandoff() {
   await page.waitForFunction(() => /Reason saved/.test(document.querySelectorAll('#respList .rr-prop')[1].textContent));
   let recs = (await tables(4380)).OutreachProperties;
   eq([recs.find(e => e.address === '1 Main St').status, recs.find(e => e.address === '1 Main St').elimination, await main.locator('.rr-elim-sel').inputValue(), await main.locator('.rr-use-elim').isVisible()], ['non-affirmative', 'Availability Issues', 'Availability Issues', false], 'Use takes the suggested reason, and it is saved on the property at once');
+  // A note on the status, in the person's own words, beside the reason: for a Non-affirmative or a Possible property.
+  eq([await main.locator('.rr-snote').isVisible(), await main.locator('.rr-snote .st-l').innerText(), await main.locator('.rr-note-in').inputValue(), await granite.locator('.rr-snote').isVisible()], [true, 'NOTE', '', false],
+    'a Non-affirmative property has a Note box under its reason, empty to begin with; a property with no status has none');
+  await main.locator('.rr-note-in').fill('  Owner is   taking the building off the market  ');
+  await main.locator('.rr-note-in').blur();
+  await page.waitForFunction(() => /Note saved/.test(document.querySelectorAll('#respList .rr-prop')[1].textContent));
+  recs = (await tables(4380)).OutreachProperties;
+  eq([recs.find(e => e.address === '1 Main St').statusNote, recs.find(e => e.address === '1 Main St').elimination, recs.find(e => e.address === '1 Main St').status], ['Owner is taking the building off the market', 'Availability Issues', 'non-affirmative'],
+    'what is typed is saved with the property as soon as the box is left, tidied; the reason and the status are as they were');
   await granite.locator('.rr-suggest .rr-use').first().click();
   await page.waitForFunction(() => /Status saved/.test(document.querySelectorAll('#respList .rr-prop')[0].textContent));
+  eq([await granite.locator('.rr-elim').isVisible(), await granite.locator('.rr-snote').isVisible()], [false, false], 'an Affirmative property is asked for no reason, and has no Note box');
+  // Possible has the Note box and no reason; another status takes the note away with it.
+  await granite.locator('.rr-status').selectOption('possible');
+  await page.waitForFunction(() => { const c = document.querySelectorAll('#respList .rr-prop')[0], n = c.querySelector('.rr-snote'); return n && n.style.display !== 'none'; });
+  for (let i = 0; i < 40 && (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status !== 'possible'; i++) await page.waitForTimeout(100);
+  eq([await granite.locator('.rr-snote').isVisible(), await granite.locator('.rr-elim').isVisible()], [true, false], 'a Possible property has the Note box, and is asked for no reason');
+  await granite.locator('.rr-note-in').fill('Space may come up in June');
+  await granite.locator('.rr-note-in').blur();
+  for (let i = 0; i < 40 && (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').statusNote !== 'Space may come up in June'; i++) await page.waitForTimeout(100);
+  eq((await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').statusNote, 'Space may come up in June', 'its note is saved too');
+  await granite.locator('.rr-status').selectOption('affirmative');
+  for (let i = 0; i < 40 && (await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').status !== 'affirmative'; i++) await page.waitForTimeout(100);
+  eq([(await tables(4380)).OutreachProperties.find(e => e.address === '5700 Granite Pkwy').statusNote || '', await granite.locator('.rr-snote').isVisible()], ['', false], 'moved to Affirmative, the note goes with the status it was about, and the box with it');
   eq(await granite.locator('.rr-elim').isVisible(), false, 'an Affirmative property is asked for no reason');
   await row.locator('.rr-save').click();
   const dataOf = addr => parse(recs.find(e => e.address === addr), 'dataJson');
@@ -6271,7 +6339,7 @@ async function teamHandoff() {
   page = s.page.raw || s.page;
   await layoutExtract(s.page, 'layout.pdf', 3);
   await s.page.click('#finalizeBtn');
-  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the client templates'], 'signed out: the list says to sign in');
+  eq(await page.$$eval('#surveyTpl option', o => o.map(x => x.textContent)), ['Sign in to list the survey templates'], 'signed out: the list says to sign in');
   await page.locator('#surveyTpl').dispatchEvent('mousedown');
   await page.waitForFunction(() => document.querySelectorAll('#surveyTpl option').length === 4, null, { timeout: 20000 });
   eq([await page.evaluate(() => window.__msal.logins), await text(page, '#signedAs')], [1, 'Signed in as ana@tsgtest.com'], 'clicking the list itself signs in and lists the templates: no second button to find');
@@ -7016,7 +7084,7 @@ async function generateClarity() {
   // ---- Project Details: the first card. A new project is named from its details, not typed. ----
   eq([await page.locator('#viewGenerate > .card').first().getAttribute('id'), await page.locator('#projectCard h2').textContent(), await page.locator('#projectNameField').isVisible(), await page.locator('#viewGenerate .step-num:visible').count(),
     (await page.locator('#surveyBox .field-item > label').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), await page.inputValue('#surveyTitle'), await text(page, '#projectNamedText')],
-    ['projectCard', 'Project Details', false, 5, ['Client *', 'Market *', 'Type *', 'Size requirement *', 'Broker *', 'Current location Optional', 'Files the client wants Optional', 'Search client templates Optional', 'Client template'], 'Market Survey', 'Client | Market | Type'],
+    ['projectCard', 'Project Details', false, 5, ['Client *', 'Market *', 'Type *', 'Size requirement *', 'Broker *', 'Current location Optional', 'Files the client wants Optional', 'Search survey templates Optional', 'Survey template'], 'Market Survey', 'Client | Market | Type'],
     'Project Details is the first card, above the five steps: client, market, type, size requirement and broker are required, the current location is not; there is no name to type, and the type starts as Market Survey');
   await page.fill('#surveyClient', '  acme   robotics | west ');
   await page.locator('#surveyClient').blur();
@@ -7042,7 +7110,7 @@ async function generateClarity() {
     'a loaded list comes off it; for an Excel list step 2 says there is nothing to review');
 
   // ---- Step 3: one list of saved templates in two groups, and a preview that grows. ----
-  eq([await page.locator('#tplSelect optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length > 3])), await page.locator('#industrySelect, #clientSelect').count(), await text(page, 'label[for="tplSelect"]')],
+  eq([await page.locator('#tplSelect optgroup').evaluateAll(gs => gs.map(g => [g.label, g.children.length > 3])), await page.locator('#industrySelect, #clientSelect').count(), await text(page, '#tplPickers label')],
     [[['By industry', true], ['By client', true]], 0, 'Template'], 'industry and client are one dropdown, grouped By industry and By client');
   await page.selectOption('#tplSelect', 'client:Kelly Services');
   ok(/national staffing and workforce solutions/.test(await page.inputValue('#genericText')), 'a client picks its template');
@@ -8941,7 +9009,7 @@ async function projectDetailsAsk() {
     ['PROJECT DETAILS', 'Dallas Retail - Jul 2026', '', '', 'Market Survey', '', ''], 'a project saved without its details asks its owner for them when it is opened: the boxes a new project has, empty, under the project\'s own name');
   ok(/saved before its details were asked for/.test(await page.locator('#fillHint').innerText()) && /keeps its name/.test(await page.locator('#fillDialog .project-named').innerText()), 'the box says why it asks, and that the project keeps its name');
   eq(await page.locator('#fillDialog .details-box label').evaluateAll(ls => ls.map(l => l.innerText.replace(/\s+/g, ' ').trim().toUpperCase())),
-    ['CLIENT *', 'MARKET *', 'TYPE *', 'SIZE REQUIREMENT *', 'BROKER *', 'ALEX LEAD', 'DANA BROKER', 'CURRENT LOCATION OPTIONAL', 'FILES THE CLIENT WANTS OPTIONAL', 'CLIENT TEMPLATE OPTIONAL'], 'the details are the ones asked for where a project starts, in the same order, with the Team Directory\'s brokers and the client templates');
+    ['CLIENT *', 'MARKET *', 'TYPE *', 'SIZE REQUIREMENT *', 'BROKER *', 'ALEX LEAD', 'DANA BROKER', 'CURRENT LOCATION OPTIONAL', 'FILES THE CLIENT WANTS OPTIONAL', 'SURVEY TEMPLATE OPTIONAL'], 'the details are the ones asked for where a project starts, in the same order, with the Team Directory\'s brokers and the client templates');
   await page.click('#fillLaterBtn');
   ok(!(await box()) && /^Project Details needed .Dallas Retail - Jul 2026. was saved before its details were asked for\. The Market Survey tool starts this project.s survey from them\. Add Project Details$/.test(await note()), 'Not now closes the box; the project still says above its pages that its details are needed', await note());
   eq((await call('GET', '/api/projects/' + old)).project.survey, null, 'nothing is saved by looking');
@@ -9329,8 +9397,8 @@ async function notesAndFileWants() {
 
   // ---- The files the client wants: asked with the Project Details, said over a card's files, and changed from there. ----
   eq(await page.evaluate(() => ['surveyFiles', 'fillFiles', 'collectFiles', 'fwWant'].map(id => Array.from(document.getElementById(id).options).map(o => o.textContent).join('|'))),
-    Array(4).fill('No preference|Full flyer|Floor plan only|Flyer and floor plan, as separate files|Photos only|Flyer and photos|Floor plan and photos|Flyer, floor plan and photos'),
-    'each Project Details form asks which files the client wants, and so does the box that changes it (with the three choices a client\'s profile can also say)');
+    Array(4).fill('No preference|Full flyer|Floor plan only|Flyer and floor plan, as separate files|Photos only|Flyer, floor plan (one file is fine)|Flyer, photos (one file is fine)|Floor plan, photos (one file is fine)|Flyer, floor plan, photos (one file is fine)'),
+    'each Project Details form asks which files the client wants, and so does the box that changes it (with the four choices that more than one tick on a client\'s profile comes to)');
   const line = granite.locator('.files-want-line');
   eq([(await line.locator('.fw-text').textContent()), await line.locator('.files-want-set').textContent(), await line.evaluate(x => x.classList.contains('unset'))], ['No file preference is set for this client.', 'Set', true],
     'a card with files to attach says that no preference is set for the client, and offers to set one');
@@ -9437,8 +9505,8 @@ async function clientProfiles() {
   let sh = await sheet(page);
   eq([sh.name, sh.aka, sh.asset, sh.notes, sh.com], ['Northwind Dental', 'Also known as Northwind', 'Retail with occasional office', ['National dental group', 'Typically looking for 2,500-3,500 SF on a 10-year lease', 'Build-out is plumbing intensive'], WANTS],
     'the button opens the client\'s cheat sheet: name, other spellings, asset type, Notes, Comments');
-  eq(sh.req, { 'Files preferred': 'Flyer, floor plan, photos', 'Current location': 'Current Location (existing Northwind offices)', 'Competitors': 'National: Bright Smile Dental, Oak Dental. Local: independent dental offices', 'Not Meeting Requirements page': 'Yes', 'Additional pages': 'Financial Summary' },
-    'and Survey Requirements: files, current location, competitors, the pages');
+  eq(sh.req, { 'Files preferred': 'Flyer, floor plan, photos Not each required: one file can cover them.', 'Current location': 'Current Location (existing Northwind offices)', 'Competitors': 'National: Bright Smile Dental, Oak Dental. Local: independent dental offices', 'Not Meeting Requirements page': 'Yes', 'Additional pages': 'Financial Summary' },
+    'and Survey Requirements: files (with more than one ticked, that they are not each required), current location, competitors, the pages');
   eq([(await page.locator('#cpHere').innerText()).replace(/\s+/g, ' '), await page.locator('#cpHere .cp-chip').evaluate(c => c.classList.contains('on')), await page.getAttribute('#btnProfile', 'aria-pressed'), /Read-only/i.test(await page.locator('#cpBox .cp-head').innerText()),
     await page.evaluate(() => Array.from(document.querySelectorAll('#cpBox input, #cpBox textarea, #cpBox select')).map(e => e.id)), /^Updated .*Kept in the Market Survey tool$/.test((await page.locator('#cpFoot').innerText()).replace(/\s+/g, ' '))],
     ['This project: Northwind Dental', true, 'true', true, ['cpQ'], true], 'it is marked as this project\'s client, the button is pressed, and it is read-only: nothing to type in but the search');
@@ -9830,8 +9898,60 @@ async function profileStart() {
   eq(await form(page), { files: 'flyerphotos', filesNote: '', size: '1,800 - 2,400 SF', brokers: ['Dana Broker'], anon: true, names: 'HC Roasters', describe: 'a regional coffee roaster',
     note: 'From Harbor Coffee\u2019s profile: files the client wants, size requirement, broker, anonymous outreach. Change any of them for this project. Open profile' },
     'a client with a profile fills the boxes nobody has typed in: the files it wants, its size requirement, its broker, and anonymous outreach with the names to keep out; the page says where they came from');
-  eq(await page.locator('#surveyFiles option').allTextContents(), ['No preference', 'Full flyer', 'Floor plan only', 'Flyer and floor plan, as separate files', 'Photos only', 'Flyer and photos', 'Floor plan and photos', 'Flyer, floor plan and photos'],
-    'Files the client wants can be the flyer with photos, the floor plan with photos, or all three, as a profile can say');
+  eq(await page.locator('#surveyFiles option').allTextContents(), ['No preference', 'Full flyer', 'Floor plan only', 'Flyer and floor plan, as separate files', 'Photos only', 'Flyer, floor plan (one file is fine)', 'Flyer, photos (one file is fine)', 'Floor plan, photos (one file is fine)', 'Flyer, floor plan, photos (one file is fine)'],
+    'Files the client wants has a choice for each pair, and all three, that a profile can tick: each says one file is fine');
+  // ---- What the profile supplies is one line each for a client with a profile; the boxes are behind "Change for this project". ----
+  {
+    const f = await openPage('#/generate'), fp = f.page;
+    await fp.waitForFunction(() => CLIENTS.loaded && surveyOptions && surveyOptions.people.length === 2);
+    const fold = () => fp.evaluate(() => { const shown = id => { const e = document.getElementById(id); return !!e && e.checkVisibility(); }, say = id => (shown(id) ? document.getElementById(id).textContent.replace(/\s+/g, ' ').trim() : null);
+      return { details: [say('surveyFoldSay'), shown('surveyFilesBtn'), shown('surveyFilesNote'), shown('surveyTpl') || shown('surveyTplBtn')], step5: [say('anonFoldSay'), shown('anonOn')],
+        kept: [shown('surveyClient'), shown('surveySize'), shown('surveyBrokersSearch'), shown('surveyCurrent'), shown('projectNamed')] }; });
+    eq(await fold(), { details: [null, true, true, true], step5: [null, true], kept: [true, true, true, true, true] }, 'a client without a profile sees the boxes as before: the files the client wants, the client template, anonymous outreach');
+    await fp.fill('#surveyClient', 'harbor coffee');
+    await fp.locator('#surveyClient').blur();
+    await fp.waitForFunction(() => document.getElementById('surveyFiles').value === 'flyerphotos' && !document.getElementById('surveyFold').open);
+    eq(await fold(), { details: ['Harbor Coffee \u00B7 Files the client wants: Flyer, photos (one file is fine) \u00B7 Survey template: Choose it later in the Market Survey tool Change for this project', false, false, false],
+      step5: ['Anonymous outreach is on. Harbor Coffee is not named in any email. Names kept out: HC Roasters, Harbor Coffee. Change for this project', false], kept: [true, true, true, true, true] },
+      'a client with a profile: the files, the client template and anonymous outreach are one line each that says what is set; the client, market, type, size, broker and current location stay as boxes');
+    eq(await fp.evaluate(() => [document.getElementById('surveyFiles').value, document.getElementById('anonOn').checked, anonNames()]), ['flyerphotos', true, ['HC Roasters', 'Harbor Coffee']], 'what is folded is still what the project is saved with');
+    await fp.locator('#surveyFoldSay').click();
+    await fp.waitForFunction(() => /Hide$/.test(document.getElementById('surveyFoldSay').textContent));
+    eq((await fold()).details.slice(1), [true, true, true], 'Change for this project opens the boxes as they always were');
+    await fp.click('#surveyFilesBtn');
+    await fp.fill('#surveyFold .pp-search', 'floor plan only');
+    await fp.keyboard.press('Enter');
+    await fp.fill('#surveyFilesNote', 'site plan too');
+    await fp.fill('#surveyTitle', 'Fair Market Value');
+    await fp.locator('#surveyTitle').blur();
+    await fp.waitForTimeout(400);
+    eq([(await fold()).details, await fp.evaluate(() => document.getElementById('surveyFold').open)], [['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Survey template: Choose it later in the Market Survey tool Hide', true, true, true], true],
+      'a choice made there is said on the line, is kept, and the boxes stay open while the client is the same');
+    await fp.locator('#surveyFoldSay').click();
+    await fp.waitForFunction(() => !document.getElementById('surveyFold').open && /Change for this project$/.test(document.getElementById('surveyFoldSay').textContent));
+    eq((await fold()).details, ['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Survey template: Choose it later in the Market Survey tool Change for this project', false, false, false], 'Hide folds them again, with the choice said');
+    await fp.locator('#anonFoldSay').click();
+    await fp.waitForFunction(() => document.getElementById('anonFold').open && /Hide$/.test(document.getElementById('anonFoldSay').textContent));
+    await fp.locator('#anonOn').uncheck();
+    eq([(await fold()).step5, await fp.evaluate(() => document.getElementById('anonOn').dataset.touched)], [['Not anonymous. Harbor Coffee can be named in the email. Hide', true], '1'], 'anonymous outreach is changed the same way, and its line says how the project now stands');
+    await fp.fill('#surveyClient', 'Acme Co');
+    await fp.locator('#surveyClient').blur();
+    await fp.waitForFunction(() => document.getElementById('surveyFold').classList.contains('plain'));
+    eq([(await fold()).details, (await fold()).step5[0]], [[null, true, true, true], null], 'another client, with no profile: the boxes, and no line');
+    eq(f.s.errors, [], 'no script errors');
+    await f.s.close();
+  }
+  // More than one tick on a profile is what the client likes to see, not a list of files each required.
+  eq(await page.evaluate(() => [fileWantText({ want: 'all', note: '' }), fileWantText({ want: 'flyerphotos', note: '' }), fileWantText({ want: 'flyerfloorplan', note: '' }), fileWantText({ want: 'floorplanphotos', note: '' }), wantOf(['flyer', 'floorplan']), wantOf(['floorplan'])]),
+    ['Client likes to see the flyer, floor plan and photos. They are not each required as a file of their own: a flyer that shows the floor plan and photos covers them.',
+      'Client likes to see the flyer and photos. They are not each required as a file of their own: a flyer that shows the photos covers it.',
+      'Client likes to see the flyer and floor plan. They are not each required as a file of their own: a flyer that shows the floor plan covers it.',
+      'Client likes to see the floor plan and photos. They are not each required as a file of their own: one file that shows both is enough.',
+      'flyerfloorplan', 'floorplan'],
+    'where a property\'s files are attached, more than one tick says what the client likes to see and that one file can cover it, never that each is required; flyer and floor plan ticked is not "as separate files"');
+  eq(await page.evaluate(() => [fileWantText({ want: 'floorplan', note: '' }), fileWantText({ want: 'both', note: '' })]),
+    ['Client wants the floor plan only, as a file of its own. Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.', 'Client wants the flyer and the floor plan, as separate files. Pages, in a flyer\u2019s preview, saves the floor plan as a file of its own.'],
+    'one tick alone, and a choice a person makes by hand, still ask for a file of their own');
   if (SHOTS) await page.locator('#projectCard').screenshot({ path: path.join(SHOTS, 'profile-start.png') });
   await page.click('#surveyProfileNote .ps-open');
   await page.waitForFunction(() => (document.querySelector('#cpBody .cp-name') || {}).textContent === 'Harbor Coffee');
@@ -9851,7 +9971,27 @@ async function profileStart() {
   eq(await form(page), { files: '', filesNote: '', size: '3,000 SF', brokers: [], anon: false, names: '', describe: '', note: '' }, 'a client with no profile: the boxes the profile filled are emptied, and nothing is said');
   // what a person chose stays, whatever the profile says
   await page.selectOption('#surveyFiles', 'floorplan');
-  await page.locator('#surveyBrokers .broker-pick', { hasText: 'Alex Lead' }).locator('input').check();
+  // The broker is chosen from a list that opens under a search box, and is typed in to search.
+  const bk = () => page.evaluate(() => ({ open: document.getElementById('surveyBrokers').classList.contains('open'), shown: Array.from(document.querySelectorAll('#surveyBrokers .broker-pick')).filter(l => l.offsetParent !== null).map(l => l.textContent.trim()),
+    chips: Array.from(document.querySelectorAll('#surveyBrokersChosen .bk-chip')).map(c => c.firstChild.textContent.trim()), none: (document.querySelector('#surveyBrokers .bk-none') || {}).textContent || '' }));
+  eq(await bk(), { open: false, shown: [], chips: [], none: '' }, 'the broker list is closed until its search box is used, and nobody is chosen');
+  await page.click('#surveyBrokersSearch');
+  eq([(await bk()).open, (await bk()).shown, await page.getAttribute('#surveyBrokersSearch', 'placeholder')], [true, ['Alex Lead', 'Dana Broker'], 'Search the Team Directory'], 'a click in the search box opens the Team Directory under it');
+  await page.fill('#surveyBrokersSearch', 'dan');
+  eq((await bk()).shown, ['Dana Broker'], 'typing narrows the list to the names that match');
+  await page.fill('#surveyBrokersSearch', 'zzz');
+  eq([(await bk()).shown, (await bk()).none], [[], 'Nobody in the Team Directory matches \u201czzz\u201d.'], 'a name nobody has says so');
+  await page.fill('#surveyBrokersSearch', 'alex');
+  await page.keyboard.press('Enter');
+  eq([(await bk()).chips, await page.inputValue('#surveyBrokersSearch'), await page.getAttribute('#surveyBrokersSearch', 'placeholder'), (await form(page)).brokers], [['Alex Lead'], '', 'Search to add another broker', ['Alex Lead']],
+    'Enter chooses the first match: it shows as a chip over the box, and the box is ready for another');
+  await page.locator('#surveyBrokers .broker-pick', { hasText: 'Dana Broker' }).click();
+  eq([(await bk()).chips, (await form(page)).brokers], [['Alex Lead', 'Dana Broker'], ['Alex Lead', 'Dana Broker']], 'more than one broker can be chosen');
+  await page.locator('#surveyBrokersChosen .bk-chip', { hasText: 'Dana Broker' }).locator('button').click();
+  eq([(await bk()).chips, (await form(page)).brokers], [['Alex Lead'], ['Alex Lead']], 'the \u00d7 on a chip takes that broker off');
+  await page.keyboard.press('Escape');
+  await page.click('#surveySize');
+  eq((await bk()).open, false, 'the list closes when the box is left');
   await page.check('#anonOn'); await page.uncheck('#anonOn');
   await page.fill('#surveySize', '');
   await page.fill('#surveyClient', 'Harbor Coffee');
@@ -9891,19 +10031,36 @@ async function profileStart() {
   await page.fill('#surveyClient', 'Harbor Coffee');
   await page.locator('#surveyClient').blur();
   await page.fill('#surveyMarket', 'Dallas, TX');
+  // The client typed in Project Details chooses its own saved template in the Template list, for the project's type.
+  await page.waitForFunction(() => document.getElementById('tplSelect').value === 'client:Harbor Coffee');
+  eq([await page.inputValue('#tplSelect'), await page.inputValue('#genericText'), await page.locator('#tplProfileHint').isHidden()], ['client:Harbor Coffee', 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', true],
+    'the client\'s saved template for the project\'s type is chosen in the Template list by itself, with nothing to press');
+  // A choice the person makes in the list stays, and the client's template is then only offered.
+  await page.selectOption('#tplSelect', 'industry:Office');
+  await page.fill('#surveyClient', 'Harbor Roasters');
+  await page.locator('#surveyClient').blur();
   await page.waitForFunction(() => !document.getElementById('tplProfileHint').hidden);
-  eq((await page.locator('#tplProfileHint').innerText()).replace(/\s+/g, ' '), 'Harbor Coffee has a saved template for Market Survey. Use it', 'the client\'s saved template for the project\'s type is offered under the Template list');
+  eq([await page.inputValue('#tplSelect'), (await page.locator('#tplProfileHint').innerText()).replace(/\s+/g, ' ')], ['industry:Office', 'Harbor Coffee has a saved template for Market Survey. Use it'],
+    'a template the person chose is not replaced: the client\'s is offered under the list instead');
   await page.click('#tplProfileUse');
   eq([await page.inputValue('#tplSelect'), await page.inputValue('#genericText'), await page.locator('#tplProfileHint').isHidden()], ['client:Harbor Coffee', 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', true], 'Use it chooses it, and the offer goes');
+  // Another client: the list follows to that client's template, or to none.
+  await page.fill('#surveyClient', 'Quill Labs');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('tplSelect').value === '');
+  ok(true, 'a client with no saved template: the one chosen for the client before is taken off');
+  await page.fill('#surveyClient', 'Harbor Coffee');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('tplSelect').value === 'client:Harbor Coffee');
   eq(await page.inputValue('#surveySize'), '1,800 - 2,400 SF', 'a template with no size of its own leaves the size the profile gave');
-  // The Client template of Project Details: the client's own for the project's type, unless a person has chosen.
-  eq([await page.inputValue('#surveyTpl'), /, client template\. Change any of them/.test(await page.locator('#surveyProfileNote').innerText()), await page.inputValue('#surveyClient')], ['a1b2c3/tpl-harbor', true, 'Harbor Coffee'],
-    'the Client template is the client\'s own for the project\'s type, found by another of its spellings; the line says so, and the client typed is left as it is');
+  // The Survey template of Project Details: the client's own for the project's type, unless a person has chosen.
+  eq([await page.inputValue('#surveyTpl'), /, survey template\. Change any of them/.test(await page.locator('#surveyProfileNote').innerText()), await page.inputValue('#surveyClient')], ['a1b2c3/tpl-harbor', true, 'Harbor Coffee'],
+    'the Survey template is the client\'s own for the project\'s type, found by another of its spellings; the line says so, and the client typed is left as it is');
   await page.fill('#surveyTitle', 'Fair Market Value');
   await page.locator('#surveyTitle').blur();
   ok(await page.locator('#tplProfileHint').isHidden(), 'a project type the client has no template for is offered none');
   await page.waitForFunction(() => document.getElementById('surveyTpl').value === 'a1b2c3/tpl-harbor-fmv');
-  ok(true, 'another project type: the Client template follows to the client\'s template for it');
+  ok(true, 'another project type: the Survey template follows to the client\'s template for it');
   await page.fill('#surveyTitle', 'Abbreviated Market Survey');
   await page.locator('#surveyTitle').blur();
   await page.waitForFunction(() => document.getElementById('surveyTpl').value === '');
@@ -9940,7 +10097,7 @@ async function profileStart() {
   let said = await notes(page);
   eq(said.map(n => [n.item, n.kind, n.acts]), [['files', 'followed', ['Undo', 'OK']], ['size', 'offer', ['Use the profile\u2019s', 'Keep this project\u2019s']], ['brokers', 'followed', ['Undo', 'OK']], ['anon', 'followed', ['Undo', 'OK']]],
     'opened after the profile changed: what nobody changed by hand follows it, with Undo; the size, set by hand, is kept, and the profile\'s is offered');
-  ok(/^Harbor Coffee\u2019s profile changed on .*\. Files the client wants on this project now follows it: Photos only; site plan too\. It was: Flyer and photos\.$/.test(said[0].text)
+  ok(/^Harbor Coffee\u2019s profile changed on .*\. Files the client wants on this project now follows it: Photos only; site plan too\. It was: Flyer, photos \(one file is fine\)\.$/.test(said[0].text)
     && /Size requirement on the profile is now: 2,000 SF\. This project has its own, set here: 5,000 SF\.$/.test(said[1].text) && /Broker on this project now follows it: Alex Lead\. It was: Dana Broker\.$/.test(said[2].text)
     && /Anonymous outreach on this project now follows it: Anonymous, keeping out HC Roasters, Harbor\. It was: Anonymous, keeping out HC Roasters\.$/.test(said[3].text), 'each note says what changed, from what to what', said.map(n => n.text));
   pr = await row();
@@ -10002,13 +10159,73 @@ async function profileStart() {
   await reset(4380);
 }
 
+async function longLists() {
+  console.log('Dropdowns: a list that opens from a card is drawn over the card after it, and a dropdown of more than five is searched by typing');
+  await reset(4380);
+  const ME = 'ben@tsgtest.com';
+  const tok = (await (await fetch(base(4380) + '/mock/token?email=' + ME)).json()).token;
+  for (const name of ['Acme Co | Dallas, TX | Market Survey', 'Zephyr Labs | Plano, TX | Market Survey', 'Quill Labs | Frisco, TX | Fair Market Value'])
+    await fetch(base(4380) + '/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TSG-Auth': tok }, body: JSON.stringify({ name, subjects: ['1 Main St'], drafts: [{ email: 'jane@cw.example', name: 'Jane', subject: '1 Main St' }] }) });
+  const s = await open(4380, { signedIn: ME, hash: '#/generate' });
+  const page = s.page.raw || s.page;
+  await page.waitForFunction(() => TPLS.loaded, null, { timeout: 20000 });
+  // where the middle of an open list is, and what is drawn there
+  const onTop = sel => page.evaluate(q => { const pop = document.querySelector(q); pop.scrollIntoView({ block: 'nearest' }); const r = pop.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, Math.min(r.bottom - 12, innerHeight - 6));
+    return { open: !pop.hidden && r.height > 40, inList: !!(at && at.closest(q)), raised: pop.closest('.card').classList.contains('list-open') }; }, sel);
+  const shown = sel => page.locator(sel + ' .pp-opt').allInnerTexts();
+
+  // ---- Add to existing project: its list is not hidden behind the next card. ----
+  await page.check('input[name="saveMode"][value="existing"]');
+  await page.click('#projectTargetBtn');
+  await page.waitForFunction(() => document.querySelectorAll('#projectTargetField .pp-opt').length === 4, null, { timeout: 20000 });      // (the projects are read when the list is first opened)
+  eq([await onTop('#projectTargetField .pp-pop'), (await shown('#projectTargetField')).length], [{ open: true, inList: true, raised: true }, 4],
+    'the list of projects opens over the card under it: what is drawn where the list is, is the list');
+  await page.fill('#projectTargetField .pp-search', 'zeph');
+  eq((await shown('#projectTargetField')).map(x => x.replace(/ \(\d+ drafts?\)$/, '')), ['Zephyr Labs | Plano, TX | Market Survey'], 'typing narrows it to the project named');
+  await page.keyboard.press('Enter');
+  eq([(await page.locator('#projectTargetVal').innerText()).replace(/ \(\d+ drafts?\)$/, ''), await page.locator('#projectTargetField .pp-pop').isHidden(), await page.evaluate(() => document.getElementById('projectCard').classList.contains('list-open'))],
+    ['Zephyr Labs | Plano, TX | Market Survey', true, false], 'Enter chooses it, the list closes, and the card is drawn in its own place again');
+  await page.check('input[name="saveMode"][value="new"]');
+
+  // ---- The Template of step 3: more than five, so it is searched by typing. ----
+  await layoutExtract(page, 'layout.pdf', 3);
+  await page.click('#finalizeBtn');
+  ok(await page.locator('#tplSelectBtn').isVisible(), 'the Template list is a box that opens a list with a search box');
+  await page.click('#tplSelectBtn');
+  const heads = await page.locator('#tplPickers .pp-group').allInnerTexts();
+  eq([heads.map(h => h.toUpperCase()), (await onTop('#tplPickers .pp-pop')).inList, await page.getAttribute('#tplPickers .pp-search', 'placeholder')], [['BY INDUSTRY', 'BY CLIENT'], true, 'Search templates: type a client or an industry'],
+    'opened, it lists the templates under By industry and By client, over whatever is under it');
+  const first = await page.evaluate(() => Object.keys(TPL_MAP).find(k => k.indexOf('client:') === 0));
+  const client = first.slice('client:'.length);
+  await page.fill('#tplPickers .pp-search', client.slice(0, 4).toLowerCase());
+  ok((await shown('#tplPickers')).indexOf(client) !== -1 && (await shown('#tplPickers')).length < 8, 'typing part of a client\'s name finds its template', await shown('#tplPickers'));
+  await page.locator('#tplPickers .pp-opt', { hasText: client }).first().click();
+  eq([await page.inputValue('#tplSelect'), await page.locator('#tplSelectVal').innerText(), await page.locator('#tplPickers .pp-pop').isHidden(), (await page.inputValue('#genericText')).length > 20], [first, client, true, true],
+    'choosing it is choosing it in the dropdown: the email is the client\'s template');
+  await page.click('#tplSelectBtn');
+  await page.fill('#tplPickers .pp-search', 'zzzz');
+  eq(await page.locator('#tplPickers .pp-none').innerText(), 'No template matches \u201Czzzz\u201D.', 'a name no template has says so');
+  await page.keyboard.press('Escape');
+
+  // ---- Files the client wants: more than five too. A dropdown of five or fewer stays a plain one. ----
+  await page.click('#surveyFilesBtn');
+  await page.fill('#surveyFiles ~ .pp-pop .pp-search, #projectCard .pp:has(#surveyFiles) .pp-search', 'floor plan only');
+  await page.keyboard.press('Enter');
+  eq([await page.inputValue('#surveyFiles'), await page.locator('#surveyFilesVal').innerText()], ['floorplan', 'Floor plan only'], 'Files the client wants is searched the same way');
+  const plain = await page.evaluate(() => Array.from(document.querySelectorAll('select[id]')).filter(x => !/Project$|^projectTarget$/.test(x.id) && x.options.length && Array.from(x.options).filter(o => o.value !== '').length <= 5).map(x => [x.id, x.classList.contains('pp-native')]));
+  ok(plain.length > 0 && plain.every(x => x[1] === false), 'a dropdown with five things or fewer is a plain dropdown, as before', plain);
+  eq(s.errors, [], 'no script errors');
+  await s.close();
+  await reset(4380);
+}
+
 (async () => {
   browser = await chromium.launch();
   try {
     // ONLY=tutorial,shareWithBroker runs just the suites named, while one is being worked on.
     const suites = [currentProcessUnchanged, signInAndSave, mondayBoards, signInButton, errorTracking, aiDocument, aiSheet, readerNotSetUp, propertyData, propertyTable, replies, replyDropFiles, repliesByHand, repliesToBoard, collectFromMailbox, reviewFlow, tutorial, pipedrive, shareWithBroker, largeAttachments, attachmentsListedFirst, repliesBeforeFiles, openWithoutCheck, forwardedThread, collectPlan, followups, previews, sharedMailboxes, teamHandoff, suitesAndTeamView, secondReading, replyWithNoCards, removals, replyProperties, homeDashboard, savesWaitForServer, globalSearch, generateClarity];
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
-    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, profileStart, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
+    suites.push(saveChanges, savedBeforeSignIn, keptAttachments, subjectProperties, strayEmails, propertyContact, threadsAndResponses, propertyCards, selectedText, flyerPhotos, previewPages, notesAndFileWants, clientProfiles, emailTemplates, profileStart, longLists, reviewChecklist, projectDetailsAsk, flyerPages, draftSending, projectPicker);
     for (const suite of suites) if (!only.length || only.includes(suite.name)) await suite();
   } catch (err) {
     failed++;

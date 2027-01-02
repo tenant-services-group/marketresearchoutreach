@@ -12,8 +12,10 @@
  *                                                body: { properties: [{ row, data?, extra?, source? }] }
  *                                                → { ok, added, already, propertyCount }
  *   PATCH /api/projects/{id}/properties/{pid}    correct one record
- *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination?, confirmContact? }
+ *                                                body: { row?: { column: text }, data?: { key: text }, status?, elimination?, statusNote?, confirmContact? }
  *                                                (elimination: why a Non-affirmative property is out; one of the boards' labels, or '')
+ *                                                (statusNote: a note in the person's own words on a Non-affirmative or a Possible
+ *                                                 property's status, or '' to clear it; it goes when the status moves to any other)
  *                                                (confirmContact: true — the contact of the property, as it stands after this change,
  *                                                 was checked by the person: the record notes who and when in `contact`)
  *                                                → { ok, property: record }

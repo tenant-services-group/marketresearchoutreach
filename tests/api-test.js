@@ -2325,6 +2325,22 @@ async function readDocument(file, name, token) {
 
     // By hand, on the property.
     const patch = body => api('PATCH', `${base}/properties/${pidOf('1 Main St')}`, body);
+    // A note on the status, in the person's own words: kept for Non-affirmative and Possible, and gone with any other status.
+    {
+      const P = (await patch({ statusNote: '  Owner is   taking it off the market  ' })).data.property;
+      eq([P.statusNote, P.status, P.elimination, P.meta.statusNote && P.meta.statusNote.src], ['Owner is taking it off the market', 'non-affirmative', 'Availability Issues', 'edit'], 'a note on a Non-affirmative property is saved tidied, beside its reason, and marked as typed by a person');
+      eq((await api('GET', base + '/properties')).data.properties.find(x => x.row.address === '1 Main St').statusNote, 'Owner is taking it off the market', 'and is read back with the property');
+      eq([(await patch({ status: 'possible' })).data.property.statusNote, (await patch({ statusNote: 'x'.repeat(400) })).data.property.statusNote.length], ['Owner is taking it off the market', 300], 'moved to Possible it stays; it is no longer than 300 characters');
+      const gone = (await patch({ status: 'affirmative' })).data.property;
+      eq([gone.statusNote, 'statusNote' in gone.meta, (await patch({ statusNote: 'not kept' })).data.property.statusNote], ['', false, ''], 'any other status takes the note away, and none is kept for it');
+      const G = pidOf('5700 Granite Pkwy');
+      await api('PATCH', `${base}/properties/${G}`, { status: 'pending', statusNote: 'nor here' });
+      eq((await api('GET', base + '/properties')).data.properties.find(x => x.pid === G).statusNote, '', 'Pending keeps no note either');
+      await api('PATCH', `${base}/properties/${G}`, { status: 'affirmative' });
+      const back = (await patch({ status: 'non-affirmative', elimination: 'Availability Issues', statusNote: 'Back with a note' })).data.property;
+      eq([back.status, back.elimination, back.statusNote, (await patch({ statusNote: '' })).data.property.statusNote], ['non-affirmative', 'Availability Issues', 'Back with a note', ''], 'a status, its reason and its note are saved together; an empty note clears it');
+      eq(['flyerfloorplan', 'flyerphotos', 'floorplanphotos', 'all'].map(w => require('../api/src/shared/plan').cleanFiles({ want: w }).want), ['flyerfloorplan', 'flyerphotos', 'floorplanphotos', 'all'], 'the four file choices that more than one tick on a profile comes to are kept');
+    }
     eq([(await patch({ elimination: 'parking issues' })).data.property.elimination, (await patch({ elimination: 'Because' })).data.property.elimination, (await patch({ elimination: '' })).data.property.elimination], ['Parking Issues', 'Parking Issues', ''], 'the reason is one of the list (any capitals), anything else changes nothing, and it can be cleared');
     await patch({ elimination: 'Use Restrictions' });
     let pend = (await patch({ status: 'pending' })).data.property;

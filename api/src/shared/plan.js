@@ -34,7 +34,8 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{1,80}$/;
 // The files a client wants of each property: the whole flyer, the floor plan alone, the two as separate files,
 // or photos only. Asked with the Project Details, and shown where files are attached and their pages taken out.
 // (and, since a client's profile says which of the three it prefers: the flyer with photos, the floor plan with photos, all three)
-const FILE_WANTS = ['flyer', 'floorplan', 'both', 'photos', 'flyerphotos', 'floorplanphotos', 'all'];
+// The last four are what more than one tick on a profile comes to: what the client likes to see, which one file can cover.
+const FILE_WANTS = ['flyer', 'floorplan', 'both', 'photos', 'flyerfloorplan', 'flyerphotos', 'floorplanphotos', 'all'];
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
