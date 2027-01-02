@@ -111,12 +111,19 @@ let browser;
     serves it, not the stand-in), noMsal / noPdf (that library does not download). */
 /** The ways to respond to a landlord, and an email's status, are under menus (Respond, Email status). A check that
     presses an item of one opens the menu first, as a person does: the menu's own opening and closing is checked on
-    its own, with real clicks (`responding`). */
+    its own, with real clicks (`responding`). The broker of Project Details is the same: its ticks are in a list that
+    opens under a search box, opened here for a check that uses one; the box, the search and the chips are checked on
+    their own, with real clicks (`profileStart`). */
 let menusPatched = false;
 function menusOpen(page) {
   if (menusPatched) return;
   menusPatched = true;
-  const openIt = els => els.forEach(el => { for (let d = el.closest && el.closest('details.row-menu, details.adv'); d; d = d.parentElement && d.parentElement.closest('details.row-menu, details.adv')) if (!d.open && !el.closest('summary')) d.open = true; });
+  const openIt = els => els.forEach(el => {
+    for (let d = el.closest && el.closest('details.row-menu, details.adv'); d; d = d.parentElement && d.parentElement.closest('details.row-menu, details.adv')) if (!d.open && !el.closest('summary')) d.open = true;
+    // a broker's tick is in the list that opens under the broker's search box: the list is opened, as a click in that box does
+    const list = el.closest && el.closest('.broker-picks');
+    if (list && !list.classList.contains('open') && typeof brokerListOpen === 'function') brokerListOpen(list.id);
+  });
   const loc = Object.getPrototypeOf(page.locator('body'));
   ['click', 'check', 'uncheck', 'fill', 'selectOption', 'hover', 'focus', 'innerText', 'allInnerTexts', 'isVisible'].forEach(m => {
     const was = loc[m];
@@ -228,6 +235,8 @@ async function ensureTemplate(page) {
 // The checks name a project by its client: `named('Kelly')` is the name that makes.
 const MARKET = 'Dallas, TX', TYPE = 'Market Survey';
 const named = client => client + ' | ' + MARKET + ' | ' + TYPE;
+/** The broker's list, opened as a click in its search box opens it (a page the shim does not wrap is given this). */
+const brokerList = (page, id) => (page.raw || page).evaluate(i => brokerListOpen(i), id);
 /** Fills the project's details (or its typed name, for a Pipedrive list) and gives the project's name. */
 async function nameProject(page, client) {
   if (await page.locator('#projectNameField').isVisible()) { await page.fill('#projectName', client); return client; }
@@ -235,7 +244,7 @@ async function nameProject(page, client) {
   if (!(await page.inputValue('#surveyMarket'))) await page.fill('#surveyMarket', MARKET);
   if (!(await page.inputValue('#surveySize'))) await page.fill('#surveySize', '5,000 SF');
   if (await page.locator('#surveyBrokerText').isVisible()) { if (!(await page.inputValue('#surveyBrokerText'))) await page.fill('#surveyBrokerText', 'Ana Broker'); }
-  else if (!(await page.locator('#surveyBrokers input:checked').count())) await page.locator('#surveyBrokers input').first().check();
+  else if (!(await page.locator('#surveyBrokers input:checked').count())) { await brokerList(page, 'surveyBrokers'); await page.locator('#surveyBrokers input').first().check(); }
   return page.inputValue('#projectName');
 }
 /** The same in New project from my mailbox. */
@@ -244,7 +253,7 @@ async function nameCollect(page, client) {
   if (!(await page.inputValue('#collectMarket'))) await page.fill('#collectMarket', MARKET);
   if (!(await page.inputValue('#collectSize'))) await page.fill('#collectSize', '5,000 SF');
   if (await page.locator('#collectBrokerText').isVisible()) { if (!(await page.inputValue('#collectBrokerText'))) await page.fill('#collectBrokerText', 'Ana Broker'); }
-  else if (!(await page.locator('#collectBrokers input:checked').count())) await page.locator('#collectBrokers input').first().check();
+  else if (!(await page.locator('#collectBrokers input:checked').count())) { await brokerList(page, 'collectBrokers'); await page.locator('#collectBrokers input').first().check(); }
 }
 async function generate(page, name) {
   await ensureTemplate(page);
@@ -9921,7 +9930,27 @@ async function profileStart() {
   eq(await form(page), { files: '', filesNote: '', size: '3,000 SF', brokers: [], anon: false, names: '', describe: '', note: '' }, 'a client with no profile: the boxes the profile filled are emptied, and nothing is said');
   // what a person chose stays, whatever the profile says
   await page.selectOption('#surveyFiles', 'floorplan');
-  await page.locator('#surveyBrokers .broker-pick', { hasText: 'Alex Lead' }).locator('input').check();
+  // The broker is chosen from a list that opens under a search box, and is typed in to search.
+  const bk = () => page.evaluate(() => ({ open: document.getElementById('surveyBrokers').classList.contains('open'), shown: Array.from(document.querySelectorAll('#surveyBrokers .broker-pick')).filter(l => l.offsetParent !== null).map(l => l.textContent.trim()),
+    chips: Array.from(document.querySelectorAll('#surveyBrokersChosen .bk-chip')).map(c => c.firstChild.textContent.trim()), none: (document.querySelector('#surveyBrokers .bk-none') || {}).textContent || '' }));
+  eq(await bk(), { open: false, shown: [], chips: [], none: '' }, 'the broker list is closed until its search box is used, and nobody is chosen');
+  await page.click('#surveyBrokersSearch');
+  eq([(await bk()).open, (await bk()).shown, await page.getAttribute('#surveyBrokersSearch', 'placeholder')], [true, ['Alex Lead', 'Dana Broker'], 'Search the Team Directory'], 'a click in the search box opens the Team Directory under it');
+  await page.fill('#surveyBrokersSearch', 'dan');
+  eq((await bk()).shown, ['Dana Broker'], 'typing narrows the list to the names that match');
+  await page.fill('#surveyBrokersSearch', 'zzz');
+  eq([(await bk()).shown, (await bk()).none], [[], 'Nobody in the Team Directory matches \u201czzz\u201d.'], 'a name nobody has says so');
+  await page.fill('#surveyBrokersSearch', 'alex');
+  await page.keyboard.press('Enter');
+  eq([(await bk()).chips, await page.inputValue('#surveyBrokersSearch'), await page.getAttribute('#surveyBrokersSearch', 'placeholder'), (await form(page)).brokers], [['Alex Lead'], '', 'Search to add another broker', ['Alex Lead']],
+    'Enter chooses the first match: it shows as a chip over the box, and the box is ready for another');
+  await page.locator('#surveyBrokers .broker-pick', { hasText: 'Dana Broker' }).click();
+  eq([(await bk()).chips, (await form(page)).brokers], [['Alex Lead', 'Dana Broker'], ['Alex Lead', 'Dana Broker']], 'more than one broker can be chosen');
+  await page.locator('#surveyBrokersChosen .bk-chip', { hasText: 'Dana Broker' }).locator('button').click();
+  eq([(await bk()).chips, (await form(page)).brokers], [['Alex Lead'], ['Alex Lead']], 'the \u00d7 on a chip takes that broker off');
+  await page.keyboard.press('Escape');
+  await page.click('#surveySize');
+  eq((await bk()).open, false, 'the list closes when the box is left');
   await page.check('#anonOn'); await page.uncheck('#anonOn');
   await page.fill('#surveySize', '');
   await page.fill('#surveyClient', 'Harbor Coffee');
@@ -9961,10 +9990,27 @@ async function profileStart() {
   await page.fill('#surveyClient', 'Harbor Coffee');
   await page.locator('#surveyClient').blur();
   await page.fill('#surveyMarket', 'Dallas, TX');
+  // The client typed in Project Details chooses its own saved template in the Template list, for the project's type.
+  await page.waitForFunction(() => document.getElementById('tplSelect').value === 'client:Harbor Coffee');
+  eq([await page.inputValue('#tplSelect'), await page.inputValue('#genericText'), await page.locator('#tplProfileHint').isHidden()], ['client:Harbor Coffee', 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', true],
+    'the client\'s saved template for the project\'s type is chosen in the Template list by itself, with nothing to press');
+  // A choice the person makes in the list stays, and the client's template is then only offered.
+  await page.selectOption('#tplSelect', 'industry:Office');
+  await page.fill('#surveyClient', 'Harbor Roasters');
+  await page.locator('#surveyClient').blur();
   await page.waitForFunction(() => !document.getElementById('tplProfileHint').hidden);
-  eq((await page.locator('#tplProfileHint').innerText()).replace(/\s+/g, ' '), 'Harbor Coffee has a saved template for Market Survey. Use it', 'the client\'s saved template for the project\'s type is offered under the Template list');
+  eq([await page.inputValue('#tplSelect'), (await page.locator('#tplProfileHint').innerText()).replace(/\s+/g, ' ')], ['industry:Office', 'Harbor Coffee has a saved template for Market Survey. Use it'],
+    'a template the person chose is not replaced: the client\'s is offered under the list instead');
   await page.click('#tplProfileUse');
   eq([await page.inputValue('#tplSelect'), await page.inputValue('#genericText'), await page.locator('#tplProfileHint').isHidden()], ['client:Harbor Coffee', 'Hi NAME,\n\nA regional roaster is looking for space.\n\nADDRESS', true], 'Use it chooses it, and the offer goes');
+  // Another client: the list follows to that client's template, or to none.
+  await page.fill('#surveyClient', 'Quill Labs');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('tplSelect').value === '');
+  ok(true, 'a client with no saved template: the one chosen for the client before is taken off');
+  await page.fill('#surveyClient', 'Harbor Coffee');
+  await page.locator('#surveyClient').blur();
+  await page.waitForFunction(() => document.getElementById('tplSelect').value === 'client:Harbor Coffee');
   eq(await page.inputValue('#surveySize'), '1,800 - 2,400 SF', 'a template with no size of its own leaves the size the profile gave');
   // The Client template of Project Details: the client's own for the project's type, unless a person has chosen.
   eq([await page.inputValue('#surveyTpl'), /, client template\. Change any of them/.test(await page.locator('#surveyProfileNote').innerText()), await page.inputValue('#surveyClient')], ['a1b2c3/tpl-harbor', true, 'Harbor Coffee'],

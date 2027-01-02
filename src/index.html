@@ -1053,7 +1053,21 @@
   .ck-key{ padding:1px 8px; border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--glass-3); color:var(--primary); font-weight:600; }
   .ck-key.none{ color:var(--text-soft); font-weight:500; border-style:dashed; }
   .ck-auto{ font-size:11.5px; color:var(--text-soft); font-style:italic; }
-  .broker-picks{ display:flex; gap:6px; flex-wrap:wrap; }
+  /* The broker: a box that is typed in to search the Team Directory, with the list under it. The names chosen show as
+     chips over the box. The list is the same ticks it always was (.broker-pick), so what reads them reads them still. */
+  .bk-combo{ position:relative; }
+  .bk-chosen{ display:flex; flex-wrap:wrap; gap:6px; }
+  .bk-chosen:not(:empty){ margin-bottom:6px; }
+  .bk-chip{ display:inline-flex; align-items:center; gap:6px; padding:4px 6px 4px 11px; border:1px solid var(--navy); border-radius:var(--r-pill); background:var(--glass-3); font-size:13px; font-weight:500; color:var(--text); }
+  .bk-chip button{ display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:none; color:var(--text-soft); font:inherit; font-size:14px; line-height:1; cursor:pointer; }
+  .bk-chip button:hover{ background:var(--inset-bg); color:var(--err-t); }
+  .broker-picks{ display:none; position:absolute; left:0; right:0; top:100%; z-index:30; flex-direction:column; gap:2px; max-height:240px; overflow:auto; margin-top:4px; padding:6px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--bg); box-shadow:var(--sh-2, 0 8px 24px rgba(0,0,0,.14)); }
+  .broker-picks.open{ display:flex; }
+  .field-item .broker-picks .broker-pick{ display:flex; border-radius:var(--r); border-color:transparent; background:none; box-shadow:none; }
+  .field-item .broker-picks .broker-pick:hover, .field-item .broker-picks .broker-pick:focus-within{ background:var(--inset-bg); }
+  .field-item .broker-picks .broker-pick.on{ background:var(--accent-50, var(--inset-bg)); }
+  .broker-picks .broker-pick[hidden]{ display:none; }
+  .bk-none{ padding:8px 10px; font-size:13px; color:var(--text-soft); }
   .field-item .broker-pick{ display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border:1px solid var(--line-strong); border-radius:var(--r-pill); font-size:13px; cursor:pointer; background:var(--glass-3); text-transform:none; letter-spacing:normal; font-weight:500; color:var(--text, inherit); margin:0; }
   .broker-pick input{ accent-color:var(--orange); }
   .broker-pick.on{ border-color:var(--navy); box-shadow:inset 0 0 0 1px var(--navy); }
@@ -5825,6 +5839,77 @@ function suggestValue(id, value){
   el.value = value || '';
   el.dataset.suggested = el.value;
 }
+// ---- the broker: a dropdown that is typed in to search ----
+// Each Project Details form lists the Team Directory under a search box. Typing narrows the list; a name is ticked
+// to choose it (more than one can be) and shows as a chip over the box, with × to take it off. The ticks are the
+// form's own, as before: everything that reads or sets the broker reads and sets them.
+const BROKER_BOXES = ['surveyBrokers', 'fillBrokers', 'collectBrokers'];
+function brokerListOpen(id){
+  const list = document.getElementById(id), box = document.getElementById(id + 'Search');
+  if (!list || !box || list.classList.contains('open') || !list.querySelector('.broker-pick')) return;
+  BROKER_BOXES.forEach(x => { if (x !== id) brokerListClose(x); });
+  list.classList.add('open');
+  box.setAttribute('aria-expanded', 'true');
+}
+function brokerListClose(id){
+  const list = document.getElementById(id), box = document.getElementById(id + 'Search');
+  if (!list || !list.classList.contains('open')) return;
+  list.classList.remove('open');
+  if (box) box.setAttribute('aria-expanded', 'false');
+}
+/** The list narrowed to what is typed: every word, anywhere in the name. */
+function brokerListFilter(id){
+  const list = document.getElementById(id), box = document.getElementById(id + 'Search');
+  if (!list || !box) return;
+  const words = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  list.querySelectorAll('.broker-pick').forEach(l => { const hit = words.every(w => l.textContent.toLowerCase().indexOf(w) !== -1); l.hidden = !hit; if (hit) shown++; });
+  let none = list.querySelector('.bk-none');
+  if (!shown && list.querySelector('.broker-pick')){
+    if (!none){ none = document.createElement('div'); none.className = 'bk-none'; list.appendChild(none); }
+    none.textContent = 'Nobody in the Team Directory matches \u201c' + box.value.trim() + '\u201d.';
+  } else if (none) none.remove();
+}
+/** The names chosen, as chips over the search box. */
+function syncBrokerChips(id){
+  const list = document.getElementById(id), host = document.getElementById(id + 'Chosen'), box = document.getElementById(id + 'Search');
+  if (!list || !host) return;
+  const on = Array.from(list.querySelectorAll('.broker-pick')).filter(l => l.querySelector('input').checked);
+  host.innerHTML = on.map(l => '<span class="bk-chip">' + escapeHtml(l.textContent.trim()) + '<button type="button" data-off="' + escapeHtml(l.querySelector('input').value) + '" aria-label="' + escapeHtml('Remove ' + l.textContent.trim()) + '">\u00d7</button></span>').join('');
+  if (box) box.placeholder = on.length ? 'Search to add another broker' : 'Search the Team Directory';
+}
+const syncBrokerChipsAll = () => BROKER_BOXES.forEach(syncBrokerChips);
+BROKER_BOXES.forEach(id => {
+  const list = document.getElementById(id);
+  const combo = document.createElement('div');
+  combo.className = 'bk-combo';
+  combo.id = id + 'Combo';
+  combo.style.display = 'none';                                    // shown once the Team Directory is listed (renderBrokerPicks)
+  combo.innerHTML = '<div class="bk-chosen" id="' + id + 'Chosen"></div>' +
+    '<input type="text" class="bk-search" id="' + id + 'Search" maxlength="80" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="' + id + '" aria-label="Broker: type to search the Team Directory" placeholder="Search the Team Directory">';
+  list.parentNode.insertBefore(combo, list);
+  combo.appendChild(list);                                         // the list opens under the box
+  const box = combo.querySelector('.bk-search');
+  box.addEventListener('focus', () => brokerListOpen(id));
+  box.addEventListener('click', () => brokerListOpen(id));
+  box.addEventListener('input', () => { brokerListOpen(id); brokerListFilter(id); });
+  box.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){ if (list.classList.contains('open')){ e.preventDefault(); e.stopPropagation(); brokerListClose(id); } return; }
+    const rows = Array.from(list.querySelectorAll('.broker-pick:not([hidden])'));
+    if (e.key === 'ArrowDown' && rows.length){ e.preventDefault(); brokerListOpen(id); rows[0].querySelector('input').focus(); }
+    if (e.key === 'Enter'){ e.preventDefault(); if (rows.length && box.value.trim()){ rows[0].querySelector('input').click(); box.value = ''; brokerListFilter(id); } }
+  });
+  list.addEventListener('change', () => syncBrokerChips(id));
+  combo.querySelector('.bk-chosen').addEventListener('click', function(e){
+    const b = e.target.closest('button[data-off]');
+    const tick = b && Array.from(list.querySelectorAll('input[type=checkbox]')).find(i => i.value === b.dataset.off);
+    if (tick && tick.checked) tick.click();                        // as unticking it in the list does
+  });
+});
+document.addEventListener('mousedown', function(e){ BROKER_BOXES.forEach(id => { if (!e.target.closest('#' + id + 'Combo')) brokerListClose(id); }); });
+// (pressing a name in the list can put the keyboard on the card that holds the form: that is not leaving the list)
+document.addEventListener('focusin', function(e){ BROKER_BOXES.forEach(id => { const combo = document.getElementById(id + 'Combo'); if (!e.target.closest('#' + id + 'Combo') && !e.target.contains(combo)) brokerListClose(id); }); });
+
 /** The brokers ticked (or typed, with no Team Directory): the profile's, unless a person has chosen. */
 function suggestBrokers(ids, brokers){
   const picks = document.getElementById(ids.picks), typed = document.getElementById(ids.typed);
@@ -5840,6 +5925,7 @@ function suggestBrokers(ids, brokers){
     box.closest('.broker-pick').classList.toggle('on', on);
   });
   if (want.length) picks.dataset.suggested = '1'; else delete picks.dataset.suggested;
+  syncBrokerChips(ids.picks);
 }
 /** Start Outreach's Anonymous box: ticked from the profile unless a person has ticked or unticked it. */
 function suggestAnon(anon){
@@ -6045,10 +6131,24 @@ function syncTplHint(){
   const p = client ? clientFor(client) : null, name = p ? p.name : client;
   const t = client && currentTplMode() === 'generic' ? clientTemplates(client).find(x => clientKey(x.type) === clientKey(type)) : null;
   const value = t ? Object.keys(TPL_MAP).find(k => k.indexOf('client:') === 0 && TPL_MAP[k].client && clientKey(TPL_MAP[k].client) === clientKey(name) && clientKey(TPL_MAP[k].type) === clientKey(t.type)) : '';
+  // The client typed in Project Details chooses its own template here, for the project's type, until a person chooses
+  // in this list (or has edited the email by hand): then it is only offered, below, and never chosen over theirs.
+  const auto = tplSelect.dataset.auto || '';
+  if (!tplSelect.dataset.touched && !manualMode && currentTplMode() === 'generic' && (tplSelect.value === '' || tplSelect.value === auto)){
+    if (value && tplSelect.value !== value){ tplPick(value); tplSelect.dataset.auto = value; }
+    else if (!value && auto && tplSelect.value === auto){ tplPick(''); delete tplSelect.dataset.auto; }
+  }
   hint.hidden = !value || tplSelect.value === value;
   hint.innerHTML = hint.hidden ? '' : escapeHtml(name) + ' has a saved template for ' + escapeHtml(t.type) + '. <button type="button" class="link-btn" id="tplProfileUse">Use it</button>';
-  if (!hint.hidden) document.getElementById('tplProfileUse').addEventListener('click', function(){ tplSelect.value = value; tplSelect.dispatchEvent(new Event('change')); syncTplHint(); });
+  if (!hint.hidden) document.getElementById('tplProfileUse').addEventListener('click', function(){ tplPick(value); tplSelect.dataset.auto = value; delete tplSelect.dataset.touched; syncTplHint(); });
 }
+/** The Template list set by the page, as choosing it there does, without counting as the person's own choice. */
+let tplPicking = false;
+function tplPick(value){
+  tplPicking = true;
+  try { tplSelect.value = value; tplSelect.dispatchEvent(new Event('change')); } finally { tplPicking = false; }
+}
+document.getElementById('tplSelect').addEventListener('change', function(){ if (!tplPicking){ if (this.value) this.dataset.touched = '1'; else delete this.dataset.touched; delete this.dataset.auto; } });
 document.getElementById('surveyTitle').addEventListener('change', syncTplHint);
 document.getElementById('surveyTitle').addEventListener('change', () => applyProfileStart(DETAILS));           // another project type: the client's template for it
 document.getElementById('surveyTpl').addEventListener('change', function(){ this.dataset.touched = '1'; });      // chosen by a person: left as chosen
@@ -7073,6 +7173,8 @@ function renderBrokerPicks(ids){
     picks.style.display = 'none';
     typed.style.display = '';
   }
+  const combo = document.getElementById(ids.picks + 'Combo');
+  if (combo){ combo.style.display = people.length ? '' : 'none'; brokerListFilter(ids.picks); syncBrokerChips(ids.picks); }
 }
 
 function renderSurveyTemplates(){
@@ -7170,7 +7272,7 @@ function detailsMissing(ids, d){
   if (!d.market) need.push({ text: 'Enter the market', go: ids.market });
   if (!d.title) need.push({ text: 'Enter the type', go: ids.title });
   if (!d.size) need.push({ text: 'Enter the size requirement', go: ids.size });
-  if (!d.brokers.length) need.push({ text: 'Choose the broker', go: document.getElementById(ids.typed).style.display === 'none' ? ids.picks : ids.typed });
+  if (!d.brokers.length) need.push({ text: 'Choose the broker', go: document.getElementById(ids.typed).style.display === 'none' ? ids.picks + 'Search' : ids.typed });
   return need;
 }
 /** A saved project that already has this name (not the one these drafts are saved as), or null. */
@@ -7227,6 +7329,7 @@ function detailsFill(ids, d){
   if (people.length) document.querySelectorAll('#' + ids.picks + ' input').forEach(i => { const on = names.some(n => n.toLowerCase() === String((people[+i.value] || {}).name || '').toLowerCase()); i.checked = on; i.closest('.broker-pick').classList.toggle('on', on); });
   else document.getElementById(ids.typed).value = names.join(', ');
   brokerKept[ids.picks] = names.map(n => n.toLowerCase());     // selected once the Team Directory is listed, if it is not yet
+  syncBrokerChips(ids.picks);
 }
 /** After the details change, or what they are checked against does: the lists of known spellings, the name, and what is missing. */
 function detailsChanged(){
@@ -7429,6 +7532,7 @@ async function openFill(id){
   const type = document.getElementById('fillType');
   type.value = DETAIL_TYPE; type.dataset.suggested = DETAIL_TYPE;
   document.querySelectorAll('#fillBrokers input').forEach(i => { i.checked = false; i.closest('.broker-pick').classList.remove('on'); });
+  syncBrokerChips('fillBrokers');
   delete brokerKept.fillBrokers;
   document.getElementById('fillTpl').value = '';
   document.getElementById('fillName').textContent = pr.name;
@@ -7449,6 +7553,7 @@ async function openFill(id){
       // The person signed in is the broker offered; one the project names is chosen in their place.
       if ((sv.brokers || []).length) document.querySelectorAll('#fillBrokers input').forEach(i => { i.checked = false; i.closest('.broker-pick').classList.remove('on'); });
       detailsFill(FILL_DETAILS, sv);
+      syncBrokerChips('fillBrokers');
       if (sv.title) delete type.dataset.suggested;
       fillKept = sv.template || null;
       fillTemplates();
