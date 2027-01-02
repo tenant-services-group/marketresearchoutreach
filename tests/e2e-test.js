@@ -9900,6 +9900,47 @@ async function profileStart() {
     'a client with a profile fills the boxes nobody has typed in: the files it wants, its size requirement, its broker, and anonymous outreach with the names to keep out; the page says where they came from');
   eq(await page.locator('#surveyFiles option').allTextContents(), ['No preference', 'Full flyer', 'Floor plan only', 'Flyer and floor plan, as separate files', 'Photos only', 'Flyer, floor plan (one file is fine)', 'Flyer, photos (one file is fine)', 'Floor plan, photos (one file is fine)', 'Flyer, floor plan, photos (one file is fine)'],
     'Files the client wants has a choice for each pair, and all three, that a profile can tick: each says one file is fine');
+  // ---- What the profile supplies is one line each for a client with a profile; the boxes are behind "Change for this project". ----
+  {
+    const f = await openPage('#/generate'), fp = f.page;
+    await fp.waitForFunction(() => CLIENTS.loaded && surveyOptions && surveyOptions.people.length === 2);
+    const fold = () => fp.evaluate(() => { const shown = id => { const e = document.getElementById(id); return !!e && e.checkVisibility(); }, say = id => (shown(id) ? document.getElementById(id).textContent.replace(/\s+/g, ' ').trim() : null);
+      return { details: [say('surveyFoldSay'), shown('surveyFilesBtn'), shown('surveyFilesNote'), shown('surveyTpl') || shown('surveyTplBtn')], step5: [say('anonFoldSay'), shown('anonOn')],
+        kept: [shown('surveyClient'), shown('surveySize'), shown('surveyBrokersSearch'), shown('surveyCurrent'), shown('projectNamed')] }; });
+    eq(await fold(), { details: [null, true, true, true], step5: [null, true], kept: [true, true, true, true, true] }, 'a client without a profile sees the boxes as before: the files the client wants, the client template, anonymous outreach');
+    await fp.fill('#surveyClient', 'harbor coffee');
+    await fp.locator('#surveyClient').blur();
+    await fp.waitForFunction(() => document.getElementById('surveyFiles').value === 'flyerphotos' && !document.getElementById('surveyFold').open);
+    eq(await fold(), { details: ['Harbor Coffee \u00B7 Files the client wants: Flyer, photos (one file is fine) \u00B7 Client template: Choose it later in the Market Survey tool Change for this project', false, false, false],
+      step5: ['Anonymous outreach is on. Harbor Coffee is not named in any email. Names kept out: HC Roasters, Harbor Coffee. Change for this project', false], kept: [true, true, true, true, true] },
+      'a client with a profile: the files, the client template and anonymous outreach are one line each that says what is set; the client, market, type, size, broker and current location stay as boxes');
+    eq(await fp.evaluate(() => [document.getElementById('surveyFiles').value, document.getElementById('anonOn').checked, anonNames()]), ['flyerphotos', true, ['HC Roasters', 'Harbor Coffee']], 'what is folded is still what the project is saved with');
+    await fp.locator('#surveyFoldSay').click();
+    await fp.waitForFunction(() => /Hide$/.test(document.getElementById('surveyFoldSay').textContent));
+    eq((await fold()).details.slice(1), [true, true, true], 'Change for this project opens the boxes as they always were');
+    await fp.click('#surveyFilesBtn');
+    await fp.fill('#surveyFold .pp-search', 'floor plan only');
+    await fp.keyboard.press('Enter');
+    await fp.fill('#surveyFilesNote', 'site plan too');
+    await fp.fill('#surveyTitle', 'Fair Market Value');
+    await fp.locator('#surveyTitle').blur();
+    await fp.waitForTimeout(400);
+    eq([(await fold()).details, await fp.evaluate(() => document.getElementById('surveyFold').open)], [['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Client template: Choose it later in the Market Survey tool Hide', true, true, true], true],
+      'a choice made there is said on the line, is kept, and the boxes stay open while the client is the same');
+    await fp.locator('#surveyFoldSay').click();
+    await fp.waitForFunction(() => !document.getElementById('surveyFold').open && /Change for this project$/.test(document.getElementById('surveyFoldSay').textContent));
+    eq((await fold()).details, ['Harbor Coffee \u00B7 Files the client wants: Floor plan only (site plan too) \u00B7 Client template: Choose it later in the Market Survey tool Change for this project', false, false, false], 'Hide folds them again, with the choice said');
+    await fp.locator('#anonFoldSay').click();
+    await fp.waitForFunction(() => document.getElementById('anonFold').open && /Hide$/.test(document.getElementById('anonFoldSay').textContent));
+    await fp.locator('#anonOn').uncheck();
+    eq([(await fold()).step5, await fp.evaluate(() => document.getElementById('anonOn').dataset.touched)], [['Not anonymous. Harbor Coffee can be named in the email. Hide', true], '1'], 'anonymous outreach is changed the same way, and its line says how the project now stands');
+    await fp.fill('#surveyClient', 'Acme Co');
+    await fp.locator('#surveyClient').blur();
+    await fp.waitForFunction(() => document.getElementById('surveyFold').classList.contains('plain'));
+    eq([(await fold()).details, (await fold()).step5[0]], [[null, true, true, true], null], 'another client, with no profile: the boxes, and no line');
+    eq(f.s.errors, [], 'no script errors');
+    await f.s.close();
+  }
   // More than one tick on a profile is what the client likes to see, not a list of files each required.
   eq(await page.evaluate(() => [fileWantText({ want: 'all', note: '' }), fileWantText({ want: 'flyerphotos', note: '' }), fileWantText({ want: 'flyerfloorplan', note: '' }), fileWantText({ want: 'floorplanphotos', note: '' }), wantOf(['flyer', 'floorplan']), wantOf(['floorplan'])]),
     ['Client likes to see the flyer, floor plan and photos. They are not each required as a file of their own: a flyer that shows the floor plan and photos covers them.',

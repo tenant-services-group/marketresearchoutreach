@@ -839,6 +839,16 @@
   details.adv{ margin:0 0 12px; }
   details.adv > summary{ cursor:pointer; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-soft); margin:2px 0 8px; }
   details.adv > summary:hover{ color:var(--primary); }
+  /* What a client's profile supplies (the files the client wants, the client template, anonymous outreach) is one line
+     for a client that has a profile, opened with "Change for this project". A client without one sees the boxes (.plain). */
+  details.pf-fold.plain > summary{ display:none; }
+  details.pf-fold > summary{ list-style:none; margin:0; padding:10px 12px; border:1px solid var(--line-strong); border-left:3px solid var(--navy); border-radius:0 var(--r) var(--r) 0; background:var(--inset-bg);
+    font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; line-height:1.55; color:var(--text); }
+  details.pf-fold > summary::-webkit-details-marker{ display:none; }
+  details.pf-fold > summary:hover{ color:var(--text); }
+  details.pf-fold > summary .pf-change{ margin-left:6px; font-weight:600; color:var(--primary); text-decoration:underline; white-space:nowrap; }
+  details.pf-fold[open]:not(.plain) > summary{ margin-bottom:12px; }
+  #anonFold.on > summary{ border-left-color:var(--orange, #F47D48); }
   .rn-item{ display:block; width:100%; text-align:left; border:0; border-left:3px solid transparent; background:transparent; color:inherit; font:inherit; padding:7px 8px; border-radius:0 6px 6px 0; cursor:pointer; }
   .rn-item:hover{ background:var(--inset-bg); }
   .rn-item[aria-current="true"]{ border-left-color:var(--orange); background:var(--inset-bg); }
@@ -2373,6 +2383,8 @@
         <input type="text" id="surveyBrokerText" maxlength="240" placeholder="Name(s), separated by commas">
       </div>
       <div class="field-item"><label for="surveyCurrent">Current location <span class="plan-opt">Optional</span></label><input type="text" id="surveyCurrent" maxlength="160" placeholder="The client&rsquo;s current address, e.g. 123 Elm St, Dallas, TX"></div>
+      <details class="adv pf-fold plain" id="surveyFold" open>
+      <summary id="surveyFoldSay"></summary>
       <div class="field-item"><label for="surveyFiles">Files the client wants <span class="plan-opt">Optional</span></label><select id="surveyFiles" class="files-want"></select><input type="text" id="surveyFilesNote" maxlength="160" placeholder="Anything else about files, e.g. site plan too when there is one" aria-label="Anything else about the files the client wants" style="margin-top:6px;"></div>
       <div class="fields-grid" id="surveyTplRow">
         <div class="field-item">
@@ -2385,6 +2397,7 @@
         </div>
       </div>
       <div class="plan-tools" id="surveyLoadRow" style="margin:0 0 12px;"><button type="button" class="link-btn" id="surveyLoadBtn">List the client templates</button></div>
+      </details>
       <div class="project-named" id="projectNamed" aria-live="polite"><span class="pn-l">Project name</span><b id="projectNamedText"></b><span class="pn-note" id="projectNamedNote"></span></div>
       <div class="status" id="surveyStatus"></div>
     </div>
@@ -2652,6 +2665,8 @@
   <div class="card" id="generateCard">
     <h2><span class="step-num">5</span> Generate</h2>
     <p class="hint" id="genHint">This builds one draft per unique email address, combining every property address tied to that contact.</p>
+    <details class="adv pf-fold plain" id="anonFold" open>
+    <summary id="anonFoldSay"></summary>
     <div class="plan-box anon-box" id="anonBox">
       <label class="anon-pick"><input type="checkbox" id="anonOn"> <span><b>Anonymous outreach</b> &mdash; the client is not named in any email</span></label>
       <div id="anonMore" hidden>
@@ -2660,6 +2675,7 @@
         <div class="field-item"><label for="anonDescribe">When a contact asks who the client is, describe them as (optional)</label><input type="text" id="anonDescribe" maxlength="160" placeholder="e.g. a national discount clothing retailer"></div>
       </div>
     </div>
+    </details>
     <div class="plan-box" id="planBox">
       <div class="plan-title">What to collect from each contact</div>
       <p class="plan-note">Read from the list in your email and saved with the project. Follow-ups ask each contact for whatever is still missing. <b>Priority</b> items are always confirmed, however little a contact says: the rate, the size of the space, the expenses, and a flyer or floor plan.</p>
@@ -5960,6 +5976,37 @@ function suggestSurveyTpl(){
   sel.dataset.suggested = v;
   return !!v;
 }
+/* A client with a profile: what the profile supplies on Start Outreach (the files the client wants and the client
+   template in Project Details, anonymous outreach in step 5) is folded to one line each. The line says what is set,
+   and "Change for this project" opens the boxes as they always were: nothing about them or what is saved changed.
+   A client without a profile sees the boxes, as before. A line a person opened stays open while the client is the same. */
+let profileFoldId = '', profileFoldName = '';
+function profileFold(doc, id){
+  const folds = [document.getElementById('surveyFold'), document.getElementById('anonFold')];
+  folds.forEach(d => d.classList.toggle('plain', !doc));
+  if (!doc){ folds.forEach(d => { d.open = true; }); profileFoldId = ''; return; }
+  profileFoldName = doc.name;
+  if (profileFoldId !== id){ profileFoldId = id; folds.forEach(d => { d.open = false; }); }
+  profileFoldSay();
+}
+function profileFoldSay(){
+  const f = document.getElementById('surveyFold'), a = document.getElementById('anonFold');
+  if (f.classList.contains('plain')) return;
+  const change = d => '<span class="pf-change">' + (d.open ? 'Hide' : 'Change for this project') + '</span>';
+  const picked = id => { const s = document.getElementById(id), o = s.options[s.selectedIndex]; return o ? o.textContent.trim() : ''; };
+  const note = document.getElementById('surveyFilesNote').value.trim();
+  const tplShown = document.getElementById('surveyTplRow').style.display !== 'none';
+  document.getElementById('surveyFoldSay').innerHTML = '<b>' + escapeHtml(profileFoldName) + '</b> &middot; Files the client wants: ' + escapeHtml(picked('surveyFiles') || 'No preference') + (note ? ' (' + escapeHtml(note) + ')' : '') +
+    (tplShown ? ' &middot; Client template: ' + escapeHtml(picked('surveyTpl')) : '') + ' ' + change(f);
+  const on = document.getElementById('anonOn').checked, names = on ? anonNames() : [];
+  a.classList.toggle('on', on);
+  document.getElementById('anonFoldSay').innerHTML = (on ? '<b>Anonymous outreach is on.</b> ' + escapeHtml(profileFoldName) + ' is not named in any email.' + (names.length ? ' Names kept out: ' + escapeHtml(names.join(', ')) + '.' : ' No name to keep out is entered yet.')
+    : '<b>Not anonymous.</b> ' + escapeHtml(profileFoldName) + ' can be named in the email.') + ' ' + change(a);
+}
+['surveyFold', 'anonFold'].forEach(id => document.getElementById(id).addEventListener('toggle', profileFoldSay));
+['surveyFiles', 'surveyFilesNote', 'surveyTpl', 'anonOn', 'anonNames', 'anonDescribe'].forEach(id => ['change', 'input'].forEach(ev => document.getElementById(id).addEventListener(ev, profileFoldSay)));
+// (a list filled again, or a choice the page made, is said too)
+['surveyFiles', 'surveyTpl'].forEach(id => new MutationObserver(profileFoldSay).observe(document.getElementById(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['selected'] }));
 async function applyProfileStart(ids){
   const box = document.getElementById(ids.client), note = document.getElementById(ids === COLLECT_DETAILS ? 'collectProfileNote' : 'surveyProfileNote');
   const client = detailText(box.value), row = clientsOn() ? clientFor(client) : null;
@@ -5980,7 +6027,7 @@ async function applyProfileStart(ids){
     note.hidden = !gave.length;
     note.innerHTML = gave.length ? 'From ' + escapeHtml(doc.name) + '\u2019s profile: ' + escapeHtml(gave.join(', ')) + '. Change any of them for this project. <button type="button" class="link-btn ps-open" data-cp="' + escapeHtml(row.id) + '">Open profile</button>' : '';
   }
-  if (ids === DETAILS){ detailsChanged(); checkReady(); syncTplHint(); }
+  if (ids === DETAILS){ profileFold(doc, row ? row.id : ''); detailsChanged(); checkReady(); syncTplHint(); }
 }
 /** What the project saved from a form keeps of the profile it started from: null when its client has none. */
 function profileUse(ids){
@@ -6826,6 +6873,7 @@ function generateNow(asked){
     const names = anonNames();
     if (!names.length){
       setStatus('genStatus', 'Anonymous outreach: add the client’s name under Names to keep out, so the email can be checked for it.', 'error');
+      document.getElementById('anonFold').open = true;                 // (its line is opened, so the box to fill is there)
       document.getElementById('anonNames').focus();
       return;
     }
